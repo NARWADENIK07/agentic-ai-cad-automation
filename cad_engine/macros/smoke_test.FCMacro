@@ -1,0 +1,63 @@
+
+import FreeCAD as App
+import Part
+import os
+import sys
+import traceback
+
+output_dir = os.path.abspath(
+    os.path.join(
+        os.path.dirname(__file__),
+        "..",
+        "..",
+        "output"
+    )
+)
+
+os.makedirs(output_dir, exist_ok=True)
+
+output_file = os.path.join(
+    output_dir,
+    "smoke_test.FCStd"
+)
+
+doc = None
+
+try:
+    doc = App.newDocument("SmokeTest")
+
+    box = doc.addObject("Part::Box", "TestBox")
+    box.Length = 20
+    box.Width = 20
+    box.Height = 10
+
+    doc.recompute()
+
+    shape = box.Shape
+
+    if shape.isNull():
+        raise RuntimeError("Generated shape is null")
+
+    if not shape.isValid():
+        raise RuntimeError("Generated shape is invalid")
+
+    if len(shape.Solids) != 1:
+        raise RuntimeError("Expected exactly one solid")
+
+    doc.recompute()
+    doc.saveAs(output_file)
+
+    print("CAD_SMOKE_TEST_SUCCESS")
+    print("FreeCAD version:", App.Version())
+    print("Solid count:", len(shape.Solids))
+    print("Volume:", shape.Volume)
+    print("Output:", output_file)
+
+except Exception:
+    print("CAD_SMOKE_TEST_FAILED")
+    traceback.print_exc()
+    sys.exit(1)
+
+finally:
+    if doc is not None:
+        App.closeDocument(doc.Name)
