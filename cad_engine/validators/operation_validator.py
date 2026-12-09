@@ -3,11 +3,13 @@ from typing import Annotated, Union, Any
 
 from pydantic import Field, TypeAdapter
 
+
 from cad_engine.schemas.operation import (
     CreateBoxOperation,
     CreateCylinderOperation,
     CreateSphereOperation,
     CreateConeOperation,
+    CreateSketchOperation,
 )
 
 
@@ -17,6 +19,7 @@ CADOperation = Annotated[
         CreateCylinderOperation,
         CreateSphereOperation,
         CreateConeOperation,
+        CreateSketchOperation,
     ],
     Field(discriminator="operation"),
 ]
