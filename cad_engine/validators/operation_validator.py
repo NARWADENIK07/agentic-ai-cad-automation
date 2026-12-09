@@ -1,15 +1,26 @@
 
-from cad_engine.schemas.operation import CreateBoxOperation
+from typing import Annotated, Union, Any
+
+from pydantic import Field, TypeAdapter
+
+from cad_engine.schemas.operation import (
+    CreateBoxOperation,
+    CreateCylinderOperation,
+    CreateSphereOperation,
+)
 
 
-def validate_operation(
-    payload: dict,
-) -> CreateBoxOperation:
-    """
-    Validate an incoming CAD operation request.
+CADOperation = Annotated[
+    Union[
+        CreateBoxOperation,
+        CreateCylinderOperation,
+        CreateSphereOperation,
+    ],
+    Field(discriminator="operation"),
+]
 
-    Returns a validated operation model.
-    Raises Pydantic ValidationError for invalid input.
-    """
+operation_adapter = TypeAdapter(CADOperation)
 
-    return CreateBoxOperation.model_validate(payload)
+
+def validate_operation(payload: dict[str, Any]):
+    return operation_adapter.validate_python(payload)

@@ -1,10 +1,9 @@
 
-from __future__ import annotations
-
-import os
+import json
 import subprocess
 import time
 
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -15,46 +14,33 @@ from backend.app.core.environment_check import (
 )
 
 
-class CADExecutionError(Exception):
-    """Raised when CAD execution cannot be started."""
+class CADExecutionError(RuntimeError):
+    """Raised when FreeCAD execution fails."""
 
 
 class CADExecutor:
-    """Execute FreeCAD macros in a separate process."""
+    """Executes FreeCAD macros in a separate process."""
 
     def __init__(
         self,
         freecad_cmd: str | Path | None = None,
-        timeout_seconds: int = 120,
+        timeout_seconds: int = 60,
     ) -> None:
         self.freecad_cmd = (
-            Path(freecad_cmd).expanduser()
+            Path(freecad_cmd).expanduser().resolve()
             if freecad_cmd
             else find_freecad_cmd()
         )
 
         self.timeout_seconds = timeout_seconds
-        self.logs_dir = OUTPUT_DIR / "logs"
-        self.logs_dir.mkdir(parents=True, exist_ok=True)
 
-        if self.freecad_cmd is None:
-            raise CADExecutionError(
-                "FreeCAD command-line executable was not found."
-            )
-
-        if not self.freecad_cmd.is_file():
-            raise CADExecutionError(
-                f"FreeCAD executable does not exist: {self.freecad_cmd}"
-            )
-
-        if timeout_seconds <= 0:
-            raise ValueError("Timeout must be greater than zero.")
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     def run_macro(
         self,
         macro_path: str | Path,
+        arguments: list[str] | None = None,
     ) -> dict[str, Any]:
-        """Run a macro and return a structured execution report."""
 
         macro = Path(macro_path).expanduser().resolve()
 
@@ -68,9 +54,16 @@ class CADExecutor:
                 "Expected a FreeCAD .FCMacro file."
             )
 
+        if arguments is None:
+            arguments = []
+
+        if not all(isinstance(arg, str) for arg in arguments):
+            raise TypeError("Macro arguments must be strings.")
+
         command = [
             str(self.freecad_cmd),
             str(macro),
+            *arguments,
         ]
 
         started_at = time.time()
@@ -135,32 +128,29 @@ class CADExecutor:
         return report
 
     @staticmethod
-    def _decode_output(value: str | bytes | None) -> str:
-        if value is None:
+    def _decode_output(output: Any) -> str:
+        if output is None:
             return ""
 
-        if isinstance(value, bytes):
-            return value.decode("utf-8", errors="replace")
+        if isinstance(output, bytes):
+            return output.decode("utf-8", errors="replace")
 
-        return value
+        return str(output)
 
-    def _save_log(self, report: dict[str, Any]) -> None:
-        """Persist execution output for troubleshooting."""
+    @staticmethod
+    def _save_log(report: dict[str, Any]) -> Path:
+        log_dir = OUTPUT_DIR / "logs"
+        log_dir.mkdir(parents=True, exist_ok=True)
 
-        timestamp = int(report["started_at"])
-
-        log_file = self.logs_dir / f"cad_execution_{timestamp}.log"
-
-        content = (
-            f"Status: {report['status']}\n"
-            f"Return code: {report['return_code']}\n"
-            f"Macro: {report['macro']}\n"
-            f"Duration: {report['duration_seconds']} seconds\n"
-            f"Timed out: {report['timed_out']}\n\n"
-            f"STDOUT:\n{report['stdout']}\n\n"
-            f"STDERR:\n{report['stderr']}\n"
+        timestamp = datetime.now().strftime(
+            "%Y%m%d_%H%M%S_%f"
         )
 
-        log_file.write_text(content, encoding="utf-8")
+        log_path = log_dir / f"cad_execution_{timestamp}.json"
 
-        report["log_file"] = str(log_file)
+        log_path.write_text(
+            json.dumps(report, indent=4),
+            encoding="utf-8",
+        )
+
+        return log_path

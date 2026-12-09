@@ -1,0 +1,137 @@
+
+import FreeCAD as App
+import Part
+import json
+import os
+import re
+import sys
+import traceback
+
+
+def main():
+    doc = None
+
+    try:
+        if len(sys.argv) < 2:
+            raise ValueError(
+                "Missing JSON request file argument."
+            )
+
+        request_path = sys.argv[-1]
+
+        with open(request_path, "r", encoding="utf-8") as file:
+            request = json.load(file)
+
+        if request.get("operation") != "create_cylinder":
+            raise ValueError("Invalid operation.")
+
+        parameters = request["parameters"]
+
+        radius = float(parameters["radius"])
+        height = float(parameters["height"])
+
+        if not (0 < radius <= 100000):
+            raise ValueError("Radius must be between 0 and 100000.")
+
+        if not (0 < height <= 100000):
+            raise ValueError("Height must be between 0 and 100000.")
+
+        output_dir = os.path.abspath(request["output_dir"])
+        os.makedirs(output_dir, exist_ok=True)
+
+        output_name = request.get(
+            "output_name",
+            "created_cylinder.FCStd"
+        )
+
+        if not re.fullmatch(
+            r"[A-Za-z0-9_-]+\.FCStd",
+            output_name,
+            re.IGNORECASE
+        ):
+            raise ValueError("Invalid output filename.")
+
+        output_path = os.path.join(
+            output_dir,
+            output_name
+        )
+
+        doc = App.newDocument("CreatedCylinder")
+
+        cylinder = doc.addObject(
+            "Part::Cylinder",
+            "Cylinder"
+        )
+
+        cylinder.Label = "Generated Cylinder"
+        cylinder.Radius = radius
+        cylinder.Height = height
+
+        doc.recompute()
+
+        shape = cylinder.Shape
+
+        if shape.isNull():
+            raise RuntimeError("Generated shape is null.")
+
+        if not shape.isValid():
+            raise RuntimeError("Generated shape is invalid.")
+
+        solid_count = len(shape.Solids)
+
+        if solid_count != 1:
+            raise RuntimeError(
+                f"Expected one solid, got {solid_count}."
+            )
+
+        volume = shape.Volume
+        bounding_box = shape.BoundBox
+
+        doc.recompute()
+        doc.saveAs(output_path)
+
+        result = {
+            "success": True,
+            "operation": "create_cylinder",
+            "file": output_path,
+            "dimensions_mm": {
+                "radius": radius,
+                "height": height,
+                "diameter": radius * 2
+            },
+            "geometry": {
+                "valid": shape.isValid(),
+                "solid_count": solid_count,
+                "volume_mm3": volume,
+                "bounding_box_mm": {
+                    "length": bounding_box.XLength,
+                    "width": bounding_box.YLength,
+                    "height": bounding_box.ZLength
+                }
+            }
+        }
+
+        print(
+            "CAD_RESULT_JSON:" + json.dumps(result)
+        )
+
+    except Exception as exc:
+        error_result = {
+            "success": False,
+            "operation": "create_cylinder",
+            "error": str(exc),
+            "traceback": traceback.format_exc()
+        }
+
+        print(
+            "CAD_RESULT_JSON:" + json.dumps(error_result)
+        )
+
+        sys.exit(1)
+
+    finally:
+        if doc is not None:
+            App.closeDocument(doc.Name)
+
+
+main()

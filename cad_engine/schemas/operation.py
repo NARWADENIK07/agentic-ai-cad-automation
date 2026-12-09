@@ -44,3 +44,50 @@ class CreateBoxOperation(BaseModel):
 
     operation: Literal["create_box"]
     parameters: BoxParameters
+
+
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class CylinderParameters(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+        allow_inf_nan=False,
+    )
+
+    radius: float = Field(gt=0, le=100000)
+    height: float = Field(gt=0, le=100000)
+
+
+class CreateCylinderOperation(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+    )
+
+    operation: Literal["create_cylinder"]
+    parameters: CylinderParameters
+
+
+class SphereParameters(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+        allow_inf_nan=False,
+    )
+
+    radius: float = Field(gt=0, le=100000)
+
+
+class CreateSphereOperation(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+    )
+
+    operation: Literal["create_sphere"]
+    parameters: SphereParameters
