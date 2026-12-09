@@ -1,0 +1,110 @@
+
+import FreeCAD as App
+import Part
+import json
+import math
+import os
+import sys
+import traceback
+
+
+def main():
+    doc = None
+
+    try:
+        if len(sys.argv) < 2:
+            raise ValueError("Missing CAD request JSON path.")
+
+        request_path = sys.argv[-1]
+
+        with open(request_path, "r", encoding="utf-8") as file:
+            request = json.load(file)
+
+        if request.get("operation") != "create_cone":
+            raise ValueError("Unsupported operation.")
+
+        parameters = request["parameters"]
+
+        base_radius = float(parameters["base_radius"])
+        height = float(parameters["height"])
+
+        if not (
+            math.isfinite(base_radius)
+            and math.isfinite(height)
+            and 0 < base_radius <= 100000
+            and 0 < height <= 100000
+        ):
+            raise ValueError("Invalid cone dimensions.")
+
+        output_dir = os.path.realpath(request["output_dir"])
+        output_name = request["output_name"]
+
+        if (
+            not output_name.lower().endswith(".fcstd")
+            or os.path.basename(output_name) != output_name
+        ):
+            raise ValueError("Invalid output filename.")
+
+        os.makedirs(output_dir, exist_ok=True)
+        output_path = os.path.join(output_dir, output_name)
+
+        doc = App.newDocument("ConeModel")
+
+        cone = doc.addObject("Part::Cone", "Cone")
+        cone.Label = "Generated Cone"
+        cone.Radius1 = base_radius
+        cone.Radius2 = 0.0
+        cone.Height = height
+
+        doc.recompute()
+
+        shape = cone.Shape
+
+        if shape.isNull():
+            raise RuntimeError("Cone shape is null.")
+
+        if not shape.isValid():
+            raise RuntimeError("Cone shape is invalid.")
+
+        if len(shape.Solids) != 1:
+            raise RuntimeError("Expected exactly one solid.")
+
+        expected_volume = (
+            math.pi * base_radius**2 * height / 3
+        )
+
+        actual_volume = shape.Volume
+
+        if abs(actual_volume - expected_volume) > 0.01:
+            raise RuntimeError("Cone volume validation failed.")
+
+        doc.saveAs(output_path)
+
+        result = {
+            "success": True,
+            "operation": "create_cone",
+            "base_radius": base_radius,
+            "height": height,
+            "volume": actual_volume,
+            "solid_count": len(shape.Solids),
+            "is_valid": shape.isValid(),
+            "output_file": output_path,
+        }
+
+        print("CAD_RESULT_JSON:" + json.dumps(result))
+
+    except Exception as exc:
+        result = {
+            "success": False,
+            "error": str(exc),
+            "traceback": traceback.format_exc(),
+        }
+
+        print("CAD_RESULT_JSON:" + json.dumps(result))
+
+    finally:
+        if doc is not None:
+            App.closeDocument(doc.Name)
+
+
+main()

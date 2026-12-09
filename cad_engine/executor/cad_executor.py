@@ -63,8 +63,11 @@ class CADExecutor:
         command = [
             str(self.freecad_cmd),
             str(macro),
-            *arguments,
         ]
+
+        if arguments:
+            command.append("--")
+            command.extend(arguments)
 
         started_at = time.time()
         start = time.perf_counter()

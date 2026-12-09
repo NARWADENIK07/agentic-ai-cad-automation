@@ -91,3 +91,21 @@ class CreateSphereOperation(BaseModel):
 
     operation: Literal["create_sphere"]
     parameters: SphereParameters
+
+
+
+class ConeParameters(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        allow_inf_nan=False,
+    )
+
+    base_radius: float = Field(gt=0, le=100000)
+    height: float = Field(gt=0, le=100000)
+
+
+class CreateConeOperation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    operation: Literal["create_cone"]
+    parameters: ConeParameters

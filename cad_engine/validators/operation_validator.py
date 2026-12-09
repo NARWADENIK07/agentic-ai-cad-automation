@@ -7,6 +7,7 @@ from cad_engine.schemas.operation import (
     CreateBoxOperation,
     CreateCylinderOperation,
     CreateSphereOperation,
+    CreateConeOperation,
 )
 
 
@@ -15,6 +16,7 @@ CADOperation = Annotated[
         CreateBoxOperation,
         CreateCylinderOperation,
         CreateSphereOperation,
+        CreateConeOperation,
     ],
     Field(discriminator="operation"),
 ]
