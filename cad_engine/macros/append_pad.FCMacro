@@ -1,0 +1,446 @@
+
+import FreeCAD as App
+import Part
+import Sketcher
+import json
+import math
+import os
+import re
+import sys
+import traceback
+
+
+# --------------------------------------------------
+# Geometry helpers
+# --------------------------------------------------
+
+def add_rectangle(sketch, x, y, width, height):
+    p1 = App.Vector(x, y, 0)
+    p2 = App.Vector(x + width, y, 0)
+    p3 = App.Vector(x + width, y + height, 0)
+    p4 = App.Vector(x, y + height, 0)
+
+    edges = [
+        Part.LineSegment(p1, p2),
+        Part.LineSegment(p2, p3),
+        Part.LineSegment(p3, p4),
+        Part.LineSegment(p4, p1),
+    ]
+
+    for edge in edges:
+        sketch.addGeometry(edge, False)
+
+
+def validate_solid(shape, feature_name):
+    if shape.isNull():
+        raise RuntimeError(feature_name + " produced a null shape.")
+
+    if not shape.isValid():
+        raise RuntimeError(feature_name + " produced an invalid shape.")
+
+    if len(shape.Solids) != 1:
+        raise RuntimeError(
+            feature_name + " must contain exactly one solid."
+        )
+
+    volume = float(shape.Volume)
+
+    if not math.isfinite(volume) or volume <= 0:
+        raise RuntimeError(feature_name + " has an invalid volume.")
+
+    return volume
+
+
+# --------------------------------------------------
+# Constraint helpers
+# --------------------------------------------------
+
+def apply_constraint(sketch, constraint, geometry_kinds):
+    constraint_type = constraint.get("type")
+
+    if constraint_type in ("horizontal", "vertical"):
+        index = constraint["geometry_index"]
+
+        if index < 0 or index >= len(geometry_kinds):
+            raise ValueError("Invalid constraint geometry index.")
+
+        if geometry_kinds[index] != "line":
+            raise ValueError("Constraint requires a line.")
+
+        freecad_constraint = Sketcher.Constraint(
+            constraint_type.capitalize(),
+            index,
+        )
+
+    elif constraint_type == "coincident":
+        index_1 = constraint["geometry_index_1"]
+        index_2 = constraint["geometry_index_2"]
+        point_1 = constraint["point_index_1"]
+        point_2 = constraint["point_index_2"]
+
+        for index in (index_1, index_2):
+            if index < 0 or index >= len(geometry_kinds):
+                raise ValueError("Invalid coincident geometry index.")
+
+            if geometry_kinds[index] != "line":
+                raise ValueError("Coincident constraint requires lines.")
+
+        if point_1 not in (1, 2) or point_2 not in (1, 2):
+            raise ValueError("Point index must be 1 or 2.")
+
+        if index_1 == index_2 and point_1 == point_2:
+            raise ValueError("Cannot constrain a point to itself.")
+
+        freecad_constraint = Sketcher.Constraint(
+            "Coincident",
+            index_1,
+            point_1,
+            index_2,
+            point_2,
+        )
+
+    elif constraint_type == "distance":
+        index = constraint["geometry_index"]
+        value = float(constraint["value"])
+
+        if index < 0 or index >= len(geometry_kinds):
+            raise ValueError("Invalid distance geometry index.")
+
+        if geometry_kinds[index] != "line":
+            raise ValueError("Distance constraint requires a line.")
+
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError("Distance must be positive and finite.")
+
+        freecad_constraint = Sketcher.Constraint(
+            "Distance", index, value
+        )
+
+    elif constraint_type in ("distance_x", "distance_y"):
+        index = constraint["geometry_index"]
+        point_index = constraint["point_index"]
+        value = float(constraint["value"])
+
+        if index < 0 or index >= len(geometry_kinds):
+            raise ValueError("Invalid distance geometry index.")
+
+        if geometry_kinds[index] != "line":
+            raise ValueError("Distance constraint requires a line.")
+
+        if point_index not in (1, 2):
+            raise ValueError("Point index must be 1 or 2.")
+
+        if not math.isfinite(value):
+            raise ValueError("Distance value must be finite.")
+
+        constraint_name = (
+            "DistanceX"
+            if constraint_type == "distance_x"
+            else "DistanceY"
+        )
+
+        freecad_constraint = Sketcher.Constraint(
+            constraint_name,
+            index,
+            point_index,
+            value,
+        )
+
+    else:
+        raise ValueError(
+            "Unsupported constraint type: " + str(constraint_type)
+        )
+
+    sketch.addConstraint(freecad_constraint)
+    return constraint_type
+
+
+# --------------------------------------------------
+# Main execution
+# --------------------------------------------------
+
+def main():
+    doc = None
+
+    try:
+        # 1. Read request
+        if len(sys.argv) < 2:
+            raise ValueError("Missing request JSON path.")
+
+        request_path = sys.argv[-1]
+
+        with open(request_path, "r", encoding="utf-8") as file:
+            request = json.load(file)
+
+        if request.get("operation") != "append_pad":
+            raise ValueError("Unsupported operation.")
+
+        source_path = os.path.realpath(request["document_path"])
+        staging_path = os.path.realpath(request["staging_path"])
+        parameters = request["parameters"]
+
+        if not source_path.lower().endswith(".fcstd"):
+            raise ValueError("Source must be an FCStd document.")
+
+        if not staging_path.lower().endswith(".fcstd"):
+            raise ValueError("Staging output must be an FCStd document.")
+
+        if not os.path.isfile(source_path):
+            raise FileNotFoundError("Source document does not exist.")
+
+        if source_path == staging_path:
+            raise ValueError("Staging path must differ from source path.")
+
+        # 2. Read Pad parameters
+        pad_name = parameters["name"]
+        plane = parameters["plane"]
+        geometries = parameters["geometries"]
+        constraints = parameters.get("constraints", [])
+
+        pad_length = float(parameters["length"])
+        reversed_direction = parameters.get("reversed", False)
+
+        if not isinstance(pad_name, str) or not pad_name.strip():
+            raise ValueError("Pad name cannot be empty.")
+
+        if not re.fullmatch(r"[A-Za-z0-9_ -]{1,100}", pad_name):
+            raise ValueError("Invalid Pad name.")
+
+        if plane != "XY":
+            raise ValueError("Append Pad currently supports XY plane only.")
+
+        if reversed_direction:
+            raise ValueError(
+                "Reversed Pad is not supported by Append Pad."
+            )
+
+        if not isinstance(geometries, list) or len(geometries) != 1:
+            raise ValueError("Exactly one rectangle is required.")
+
+        if geometries[0].get("type") != "rectangle":
+            raise ValueError("Only rectangular profiles are supported.")
+
+        if not isinstance(constraints, list) or len(constraints) > 1000:
+            raise ValueError("Invalid sketch constraints.")
+
+        if not math.isfinite(pad_length) or pad_length <= 0:
+            raise ValueError("Pad length must be positive and finite.")
+
+        rectangle = geometries[0]
+
+        x = float(rectangle["x"])
+        y = float(rectangle["y"])
+        width = float(rectangle["width"])
+        height = float(rectangle["height"])
+
+        values = [x, y, width, height, pad_length]
+
+        if not all(math.isfinite(value) for value in values):
+            raise ValueError("Pad dimensions must be finite.")
+
+        if width <= 0 or height <= 0:
+            raise ValueError("Rectangle dimensions must be positive.")
+
+        # 3. Open existing document
+        doc = App.openDocument(source_path)
+
+        if doc is None:
+            raise RuntimeError("Could not open source document.")
+
+        # 4. Find existing Part Design Body
+        bodies = [
+            obj for obj in doc.Objects
+            if obj.TypeId == "PartDesign::Body"
+        ]
+
+        if len(bodies) != 1:
+            raise RuntimeError(
+                "Append Pad requires exactly one Part Design Body. "
+                "Found: " + str(len(bodies))
+            )
+
+        body = bodies[0]
+        previous_tip = body.Tip
+
+        if previous_tip is None:
+            raise RuntimeError("Body has no active Tip feature.")
+
+        doc.recompute()
+
+        original_volume = validate_solid(
+            previous_tip.Shape,
+            "Existing Body Tip",
+        )
+
+        # 5. Validate the existing solid
+        bounds = previous_tip.Shape.BoundBox
+        tolerance = 1e-7
+
+        if (
+            bounds.XLength <= 0
+            or bounds.YLength <= 0
+            or bounds.ZLength <= 0
+        ):
+            raise RuntimeError("Existing solid has invalid dimensions.")
+
+        if x < bounds.XMin - tolerance:
+            raise ValueError("Pad profile starts outside solid X bounds.")
+
+        if y < bounds.YMin - tolerance:
+            raise ValueError("Pad profile starts outside solid Y bounds.")
+
+        if x + width > bounds.XMax + tolerance:
+            raise ValueError("Pad profile exceeds solid X bounds.")
+
+        if y + height > bounds.YMax + tolerance:
+            raise ValueError("Pad profile exceeds solid Y bounds.")
+
+        # 6. Create sketch on top plane
+        sketch = body.newObject(
+            "Sketcher::SketchObject",
+            "AppendedPadSketch",
+        )
+
+        sketch.Label = pad_name + "_Profile"
+
+        sketch.Placement = App.Placement(
+            App.Vector(0, 0, bounds.ZMax),
+            App.Rotation(),
+        )
+
+        add_rectangle(sketch, x, y, width, height)
+
+        geometry_kinds = ["line", "line", "line", "line"]
+
+        doc.recompute()
+
+        if len(sketch.Geometry) != 4:
+            raise RuntimeError(
+                "Rectangle sketch must contain exactly four edges."
+            )
+
+        # 7. Apply sketch constraints
+        applied_constraints = []
+
+        for constraint_index, constraint in enumerate(constraints):
+            try:
+                result = apply_constraint(
+                    sketch,
+                    constraint,
+                    geometry_kinds,
+                )
+                applied_constraints.append(result)
+
+            except Exception as exc:
+                raise RuntimeError(
+                    "Constraint "
+                    + str(constraint_index)
+                    + " failed: "
+                    + str(exc)
+                )
+
+        doc.recompute()
+
+        if sketch.ConstraintCount != len(applied_constraints):
+            raise RuntimeError("Constraint count mismatch.")
+
+        # 8. Append Pad to existing Body
+        pad = body.newObject(
+            "PartDesign::Pad",
+            "AppendedPad",
+        )
+
+        pad.Label = pad_name
+        pad.Profile = sketch
+        pad.Length = pad_length
+        pad.Reversed = False
+
+        doc.recompute()
+
+        new_volume = validate_solid(
+            pad.Shape,
+            "Appended Pad",
+        )
+
+        # 9. Validate expected volume increase
+        expected_added_volume = width * height * pad_length
+        expected_volume = original_volume + expected_added_volume
+
+        volume_tolerance = max(1e-6, expected_volume * 1e-7)
+
+        if abs(new_volume - expected_volume) > volume_tolerance:
+            raise RuntimeError(
+                "Unexpected Pad volume. Expected "
+                + str(expected_volume)
+                + ", got "
+                + str(new_volume)
+            )
+
+        # 10. Update Body Tip and visibility
+        body.Tip = pad
+
+        sketch.Visibility = False
+        pad.Visibility = True
+
+        doc.recompute()
+
+        new_volume = validate_solid(
+            body.Tip.Shape,
+            "Final Body",
+        )
+
+        # 11. Save to staging file
+        staging_directory = os.path.dirname(staging_path)
+
+        if not os.path.isdir(staging_directory):
+            raise FileNotFoundError(
+                "Staging directory does not exist."
+            )
+
+        doc.saveAs(staging_path)
+
+        if not os.path.isfile(staging_path):
+            raise RuntimeError("Staging document was not saved.")
+
+        if os.path.getsize(staging_path) == 0:
+            raise RuntimeError("Staging document is empty.")
+
+        # 12. Return structured result
+        result = {
+            "success": True,
+            "operation": "append_pad",
+            "document_path": source_path,
+            "staging_path": staging_path,
+            "body_name": body.Name,
+            "previous_tip": previous_tip.Name,
+            "new_tip": pad.Name,
+            "pad_name": pad.Label,
+            "original_volume": original_volume,
+            "added_volume": expected_added_volume,
+            "expected_volume": expected_volume,
+            "volume": new_volume,
+            "solid_count": len(body.Tip.Shape.Solids),
+            "shape_valid": bool(body.Tip.Shape.isValid()),
+            "geometry_count": len(sketch.Geometry),
+            "constraint_count": sketch.ConstraintCount,
+            "applied_constraints": applied_constraints,
+            "feature_count": len(body.Group),
+        }
+
+        print("CAD_RESULT_JSON:" + json.dumps(result))
+
+    except Exception as exc:
+        result = {
+            "success": False,
+            "error": str(exc),
+            "traceback": traceback.format_exc(),
+        }
+
+        print("CAD_RESULT_JSON:" + json.dumps(result))
+
+    finally:
+        if doc is not None:
+            App.closeDocument(doc.Name)
+
+
+main()

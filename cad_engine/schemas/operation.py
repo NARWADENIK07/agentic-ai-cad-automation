@@ -430,3 +430,22 @@ class CreatePocketOperation(BaseModel):
 
     operation: Literal["create_pocket"]
     parameters: PocketParameters
+
+
+
+class AppendPadOperation(BaseModel):
+    """Validated request to append a Pad to an existing FreeCAD document."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    operation: Literal["append_pad"]
+    parameters: PadParameters
+
+    @model_validator(mode="after")
+    def validate_append_pad(self):
+        if self.parameters.plane != "XY":
+            raise ValueError(
+                "Append Pad currently supports only the XY plane."
+            )
+
+        return self
