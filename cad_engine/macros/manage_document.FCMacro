@@ -1,0 +1,144 @@
+
+import FreeCAD as App
+import json
+import math
+import os
+import sys
+import traceback
+
+
+def inspect_body(body):
+    """Collect information about a Part Design Body."""
+
+    tip = body.Tip
+    features = []
+
+    for obj in body.Group:
+        features.append({
+            "name": obj.Name,
+            "label": obj.Label,
+            "type_id": obj.TypeId,
+        })
+
+    result = {
+        "name": body.Name,
+        "label": body.Label,
+        "features": features,
+        "feature_count": len(features),
+        "tip": None,
+        "solid_count": 0,
+        "shape_valid": False,
+        "volume": None,
+    }
+
+    if tip is None:
+        return result
+
+    result["tip"] = {
+        "name": tip.Name,
+        "label": tip.Label,
+        "type_id": tip.TypeId,
+    }
+
+    shape = tip.Shape
+
+    if shape.isNull():
+        return result
+
+    result["solid_count"] = len(shape.Solids)
+    result["shape_valid"] = bool(shape.isValid())
+
+    volume = float(shape.Volume)
+
+    if math.isfinite(volume):
+        result["volume"] = volume
+
+    return result
+
+
+def main():
+    doc = None
+
+    try:
+        # 1. Read request
+        if len(sys.argv) < 2:
+            raise ValueError("Missing document request JSON path.")
+
+        request_path = sys.argv[-1]
+
+        with open(request_path, "r", encoding="utf-8") as file:
+            request = json.load(file)
+
+        if request.get("operation") != "inspect_document":
+            raise ValueError("Unsupported document operation.")
+
+        document_path = request.get("document_path")
+
+        if not isinstance(document_path, str) or not document_path.strip():
+            raise ValueError("A document path is required.")
+
+        document_path = os.path.realpath(document_path)
+
+        if not document_path.lower().endswith(".fcstd"):
+            raise ValueError("Only .FCStd documents are supported.")
+
+        if not os.path.isfile(document_path):
+            raise FileNotFoundError(
+                "FreeCAD document not found: " + document_path
+            )
+
+        # 2. Open existing document
+        doc = App.openDocument(document_path)
+
+        if doc is None:
+            raise RuntimeError("FreeCAD could not open the document.")
+
+        # 3. Inspect document objects
+        objects = []
+
+        for obj in doc.Objects:
+            objects.append({
+                "name": obj.Name,
+                "label": obj.Label,
+                "type_id": obj.TypeId,
+            })
+
+        # 4. Find Part Design Bodies
+        bodies = []
+
+        for obj in doc.Objects:
+            if obj.TypeId == "PartDesign::Body":
+                bodies.append(inspect_body(obj))
+
+        # 5. Prepare response
+        result = {
+            "success": True,
+            "operation": "inspect_document",
+            "document": {
+                "name": doc.Name,
+                "label": doc.Label,
+                "file_path": document_path,
+                "object_count": len(objects),
+                "body_count": len(bodies),
+                "objects": objects,
+                "bodies": bodies,
+            },
+        }
+
+        print("CAD_RESULT_JSON:" + json.dumps(result))
+
+    except Exception as exc:
+        result = {
+            "success": False,
+            "error": str(exc),
+            "traceback": traceback.format_exc(),
+        }
+
+        print("CAD_RESULT_JSON:" + json.dumps(result))
+
+    finally:
+        if doc is not None:
+            App.closeDocument(doc.Name)
+
+
+main()

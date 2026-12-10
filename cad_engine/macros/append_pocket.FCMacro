@@ -1,0 +1,322 @@
+
+import FreeCAD as App
+import Part
+import json
+import math
+import os
+import re
+import sys
+import traceback
+
+
+def add_rectangle(sketch, x, y, width, height):
+    """Add a closed rectangular profile."""
+
+    p1 = App.Vector(x, y, 0)
+    p2 = App.Vector(x + width, y, 0)
+    p3 = App.Vector(x + width, y + height, 0)
+    p4 = App.Vector(x, y + height, 0)
+
+    edges = [
+        Part.LineSegment(p1, p2),
+        Part.LineSegment(p2, p3),
+        Part.LineSegment(p3, p4),
+        Part.LineSegment(p4, p1),
+    ]
+
+    for edge in edges:
+        sketch.addGeometry(edge, False)
+
+
+def validate_solid(shape, feature_name):
+    if shape.isNull():
+        raise RuntimeError(feature_name + " produced a null shape.")
+
+    if not shape.isValid():
+        raise RuntimeError(feature_name + " produced an invalid shape.")
+
+    if len(shape.Solids) != 1:
+        raise RuntimeError(
+            feature_name + " must contain exactly one solid."
+        )
+
+    volume = float(shape.Volume)
+
+    if not math.isfinite(volume) or volume <= 0:
+        raise RuntimeError(feature_name + " has an invalid volume.")
+
+    return volume
+
+
+def main():
+    doc = None
+
+    try:
+        # --------------------------------------------------
+        # 1. Read request
+        # --------------------------------------------------
+
+        if len(sys.argv) < 2:
+            raise ValueError("Missing request JSON path.")
+
+        request_path = sys.argv[-1]
+
+        with open(request_path, "r", encoding="utf-8") as file:
+            request = json.load(file)
+
+        if request.get("operation") != "append_pocket":
+            raise ValueError("Unsupported operation.")
+
+        source_path = os.path.realpath(request["document_path"])
+        staging_path = os.path.realpath(request["staging_path"])
+        parameters = request["parameters"]
+
+        if not source_path.lower().endswith(".fcstd"):
+            raise ValueError("Source must be an FCStd document.")
+
+        if not staging_path.lower().endswith(".fcstd"):
+            raise ValueError("Staging output must be an FCStd document.")
+
+        if not os.path.isfile(source_path):
+            raise FileNotFoundError("Source document does not exist.")
+
+        if source_path == staging_path:
+            raise ValueError("Staging path must differ from source path.")
+
+        # --------------------------------------------------
+        # 2. Read and validate Pocket parameters
+        # --------------------------------------------------
+
+        pocket_name = parameters["name"]
+
+        pocket_x = float(parameters["pocket_x"])
+        pocket_y = float(parameters["pocket_y"])
+        pocket_width = float(parameters["pocket_width"])
+        pocket_height = float(parameters["pocket_height"])
+        pocket_depth = float(parameters["pocket_depth"])
+
+        dimensions = [
+            pocket_x,
+            pocket_y,
+            pocket_width,
+            pocket_height,
+            pocket_depth,
+        ]
+
+        if not all(math.isfinite(value) for value in dimensions):
+            raise ValueError("Pocket dimensions must be finite.")
+
+        if not isinstance(pocket_name, str) or not pocket_name.strip():
+            raise ValueError("Pocket name cannot be empty.")
+
+        if min(pocket_width, pocket_height, pocket_depth) <= 0:
+            raise ValueError("Pocket dimensions must be positive.")
+
+        if pocket_x < 0 or pocket_y < 0:
+            raise ValueError("Pocket position cannot be negative.")
+
+        if not re.fullmatch(r"[A-Za-z0-9_ -]{1,100}", pocket_name):
+            raise ValueError("Invalid Pocket name.")
+
+        # --------------------------------------------------
+        # 3. Open existing document
+        # --------------------------------------------------
+
+        doc = App.openDocument(source_path)
+
+        if doc is None:
+            raise RuntimeError("Could not open source document.")
+
+        # --------------------------------------------------
+        # 4. Find existing Part Design Body
+        # --------------------------------------------------
+
+        bodies = [
+            obj for obj in doc.Objects
+            if obj.TypeId == "PartDesign::Body"
+        ]
+
+        if len(bodies) != 1:
+            raise RuntimeError(
+                "This operation requires exactly one Part Design Body. "
+                "Found: " + str(len(bodies))
+            )
+
+        body = bodies[0]
+        previous_tip = body.Tip
+
+        if previous_tip is None:
+            raise RuntimeError("Body has no active Tip feature.")
+
+        doc.recompute()
+
+        original_volume = validate_solid(
+            previous_tip.Shape,
+            "Existing Body Tip",
+        )
+
+        # --------------------------------------------------
+        # 5. Validate supported top-plane geometry
+        # --------------------------------------------------
+
+        bounds = previous_tip.Shape.BoundBox
+
+        if bounds.XLength <= 0 or bounds.YLength <= 0 or bounds.ZLength <= 0:
+            raise RuntimeError("Existing solid has invalid dimensions.")
+
+        tolerance = 1e-7
+
+        if pocket_x + pocket_width > bounds.XLength + tolerance:
+            raise ValueError("Pocket exceeds the existing solid width.")
+
+        if pocket_y + pocket_height > bounds.YLength + tolerance:
+            raise ValueError("Pocket exceeds the existing solid height.")
+
+        if pocket_depth > bounds.ZLength + tolerance:
+            raise ValueError("Pocket depth exceeds the solid thickness.")
+
+        # Initial implementation uses global XY coordinates.
+        if abs(bounds.XMin) > tolerance or abs(bounds.YMin) > tolerance:
+            raise ValueError(
+                "This version requires the solid to start at X=0 and Y=0."
+            )
+
+        # --------------------------------------------------
+        # 6. Create Pocket sketch on the existing top plane
+        # --------------------------------------------------
+
+        pocket_sketch = body.newObject(
+            "Sketcher::SketchObject",
+            "AppendedPocketSketch",
+        )
+
+        pocket_sketch.Label = pocket_name + "_Profile"
+
+        pocket_sketch.Placement = App.Placement(
+            App.Vector(0, 0, bounds.ZMax),
+            App.Rotation(),
+        )
+
+        add_rectangle(
+            pocket_sketch,
+            pocket_x,
+            pocket_y,
+            pocket_width,
+            pocket_height,
+        )
+
+        doc.recompute()
+
+        # --------------------------------------------------
+        # 7. Append Pocket to existing Body
+        # --------------------------------------------------
+
+        pocket = body.newObject(
+            "PartDesign::Pocket",
+            "AppendedPocket",
+        )
+
+        pocket.Label = pocket_name
+        pocket.Profile = pocket_sketch
+        pocket.Length = pocket_depth
+
+        doc.recompute()
+
+        new_volume = validate_solid(
+            pocket.Shape,
+            "Appended Pocket",
+        )
+
+        expected_removed_volume = (
+            pocket_width * pocket_height * pocket_depth
+        )
+
+        expected_volume = original_volume - expected_removed_volume
+
+        volume_tolerance = max(1e-6, expected_volume * 1e-7)
+
+        if expected_volume <= 0:
+            raise RuntimeError("Pocket would remove the entire solid.")
+
+        if abs(new_volume - expected_volume) > volume_tolerance:
+            raise RuntimeError(
+                "Unexpected Pocket volume. Expected "
+                + str(expected_volume)
+                + ", got "
+                + str(new_volume)
+            )
+
+        # --------------------------------------------------
+        # 8. Update Body Tip and visibility
+        # --------------------------------------------------
+
+        body.Tip = pocket
+
+        pocket_sketch.Visibility = False
+        pocket.Visibility = True
+
+        doc.recompute()
+
+        new_volume = validate_solid(
+            body.Tip.Shape,
+            "Final Body",
+        )
+
+        # --------------------------------------------------
+        # 9. Save to staging file, not the original
+        # --------------------------------------------------
+
+        staging_directory = os.path.dirname(staging_path)
+
+        if not os.path.isdir(staging_directory):
+            raise FileNotFoundError(
+                "Staging directory does not exist."
+            )
+
+        doc.saveAs(staging_path)
+
+        if not os.path.isfile(staging_path):
+            raise RuntimeError("Staging document was not saved.")
+
+        if os.path.getsize(staging_path) == 0:
+            raise RuntimeError("Staging document is empty.")
+
+        # --------------------------------------------------
+        # 10. Return result
+        # --------------------------------------------------
+
+        result = {
+            "success": True,
+            "operation": "append_pocket",
+            "document_path": source_path,
+            "staging_path": staging_path,
+            "body_name": body.Name,
+            "previous_tip": previous_tip.Name,
+            "new_tip": pocket.Name,
+            "pocket_name": pocket.Label,
+            "original_volume": original_volume,
+            "removed_volume": expected_removed_volume,
+            "expected_volume": expected_volume,
+            "volume": new_volume,
+            "solid_count": len(body.Tip.Shape.Solids),
+            "shape_valid": bool(body.Tip.Shape.isValid()),
+            "feature_count": len(body.Group),
+        }
+
+        print("CAD_RESULT_JSON:" + json.dumps(result))
+
+    except Exception as exc:
+        result = {
+            "success": False,
+            "error": str(exc),
+            "traceback": traceback.format_exc(),
+        }
+
+        print("CAD_RESULT_JSON:" + json.dumps(result))
+
+    finally:
+        if doc is not None:
+            App.closeDocument(doc.Name)
+
+
+main()
