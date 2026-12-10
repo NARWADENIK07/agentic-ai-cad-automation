@@ -1,0 +1,412 @@
+
+import FreeCAD as App
+import Part
+import json
+import math
+import os
+import re
+import sys
+import traceback
+
+
+def add_rectangle(sketch, x, y, width, height):
+    """Add a closed rectangular profile to a sketch."""
+
+    values = [x, y, width, height]
+
+    if not all(math.isfinite(value) for value in values):
+        raise ValueError("Rectangle dimensions must be finite.")
+
+    if width <= 0 or height <= 0:
+        raise ValueError("Rectangle dimensions must be positive.")
+
+    p1 = App.Vector(x, y, 0)
+    p2 = App.Vector(x + width, y, 0)
+    p3 = App.Vector(x + width, y + height, 0)
+    p4 = App.Vector(x, y + height, 0)
+
+    edges = [
+        Part.LineSegment(p1, p2),
+        Part.LineSegment(p2, p3),
+        Part.LineSegment(p3, p4),
+        Part.LineSegment(p4, p1),
+    ]
+
+    for edge in edges:
+        sketch.addGeometry(edge, False)
+
+    if len(sketch.Geometry) != 4:
+        raise RuntimeError(
+            "Rectangle sketch must contain exactly four edges."
+        )
+
+
+def validate_shape(feature, feature_name):
+    """Validate a Part Design feature's resulting solid."""
+
+    shape = feature.Shape
+
+    if shape.isNull():
+        raise RuntimeError(
+            feature_name + " produced a null shape."
+        )
+
+    if not shape.isValid():
+        raise RuntimeError(
+            feature_name + " produced an invalid shape."
+        )
+
+    solid_count = len(shape.Solids)
+
+    if solid_count != 1:
+        raise RuntimeError(
+            feature_name
+            + " must produce exactly one solid. "
+            + "Got: "
+            + str(solid_count)
+        )
+
+    volume = float(shape.Volume)
+
+    if not math.isfinite(volume) or volume <= 0:
+        raise RuntimeError(
+            feature_name + " produced an invalid volume."
+        )
+
+    return volume, solid_count
+
+
+def main():
+    doc = None
+
+    try:
+        # --------------------------------------------------
+        # 1. Read request
+        # --------------------------------------------------
+
+        if len(sys.argv) < 2:
+            raise ValueError("Missing CAD request JSON path.")
+
+        request_path = sys.argv[-1]
+
+        with open(request_path, "r", encoding="utf-8") as file:
+            request = json.load(file)
+
+        if request.get("operation") != "create_pocket":
+            raise ValueError("Unsupported operation.")
+
+        parameters = request["parameters"]
+
+        pocket_name = parameters["name"]
+
+        base_width = float(parameters["base_width"])
+        base_height = float(parameters["base_height"])
+        base_pad_length = float(parameters["base_pad_length"])
+
+        pocket_x = float(parameters["pocket_x"])
+        pocket_y = float(parameters["pocket_y"])
+        pocket_width = float(parameters["pocket_width"])
+        pocket_height = float(parameters["pocket_height"])
+        pocket_depth = float(parameters["pocket_depth"])
+
+        if not isinstance(pocket_name, str) or not pocket_name.strip():
+            raise ValueError("Pocket name must be non-empty.")
+
+        dimensions = [
+            base_width,
+            base_height,
+            base_pad_length,
+            pocket_x,
+            pocket_y,
+            pocket_width,
+            pocket_height,
+            pocket_depth,
+        ]
+
+        if not all(math.isfinite(value) for value in dimensions):
+            raise ValueError("All dimensions must be finite.")
+
+        if min(
+            base_width,
+            base_height,
+            base_pad_length,
+            pocket_width,
+            pocket_height,
+            pocket_depth,
+        ) <= 0:
+            raise ValueError("Dimensions must be positive.")
+
+        if pocket_x < 0 or pocket_y < 0:
+            raise ValueError("Pocket position cannot be negative.")
+
+        if pocket_x + pocket_width > base_width:
+            raise ValueError("Pocket exceeds base width.")
+
+        if pocket_y + pocket_height > base_height:
+            raise ValueError("Pocket exceeds base height.")
+
+        if pocket_depth > base_pad_length:
+            raise ValueError("Pocket exceeds base Pad length.")
+
+        # --------------------------------------------------
+        # 2. Validate output paths
+        # --------------------------------------------------
+
+        output_dir = os.path.realpath(request["output_dir"])
+        output_name = request["output_name"]
+
+        if (
+            not isinstance(output_name, str)
+            or not re.fullmatch(
+                r"[A-Za-z0-9_-]+\.FCStd",
+                output_name,
+                re.IGNORECASE,
+            )
+        ):
+            raise ValueError("Invalid output filename.")
+
+        os.makedirs(output_dir, exist_ok=True)
+
+        output_path = os.path.join(output_dir, output_name)
+
+        step_name = os.path.splitext(output_name)[0] + ".STEP"
+        step_path = os.path.join(output_dir, step_name)
+
+        # --------------------------------------------------
+        # 3. Create FreeCAD document and Body
+        # --------------------------------------------------
+
+        doc = App.newDocument("PocketDocument")
+
+        body = doc.addObject(
+            "PartDesign::Body",
+            "Body",
+        )
+
+        body.Label = pocket_name + "_Body"
+
+        # --------------------------------------------------
+        # 4. Create base sketch
+        # --------------------------------------------------
+
+        base_sketch = body.newObject(
+            "Sketcher::SketchObject",
+            "BaseSketch",
+        )
+
+        base_sketch.Label = "Base_Profile"
+
+        base_sketch.Placement = App.Placement(
+            App.Vector(0, 0, 0),
+            App.Rotation(),
+        )
+
+        add_rectangle(
+            base_sketch,
+            0.0,
+            0.0,
+            base_width,
+            base_height,
+        )
+
+        doc.recompute()
+
+        # --------------------------------------------------
+        # 5. Create base Pad
+        # --------------------------------------------------
+
+        base_pad = body.newObject(
+            "PartDesign::Pad",
+            "BasePad",
+        )
+
+        base_pad.Label = "Base_Pad"
+        base_pad.Profile = base_sketch
+        base_pad.Length = base_pad_length
+
+        doc.recompute()
+
+        base_volume, base_solid_count = validate_shape(
+            base_pad,
+            "Base Pad",
+        )
+
+        if abs(
+            base_volume - (base_width * base_height * base_pad_length)
+        ) > max(1e-6, base_volume * 1e-7):
+            raise RuntimeError(
+                "Base Pad volume does not match expected volume."
+            )
+
+        base_sketch.Visibility = False
+        base_pad.Visibility = True
+
+        # --------------------------------------------------
+        # 6. Create Pocket sketch on top of base Pad
+        # --------------------------------------------------
+
+        pocket_sketch = body.newObject(
+            "Sketcher::SketchObject",
+            "PocketSketch",
+        )
+
+        pocket_sketch.Label = "Pocket_Profile"
+
+        # Place the sketch at the top of the Pad.
+        # Its normal points in +Z, so a standard Pocket
+        # cuts into the solid in the -Z direction.
+        pocket_sketch.Placement = App.Placement(
+            App.Vector(0, 0, base_pad_length),
+            App.Rotation(),
+        )
+
+        add_rectangle(
+            pocket_sketch,
+            pocket_x,
+            pocket_y,
+            pocket_width,
+            pocket_height,
+        )
+
+        doc.recompute()
+
+        # --------------------------------------------------
+        # 7. Create Part Design Pocket
+        # --------------------------------------------------
+
+        pocket = body.newObject(
+            "PartDesign::Pocket",
+            "Pocket",
+        )
+
+        pocket.Label = pocket_name
+        pocket.Profile = pocket_sketch
+        pocket.Length = pocket_depth
+
+        doc.recompute()
+
+        pocket_volume, solid_count = validate_shape(
+            pocket,
+            "Pocket",
+        )
+
+        # --------------------------------------------------
+        # 8. Validate expected volume
+        # --------------------------------------------------
+
+        expected_removed_volume = (
+            pocket_width * pocket_height * pocket_depth
+        )
+
+        expected_final_volume = (
+            base_volume - expected_removed_volume
+        )
+
+        volume_tolerance = max(
+            1e-6,
+            expected_final_volume * 1e-7,
+        )
+
+        if abs(pocket_volume - expected_final_volume) > volume_tolerance:
+            raise RuntimeError(
+                "Pocket volume validation failed. "
+                "Expected: "
+                + str(expected_final_volume)
+                + ", actual: "
+                + str(pocket_volume)
+            )
+
+        # --------------------------------------------------
+        # 9. Set Body tip and visibility
+        # --------------------------------------------------
+
+        body.Tip = pocket
+
+        base_sketch.Visibility = False
+        base_pad.Visibility = False
+        pocket_sketch.Visibility = False
+        pocket.Visibility = True
+
+        doc.recompute()
+
+        pocket_volume, solid_count = validate_shape(
+            pocket,
+            "Final Pocket",
+        )
+
+        # --------------------------------------------------
+        # 10. Save FreeCAD document
+        # --------------------------------------------------
+
+        doc.saveAs(output_path)
+
+        if not os.path.isfile(output_path):
+            raise RuntimeError("FreeCAD document was not saved.")
+
+        if os.path.getsize(output_path) == 0:
+            raise RuntimeError("Saved FreeCAD document is empty.")
+
+        # --------------------------------------------------
+        # 11. Export STEP
+        # --------------------------------------------------
+
+        Part.export([pocket], step_path)
+
+        if not os.path.isfile(step_path):
+            raise RuntimeError("STEP export failed.")
+
+        if os.path.getsize(step_path) == 0:
+            raise RuntimeError("Exported STEP file is empty.")
+
+        # --------------------------------------------------
+        # 12. Return structured result
+        # --------------------------------------------------
+
+        result = {
+            "success": True,
+            "operation": "create_pocket",
+            "pocket_name": pocket_name,
+
+            "base_width": base_width,
+            "base_height": base_height,
+            "base_pad_length": base_pad_length,
+            "base_volume": base_volume,
+
+            "pocket_x": pocket_x,
+            "pocket_y": pocket_y,
+            "pocket_width": pocket_width,
+            "pocket_height": pocket_height,
+            "pocket_depth": pocket_depth,
+
+            "expected_removed_volume": expected_removed_volume,
+            "expected_final_volume": expected_final_volume,
+            "volume": pocket_volume,
+
+            "base_solid_count": base_solid_count,
+            "solid_count": solid_count,
+            "shape_valid": bool(pocket.Shape.isValid()),
+
+            "base_sketch_geometry_count": len(base_sketch.Geometry),
+            "pocket_sketch_geometry_count": len(pocket_sketch.Geometry),
+
+            "output_path": output_path,
+            "step_path": step_path,
+        }
+
+        print("CAD_RESULT_JSON:" + json.dumps(result))
+
+    except Exception as exc:
+        result = {
+            "success": False,
+            "error": str(exc),
+            "traceback": traceback.format_exc(),
+        }
+
+        print("CAD_RESULT_JSON:" + json.dumps(result))
+
+    finally:
+        if doc is not None:
+            App.closeDocument(doc.Name)
+
+
+main()

@@ -335,3 +335,98 @@ class CreatePadOperation(BaseModel):
 
     operation: Literal["create_pad"]
     parameters: PadParameters
+
+
+
+# ==========================================
+# POCKET OPERATION
+# ==========================================
+
+class PocketParameters(BaseModel):
+    """Parameters required to cut a rectangular pocket into a Pad."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+        allow_inf_nan=False,
+    )
+
+    name: str = Field(
+        default="RectangularPocket",
+        min_length=1,
+        max_length=100,
+    )
+
+    # Base solid dimensions
+    base_width: float = Field(
+        gt=0,
+        le=100_000,
+        description="Base rectangle width in millimetres",
+    )
+
+    base_height: float = Field(
+        gt=0,
+        le=100_000,
+        description="Base rectangle height in millimetres",
+    )
+
+    base_pad_length: float = Field(
+        gt=0,
+        le=100_000,
+        description="Base Pad extrusion length in millimetres",
+    )
+
+    # Pocket profile position on the top face
+    pocket_x: float = Field(
+        ge=0,
+        le=100_000,
+    )
+
+    pocket_y: float = Field(
+        ge=0,
+        le=100_000,
+    )
+
+    pocket_width: float = Field(
+        gt=0,
+        le=100_000,
+    )
+
+    pocket_height: float = Field(
+        gt=0,
+        le=100_000,
+    )
+
+    pocket_depth: float = Field(
+        gt=0,
+        le=100_000,
+        description="Pocket cutting depth in millimetres",
+    )
+
+    @model_validator(mode="after")
+    def validate_pocket_dimensions(self):
+        if self.pocket_x + self.pocket_width > self.base_width:
+            raise ValueError(
+                "Pocket profile exceeds the base width."
+            )
+
+        if self.pocket_y + self.pocket_height > self.base_height:
+            raise ValueError(
+                "Pocket profile exceeds the base height."
+            )
+
+        if self.pocket_depth > self.base_pad_length:
+            raise ValueError(
+                "Pocket depth cannot exceed the base Pad length."
+            )
+
+        return self
+
+
+class CreatePocketOperation(BaseModel):
+    """Validated request to create a parametric Pocket in FreeCAD."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    operation: Literal["create_pocket"]
+    parameters: PocketParameters
