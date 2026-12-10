@@ -1,4 +1,3 @@
-
 import FreeCAD as App
 import Part
 import Sketcher
@@ -8,6 +7,10 @@ import os
 import sys
 import traceback
 
+
+# --------------------------------------------------
+# Geometry Reference Validation
+# --------------------------------------------------
 
 def validate_geometry_reference(index, geometry_kinds, constraint_name):
     """Validate that a constraint references existing geometry."""
@@ -26,17 +29,30 @@ def validate_geometry_reference(index, geometry_kinds, constraint_name):
 def require_line(index, geometry_kinds, constraint_name):
     """Ensure a constraint references a line."""
 
-    validate_geometry_reference(
-        index,
-        geometry_kinds,
-        constraint_name
-    )
+    validate_geometry_reference(index, geometry_kinds, constraint_name)
 
     if geometry_kinds[index] != "line":
         raise ValueError(
             f"{constraint_name}: geometry {index} must be a line."
         )
 
+
+def validate_point_index(point_index, constraint_name):
+    """Validate Sketcher endpoint index."""
+
+    if (
+        isinstance(point_index, bool)
+        or not isinstance(point_index, int)
+        or point_index not in (1, 2)
+    ):
+        raise ValueError(
+            f"{constraint_name}: point index must be 1 or 2."
+        )
+
+
+# --------------------------------------------------
+# Apply Sketch Constraints
+# --------------------------------------------------
 
 def apply_constraint(sketch, constraint, geometry_kinds):
     """Convert a JSON constraint into a FreeCAD Sketcher constraint."""
@@ -45,9 +61,7 @@ def apply_constraint(sketch, constraint, geometry_kinds):
 
     # HORIZONTAL
     if constraint_type == "horizontal":
-
         index = constraint["geometry_index"]
-
         require_line(index, geometry_kinds, constraint_type)
 
         freecad_constraint = Sketcher.Constraint(
@@ -57,9 +71,7 @@ def apply_constraint(sketch, constraint, geometry_kinds):
 
     # VERTICAL
     elif constraint_type == "vertical":
-
         index = constraint["geometry_index"]
-
         require_line(index, geometry_kinds, constraint_type)
 
         freecad_constraint = Sketcher.Constraint(
@@ -69,20 +81,15 @@ def apply_constraint(sketch, constraint, geometry_kinds):
 
     # COINCIDENT
     elif constraint_type == "coincident":
-
         index_1 = constraint["geometry_index_1"]
         index_2 = constraint["geometry_index_2"]
-
         point_1 = constraint["point_index_1"]
         point_2 = constraint["point_index_2"]
 
         require_line(index_1, geometry_kinds, constraint_type)
         require_line(index_2, geometry_kinds, constraint_type)
-
-        if point_1 not in (1, 2) or point_2 not in (1, 2):
-            raise ValueError(
-                "Coincident constraint point indexes must be 1 or 2."
-            )
+        validate_point_index(point_1, constraint_type)
+        validate_point_index(point_2, constraint_type)
 
         if index_1 == index_2 and point_1 == point_2:
             raise ValueError(
@@ -99,7 +106,6 @@ def apply_constraint(sketch, constraint, geometry_kinds):
 
     # DISTANCE
     elif constraint_type == "distance":
-
         index = constraint["geometry_index"]
         value = float(constraint["value"])
 
@@ -118,17 +124,12 @@ def apply_constraint(sketch, constraint, geometry_kinds):
 
     # DISTANCE X
     elif constraint_type == "distance_x":
-
         index = constraint["geometry_index"]
         point_index = constraint["point_index"]
         value = float(constraint["value"])
 
         require_line(index, geometry_kinds, constraint_type)
-
-        if point_index not in (1, 2):
-            raise ValueError(
-                "DistanceX point index must be 1 or 2."
-            )
+        validate_point_index(point_index, constraint_type)
 
         if not math.isfinite(value):
             raise ValueError(
@@ -144,17 +145,12 @@ def apply_constraint(sketch, constraint, geometry_kinds):
 
     # DISTANCE Y
     elif constraint_type == "distance_y":
-
         index = constraint["geometry_index"]
         point_index = constraint["point_index"]
         value = float(constraint["value"])
 
         require_line(index, geometry_kinds, constraint_type)
-
-        if point_index not in (1, 2):
-            raise ValueError(
-                "DistanceY point index must be 1 or 2."
-            )
+        validate_point_index(point_index, constraint_type)
 
         if not math.isfinite(value):
             raise ValueError(
@@ -176,7 +172,6 @@ def apply_constraint(sketch, constraint, geometry_kinds):
     # Apply constraint to FreeCAD sketch.
     try:
         sketch.addConstraint(freecad_constraint)
-
     except Exception as exc:
         raise RuntimeError(
             f"Failed to apply {constraint_type} constraint: {exc}"
@@ -185,8 +180,11 @@ def apply_constraint(sketch, constraint, geometry_kinds):
     return constraint_type
 
 
-def main():
+# --------------------------------------------------
+# Main CAD Execution
+# --------------------------------------------------
 
+def main():
     doc = None
 
     try:
@@ -207,14 +205,16 @@ def main():
         sketch_name = parameters["name"]
         plane = parameters["plane"]
         geometries = parameters["geometries"]
-
         constraints = parameters.get("constraints", [])
 
         if plane not in ["XY", "XZ", "YZ"]:
             raise ValueError("Unsupported sketch plane.")
 
-        if not geometries:
-            raise ValueError("Sketch must contain geometry.")
+        if not isinstance(geometries, list) or not geometries:
+            raise ValueError("Geometries must be a non-empty list.")
+
+        if not isinstance(constraints, list):
+            raise ValueError("Constraints must be a list.")
 
         # 2. Validate output location
         output_dir = os.path.realpath(request["output_dir"])
@@ -227,7 +227,6 @@ def main():
             raise ValueError("Invalid output filename.")
 
         os.makedirs(output_dir, exist_ok=True)
-
         output_path = os.path.join(output_dir, output_name)
 
         # 3. Create FreeCAD document
@@ -238,26 +237,20 @@ def main():
             "Sketcher::SketchObject",
             "Sketch"
         )
-
         sketch.Label = sketch_name
 
         # 5. Set sketch plane
         if plane == "XY":
-
             sketch.Placement = App.Placement(
                 App.Vector(0, 0, 0),
                 App.Rotation()
             )
-
         elif plane == "XZ":
-
             sketch.Placement = App.Placement(
                 App.Vector(0, 0, 0),
                 App.Rotation(App.Vector(1, 0, 0), 90)
             )
-
         elif plane == "YZ":
-
             sketch.Placement = App.Placement(
                 App.Vector(0, 0, 0),
                 App.Rotation(App.Vector(0, 1, 0), 90)
@@ -268,12 +261,10 @@ def main():
         geometry_kinds = []
 
         for item in geometries:
-
             geometry_type = item["type"]
 
             # LINE
             if geometry_type == "line":
-
                 x1 = float(item["start_x"])
                 y1 = float(item["start_y"])
                 x2 = float(item["end_x"])
@@ -295,13 +286,11 @@ def main():
                 )
 
                 sketch.addGeometry(line, False)
-
                 geometry_types.append("line")
                 geometry_kinds.append("line")
 
             # CIRCLE
             elif geometry_type == "circle":
-
                 center_x = float(item["center_x"])
                 center_y = float(item["center_y"])
                 radius = float(item["radius"])
@@ -325,13 +314,11 @@ def main():
                 )
 
                 sketch.addGeometry(circle, False)
-
                 geometry_types.append("circle")
                 geometry_kinds.append("circle")
 
             # RECTANGLE
             elif geometry_type == "rectangle":
-
                 x = float(item["x"])
                 y = float(item["y"])
                 width = float(item["width"])
@@ -362,7 +349,6 @@ def main():
                 ]
 
                 for edge in rectangle_edges:
-
                     sketch.addGeometry(edge, False)
                     geometry_kinds.append("line")
 
@@ -396,14 +382,12 @@ def main():
             raise ValueError("Too many sketch constraints.")
 
         for constraint_index, constraint in enumerate(constraints):
-
             try:
                 constraint_type = apply_constraint(
                     sketch,
                     constraint,
                     geometry_kinds
                 )
-
                 applied_constraints.append(constraint_type)
 
             except Exception as exc:
@@ -418,10 +402,18 @@ def main():
 
         if constraint_count != len(applied_constraints):
             raise RuntimeError(
-                "Applied constraint count does not match sketch constraint count."
+                "Applied constraint count does not match "
+                "sketch constraint count."
             )
 
-        # 10. Save document
+        # 10. Report solver status.
+        # Under-constrained sketches are allowed; only report their state.
+        fully_constrained = bool(sketch.FullyConstrained)
+
+        print("Sketch solver verification completed.")
+        print("Fully constrained:", fully_constrained)
+
+        # 11. Save document
         doc.saveAs(output_path)
 
         if not os.path.isfile(output_path):
@@ -430,7 +422,7 @@ def main():
         if os.path.getsize(output_path) == 0:
             raise RuntimeError("Saved FreeCAD document is empty.")
 
-        # 11. Return structured result
+        # 12. Return structured result
         result = {
             "success": True,
             "operation": "create_sketch",
@@ -440,13 +432,13 @@ def main():
             "geometry_types": geometry_types,
             "constraint_count": constraint_count,
             "applied_constraints": applied_constraints,
+            "fully_constrained": fully_constrained,
             "output_path": output_path
         }
 
         print("CAD_RESULT_JSON:" + json.dumps(result))
 
     except Exception as exc:
-
         result = {
             "success": False,
             "error": str(exc),
@@ -456,7 +448,6 @@ def main():
         print("CAD_RESULT_JSON:" + json.dumps(result))
 
     finally:
-
         if doc is not None:
             App.closeDocument(doc.Name)
 

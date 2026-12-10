@@ -1,8 +1,17 @@
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from typing import Annotated, Literal
 
-from typing import Literal, Annotated
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    model_validator,
+)
 
+
+# ==========================================
+# BOX OPERATION
+# ==========================================
 
 class BoxParameters(BaseModel):
     """Dimensions required to create a rectangular solid."""
@@ -10,47 +19,24 @@ class BoxParameters(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
         strict=True,
+        allow_inf_nan=False,
     )
 
-    length: float = Field(
-        gt=0,
-        le=100_000,
-        allow_inf_nan=False,
-        description="Box length in millimetres",
-    )
-
-    width: float = Field(
-        gt=0,
-        le=100_000,
-        allow_inf_nan=False,
-        description="Box width in millimetres",
-    )
-
-    height: float = Field(
-        gt=0,
-        le=100_000,
-        allow_inf_nan=False,
-        description="Box height in millimetres",
-    )
+    length: float = Field(gt=0, le=100_000)
+    width: float = Field(gt=0, le=100_000)
+    height: float = Field(gt=0, le=100_000)
 
 
 class CreateBoxOperation(BaseModel):
-    """Validated request to create a box in FreeCAD."""
-
-    model_config = ConfigDict(
-        extra="forbid",
-        strict=True,
-    )
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     operation: Literal["create_box"]
     parameters: BoxParameters
 
 
-
-from typing import Literal
-
-from pydantic import BaseModel, ConfigDict, Field
-
+# ==========================================
+# CYLINDER OPERATION
+# ==========================================
 
 class CylinderParameters(BaseModel):
     model_config = ConfigDict(
@@ -59,19 +45,20 @@ class CylinderParameters(BaseModel):
         allow_inf_nan=False,
     )
 
-    radius: float = Field(gt=0, le=100000)
-    height: float = Field(gt=0, le=100000)
+    radius: float = Field(gt=0, le=100_000)
+    height: float = Field(gt=0, le=100_000)
 
 
 class CreateCylinderOperation(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-        strict=True,
-    )
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     operation: Literal["create_cylinder"]
     parameters: CylinderParameters
 
+
+# ==========================================
+# SPHERE OPERATION
+# ==========================================
 
 class SphereParameters(BaseModel):
     model_config = ConfigDict(
@@ -80,19 +67,19 @@ class SphereParameters(BaseModel):
         allow_inf_nan=False,
     )
 
-    radius: float = Field(gt=0, le=100000)
+    radius: float = Field(gt=0, le=100_000)
 
 
 class CreateSphereOperation(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-        strict=True,
-    )
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     operation: Literal["create_sphere"]
     parameters: SphereParameters
 
 
+# ==========================================
+# CONE OPERATION
+# ==========================================
 
 class ConeParameters(BaseModel):
     model_config = ConfigDict(
@@ -100,8 +87,8 @@ class ConeParameters(BaseModel):
         allow_inf_nan=False,
     )
 
-    base_radius: float = Field(gt=0, le=100000)
-    height: float = Field(gt=0, le=100000)
+    base_radius: float = Field(gt=0, le=100_000)
+    height: float = Field(gt=0, le=100_000)
 
 
 class CreateConeOperation(BaseModel):
@@ -111,51 +98,63 @@ class CreateConeOperation(BaseModel):
     parameters: ConeParameters
 
 
-
 # ==========================================
 # SKETCH GEOMETRY SCHEMAS
 # ==========================================
 
 class LineGeometry(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    model_config = ConfigDict(
+        extra="forbid",
+        allow_inf_nan=False,
+    )
 
     type: Literal["line"]
 
-    start_x: float = Field(ge=-100000, le=100000)
-    start_y: float = Field(ge=-100000, le=100000)
+    start_x: float = Field(ge=-100_000, le=100_000)
+    start_y: float = Field(ge=-100_000, le=100_000)
 
-    end_x: float = Field(ge=-100000, le=100000)
-    end_y: float = Field(ge=-100000, le=100000)
+    end_x: float = Field(ge=-100_000, le=100_000)
+    end_y: float = Field(ge=-100_000, le=100_000)
 
     @model_validator(mode="after")
     def validate_line(self):
-        if self.start_x == self.end_x and self.start_y == self.end_y:
-            raise ValueError("Line start and end points cannot be identical.")
+        if (
+            self.start_x == self.end_x
+            and self.start_y == self.end_y
+        ):
+            raise ValueError(
+                "Line start and end points cannot be identical."
+            )
         return self
 
 
 class CircleGeometry(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    model_config = ConfigDict(
+        extra="forbid",
+        allow_inf_nan=False,
+    )
 
     type: Literal["circle"]
 
-    center_x: float = Field(ge=-100000, le=100000)
-    center_y: float = Field(ge=-100000, le=100000)
+    center_x: float = Field(ge=-100_000, le=100_000)
+    center_y: float = Field(ge=-100_000, le=100_000)
 
-    radius: float = Field(gt=0, le=100000)
+    radius: float = Field(gt=0, le=100_000)
 
 
 class RectangleGeometry(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    model_config = ConfigDict(
+        extra="forbid",
+        allow_inf_nan=False,
+    )
 
     type: Literal["rectangle"]
 
-    x: float = Field(ge=-100000, le=100000)
-    y: float = Field(ge=-100000, le=100000)
+    x: float = Field(ge=-100_000, le=100_000)
+    y: float = Field(ge=-100_000, le=100_000)
 
-    width: float = Field(gt=0, le=100000)
-    height: float = Field(gt=0, le=100000)
-
+    width: float = Field(gt=0, le=100_000)
+    height: float = Field(gt=0, le=100_000)
 
 
 # ==========================================
@@ -209,7 +208,7 @@ class DistanceConstraint(BaseModel):
 
     type: Literal["distance"]
     geometry_index: int = Field(ge=0, le=3999)
-    value: float = Field(gt=0, le=100000)
+    value: float = Field(gt=0, le=100_000)
 
 
 class DistanceXConstraint(BaseModel):
@@ -222,7 +221,7 @@ class DistanceXConstraint(BaseModel):
     type: Literal["distance_x"]
     geometry_index: int = Field(ge=0, le=3999)
     point_index: Literal[1, 2]
-    value: float = Field(ge=-100000, le=100000)
+    value: float = Field(ge=-100_000, le=100_000)
 
 
 class DistanceYConstraint(BaseModel):
@@ -235,7 +234,7 @@ class DistanceYConstraint(BaseModel):
     type: Literal["distance_y"]
     geometry_index: int = Field(ge=0, le=3999)
     point_index: Literal[1, 2]
-    value: float = Field(ge=-100000, le=100000)
+    value: float = Field(ge=-100_000, le=100_000)
 
 
 SketchConstraint = Annotated[
@@ -249,11 +248,9 @@ SketchConstraint = Annotated[
 ]
 
 
-
 # ==========================================
-# SKETCH OPERATION SCHEMA
+# SKETCH OPERATION
 # ==========================================
-
 
 class SketchParameters(BaseModel):
     model_config = ConfigDict(
@@ -283,10 +280,58 @@ class SketchParameters(BaseModel):
     )
 
 
-
 class CreateSketchOperation(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     operation: Literal["create_sketch"]
-
     parameters: SketchParameters
+
+
+# ==========================================
+# PAD OPERATION
+# ==========================================
+
+class PadParameters(BaseModel):
+    """Parameters required to extrude a rectangular sketch."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+        allow_inf_nan=False,
+    )
+
+    name: str = Field(
+        default="RectangularPad",
+        min_length=1,
+        max_length=100,
+    )
+
+    plane: Literal["XY", "XZ", "YZ"] = "XY"
+
+    # First Pad version supports one rectangular profile.
+    geometries: list[RectangleGeometry] = Field(
+        min_length=1,
+        max_length=1,
+    )
+
+    constraints: list[SketchConstraint] = Field(
+        default_factory=list,
+        max_length=1000,
+    )
+
+    length: float = Field(
+        gt=0,
+        le=100_000,
+        description="Pad extrusion length in millimetres",
+    )
+
+    reversed: bool = False
+
+
+class CreatePadOperation(BaseModel):
+    """Validated request to create a parametric Pad in FreeCAD."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    operation: Literal["create_pad"]
+    parameters: PadParameters

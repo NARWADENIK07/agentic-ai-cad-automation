@@ -1,4 +1,6 @@
 
+from unittest import result
+
 from cad_engine.operations.create_sketch import create_sketch
 from cad_engine.schemas.operation import CreateSketchOperation
 
@@ -158,3 +160,5 @@ def test_create_constrained_rectangle_with_freecad():
     assert result["geometry_count"] == 4
     assert result["constraint_count"] == 12
     assert len(result["applied_constraints"]) == 12
+    assert result["fully_constrained"] is True
+
