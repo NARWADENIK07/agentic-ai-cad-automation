@@ -15,8 +15,9 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 OUTPUT_DIR = PROJECT_ROOT / "output"
 
 
+
 def find_freecad_cmd() -> Path | None:
-    """Find the FreeCAD command-line executable."""
+    """Find the FreeCAD command-line executable without resolving Snap symlinks."""
 
     candidates: list[Path] = []
 
@@ -26,29 +27,24 @@ def find_freecad_cmd() -> Path | None:
         candidates.append(Path(configured).expanduser())
 
     # Search PATH.
-    path_executable = shutil.which("freecadcmd")
-    if path_executable:
-        candidates.append(Path(path_executable))
+    for executable in ("freecadcmd", "freecad.cmd", "freecadcmd.exe"):
+        path_executable = shutil.which(executable)
+        if path_executable:
+            candidates.append(Path(path_executable))
 
-    path_executable = shutil.which("freecadcmd.exe")
-    if path_executable:
-        candidates.append(Path(path_executable))
-
-    # Search common FreeCAD installation locations.
-    program_files = Path(
-        os.getenv("ProgramFiles", r"C:\Program Files")
-    )
+    # Search common Windows installation locations.
+    program_files = Path(os.getenv("ProgramFiles", r"C:\Program Files"))
 
     if program_files.exists():
         candidates.extend(
             program_files.glob("FreeCAD*/bin/freecadcmd.exe")
         )
 
-    # Remove duplicate paths and return the first existing executable.
     checked: set[str] = set()
 
     for candidate in candidates:
-        normalized = str(candidate.resolve()).lower()
+        # IMPORTANT: abspath preserves the Snap launcher path.
+        normalized = os.path.abspath(str(candidate))
 
         if normalized in checked:
             continue
@@ -56,9 +52,10 @@ def find_freecad_cmd() -> Path | None:
         checked.add(normalized)
 
         if candidate.is_file():
-            return candidate.resolve()
+            return Path(normalized)
 
     return None
+
 
 
 def check_python() -> dict[str, Any]:

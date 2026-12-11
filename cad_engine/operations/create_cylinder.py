@@ -49,6 +49,8 @@ def create_cylinder(
         )
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    request_dir = OUTPUT_DIR / "requests"
+    request_dir.mkdir(parents=True, exist_ok=True)
 
     request = {
         "operation": operation.operation,
@@ -65,6 +67,7 @@ def create_cylinder(
             suffix=".json",
             prefix="cad_request_",
             encoding="utf-8",
+            dir=request_dir,    
             delete=False,
         ) as file:
             json.dump(request, file)

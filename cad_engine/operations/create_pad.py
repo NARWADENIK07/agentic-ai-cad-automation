@@ -50,6 +50,9 @@ def create_pad(
         )
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    request_dir = OUTPUT_DIR / "requests"
+    request_dir.mkdir(parents=True, exist_ok=True)
+
 
     # 3. Prepare request
     request = {
@@ -68,6 +71,7 @@ def create_pad(
             suffix=".json",
             prefix="cad_pad_request_",
             encoding="utf-8",
+            dir=request_dir,
             delete=False,
         ) as file:
             json.dump(request, file)

@@ -27,7 +27,7 @@ class CADExecutor:
         timeout_seconds: int = 60,
     ) -> None:
         self.freecad_cmd = (
-            Path(freecad_cmd).expanduser().resolve()
+            Path(freecad_cmd).expanduser().absolute()
             if freecad_cmd
             else find_freecad_cmd()
         )

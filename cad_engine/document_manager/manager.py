@@ -33,6 +33,7 @@ APPEND_PAD_MACRO = (
     / "append_pad.FCMacro"
 )
 
+REQUEST_DIR = PROJECT_ROOT / "output" / "requests"
 
 class DocumentManagerError(RuntimeError):
     """Raised when a document-management operation fails."""
@@ -69,6 +70,8 @@ class DocumentManager:
 
         request_path = None
 
+        REQUEST_DIR.mkdir(parents=True, exist_ok=True)
+
         try:
             # Create temporary JSON request.
             with tempfile.NamedTemporaryFile(
@@ -76,6 +79,7 @@ class DocumentManager:
                 suffix=".json",
                 prefix="cad_document_request_",
                 encoding="utf-8",
+                dir=REQUEST_DIR,
                 delete=False,
             ) as file:
                 json.dump(request, file)
@@ -167,6 +171,8 @@ class DocumentManager:
 
         request_path = None
 
+        REQUEST_DIR.mkdir(parents=True, exist_ok=True)
+
         try:
             # 1. Create a backup before attempting any modification.
             shutil.copy2(source_path, backup_path)
@@ -186,6 +192,7 @@ class DocumentManager:
                 suffix=".json",
                 prefix="cad_append_pocket_",
                 encoding="utf-8",
+                dir=REQUEST_DIR,
                 delete=False,
             ) as file:
                 json.dump(request, file)
@@ -296,6 +303,8 @@ class DocumentManager:
 
         request_path = None
 
+        REQUEST_DIR.mkdir(parents=True, exist_ok=True)
+
         try:
             # 1. Create backup.
             shutil.copy2(source_path, backup_path)
@@ -314,6 +323,7 @@ class DocumentManager:
                 suffix=".json",
                 prefix="cad_append_pad_",
                 encoding="utf-8",
+                dir=REQUEST_DIR,
                 delete=False,
             ) as file:
                 json.dump(request, file)

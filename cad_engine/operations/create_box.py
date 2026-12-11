@@ -50,6 +50,8 @@ def create_box(
         )
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    request_dir = OUTPUT_DIR / "requests"
+    request_dir.mkdir(parents=True, exist_ok=True)
 
     params = operation.parameters
 
@@ -70,6 +72,7 @@ def create_box(
         suffix=".json",
         prefix="cad_request_",
         encoding="utf-8",
+        dir=request_dir,
         delete=False,
     ) as request_file:
         json.dump(request, request_file)

@@ -51,6 +51,8 @@ def create_pocket(
         )
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    request_dir = OUTPUT_DIR / "requests"
+    request_dir.mkdir(parents=True, exist_ok=True)
 
     # 3. Prepare request
     request = {
@@ -69,6 +71,7 @@ def create_pocket(
             suffix=".json",
             prefix="cad_pocket_request_",
             encoding="utf-8",
+            dir=request_dir,
             delete=False,
         ) as file:
             json.dump(request, file)
