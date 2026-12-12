@@ -66,3 +66,42 @@ def create_model(
             status_code=500,
             detail="CAD model creation failed. Check the backend error logs.",
         ) from exc
+
+
+
+@app.get("/documents/inspect", tags=["Document Actions"])
+def inspect_document(
+    document_path: str = Query(
+        ...,
+        description="Absolute path to an existing FreeCAD .FCStd document.",
+    ),
+) -> dict[str, Any]:
+    """Inspect an existing FreeCAD document."""
+
+    try:
+        result = cad_service.inspect_document(
+            document_path=document_path
+        )
+
+        return result
+
+    except CADServiceError as exc:
+        # Map known input errors to appropriate HTTP responses.
+        cause = exc.__cause__
+
+        if isinstance(cause, FileNotFoundError):
+            raise HTTPException(
+                status_code=404,
+                detail="FreeCAD document not found.",
+            ) from exc
+
+        if isinstance(cause, ValueError):
+            raise HTTPException(
+                status_code=400,
+                detail=str(cause),
+            ) from exc
+
+        raise HTTPException(
+            status_code=500,
+            detail="Document inspection failed. Check the backend error logs.",
+        ) from exc

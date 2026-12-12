@@ -140,3 +140,119 @@ def test_create_model_handles_service_failure(monkeypatch):
     assert response.json()["detail"] == (
         "CAD model creation failed. Check the backend error logs."
     )
+
+
+
+def test_inspect_document_success(monkeypatch, tmp_path):
+    from backend.app import api
+
+    document_path = tmp_path / "test_model.FCStd"
+    document_path.touch()
+
+    expected_result = {
+        "success": True,
+        "operation": "inspect_document",
+        "document": {
+            "name": "test_model",
+            "label": "Test Model",
+            "file_path": str(document_path),
+            "object_count": 3,
+            "body_count": 1,
+            "objects": [],
+            "bodies": [],
+        },
+        "execution_duration_seconds": 0.25,
+    }
+
+    captured = {}
+
+    def fake_inspect_document(document_path):
+        captured["document_path"] = document_path
+        return expected_result
+
+    monkeypatch.setattr(
+        api.cad_service,
+        "inspect_document",
+        fake_inspect_document,
+    )
+
+    response = client.get(
+        "/documents/inspect",
+        params={"document_path": str(document_path)},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == expected_result
+    assert captured["document_path"] == str(document_path)
+
+
+def test_inspect_document_missing_file(monkeypatch):
+    from backend.app import api
+    from cad_engine.service.cad_service import CADServiceError
+
+    def fake_inspect_document(document_path):
+        cause = FileNotFoundError("Document not found")
+        raise CADServiceError("Inspection failed") from cause
+
+    monkeypatch.setattr(
+        api.cad_service,
+        "inspect_document",
+        fake_inspect_document,
+    )
+
+    response = client.get(
+        "/documents/inspect",
+        params={"document_path": "/missing/model.FCStd"},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "FreeCAD document not found."
+
+
+def test_inspect_document_invalid_extension(monkeypatch):
+    from backend.app import api
+    from cad_engine.service.cad_service import CADServiceError
+
+    def fake_inspect_document(document_path):
+        cause = ValueError("Only .FCStd documents are supported.")
+        raise CADServiceError("Inspection failed") from cause
+
+    monkeypatch.setattr(
+        api.cad_service,
+        "inspect_document",
+        fake_inspect_document,
+    )
+
+    response = client.get(
+        "/documents/inspect",
+        params={"document_path": "/tmp/model.step"},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == (
+        "Only .FCStd documents are supported."
+    )
+
+
+def test_inspect_document_handles_service_failure(monkeypatch):
+    from backend.app import api
+    from cad_engine.service.cad_service import CADServiceError
+
+    def fake_inspect_document(document_path):
+        raise CADServiceError("Unexpected FreeCAD failure")
+
+    monkeypatch.setattr(
+        api.cad_service,
+        "inspect_document",
+        fake_inspect_document,
+    )
+
+    response = client.get(
+        "/documents/inspect",
+        params={"document_path": "/tmp/model.FCStd"},
+    )
+
+    assert response.status_code == 500
+    assert response.json()["detail"] == (
+        "Document inspection failed. Check the backend error logs."
+    )
