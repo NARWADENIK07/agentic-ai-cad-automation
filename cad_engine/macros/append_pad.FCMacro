@@ -177,6 +177,7 @@ def main():
 
         source_path = os.path.realpath(request["document_path"])
         staging_path = os.path.realpath(request["staging_path"])
+        step_staging_path = os.path.realpath(request["step_staging_path"])
         parameters = request["parameters"]
 
         if not source_path.lower().endswith(".fcstd"):
@@ -184,6 +185,16 @@ def main():
 
         if not staging_path.lower().endswith(".fcstd"):
             raise ValueError("Staging output must be an FCStd document.")
+
+        if not step_staging_path.lower().endswith((".step", ".stp")):
+            raise ValueError(
+                "STEP staging output must have a .STEP or .STP extension."
+            )
+
+        if step_staging_path in (source_path, staging_path):
+            raise ValueError(
+                "STEP staging path must differ from document paths."
+            )
 
         if not os.path.isfile(source_path):
             raise FileNotFoundError("Source document does not exist.")
@@ -405,12 +416,29 @@ def main():
         if os.path.getsize(staging_path) == 0:
             raise RuntimeError("Staging document is empty.")
 
+        # Export the updated Pad feature to a STEP staging file.
+        step_directory = os.path.dirname(step_staging_path)
+
+        if not os.path.isdir(step_directory):
+            raise FileNotFoundError(
+                "STEP staging directory does not exist."
+            )
+
+        Part.export([body.Tip], step_staging_path)
+
+        if not os.path.isfile(step_staging_path):
+            raise RuntimeError("STEP staging file was not created.")
+
+        if os.path.getsize(step_staging_path) == 0:
+            raise RuntimeError("STEP staging file is empty.")
+
         # 12. Return structured result
         result = {
             "success": True,
             "operation": "append_pad",
             "document_path": source_path,
             "staging_path": staging_path,
+            "step_staging_path": step_staging_path,
             "body_name": body.Name,
             "previous_tip": previous_tip.Name,
             "new_tip": pad.Name,

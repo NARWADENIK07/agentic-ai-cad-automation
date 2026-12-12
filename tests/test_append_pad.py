@@ -1,4 +1,7 @@
 
+
+from pathlib import Path
+
 import pytest
 
 from backend.app.core.environment_check import OUTPUT_DIR
@@ -73,6 +76,8 @@ def test_append_pad_to_existing_document():
     source_path = create_source_pad(
         "test_append_pad_source.FCStd"
     )
+    step_path = source_path.with_suffix(".STEP")
+    original_step_content = step_path.read_bytes()
 
     manager = DocumentManager()
 
@@ -82,6 +87,14 @@ def test_append_pad_to_existing_document():
         source_path,
         operation,
     )
+
+    assert Path(result["step_path"]).is_file()
+    assert Path(result["step_backup_path"]).is_file()
+
+    updated_step_content = Path(result["step_path"]).read_bytes()
+
+    assert updated_step_content
+    assert updated_step_content != original_step_content
 
     assert result["success"] is True
 

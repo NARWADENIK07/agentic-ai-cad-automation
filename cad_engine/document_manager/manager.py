@@ -132,12 +132,9 @@ class DocumentManager:
 
 
 
+    
     def apply_pocket(self, document_path, operation):
-        """Append a Pocket to an existing FCStd document.
-
-        A backup is retained. The source document is replaced only
-        after FreeCAD successfully creates and validates the Pocket.
-        """
+        """Append a Pocket and synchronize FCStd and STEP files."""
 
         source_path = Path(document_path).expanduser().resolve()
 
@@ -157,36 +154,50 @@ class DocumentManager:
         if operation.operation != "create_pocket":
             raise ValueError("Expected a CreatePocketOperation.")
 
-        # Keep staging and backup files in the same directory
-        # so os.replace() can perform an atomic replacement.
+        step_path = source_path.with_suffix(".STEP")
+
+        if not step_path.is_file() or step_path.stat().st_size == 0:
+            raise FileNotFoundError(
+                f"Existing STEP file not found or empty: {step_path}"
+            )
+
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
 
         backup_path = source_path.with_name(
             f"{source_path.stem}.backup_{timestamp}.FCStd"
         )
-
         staging_path = source_path.with_name(
             f"{source_path.stem}.staging_{timestamp}.FCStd"
         )
 
+        step_backup_path = step_path.with_name(
+            f"{step_path.stem}.backup_{timestamp}.STEP"
+        )
+        step_staging_path = step_path.with_name(
+            f"{step_path.stem}.staging_{timestamp}.STEP"
+        )
+
         request_path = None
+        document_replaced = False
+        step_replaced = False
 
         REQUEST_DIR.mkdir(parents=True, exist_ok=True)
 
         try:
-            # 1. Create a backup before attempting any modification.
+            # 1. Back up both original files.
             shutil.copy2(source_path, backup_path)
+            shutil.copy2(step_path, step_backup_path)
 
-            # 2. Prepare the staging path.
-            # FreeCAD will create this file when it saves the document.
+            # 2. Prepare the FreeCAD request.
             request = {
                 "operation": "append_pocket",
                 "document_path": str(source_path),
                 "staging_path": str(staging_path),
+                "step_staging_path": str(step_staging_path),
                 "parameters": operation.parameters.model_dump(),
             }
 
-            # 3. Write temporary request JSON.
+            # 3. Write request JSON.
             with tempfile.NamedTemporaryFile(
                 mode="w",
                 suffix=".json",
@@ -210,7 +221,7 @@ class DocumentManager:
                     + report.get("stderr", "")
                 )
 
-            # 5. Extract structured response.
+            # 5. Extract macro result.
             result_line = next(
                 (
                     line.split("CAD_RESULT_JSON:", 1)[1]
@@ -222,7 +233,7 @@ class DocumentManager:
 
             if result_line is None:
                 raise DocumentManagerError(
-                    "FreeCAD did not return an append result."
+                    "FreeCAD did not return an Append Pocket result."
                 )
 
             result = json.loads(result_line)
@@ -232,44 +243,69 @@ class DocumentManager:
                     result.get("error", "Pocket modification failed.")
                 )
 
-            # 6. Verify staging document exists and is non-empty.
-            if not staging_path.is_file():
+            # 6. Validate staged FCStd.
+            if (
+                not staging_path.is_file()
+                or staging_path.stat().st_size == 0
+            ):
                 raise DocumentManagerError(
-                    "FreeCAD did not create the staging document."
+                    "Staging FCStd document is missing or empty."
                 )
 
-            if staging_path.stat().st_size == 0:
+            # 7. Validate staged STEP.
+            if (
+                not step_staging_path.is_file()
+                or step_staging_path.stat().st_size == 0
+            ):
                 raise DocumentManagerError(
-                    "Staging document is empty."
+                    "Staging STEP file is missing or empty."
                 )
 
-            # 7. Replace the original only after successful validation.
+            # 8. Replace both original files.
             os.replace(staging_path, source_path)
+            document_replaced = True
+
+            os.replace(step_staging_path, step_path)
+            step_replaced = True
 
             result["document_path"] = str(source_path)
             result["backup_path"] = str(backup_path)
+            result["step_path"] = str(step_path)
+            result["step_backup_path"] = str(step_backup_path)
             result["execution_duration_seconds"] = (
                 report["duration_seconds"]
             )
 
             return result
 
+        except Exception as exc:
+            # Restore original files if either replacement failed.
+            if document_replaced or step_replaced:
+                try:
+                    shutil.copy2(backup_path, source_path)
+                    shutil.copy2(step_backup_path, step_path)
+                except Exception as rollback_error:
+                    raise DocumentManagerError(
+                        f"Operation failed: {exc}. "
+                        f"Rollback also failed: {rollback_error}. "
+                        f"Backups retained at {backup_path} and "
+                        f"{step_backup_path}."
+                    ) from rollback_error
+
+            raise
+
         finally:
             if request_path and request_path.exists():
                 request_path.unlink()
 
-            # A failed operation may leave a staging file.
-            if staging_path.exists():
-                staging_path.unlink()
+            for temporary_path in (staging_path, step_staging_path):
+                if temporary_path.exists():
+                    temporary_path.unlink()
 
 
-
+    
     def apply_pad(self, document_path, operation):
-        """Append a Pad to an existing FCStd document.
-
-        A backup is retained. The source document is replaced only
-        after FreeCAD successfully creates and validates the Pad.
-        """
+        """Append a Pad and synchronize the FCStd and STEP files."""
 
         source_path = Path(document_path).expanduser().resolve()
 
@@ -289,35 +325,50 @@ class DocumentManager:
         if operation.operation != "append_pad":
             raise ValueError("Expected an AppendPadOperation.")
 
-        # Keep backup and staging in the same directory
-        # for atomic replacement using os.replace().
+        step_path = source_path.with_suffix(".STEP")
+
+        if not step_path.is_file() or step_path.stat().st_size == 0:
+            raise FileNotFoundError(
+                f"Existing STEP file not found or empty: {step_path}"
+            )
+
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
 
         backup_path = source_path.with_name(
             f"{source_path.stem}.backup_{timestamp}.FCStd"
         )
-
         staging_path = source_path.with_name(
             f"{source_path.stem}.staging_{timestamp}.FCStd"
         )
 
+        step_backup_path = step_path.with_name(
+            f"{step_path.stem}.backup_{timestamp}.STEP"
+        )
+        step_staging_path = step_path.with_name(
+            f"{step_path.stem}.staging_{timestamp}.STEP"
+        )
+
         request_path = None
+        document_replaced = False
+        step_replaced = False
 
         REQUEST_DIR.mkdir(parents=True, exist_ok=True)
 
         try:
-            # 1. Create backup.
+            # 1. Back up both original files.
             shutil.copy2(source_path, backup_path)
+            shutil.copy2(step_path, step_backup_path)
 
-            # 2. Prepare the Append Pad request.
+            # 2. Prepare the FreeCAD request.
             request = {
                 "operation": "append_pad",
                 "document_path": str(source_path),
                 "staging_path": str(staging_path),
+                "step_staging_path": str(step_staging_path),
                 "parameters": operation.parameters.model_dump(),
             }
 
-            # 3. Write temporary JSON request.
+            # 3. Write request JSON.
             with tempfile.NamedTemporaryFile(
                 mode="w",
                 suffix=".json",
@@ -341,7 +392,7 @@ class DocumentManager:
                     + report.get("stderr", "")
                 )
 
-            # 5. Extract structured JSON response.
+            # 5. Extract macro result.
             result_line = next(
                 (
                     line.split("CAD_RESULT_JSON:", 1)[1]
@@ -363,31 +414,58 @@ class DocumentManager:
                     result.get("error", "Pad modification failed.")
                 )
 
-            # 6. Verify staging document.
-            if not staging_path.is_file():
+            # 6. Validate staged FCStd.
+            if not staging_path.is_file() or staging_path.stat().st_size == 0:
                 raise DocumentManagerError(
-                    "FreeCAD did not create the staging document."
+                    "Staging FCStd document is missing or empty."
                 )
 
-            if staging_path.stat().st_size == 0:
+            # 7. Validate staged STEP.
+            if (
+                not step_staging_path.is_file()
+                or step_staging_path.stat().st_size == 0
+            ):
                 raise DocumentManagerError(
-                    "Staging document is empty."
+                    "Staging STEP file is missing or empty."
                 )
 
-            # 7. Replace original only after successful validation.
+            # 8. Replace both original files.
             os.replace(staging_path, source_path)
+            document_replaced = True
+
+            os.replace(step_staging_path, step_path)
+            step_replaced = True
 
             result["document_path"] = str(source_path)
             result["backup_path"] = str(backup_path)
+            result["step_path"] = str(step_path)
+            result["step_backup_path"] = str(step_backup_path)
             result["execution_duration_seconds"] = (
                 report["duration_seconds"]
             )
 
             return result
 
+        except Exception as exc:
+            # Restore original files if either replacement failed.
+            if document_replaced or step_replaced:
+                try:
+                    shutil.copy2(backup_path, source_path)
+                    shutil.copy2(step_backup_path, step_path)
+                except Exception as rollback_error:
+                    raise DocumentManagerError(
+                        f"Operation failed: {exc}. "
+                        f"Rollback also failed: {rollback_error}. "
+                        f"Backups retained at {backup_path} and "
+                        f"{step_backup_path}."
+                    ) from rollback_error
+
+            raise
+
         finally:
             if request_path and request_path.exists():
                 request_path.unlink()
 
-            if staging_path.exists():
-                staging_path.unlink()
+            for temporary_path in (staging_path, step_staging_path):
+                if temporary_path.exists():
+                    temporary_path.unlink()

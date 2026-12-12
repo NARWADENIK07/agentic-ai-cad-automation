@@ -1,21 +1,17 @@
-
 import pytest
 from pathlib import Path
 
 from backend.app.core.environment_check import OUTPUT_DIR
 
-from cad_engine.document_manager.manager import DocumentManagerError
-from cad_engine.schemas.operation import CreatePocketOperation
-
-from cad_engine.schemas.operation import CreatePadOperation
-from cad_engine.operations.create_pad import create_pad
 from cad_engine.document_manager.manager import (
     DocumentManager,
+    DocumentManagerError,
 )
+from cad_engine.schemas.operation import CreatePadOperation, CreatePocketOperation
+from cad_engine.operations.create_pad import create_pad
 
 
 def test_inspect_existing_freecad_document():
-
     # 1. Create a real FreeCAD document using existing Pad operation.
     pad_request = {
         "operation": "create_pad",
@@ -81,9 +77,6 @@ def test_inspect_existing_freecad_document():
     assert result["execution_duration_seconds"] > 0
 
 
-
-
-
 def make_pocket_operation(
     pocket_x=35.0,
     pocket_width=30.0,
@@ -140,12 +133,16 @@ def create_source_pad(output_name):
 
 
 def test_append_pocket_to_existing_document():
-
-    source_path = (
-        OUTPUT_DIR / "append_pocket_source.FCStd"
-    )
+    source_path = OUTPUT_DIR / "append_pocket_source.FCStd"
 
     create_source_pad("append_pocket_source.FCStd")
+
+    # Save the original STEP export so we can verify it is regenerated.
+    step_path = source_path.with_suffix(".STEP")
+    assert step_path.is_file(), (
+        f"Expected the source STEP file to exist: {step_path}"
+    )
+    original_step_content = step_path.read_bytes()
 
     manager = DocumentManager()
 
@@ -181,6 +178,15 @@ def test_append_pocket_to_existing_document():
     assert Path(result["document_path"]).is_file()
     assert Path(result["backup_path"]).is_file()
 
+    # Verify synchronized STEP export and backup.
+    assert Path(result["step_path"]).is_file()
+    assert Path(result["step_backup_path"]).is_file()
+
+    updated_step_content = Path(result["step_path"]).read_bytes()
+
+    assert updated_step_content
+    assert updated_step_content != original_step_content
+
     # Reopen the updated file and verify its latest feature.
     inspection = manager.inspect_document(source_path)
 
@@ -196,25 +202,20 @@ def test_append_pocket_to_existing_document():
 
 
 def test_failed_pocket_preserves_original_document():
-
-    source_path = (
-        OUTPUT_DIR / "failed_append_pocket_source.FCStd"
-    )
+    source_path = OUTPUT_DIR / "failed_append_pocket_source.FCStd"
 
     create_source_pad("failed_append_pocket_source.FCStd")
 
     manager = DocumentManager()
 
     # This profile passes the Pydantic schema because its
-    # declared base width is 100 mm, but exceeds the actual
+    # declared base width is 120 mm, but exceeds the actual
     # source solid when positioned at X=80 with width=30.
-
     invalid_operation = make_pocket_operation(
         pocket_x=80.0,
         pocket_width=30.0,
         base_width=120.0,
     )
-
 
     with pytest.raises(DocumentManagerError):
         manager.apply_pocket(
