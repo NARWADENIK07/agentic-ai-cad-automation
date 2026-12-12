@@ -1,0 +1,68 @@
+
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, Query
+
+from cad_engine.service import cad_service
+from cad_engine.service.cad_service import CADServiceError
+from cad_engine.validators.operation_validator import CADOperation
+
+
+app = FastAPI(
+    title="Agentic AI CAD Automation API",
+    description="API for CAD automation using FreeCAD.",
+    version="0.1.0",
+)
+
+
+@app.get("/health", tags=["System"])
+def health_check():
+    """Check whether the API is running."""
+
+    return {
+        "status": "ok",
+        "service": "agentic-ai-cad-automation",
+    }
+
+
+@app.get("/operations", tags=["CAD Operations"])
+def get_operations():
+    """Return all supported CAD creation operations."""
+
+    return {
+        "operations": cad_service.list_operations(),
+    }
+
+
+@app.get("/document-actions", tags=["Document Actions"])
+def get_document_actions():
+    """Return all supported document actions."""
+
+    return {
+        "document_actions": cad_service.list_document_actions(),
+    }
+
+
+@app.post("/models", tags=["CAD Operations"])
+def create_model(
+    operation: CADOperation,
+    output_name: str | None = Query(
+        default=None,
+        description="Optional output filename, for example my_box.FCStd",
+    ),
+) -> dict[str, Any]:
+    """Validate and create a new CAD model."""
+
+    try:
+        result = cad_service.create_model(
+            payload=operation,
+            output_name=output_name,
+        )
+
+        return result
+
+    except CADServiceError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="CAD model creation failed. Check the backend error logs.",
+        ) from exc
