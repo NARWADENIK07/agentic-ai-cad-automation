@@ -256,3 +256,202 @@ def test_inspect_document_handles_service_failure(monkeypatch):
     assert response.json()["detail"] == (
         "Document inspection failed. Check the backend error logs."
     )
+
+
+
+def test_append_pad_success(monkeypatch, tmp_path):
+    from backend.app import api
+
+    document_path = tmp_path / "test_model.FCStd"
+    document_path.touch()
+
+    captured = {}
+
+    expected_result = {
+        "success": True,
+        "operation": "append_pad",
+        "document_path": str(document_path),
+    }
+
+    def fake_append_pad(document_path, operation):
+        captured["document_path"] = document_path
+        captured["operation"] = operation
+        return expected_result
+
+    monkeypatch.setattr(
+        api.cad_service,
+        "append_pad",
+        fake_append_pad,
+    )
+
+    response = client.post(
+        "/documents/pad",
+        params={"document_path": str(document_path)},
+        json={
+            "operation": "append_pad",
+            "parameters": {
+                "name": "RectangularPad",
+                "plane": "XY",
+                "geometries": [
+                    {
+                        "type": "rectangle",
+                        "x": 0.0,
+                        "y": 0.0,
+                        "width": 40.0,
+                        "height": 30.0,
+                    }
+                ],
+                "constraints": [],
+                "length": 20.0,
+                "reversed": False,
+            },
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json() == expected_result
+
+    assert captured["document_path"] == str(document_path)
+    assert captured["operation"].operation == "append_pad"
+    assert captured["operation"].parameters.length == 20.0
+
+
+def test_append_pad_rejects_invalid_parameters():
+    response = client.post(
+        "/documents/pad",
+        params={"document_path": "/tmp/model.FCStd"},
+        json={
+            "operation": "append_pad",
+            "parameters": {
+                "geometries": [
+                    {
+                        "type": "rectangle",
+                        "x": 0.0,
+                        "y": 0.0,
+                        "width": 40.0,
+                        "height": 30.0,
+                    }
+                ],
+                "length": 0.0,
+            },
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_append_pad_missing_document(monkeypatch):
+    from backend.app import api
+    from cad_engine.service.cad_service import CADServiceError
+
+    def fake_append_pad(*args, **kwargs):
+        cause = FileNotFoundError("Document not found")
+        raise CADServiceError("Pad failed") from cause
+
+    monkeypatch.setattr(
+        api.cad_service,
+        "append_pad",
+        fake_append_pad,
+    )
+
+    response = client.post(
+        "/documents/pad",
+        params={"document_path": "/missing/model.FCStd"},
+        json={
+            "operation": "append_pad",
+            "parameters": {
+                "geometries": [
+                    {
+                        "type": "rectangle",
+                        "x": 0.0,
+                        "y": 0.0,
+                        "width": 40.0,
+                        "height": 30.0,
+                    }
+                ],
+                "length": 20.0,
+            },
+        },
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "FreeCAD document not found."
+
+
+def test_append_pad_handles_invalid_document(monkeypatch):
+    from backend.app import api
+    from cad_engine.service.cad_service import CADServiceError
+
+    def fake_append_pad(*args, **kwargs):
+        cause = ValueError("Only .FCStd documents are supported.")
+        raise CADServiceError("Pad failed") from cause
+
+    monkeypatch.setattr(
+        api.cad_service,
+        "append_pad",
+        fake_append_pad,
+    )
+
+    response = client.post(
+        "/documents/pad",
+        params={"document_path": "/tmp/model.step"},
+        json={
+            "operation": "append_pad",
+            "parameters": {
+                "geometries": [
+                    {
+                        "type": "rectangle",
+                        "x": 0.0,
+                        "y": 0.0,
+                        "width": 40.0,
+                        "height": 30.0,
+                    }
+                ],
+                "length": 20.0,
+            },
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == (
+        "Only .FCStd documents are supported."
+    )
+
+
+def test_append_pad_handles_service_failure(monkeypatch):
+    from backend.app import api
+    from cad_engine.service.cad_service import CADServiceError
+
+    def fake_append_pad(*args, **kwargs):
+        raise CADServiceError("Unexpected FreeCAD failure")
+
+    monkeypatch.setattr(
+        api.cad_service,
+        "append_pad",
+        fake_append_pad,
+    )
+
+    response = client.post(
+        "/documents/pad",
+        params={"document_path": "/tmp/model.FCStd"},
+        json={
+            "operation": "append_pad",
+            "parameters": {
+                "geometries": [
+                    {
+                        "type": "rectangle",
+                        "x": 0.0,
+                        "y": 0.0,
+                        "width": 40.0,
+                        "height": 30.0,
+                    }
+                ],
+                "length": 20.0,
+            },
+        },
+    )
+
+    assert response.status_code == 500
+    assert response.json()["detail"] == (
+        "Pad operation failed. Check the backend error logs."
+    )
