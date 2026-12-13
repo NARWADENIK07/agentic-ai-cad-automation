@@ -7,7 +7,7 @@ from pathlib import Path
 from datetime import datetime
 
 from cad_engine.executor.cad_executor import CADExecutor
-from backend.app.core.environment_check import PROJECT_ROOT
+from backend.app.core.environment_check import PROJECT_ROOT, OUTPUT_DIR
 
 
 
@@ -44,6 +44,47 @@ class DocumentManager:
 
     def __init__(self, executor: CADExecutor | None = None):
         self.executor = executor or CADExecutor()
+
+    def list_documents(self):
+        """List generated FCStd and STEP files from the output directory."""
+
+        if not OUTPUT_DIR.is_dir():
+            return []
+
+        documents = []
+
+        for file_path in OUTPUT_DIR.iterdir():
+
+            if not file_path.is_file():
+                continue
+
+            if file_path.suffix.lower() not in {".fcstd", ".step"}:
+                continue
+
+            # Exclude backup and staging files.
+            if ".backup_" in file_path.stem:
+                continue
+
+            if ".staging_" in file_path.stem:
+                continue
+
+            file_stat = file_path.stat()
+
+            documents.append({
+                "name": file_path.stem,
+                "filename": file_path.name,
+                "format": file_path.suffix.lstrip(".").upper(),
+                "size_bytes": file_stat.st_size,
+                "modified_at": datetime.fromtimestamp(
+                    file_stat.st_mtime
+                ).astimezone().isoformat(),
+            })
+
+        documents.sort(
+            key=lambda document: document["filename"].lower()
+        )
+
+        return documents
 
     def inspect_document(self, document_path: str | Path) -> dict:
         """Open and inspect an existing FCStd document."""

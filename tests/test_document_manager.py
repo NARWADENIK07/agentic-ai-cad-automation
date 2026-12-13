@@ -235,3 +235,61 @@ def test_failed_pocket_preserves_original_document():
         120000.0,
         rel=1e-6,
     )
+
+
+def test_list_documents_returns_cad_files(tmp_path, monkeypatch):
+    import cad_engine.document_manager.manager as manager_module
+
+    monkeypatch.setattr(manager_module, "OUTPUT_DIR", tmp_path)
+
+    (tmp_path / "box.FCStd").write_bytes(b"freecad-data")
+    (tmp_path / "box.STEP").write_bytes(b"step-data")
+    (tmp_path / "notes.txt").write_text("ignore this")
+
+    result = DocumentManager().list_documents()
+
+    assert len(result) == 2
+
+    filenames = [document["filename"] for document in result]
+
+    assert filenames == ["box.FCStd", "box.STEP"]
+
+    assert result[0]["name"] == "box"
+    assert result[0]["format"] == "FCSTD"
+    assert result[0]["size_bytes"] == len(b"freecad-data")
+    assert result[0]["modified_at"]
+
+
+def test_list_documents_excludes_backup_and_staging_files(
+    tmp_path, monkeypatch
+):
+    import cad_engine.document_manager.manager as manager_module
+
+    monkeypatch.setattr(manager_module, "OUTPUT_DIR", tmp_path)
+
+    (tmp_path / "box.FCStd").write_bytes(b"original")
+    (tmp_path / "box.backup_20261213.FCStd").write_bytes(b"backup")
+    (tmp_path / "box.staging_20261213.FCStd").write_bytes(b"staging")
+
+    result = DocumentManager().list_documents()
+
+    assert len(result) == 1
+    assert result[0]["filename"] == "box.FCStd"
+
+
+def test_list_documents_returns_empty_when_output_directory_missing(
+    tmp_path, monkeypatch
+):
+    import cad_engine.document_manager.manager as manager_module
+
+    missing_directory = tmp_path / "missing"
+
+    monkeypatch.setattr(
+        manager_module,
+        "OUTPUT_DIR",
+        missing_directory,
+    )
+
+    result = DocumentManager().list_documents()
+
+    assert result == []

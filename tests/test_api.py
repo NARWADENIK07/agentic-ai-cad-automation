@@ -40,6 +40,87 @@ def test_document_actions_endpoint():
     assert "append_pad" in data["document_actions"]
     assert "append_pocket" in data["document_actions"]
 
+def test_list_documents_success(monkeypatch):
+    from backend.app import api
+
+    expected_documents = [
+        {
+            "name": "box",
+            "filename": "box.FCStd",
+            "format": "FCSTD",
+            "size_bytes": 1024,
+            "modified_at": "2026-12-13T10:00:00+05:30",
+        },
+        {
+            "name": "box",
+            "filename": "box.STEP",
+            "format": "STEP",
+            "size_bytes": 2048,
+            "modified_at": "2026-12-13T10:00:00+05:30",
+        },
+    ]
+
+    def fake_list_documents():
+        return expected_documents
+
+    monkeypatch.setattr(
+        api.cad_service,
+        "list_documents",
+        fake_list_documents,
+    )
+
+    response = client.get("/documents")
+
+    assert response.status_code == 200
+
+    assert response.json() == {
+        "success": True,
+        "count": 2,
+        "documents": expected_documents,
+    }
+
+
+def test_list_documents_empty(monkeypatch):
+    from backend.app import api
+
+    monkeypatch.setattr(
+        api.cad_service,
+        "list_documents",
+        lambda: [],
+    )
+
+    response = client.get("/documents")
+
+    assert response.status_code == 200
+
+    assert response.json() == {
+        "success": True,
+        "count": 0,
+        "documents": [],
+    }
+
+
+def test_list_documents_handles_service_failure(monkeypatch):
+    from backend.app import api
+    from cad_engine.service.cad_service import CADServiceError
+
+    def failing_list_documents():
+        raise CADServiceError("Filesystem error")
+
+    monkeypatch.setattr(
+        api.cad_service,
+        "list_documents",
+        failing_list_documents,
+    )
+
+    response = client.get("/documents")
+
+    assert response.status_code == 500
+
+    assert response.json()["detail"] == (
+        "Failed to list CAD documents. Check the backend error logs."
+    )
+
 
 
 def test_create_model_success(monkeypatch):

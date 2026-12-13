@@ -47,6 +47,26 @@ def get_document_actions():
     }
 
 
+@app.get("/documents", tags=["Document Actions"])
+def get_documents() -> dict[str, Any]:
+    """Return the generated CAD documents."""
+
+    try:
+        documents = cad_service.list_documents()
+
+        return {
+            "success": True,
+            "count": len(documents),
+            "documents": documents,
+        }
+
+    except CADServiceError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to list CAD documents. Check the backend error logs.",
+        ) from exc
+
+
 @app.post("/models", tags=["CAD Operations"])
 def create_model(
     operation: CADOperation,
@@ -70,7 +90,6 @@ def create_model(
             status_code=500,
             detail="CAD model creation failed. Check the backend error logs.",
         ) from exc
-
 
 
 @app.get("/documents/inspect", tags=["Document Actions"])

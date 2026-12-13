@@ -5,6 +5,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from cad_engine.executor.cad_executor import CADExecutor
+from cad_engine.document_manager.manager import DocumentManager
 
 from cad_engine.registry.operation_registry import (
     OperationRegistry,
@@ -36,6 +37,7 @@ class CADService:
         self,
         creation_registry: OperationRegistry | None = None,
         document_registry: DocumentActionRegistry | None = None,
+        document_manager: DocumentManager | None = None,
     ) -> None:
 
         self.creation_registry = (
@@ -44,6 +46,10 @@ class CADService:
 
         self.document_registry = (
             document_registry or document_action_registry
+        )
+
+        self.document_manager = (
+            document_manager or DocumentManager()
         )
 
     def create_model(
@@ -112,6 +118,17 @@ class CADService:
         """List available existing-document actions."""
 
         return self.document_registry.list_actions()
+
+    def list_documents(self) -> list[dict[str, Any]]:
+        """List generated CAD documents."""
+
+        try:
+            return self.document_manager.list_documents()
+
+        except Exception as exc:
+            raise CADServiceError(
+                f"Failed to list CAD documents: {exc}"
+            ) from exc
 
     def _execute_document_action(
         self,
