@@ -6,7 +6,10 @@ from fastapi import FastAPI, HTTPException, Query
 from cad_engine.service import cad_service
 from cad_engine.service.cad_service import CADServiceError
 from cad_engine.validators.operation_validator import CADOperation
-from cad_engine.schemas.operation import AppendPadOperation
+from cad_engine.schemas.operation import (
+    AppendPadOperation,
+    CreatePocketOperation,
+)
 
 
 app = FastAPI(
@@ -142,4 +145,40 @@ def append_pad(
         raise HTTPException(
             status_code=500,
             detail="Pad operation failed. Check the backend error logs.",
+        ) from exc
+
+@app.post("/documents/pocket", tags=["Document Actions"])
+def append_pocket(
+    document_path: str = Query(
+        ...,
+        description="Absolute path to an existing FreeCAD .FCStd document.",
+    ),
+    operation: CreatePocketOperation = ...,
+) -> dict[str, Any]:
+    """Append a Pocket feature to an existing FreeCAD document."""
+
+    try:
+        return cad_service.append_pocket(
+            document_path=document_path,
+            operation=operation,
+        )
+
+    except CADServiceError as exc:
+        cause = exc.__cause__
+
+        if isinstance(cause, FileNotFoundError):
+            raise HTTPException(
+                status_code=404,
+                detail="FreeCAD document not found.",
+            ) from exc
+
+        if isinstance(cause, ValueError):
+            raise HTTPException(
+                status_code=400,
+                detail=str(cause),
+            ) from exc
+
+        raise HTTPException(
+            status_code=500,
+            detail="Pocket operation failed. Check the backend error logs.",
         ) from exc
