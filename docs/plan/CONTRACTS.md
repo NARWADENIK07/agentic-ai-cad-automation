@@ -1,0 +1,144 @@
+# CONTRACTS — shared interfaces
+
+**Version:** 0.1 (draft). Frozen as 1.0 when F10 is DONE.
+**Change rule:** edit only with an ADR in `DECISIONS.md`, a version bump here, updated tests, and a line in PROGRESS.md → Contract changes log. Where an older document uses a different name, this file wins. F00 may map existing code names onto these; existing code names win for operations that already exist, and the mapping is recorded under C5.
+
+---
+
+## C1 Result envelope
+
+Every service, adapter and executor call returns this shape.
+
+```json
+{
+  "ok": true,
+  "data": {},
+  "error": null,
+  "warnings": [{"code": "STRING", "message": "STRING"}],
+  "diagnostics": {"operation_id": "op_…", "adapter_id": "freecad", "duration_ms": 0}
+}
+```
+
+Failure: `ok=false`, `data=null`, `error={"code": ErrorCode, "message": "safe text", "retryable": bool, "details": {}, "correlation_id": "…"}`.
+Invariant: `ok == true` exactly when `error == null`. Messages are safe for users: no stack traces, secrets or filesystem details. Stack traces go to protected logs.
+
+## C2 Error codes (stable strings)
+
+`UNKNOWN_OPERATION` · `INVALID_OPERATION` · `INVALID_PARAMETERS` · `MISSING_REQUIRED_PARAMETER` · `CLARIFICATION_REQUIRED` · `PLAN_INVALID` · `CAD_IR_INVALID` · `ADAPTER_NOT_FOUND` · `CAPABILITY_UNSUPPORTED` · `CAD_NOT_INSTALLED` · `CAD_VERSION_UNSUPPORTED` · `LICENSE_UNAVAILABLE` · `SESSION_UNAVAILABLE` · `CAD_PROCESS_FAILED` · `EXECUTION_FAILED` · `EXECUTION_TIMEOUT` · `DOCUMENT_NOT_FOUND` · `DOCUMENT_LOCKED` · `GEOMETRY_VALIDATION_FAILED` · `VALIDATION_FAILED` · `IMPORT_FAILED` · `EXPORT_FAILED` · `EXPORT_UNSUPPORTED` · `APPROVAL_REQUIRED` · `AUTHENTICATION_REQUIRED` · `PERMISSION_DENIED` · `LLM_UNAVAILABLE` · `LLM_OUTPUT_INVALID` · `NOT_FOUND` · `CONFLICT` · `RATE_LIMITED` · `INTERNAL_ERROR`
+
+Each code has a fixed HTTP status (table lives in `common/errors.py`, tested) and a default `retryable` flag. Only transient failures (`EXECUTION_TIMEOUT`, `LLM_UNAVAILABLE`, `SESSION_UNAVAILABLE`, `RATE_LIMITED`) may be retryable.
+
+## C3 Units and coordinates
+
+- Canonical internal units: length mm, angle degrees, area mm², volume mm³, mass kg.
+- `Quantity = {"value": number, "unit": "mm"}`. A missing unit is an error, never a default.
+- Accepted length units: `mm cm m in ft`. Accepted angle units: `deg rad`. Anything else is rejected.
+- Coordinate systems are always stated explicitly in CAD-IR (origin, axes, handedness). Hole positions are only meaningful relative to a stated coordinate system.
+- Default tolerances (configurable): linear 0.01 mm, angular 0.01°, volume relative 1e-4. Never compare floats for equality.
+
+## C4 Identifiers
+
+Prefixed UUIDs: `usr_ org_ proj_ doc_ rev_ conv_ req_ plan_ op_ job_ art_ chg_ imp_ aud_`. Timestamps are UTC ISO-8601. Correlation IDs travel in the `X-Correlation-ID` header and in every log line.
+
+## C5 Operation definition and registry
+
+Each registered operation declares: `name` (snake_case), `version` (int), Pydantic parameter model, `risk` (C12), `requires_capabilities` (list), `idempotent` (bool), and a handler. Nothing outside the registry can be executed.
+
+Initial operation names: `create_box` `create_cylinder` `create_sphere` `create_cone` `create_sketch` `add_pad` `add_pocket` `add_hole` `create_fillet` `create_chamfer` `modify_parameter` `inspect_document` `validate_document` `save_document` `export_document`.
+
+_Mapping to names already in the repo (filled by F00):_ none yet.
+
+Every call carries an `operation_id`. Repeating the same id against the same document revision returns the stored result and creates nothing new.
+
+## C6 CAD-IR v0.1
+
+```json
+{
+  "schema_version": "0.1",
+  "document": {"document_type": "part", "name": "mounting_plate", "units": "mm"},
+  "coordinate_systems": [{"id": "cs_plate", "origin": "plate lower-left corner", "axes": "X right, Y up, Z out of plate", "handedness": "right"}],
+  "parameters": [{"id": "plate_length", "name": "Plate length", "value": 120, "unit": "mm", "tolerance": null, "source": "user", "confirmed": true, "critical": true}],
+  "features": [{"id": "base_sketch", "type": "rectangle_sketch", "inputs": [], "parameters": {}, "depends_on": [], "status": "ready"}],
+  "constraints": [],
+  "validation_expectations": [],
+  "metadata": {}
+}
+```
+
+- `source ∈ user | extracted | derived | default`. A `critical` parameter may not have `source=default`.
+- `feature.status ∈ ready | blocked_missing_parameters | unsupported | executed | failed`.
+- Features form a DAG. Cycles and dangling references are rejected.
+- Translation marks each feature `native | translated | limited | unsupported`. Unsupported features fail loudly. Nothing is silently substituted.
+- CAD-IR does not replace native documents and does not claim lossless representation.
+
+## C7 CADAdapter
+
+Typed Pydantic request/response models for each method; every method returns a C1 envelope.
+
+`connect(config)` · `disconnect()` · `health_check()` · `get_capabilities()` · `inspect_document(document_ref)` · `execute_operation(operation)` · `validate_document(document_ref)` · `export_document(document_ref, target_format)`
+
+Adapters never contain agent logic. Agent code never imports adapters' vendor libraries.
+
+## C8 Capability report
+
+Detected at runtime, never hard-coded as universal support.
+
+```json
+{
+  "adapter_id": "freecad", "adapter_version": "0.1.0", "cad_version": "detected",
+  "operations": {"create_box": "native", "add_pad": "native", "add_hole": "native"},
+  "features": {"sketch_constraints": true, "assembly": "depends_on_installed_workbench", "drawing": false},
+  "formats": {"export": ["FCStd", "STEP"], "import": ["FCStd", "STEP"]}
+}
+```
+
+## C9 Agent request lifecycle
+
+`received → classified → needs_clarification ⇄ classified → planned → awaiting_approval → approved | rejected → executing → validating → (recovering → executing)* → completed | failed | cancelled`
+
+## C10 Job events
+
+`queued · started · progress · approval_required · validation_started · completed · failed · cancelled`, each with `job_id`, monotonically increasing `sequence`, UTC `timestamp` and a small `payload`.
+
+## C11 API conventions
+
+Base `/api/v1`. JSON only. Errors: `{"error": {"code", "message", "correlation_id", "retryable"}}`. Pagination: `?limit=&cursor=` → `{"items": [], "next_cursor": null}`. `Idempotency-Key` header on job and request creation. All resources are project-scoped and authorized server-side.
+
+## C12 Risk and approval policy
+
+| Risk | Examples | Approval |
+|---|---|---|
+| `read` | inspect, validate, export copy | none |
+| `low` | create a new isolated document or preview | per mode: may auto-run when the user enabled low-risk auto-run |
+| `modify` | edit an existing document | always |
+| `high` | assembly-wide change, batch run, overwrite, external file transfer | always, with explicit confirmation |
+
+Any plan that contains an assumed or unconfirmed critical parameter requires approval and shows the assumption.
+
+## C13 Executor ↔ FreeCAD runtime protocol
+
+The app writes `request.json`, launches the FreeCAD runtime script with a timeout, and reads `response.json`, all inside a per-run temp directory under the workspace.
+
+```json
+// request.json
+{"protocol_version": 1, "operation_id": "op_…", "operation": "create_box", "params": {}, "document_path": "…", "workspace_root": "…"}
+// response.json
+{"protocol_version": 1, "ok": true, "data": {}, "error": null, "warnings": [], "diagnostics": {}}
+```
+
+A missing, unparsable or schema-invalid `response.json` is `CAD_PROCESS_FAILED`, even when the exit code is 0.
+
+## C14 Validation report
+
+```json
+{
+  "status": "pass | fail | warn",
+  "checks": [{"id": "bbox_x", "type": "dimension", "expected": 120, "measured": 120.0, "tolerance": 0.01, "unit": "mm", "status": "pass", "message": ""}]
+}
+```
+
+Validity is geometric only. The report never states or implies safety, compliance or manufacturability.
+
+## C15 Inspection model
+
+`inspect_document` returns an ordered feature tree: `[{"id", "name", "type", "parameters", "upstream": [ids], "state": "valid | error", "message"}]` plus body-level `bounding_box`, `volume`, `solid_count`. It is a stable typed model, not a raw CAD dump. Selection of geometry in operations uses criteria (`EdgeSelector`), never CAD-internal names.
