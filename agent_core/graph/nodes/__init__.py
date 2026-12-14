@@ -3,11 +3,37 @@
 from agent_core.graph.nodes.clarify import make_clarify
 from agent_core.graph.nodes.classify import make_classify_intent
 from agent_core.graph.nodes.extract import make_extract_requirements
+from agent_core.graph.nodes.planning import (
+    make_approval,
+    make_build_cad_ir,
+    make_capability_check,
+    make_plan,
+    make_policy_check,
+)
+from agent_core.graph.nodes.running import (
+    make_artifacts,
+    make_execute,
+    make_inspect,
+    make_recover,
+    make_report,
+    make_validate_model,
+)
 from agent_core.graph.nodes.validate import make_validate_requirements
 
 __all__ = [
+    "make_approval",
+    "make_artifacts",
+    "make_build_cad_ir",
+    "make_capability_check",
     "make_clarify",
     "make_classify_intent",
+    "make_execute",
     "make_extract_requirements",
+    "make_inspect",
+    "make_plan",
+    "make_policy_check",
+    "make_recover",
+    "make_report",
+    "make_validate_model",
     "make_validate_requirements",
 ]

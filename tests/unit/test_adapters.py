@@ -88,7 +88,7 @@ def test_workbench_detected_as_available_changes_features():
 
 def test_limited_and_translated_levels_are_stated_honestly():
     caps = build_capabilities({"freecad_version": "x", "modules": FULL})
-    assert caps.operations["export_document"] == "limited" and caps.formats["export"] == ["FCStd"]
+    assert caps.operations["export_document"] == "limited" and caps.formats["export"] == ["FCStd", "STEP"]
     assert caps.operations["validate_document"] == "translated"
     assert caps.operations["save_document"] == "unsupported"
     assert all(caps.reasons[o] for o, v in caps.operations.items() if v != "native")
@@ -113,8 +113,14 @@ def test_export_of_unlisted_format_is_unsupported():
     from cad_adapters.base import DocumentRef, ExportRequest
 
     adapter = connected_freecad(FULL)
-    result = adapter.export_document(ExportRequest(document=DocumentRef(name="a"), target_format="STEP"))
+    result = adapter.export_document(ExportRequest(document=DocumentRef(name="a"), target_format="IGES"))
     assert not result.ok and result.error.code == ErrorCode.EXPORT_UNSUPPORTED
+
+
+def test_step_is_listed_only_when_the_part_module_exists():
+    with_part = build_capabilities({"freecad_version": "x", "modules": FULL})
+    without = build_capabilities({"freecad_version": "x", "modules": {**FULL, "part": False}})
+    assert "STEP" in with_part.formats["export"] and "STEP" not in without.formats["export"]
 
 
 # ------------------------------------------------------------- routing

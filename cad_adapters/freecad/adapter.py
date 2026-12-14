@@ -58,7 +58,10 @@ def build_capabilities(probe_data: dict[str, Any]) -> CapabilityReport:
     operations["save_document"] = "unsupported"
     reasons["save_document"] = "Every operation saves its own new document; revisions are promoted through the revision store."
     operations["export_document"] = "limited"
-    reasons["export_document"] = "Only FCStd (a verified copy) is exported; STEP/IGES arrive with F22."
+    reasons["export_document"] = (
+        "FCStd (a verified copy) and STEP (written and re-read by FreeCAD, volume compared) are exported; "
+        "IGES and a full round-trip comparison arrive with F22."
+    )
 
     return CapabilityReport(
         adapter_id=ADAPTER_ID,
@@ -70,7 +73,7 @@ def build_capabilities(probe_data: dict[str, Any]) -> CapabilityReport:
             "assembly": bool(modules.get("assembly")),
             "drawing": bool(modules.get("techdraw")),
         },
-        formats={"export": ["FCStd"], "import": []},
+        formats={"export": ["FCStd", "STEP"] if part else ["FCStd"], "import": []},
         reasons=reasons,
     )
 
@@ -195,6 +198,13 @@ class FreeCADAdapter:
         start = time.perf_counter()
         if self._capabilities is None or self._executor is None:
             return self._not_connected(start)
+        if request.target_format.lower() == "step":
+            if "STEP" not in self._capabilities.formats["export"]:
+                return ResultEnvelope.fail(
+                    ErrorCode.EXPORT_UNSUPPORTED, "STEP export needs the FreeCAD Part module.",
+                    details={"supported": self._capabilities.formats["export"]}, diagnostics=self._diag(start),
+                )
+            return self._executor.export_step(request.document.name, request.document.name)
         if request.target_format.lower() != "fcstd":
             return ResultEnvelope.fail(
                 ErrorCode.EXPORT_UNSUPPORTED,

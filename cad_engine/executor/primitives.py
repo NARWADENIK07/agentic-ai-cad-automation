@@ -52,7 +52,8 @@ PRIMITIVE_OPERATIONS = ("create_box", "create_cylinder", "create_sphere", "creat
 # write a new one (``create_sketch`` may start from nothing). ``inspect_document``
 # is read-only and writes nothing.
 MODELING_OPERATIONS = tuple(ALL_MODELING_PARAMS)
-READ_ONLY_OPERATIONS = ("inspect_document", "probe_runtime")
+# ``probe_runtime`` and ``export_step`` are reachable only through their own methods, never ``execute``.
+READ_ONLY_OPERATIONS = ("inspect_document", "probe_runtime", "export_step")
 SUPPORTED_OPERATIONS = PRIMITIVE_OPERATIONS + MODELING_OPERATIONS
 _DOCUMENT_NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,80}")
 
@@ -210,6 +211,49 @@ class PrimitiveExecutor:
         return self._run(
             op_id, "probe_runtime", {}, self.workspace_root / "probe_unused.FCStd", diag
         )
+
+    def export_step(self, source_document: str, target_name: str) -> ResultEnvelope[dict[str, Any]]:
+        """Write ``<workspace>/exports/<target_name>.step`` from a saved document (F10).
+
+        The source is never modified and an existing export is never overwritten. The
+        runtime re-reads the STEP file and compares the volume; the file must also exist
+        and start with the STEP header here. ``data`` holds ``file`` and ``size_bytes``.
+        """
+        start = time.perf_counter()
+        op_id = new_id(IdPrefix.OPERATION)
+
+        def diag() -> Diagnostics:
+            return Diagnostics(
+                operation_id=op_id, adapter_id="freecad", duration_ms=int((time.perf_counter() - start) * 1000)
+            )
+
+        try:
+            source = self._document_path(source_document)
+            if not _DOCUMENT_NAME_RE.fullmatch(target_name):
+                raise CADError(ErrorCode.INVALID_PARAMETERS, "Document name is not allowed.")
+            if not source.is_file():
+                raise CADError(ErrorCode.DOCUMENT_NOT_FOUND, "The source document does not exist.")
+        except CADError as exc:
+            return ResultEnvelope.from_error(exc, diagnostics=diag())
+        if self.freecad_cmd is None or not self.freecad_cmd.is_file():
+            return ResultEnvelope.fail(
+                ErrorCode.CAD_NOT_INSTALLED, "FreeCAD was not found. Install it or set FREECAD_CMD.", diagnostics=diag()
+            )
+        target = (self.workspace_root / "exports" / f"{target_name}.step").resolve()
+        if not target.is_relative_to(self.workspace_root):
+            return ResultEnvelope.fail(ErrorCode.INVALID_PARAMETERS, "Path is outside the workspace.", diagnostics=diag())
+        result = self._run(op_id, "export_step", {}, target, diag, source)
+        if result.ok:
+            try:
+                with target.open("rb") as handle:
+                    header_ok = handle.read(32).lstrip().startswith(b"ISO-10303-21")
+            except OSError:
+                header_ok = False
+            if not header_ok or target.stat().st_size == 0:
+                return ResultEnvelope.fail(
+                    ErrorCode.EXPORT_FAILED, "The exported STEP file failed verification.", diagnostics=diag()
+                )
+        return result
 
     # ----------------------------------------------------------- helpers
     def _validate(self, operation: str, params: dict[str, Any]) -> dict[str, Any]:

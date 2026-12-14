@@ -1,0 +1,51 @@
+"""Risk and approval policy (CONTRACTS C12). Code, not a prompt.
+
+| risk   | approval                                                   |
+|--------|------------------------------------------------------------|
+| read   | none                                                       |
+| low    | required, unless the user enabled low-risk auto-run        |
+| modify | always                                                     |
+| high   | always, with explicit confirmation                         |
+
+A plan with an assumed (``default``) or unconfirmed parameter always needs approval
+and shows the assumption, whatever its risk.
+"""
+
+from __future__ import annotations
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from agent_core.planning.plan import ExecutionPlan
+
+
+class PolicyDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    risk: str
+    approval_required: bool
+    explicit_confirmation: bool = False
+    reasons: list[str] = Field(default_factory=list)
+
+
+def decide_policy(plan: ExecutionPlan, *, auto_run_low_risk: bool = False) -> PolicyDecision:
+    """Decide whether a human must approve ``plan`` before anything runs."""
+    reasons: list[str] = []
+    risk = plan.risk
+    required = True
+    if risk == "read":
+        required = False
+    elif risk == "low":
+        if auto_run_low_risk:
+            required = False
+        else:
+            reasons.append("Low-risk auto-run is off; approval is required.")
+    elif risk == "modify":
+        reasons.append("The plan edits an existing document; approval is always required.")
+    else:
+        reasons.append("High-risk plan; approval with explicit confirmation is always required.")
+    if plan.assumptions:
+        required = True
+        reasons.extend(f"Assumption: {a}" for a in plan.assumptions)
+    return PolicyDecision(
+        risk=risk, approval_required=required, explicit_confirmation=risk == "high", reasons=reasons
+    )

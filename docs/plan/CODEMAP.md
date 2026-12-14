@@ -51,16 +51,16 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 
 | What | Command or path |
 |---|---|
-| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (462 passed, 1 skipped) |
-| FreeCAD tests | `python -m pytest -m freecad` (67 passed, 1 skipped) |
-| All tests | `python -m pytest` (529 passed, 2 skipped; plus 1 ollama) |
+| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (512 passed, 1 skipped, ollama excluded) |
+| FreeCAD tests | `python -m pytest -m freecad` (70 passed, 1 skipped) |
+| All tests | `python -m pytest` (582 passed, 2 skipped; plus 2 ollama) |
 | Live Ollama test | `python -m pytest -m ollama` (skips when no server) |
 | Lint | `python -m ruff check .` (rules `E4,E7,E9,F` in `pyproject.toml`) |
 | Health check | `python scripts/doctor.py` (`--json` for machine output) |
 | Health check via CLI | `python -m backend.app.main doctor` (older CLI, same environment checks) |
 | FreeCAD smoke test | `python scripts/smoke_test.py` |
 | API app (FastAPI) | `backend/app/api.py` → `app` (run: `uvicorn backend.app.api:app`) |
-| Agent CLI | _added in F10_ |
+| Agent CLI | `python -m agent_core.cli --adapter freecad\|mock --workspace output/agent --project proj_demo` (usage in README and `agent_core/cli.py`) |
 | Agent requirements graph | `from agent_core.graph import AgentDeps, build_graph, sqlite_checkpointer, start_request, resume_request` |
 
 ## Packages and modules
@@ -134,19 +134,37 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `agent_core/graph/nodes/` | `classify_intent`, `extract_requirements`, `validate_requirements`, `clarify`, each `make_<name>(deps)`; `deps.py` has `AgentDeps(gateway)` | `make_*` | F09 | `tests/agent/` |
 | `agent_core/graph/workflow.py` | `build_graph(deps, checkpointer)`, `sqlite_checkpointer(path)`, `start_request()`, `resume_request()`, `read_result()`, `AgentResult` | same | F09 | `test_golden.py` (23), `test_clarification.py` (9), `test_golden_ollama.py` (ollama) |
 | `tests/agent/golden/requests.yaml` | 22 golden cases: scripted model replies plus expected outcome. Add a case: copy one | — | F09 | `test_golden.py` |
+| `agent_core/planning/ir_builder.py` | Verified requirements -> CAD-IR by arithmetic only (ADR D-021). **To add an executable intent:** add a builder to `_BUILDERS` and the intent to `EXECUTABLE_INTENTS`, plus expectations | `build_cad_ir()`, `hole_positions()`, `EXECUTABLE_INTENTS` | F10 | `tests/unit/test_agent_planning.py` (25) |
+| `agent_core/planning/plan.py` | `ExecutionPlan` (steps with pre-assigned `operation_id`, parameters with source, expectations, assumptions, limitations), `describe()`, `plan_hash()` | `build_plan()`, `plan_hash()`, `ExecutionPlan` | F10 | same |
+| `agent_core/policy.py` | C12 decision | `decide_policy()`, `PolicyDecision` | F10 | same |
+| `agent_core/recovery.py` | Failure classes and bounded retries (2 per step, 3 per run) | `classify_failure()`, `decide_recovery()`, `RecoveryPolicy` | F10 | same |
+| `agent_core/audit.py` | `AuditSink` protocol; `InMemoryAuditSink`; `FileAuditSink` (JSON lines, redacted). F11 adds the DB sink | `AuditEvent`, `AuditSink` | F10 | `test_execution.py` |
+| `agent_core/execution/` | `deps.py` (`ExecutionDeps`: connected adapter, store, audit, artifacts dir, `auto_run_low_risk`), `runner.py` (`PlanRunner.run_pending`; chain documents `<plan tag>_s<N>`), `measure.py` (`measurements_from`, `check_expectations`; `unmeasured` never passes), `artifacts.py` (`create_artifacts`: revision via `init_document`, STEP copy), `report.py` (`build_report`, `render_report`) | see files | F10 | `test_execution.py`, `test_flagship_freecad.py` |
+| `agent_core/graph/nodes/planning.py`, `running.py` | F10 nodes: `build_cad_ir`, `plan`, `capability_check`, `policy_check`, `approval`, `execute` (`is_approved` re-checks the plan hash), `recover`, `inspect`, `validate_model`, `artifacts`, `report` | `make_*` | F10 | same |
+| `agent_core/cli.py` | Interactive loop and `main()`; adapters loaded by name | `run_session()`, `build_runtime()`, `render_plan()`, `main()` | F10 | `tests/agent/test_cli.py` (6) |
+| `cad_engine/runtime/freecad_runtime.py`, `cad_engine/executor/primitives.py`, `cad_adapters/freecad/adapter.py` | (changed) `export_step` runtime operation, `PrimitiveExecutor.export_step()`, adapter exports `STEP` | `export_document(target_format="STEP")` | F10 | `test_freecad_adapter_probe.py`, `test_adapters.py` |
+| `storage/revisions/store.py` | (changed) `init_document` also takes `validation_report`, `adapter_id`, `adapter_version`, `operation_ids` | — | F10 | `test_execution.py`, FreeCAD flagship |
 | `tests/unit/test_common_*.py` | Tests for every `common/` module (196 non-FreeCAD tests in total at F01 end) | — | F01 | — |
 
-## Agent graph (F09)
+## Agent graph (F09 + F10)
 
 ```
-START -> classify_intent -- ok --> extract_requirements -> validate_requirements -- complete --> END
-              |                                                  ^        |
-              +-- unsupported / LLM error --> END                |        +-- missing --> clarify (interrupt)
-                                                                 +------------ answers ------+   |
-                                                                       cancel / 3 rounds --> END
+START -> classify_intent -> extract_requirements -> validate_requirements -- missing --> clarify (interrupt) -+
+              |                                              |   ^---------------- answers ----------------+
+              +-- unsupported / LLM error --> END            +-- complete --> build_cad_ir -> plan -> capability_check -> policy_check
+                                                                                  | (any failure goes to report)            |
+                                                       auto-approved (C12) --------------------------------+  needs approval
+                                                                                                           v        v
+                                    +------------------ edit (answers, replan) <---- approval (interrupt: approve | reject | edit)
+                                    v                                                      | reject --> report
+                         validate_requirements                                             v approve
+   execute <-- retry (transient only, 2 per step, 3 per run) -- recover <-- step failed -- execute
+   execute --ok--> inspect -> validate_model --fail--> report ; --pass/warn--> artifacts -> report -> END
 ```
 
-State fields (`AgentState`): `request_id` (also the checkpoint thread id) `user_id` `project_id` `conversation_id` `user_request` `attachments` `status` (C9) `intent` `requirements` (field -> `Requirement` dump) `extraction_issues` `missing_information` `clarification_round`; reserved for F10: `cad_ir` `execution_plan` `adapter_id` `capabilities` `approval_status` `operation_results` `validation_results` `retry_count` `artifacts`; `error` (C1 shape) `audit_context`. Why and rules: ADR D-020.
+Without `AgentDeps.execution` the graph ends after `validate_requirements` (the F09 behaviour). `execute` refuses to run unless the plan in the state hashes to `approved_plan_hash` (`APPROVAL_REQUIRED`).
+
+State fields (`AgentState`): `request_id` (also the checkpoint thread id) `user_id` `project_id` `conversation_id` `user_request` `attachments` `status` (C9) `intent` `requirements` `extraction_issues` `missing_information` `clarification_round`; F10: `cad_ir` `document_name` `execution_plan` `plan_hash` `policy` `adapter_id` `capabilities` `approval_status` (`pending|approved|auto_approved|rejected|edited`) `approved_plan_hash` `approval_round` `operation_results` (one entry per attempt) `recovery` (`attempts` per step) `retry_count` `step_error` `inspection` `validation_results` `artifacts` `revision` `artifact_notes` `report`; `error` (C1 shape) `audit_context`. Why and rules: ADR D-020, D-021. Runner: `start_request`, `resume_request` (answers), `resume_approval(graph, id, "approve"|"reject"|"edit", answers)`; `AgentResult` carries `approval`, `plan`, `report`, `artifacts`, `revision`.
 
 ## Legacy paths and shims
 
@@ -172,7 +190,7 @@ State fields (`AgentState`): `request_id` (also the checkpoint thread id) `user_
 | `tests/` (flat, existing) | 18 files: API, services, registries, schemas, document manager, FreeCAD creation tests | `freecad` on 15 tests; the rest are `unit` by `conftest.py` |
 | `tests/unit/` | `test_doctor.py`, `test_contract_c5_names.py`, `test_common_{errors,results,units,ids,logging,config,isolation}.py`, `test_revisions_store.py` (26), `test_cad_ir.py` (31), `test_adapters.py` (23), `test_llm_gateway.py` (29), `test_llm_ollama_live.py` (1, `ollama`) | `unit`, one `freecad` |
 | `tests/adapters/` | `test_primitives_freecad.py` (8), `test_modeling_freecad.py` (12), `test_features_freecad.py` (15), `test_revisions_freecad.py` (1), `test_cad_ir_freecad.py` (1), `test_conformance_freecad.py` (13), `test_freecad_adapter_probe.py` (3), `test_conformance_mock.py` (13, no FreeCAD, unmarked) real FreeCAD runs (except the mock file), workspace under `output/test_workspaces/` | `freecad` |
-| `tests/agent/` | `test_golden.py`, `test_clarification.py`, `test_golden_ollama.py` (`ollama`), `agent_test_support.py`, `golden/requests.yaml` | `unit`, one `ollama` |
+| `tests/agent/` | `test_golden.py`, `test_clarification.py`, `test_golden_ollama.py` (`ollama`), `agent_test_support.py`, `golden/requests.yaml`; F10: `test_execution.py` (18, mock), `test_cli.py` (6), `exec_support.py`, `test_flagship_freecad.py` (2, `freecad`) | `unit`, one `ollama`, 2 `freecad` |
 | `tests/api/`, `tests/e2e/` | not created yet | — |
 
 Existing flat tests are to be moved into the CLAUDE.md folders when their feature touches them (AUDIT.md §5 issue 4).

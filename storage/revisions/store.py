@@ -77,7 +77,17 @@ class RevisionStore(Protocol):
     """Interface the database-backed store (F11) must also satisfy."""
 
     def init_document(
-        self, project: str, document: str, source_file: Path, *, actor: str, overwrite: bool = False
+        self,
+        project: str,
+        document: str,
+        source_file: Path,
+        *,
+        actor: str,
+        overwrite: bool = False,
+        validation_report: dict[str, Any] | None = None,
+        adapter_id: str | None = None,
+        adapter_version: str | None = None,
+        operation_ids: list[str] | None = None,
     ) -> RevisionRecord: ...
 
     def get_manifest(self, project: str, document: str) -> DocumentManifest: ...
@@ -255,9 +265,22 @@ class FilesystemRevisionStore:
             raise CADError(ErrorCode.INVALID_PARAMETERS, "An actor is required.")
 
     def init_document(
-        self, project: str, document: str, source_file: Path, *, actor: str, overwrite: bool = False
+        self,
+        project: str,
+        document: str,
+        source_file: Path,
+        *,
+        actor: str,
+        overwrite: bool = False,
+        validation_report: dict[str, Any] | None = None,
+        adapter_id: str | None = None,
+        adapter_version: str | None = None,
+        operation_ids: list[str] | None = None,
     ) -> RevisionRecord:
         """Import ``source_file`` (copied, never modified) as the first revision.
+
+        An agent run that built the file passes its validation report, adapter and
+        operation ids (F10); a plain import leaves them empty (``validation_status`` none).
 
         If the document already exists this fails with ``CONFLICT`` unless
         ``overwrite=True``, which appends a new ``overwrite`` revision on top of
@@ -290,6 +313,13 @@ class FilesystemRevisionStore:
                 source,
                 kind="overwrite" if exists else "initial",
                 actor=actor,
+                validation_report=validation_report,
+                validation_status=(validation_report or {}).get("status", "none")
+                if (validation_report or {}).get("status") in ("pass", "warn", "fail")
+                else "none",
+                adapter_id=adapter_id,
+                adapter_version=adapter_version,
+                operation_ids=operation_ids,
             )
 
     # ---- staging -------------------------------------------------------------

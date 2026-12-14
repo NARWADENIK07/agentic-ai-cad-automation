@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from agent_core.execution.deps import ExecutionDeps
 from llm_gateway import LLMGateway
 
 MAX_CLARIFICATION_ROUNDS = 3
@@ -12,8 +13,10 @@ MIN_INTENT_CONFIDENCE = 0.5
 
 @dataclass(frozen=True)
 class AgentDeps:
-    """``gateway`` is the only way a node reaches a model."""
+    """``gateway`` is the only way a node reaches a model. ``execution`` adds the F10 half of the graph."""
 
     gateway: LLMGateway
+    execution: ExecutionDeps | None = None  # None: the graph stops after the requirements (F09 behaviour)
+    max_edit_rounds: int = 3
     max_clarification_rounds: int = MAX_CLARIFICATION_ROUNDS
     min_intent_confidence: float = MIN_INTENT_CONFIDENCE

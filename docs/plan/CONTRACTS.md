@@ -1,6 +1,6 @@
 # CONTRACTS — shared interfaces
 
-**Version:** 0.7 (draft). Frozen as 1.0 when F10 is DONE.
+**Version:** 1.0 (frozen at the end of F10, ADR D-021). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
 **Change rule:** edit only with an ADR in `DECISIONS.md`, a version bump here, updated tests, and a line in PROGRESS.md → Contract changes log. Where an older document uses a different name, this file wins. F00 may map existing code names onto these; existing code names win for operations that already exist, and the mapping is recorded under C5.
 
 ---
@@ -31,6 +31,8 @@ Implemented in `common/results.py` (`ResultEnvelope`, `ErrorInfo`, `Diagnostics`
 Each code has a fixed HTTP status (table lives in `common/errors.py`, tested) and a default `retryable` flag. Only transient failures (`EXECUTION_TIMEOUT`, `LLM_UNAVAILABLE`, `SESSION_UNAVAILABLE`, `RATE_LIMITED`) may be retryable.
 
 Implemented in `common/errors.py`: `ErrorCode`, `HTTP_STATUS`, `RETRYABLE_BY_DEFAULT`, `CADError`. The HTTP values are chosen in ADR D-011.
+
+F10 (D-021): `APPROVAL_REQUIRED` is returned by `execute` when the plan in the state is not exactly the approved plan (hash mismatch). `CAPABILITY_UNSUPPORTED` also covers an intent the agent cannot execute and an adapter that lacks a planned operation; `VALIDATION_FAILED` ends a run whose measured result differs from the plan (no revision is saved).
 
 F08 (D-019): `LLM_UNAVAILABLE` = provider unreachable, rejected or not configured (`retryable=true` only for transient causes; `details.reason` e.g. `not_configured`). `LLM_OUTPUT_INVALID` = no schema-valid answer after one repair attempt (`retryable=false`, `details.attempts`, `details.problems`). A non-local provider refused by project policy fails with `PERMISSION_DENIED` (`details.reason=external_transfer_not_allowed`).
 
@@ -126,11 +128,15 @@ Detected at runtime, never hard-coded as universal support.
 }
 ```
 
+F10 (D-021): the FreeCAD report lists export formats `FCStd` and `STEP` (STEP only with the Part module); `export_document` stays `limited` (no IGES, no import).
+
 Details fixed in F07 (D-018): `CapabilityReport` adds `reasons` (operation -> why it is not native; required for every `limited` or `unsupported` operation). Levels are `native | translated | limited | unsupported`. FreeCAD fills the report from the runtime probe, never from constants.
 
 ## C9 Agent request lifecycle
 
 `received → classified → needs_clarification ⇄ classified → planned → awaiting_approval → approved | rejected → executing → validating → (recovering → executing)* → completed | failed | cancelled`
+
+F10 (D-021) implements the lifecycle in `agent_core/graph/`: `needs_clarification` pauses in `clarify`, `awaiting_approval` pauses in `approval`; `rejected` ends without execution; `recovering` returns to `executing` at most 2 times per step and 3 per run. Approval is valid only for the plan hash that was shown.
 
 ## C10 Job events
 
@@ -164,7 +170,7 @@ The app writes `request.json`, launches the FreeCAD runtime script with a timeou
 
 A missing, unparsable or schema-invalid `response.json` is `CAD_PROCESS_FAILED`, even when the exit code is 0.
 
-Details fixed in F02 (ADR D-013): the request path is passed in the environment variable `CADSTUDIO_REQUEST_FILE` (FreeCAD opens argv entries as documents); `request.json` has an optional `tolerances` object; the runtime script is `cad_engine/runtime/freecad_runtime.py`; app side is `cad_engine/executor/primitives.py` (`PrimitiveExecutor`), `protocol.py`, `process.py`. F03 (D-014) adds optional `source_document_path` (existing document in the workspace, opened but never saved) for modeling operations, which write a new document at `document_path`; `inspect_document` ignores `document_path`, writes nothing. F07 (D-018) adds the read-only operation `probe_runtime` (no document; `data` = `freecad_version`, `modules` {part, sketcher, partdesign, techdraw, assembly}); it is reachable only through `PrimitiveExecutor.probe_runtime()`. A run with exit code 0 and `ok: true` is still a failure unless the C14 report passes and the document file exists.
+Details fixed in F02 (ADR D-013): the request path is passed in the environment variable `CADSTUDIO_REQUEST_FILE` (FreeCAD opens argv entries as documents); `request.json` has an optional `tolerances` object; the runtime script is `cad_engine/runtime/freecad_runtime.py`; app side is `cad_engine/executor/primitives.py` (`PrimitiveExecutor`), `protocol.py`, `process.py`. F03 (D-014) adds optional `source_document_path` (existing document in the workspace, opened but never saved) for modeling operations, which write a new document at `document_path`; `inspect_document` ignores `document_path`, writes nothing. F07 (D-018) adds the read-only operation `probe_runtime` (no document; `data` = `freecad_version`, `modules` {part, sketcher, partdesign, techdraw, assembly}); it is reachable only through `PrimitiveExecutor.probe_runtime()`. F10 (D-021) adds the read-only operation `export_step` (source document in the workspace -> `<workspace>/exports/<name>.step`; the runtime re-reads the file and compares volume; `EXPORT_FAILED` otherwise); it is reachable only through `PrimitiveExecutor.export_step`. A run with exit code 0 and `ok: true` is still a failure unless the C14 report passes and the document file exists.
 
 ## C14 Validation report
 
@@ -180,6 +186,8 @@ Implemented in the runtime's `validate_object`. Check ids for primitives: `objec
 F03 adds: sketch checks `sketch_solved`, `sketch_no_conflicts`, `sketch_no_redundant`, `sketch_no_malformed`, `recompute_ok`; pad/pocket checks `recompute_ok`, `shape_present`, `shape_valid`, `solid_count`, `volume_added` (pad) and `volume_removed` (pocket); inspection checks `feature_state_<id>`, `solid_count`, `shape_valid`. A sketch that is merely under-constrained is not a failed check: it returns the warning `SKETCH_UNDER_CONSTRAINED` and `solver.fully_constrained=false` (D-014).
 
 F04 adds: `add_hole` checks `hole_count`, `hole_diameter_<k>`, `hole_position_<k>` (measured from the resulting shape, not from the request) and, for blind holes, `hole_volume`, besides the pocket checks; `create_fillet`/`create_chamfer` check `recompute_ok`, `shape_present`, `edge_count`, `shape_valid`, `solid_count`, `volume_removed`; `modify_parameter` checks `recompute_ok`, `parameter_applied`, `shape_present`, `sketch_solved`, `shape_valid`, `solid_count`.
+
+F10 adds the plan-expectation report (`agent_core/execution/measure.py`), same shape as above plus the check status `unmeasured` (a value the adapter could not measure; it makes the overall status `warn`, never `pass`). Check ids: `exp_bbox_x|y|z`, `exp_solid_count`, `exp_hole_count`, `exp_hole_diameter`, `hole_<k>_center` (expected and measured are `[x, y]` mm in the plate frame). A saved revision stores the combined report (`validation_status`).
 
 Validity is geometric only. The report never states or implies safety, compliance or manufacturability.
 

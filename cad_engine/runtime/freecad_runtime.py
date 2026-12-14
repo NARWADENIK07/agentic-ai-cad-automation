@@ -1187,6 +1187,69 @@ def _probe_runtime(App, request, response_path):
     )
 
 
+def _export_step(App, request, response_path):
+    """Export the model of the source document to STEP and read it back (F10).
+
+    The source is opened and never saved. The Body (or, for a Part primitive, the
+    last shape object) is written to ``document_path``; the file must start with the
+    STEP header and, re-imported, give back the same volume within the tolerance.
+    This proves the file is readable; it is not a claim of lossless interchange (F22).
+    """
+    import Part
+
+    source = request.get("source_document_path")
+    target = request["document_path"]
+    workspace = request["workspace_root"]
+    if source is None or not (_within(workspace, source) and os.path.isfile(source)):
+        raise _Failure("DOCUMENT_NOT_FOUND", "The source document does not exist in the workspace.")
+    if not _within(workspace, target) or not target.lower().endswith(".step"):
+        raise _Failure("INVALID_PARAMETERS", "Export path is outside the workspace.")
+    if os.path.exists(target):
+        raise _Failure("CONFLICT", "Export file already exists; it is never overwritten.")
+    tol = request.get("tolerances") or {}
+    volume_rel = float(tol.get("volume_relative", DEFAULT_VOLUME_REL_TOL))
+    doc = App.openDocument(source)
+    try:
+        body = doc.getObject(BODY_NAME)
+        if body is not None:
+            obj = body
+        else:
+            shaped = [o for o in doc.Objects if hasattr(o, "Shape") and not o.Shape.isNull() and o.Shape.Solids]
+            if not shaped:
+                raise _Failure("EXPORT_FAILED", "The document holds no solid to export.")
+            obj = shaped[-1]
+        shape = obj.Shape
+        if shape.isNull() or not shape.Solids:
+            raise _Failure("EXPORT_FAILED", "The document holds no solid to export.")
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        Part.export([obj], target)
+        if not os.path.isfile(target) or os.path.getsize(target) == 0:
+            raise _Failure("EXPORT_FAILED", "FreeCAD wrote no STEP file.")
+        with open(target, "rb") as handle:
+            if not handle.read(32).lstrip().startswith(b"ISO-10303-21"):
+                raise _Failure("EXPORT_FAILED", "The exported file is not a STEP file.")
+        back = Part.read(target)
+        original, reread = shape.Volume, back.Volume
+        if abs(reread - original) > max(original * volume_rel, 1e-6):
+            raise _Failure(
+                "EXPORT_FAILED", "The exported STEP does not reproduce the model volume.",
+                {"volume_mm3": original, "reimported_volume_mm3": reread},
+            )
+        data = {
+            "operation": "export_step", "file": target, "size_bytes": os.path.getsize(target),
+            "volume_mm3": original, "reimported_volume_mm3": reread, "solid_count": len(back.Solids),
+        }
+        _write_response(response_path, {
+            "protocol_version": PROTOCOL_VERSION, "ok": True, "data": data, "error": None, "warnings": [],
+            "diagnostics": {"freecad_version": ".".join(App.Version()[:3])},
+        })
+    finally:
+        try:
+            App.closeDocument(doc.Name)
+        except Exception:
+            pass
+
+
 def run(request_path):
     response_path = os.path.join(os.path.dirname(request_path), "response.json")
     doc = None
@@ -1200,6 +1263,9 @@ def run(request_path):
             return
         if request.get("operation") == "probe_runtime":
             _probe_runtime(App, request, response_path)
+            return
+        if request.get("operation") == "export_step":
+            _export_step(App, request, response_path)
             return
         if request.get("operation") in MODEL_HANDLERS:
             _run_modeling(App, request, response_path)

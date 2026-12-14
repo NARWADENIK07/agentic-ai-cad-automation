@@ -69,4 +69,23 @@ Written by `/finish-feature`, read by later features. Facts only: paths, names, 
 - CLI usage and sample session
 - Frozen contract version and list of changes made in this feature
 
-_Not yet written._
+**Graph nodes and edges** (full diagram in CODEMAP): `classify_intent -> extract_requirements -> validate_requirements -> (clarify)* -> build_cad_ir -> plan -> capability_check -> policy_check -> [approval] -> execute -> (recover -> execute)* -> inspect -> validate_model -> artifacts -> report`. Any failure before `execute`, a rejection, a failed validation or a stopped recovery goes straight to `report`. `approval` can also loop back to `validate_requirements` (edit, max 3). Without `AgentDeps.execution` the graph ends after `validate_requirements` as in F09.
+
+**Entry points:** `agent_core.graph.build_graph(AgentDeps(gateway, execution=ExecutionDeps(adapter, store, audit, artifacts_dir, auto_run_low_risk)), checkpointer)`; `start_request`, `resume_request(answers|None)`, `resume_approval(graph, id, "approve"|"reject"|"edit", answers)`; `AgentResult.approval|plan|report|artifacts|revision`. The adapter must already be connected. Document names: plan chain `<plan_id[:12]>_s<N>` in the adapter workspace; project documents `mounting_plate`, `box`, `cylinder` (suffix `_2` ... if taken).
+
+**CLI:** `python -m agent_core.cli --adapter freecad|mock --workspace output/agent --project proj_demo [--provider NAME --providers-config PATH --auto-run-low-risk]`. Sample session (mock adapter, scripted model):
+```
+request > Create a mounting plate 120 × 80 × 10 mm with four 8 mm holes, equally spaced from the edges.
+? Hole positions are measured from what ...? [plate_edges, plate_center, plate_corner] > corner
+? How far from the plate edges should the hole centers be ...? > 10 mm
+PLAN plan_... risk: low  hash: 3f9c...   (Parameters with sources; Steps 1-3; Expected; Policy)
+approve / reject / edit > approve
+Outcome: Completed and validated.  ... Validation (...)  Saved revision 1 ...  Artifact: step ...
+```
+Questions come in the order the requirements need them (`hole_reference` before `hole_edge_offset`).
+
+**Gotchas:** (1) Each step writes a new document; the mock adapter refuses a repeated target name, FreeCAD refuses overwriting; retries reuse the same `operation_id` and target. (2) `init_document` gained optional `validation_report`, `adapter_id`, `adapter_version`, `operation_ids`. (3) STEP export is a new FreeCAD runtime op `export_step`; Snap FreeCAD still needs the workspace under the home folder. (4) `MockAdapter` yields validation `warn` (nothing measured) and no revision: it has no real file. (5) Do not run `pytest -m "not freecad and not integration"` without `and not ollama` on a machine with Ollama: the live golden test takes over 20 minutes. (6) Never `git stash` with the test run in background; use a branch.
+
+**Contracts:** frozen at **1.0** (ADR D-021). Changes made in F10, additive only: C2 usage notes (`APPROVAL_REQUIRED`, `VALIDATION_FAILED`), C9 lifecycle implemented, C8 STEP listed for FreeCAD, C13 `export_step`, C14 plan-expectation check ids and `unmeasured`.
+
+**Verification (2026-12-15):** `python -m pytest -m "not ollama"` 582 passed, 2 skipped; non-FreeCAD 512 passed, 1 skipped; FreeCAD 70 passed, 1 skipped; `python -m ruff check .` clean; `python scripts/gen_capability_matrix.py --check` exit 0.

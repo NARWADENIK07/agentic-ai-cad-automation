@@ -34,7 +34,7 @@ class AgentState(TypedDict, total=False):
     extraction_issues: list[dict[str, Any]]  # MissingItem dumps from verification
     missing_information: list[dict[str, Any]]  # MissingItem dumps
     clarification_round: int
-    # reserved for F10 and later (declared now so the shape is stable)
+    # declared in F09, used from F10
     cad_ir: dict[str, Any] | None
     execution_plan: dict[str, Any] | None
     adapter_id: str | None
@@ -44,6 +44,18 @@ class AgentState(TypedDict, total=False):
     validation_results: list[dict[str, Any]]
     retry_count: int
     artifacts: list[dict[str, Any]]
+    # F10 additions (ADR D-021)
+    document_name: str  # unique name of the new document in the project
+    plan_hash: str  # sha256 of execution_plan when it was built
+    policy: dict[str, Any]  # PolicyDecision dump
+    approved_plan_hash: str | None  # what the human (or auto-run policy) approved
+    approval_round: int  # number of edit rounds so far
+    step_error: dict[str, Any] | None  # error of the last failed step, consumed by recover
+    recovery: dict[str, Any]  # {"attempts": {step: count}} for every step
+    inspection: dict[str, Any] | None  # data of the independent inspection
+    revision: dict[str, Any] | None  # RevisionRecord dump of the saved revision
+    artifact_notes: list[str]  # limitations found while exporting
+    report: dict[str, Any]  # final report
     # failure and audit
     error: dict[str, Any] | None  # C1 error shape
     audit_context: dict[str, Any]  # prompt versions, model id, token counts. No content.

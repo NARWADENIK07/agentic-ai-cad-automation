@@ -24,10 +24,10 @@ reports at runtime (CONTRACTS C8). Do not edit by hand. `—` means unsupported.
 ## freecad
 
 Features: assembly=True, drawing=True, sketch_constraints=True
-Export formats: FCStd. Import formats: none.
+Export formats: FCStd, STEP. Import formats: none.
 
 | Operation | Level | Why |
 |---|---|---|
-| `export_document` | limited | Only FCStd (a verified copy) is exported; STEP/IGES arrive with F22. |
+| `export_document` | limited | FCStd (a verified copy) and STEP (written and re-read by FreeCAD, volume compared) are exported; IGES and a full round-trip comparison arrive with F22. |
 | `save_document` | unsupported | Every operation saves its own new document; revisions are promoted through the revision store. |
 | `validate_document` | translated | Runs inspect_document and returns its validation report. |

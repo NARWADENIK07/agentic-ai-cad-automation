@@ -403,6 +403,23 @@ Run the environment diagnostics:
 python -m backend.app.main doctor
 ```
 
+### Agent command line (F10)
+
+Describe a part in words; the agent asks for what is missing, shows a plan, waits for your
+approval, builds it on a copy, measures the result and saves a new revision:
+
+```bash
+python -m agent_core.cli --adapter freecad --workspace output/agent --project proj_demo
+python -m agent_core.cli --adapter mock        # no CAD needed; results are simulated, never reported as measured
+```
+
+At `request >` type for example `Create a mounting plate 120 x 80 x 10 mm with four 8 mm holes, equally spaced from the edges.`
+Answer each question (`cancel` stops). At the plan, type `approve`, `reject`, or `edit` and then `field=value; ...`
+(for example `hole_edge_offset=15 mm`). Empty input or `quit` ends the session. Nothing runs before `approve`.
+The language model comes from `configs/model_providers.yaml` (a local Ollama by default; set the model name there).
+Revisions, STEP exports and the audit trail (`audit/events.jsonl`) are written under `--workspace`.
+Only `create_mounting_plate`, `create_box` and `create_cylinder` requests can be executed so far.
+
 Individual CAD operations can be invoked through their Python operation services.
 
 For example, the sketch service accepts a validated `CreateSketchOperation` and executes the associated FreeCAD macro.

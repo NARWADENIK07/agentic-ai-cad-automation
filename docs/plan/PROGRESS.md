@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress (F09 closed on 2026-12-15)
-- Next up: F10 — Agent graph part 2: plan, approve, execute, validate, report (Milestone M1)
+- Feature: none in progress (F10 closed on 2026-12-15; Milestone M1 reached)
+- Next up: F11 — Persistence, repositories and audit log
 
 ## Ledger
 
@@ -23,14 +23,14 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F07 | [Adapter layer, FreeCAD adapter, mock adapter, capabilities](features/F07_adapter-layer.md) | 1 CAD core | F05, F06 | detailed | DONE | 2026-12-14 | see tag `F07-done` | 447 passed, 4 skipped with FreeCAD (380 passed + 3 skipped non-FreeCAD; 67 passed + 1 skipped FreeCAD); ruff clean; smoke test passes; 48 new (23 unit, 13+13 conformance, 3 probe) |
 | F08 | [LLM gateway with Ollama and a fake provider](features/F08_llm-gateway.md) | 2 Agent | F01 | detailed | DONE | 2026-12-14 | see tag `F08-done` | 478 passed, 3 skipped with FreeCAD and live Ollama (410 passed + 2 skipped non-FreeCAD; 67 passed + 1 skipped FreeCAD; 1 ollama); ruff clean; 30 new (29 unit, 1 ollama) |
 | F09 | [Agent graph part 1: intent, requirements, clarification](features/F09_agent-requirements.md) | 2 Agent | F06, F08 | detailed | DONE | 2026-12-15 | see tag `F09-done` | 529 passed, 2 skipped with FreeCAD (462 passed + 1 skipped non-FreeCAD; 67 passed + 1 skipped FreeCAD); ruff clean; 52 new (23 golden, 9 flow, 20 unit) + 1 ollama test; Ollama golden pass rate not measured |
-| F10 | [Agent graph part 2: plan, approve, execute, validate, report (Milestone M1)](features/F10_agent-execution.md) **(M1)** | 2 Agent | F05, F07, F09 | detailed | NOT_STARTED | | | |
-| F11 | [Persistence, repositories and audit log](features/F11_persistence.md) | 3 Platform | F10 | detailed | NOT_STARTED | | | |
-| F12 | [Backend API v1](features/F12_api-v1.md) | 3 Platform | F11 | detailed | NOT_STARTED | | | |
-| F13 | [Background jobs and live events](features/F13_jobs-events.md) | 3 Platform | F12 | detailed | NOT_STARTED | | | |
-| F14 | [Authentication and authorization (Milestone M2)](features/F14_auth.md) **(M2)** | 3 Platform | F13 | detailed | NOT_STARTED | | | |
-| F15 | [Web app shell and Claude-style design system](features/F15_web-shell.md) | 4 Interface | F14 | detailed | NOT_STARTED | | | |
-| F16 | [Chat workspace: clarification, plan approval, tool steps](features/F16_chat-workspace.md) | 4 Interface | F15, F13 | detailed | NOT_STARTED | | | |
-| F17 | [Artifact panel and 3D viewer](features/F17_artifact-viewer.md) | 4 Interface | F16 | detailed | NOT_STARTED | | | |
+| F10 | [Agent graph part 2: plan, approve, execute, validate, report (Milestone M1)](features/F10_agent-execution.md) **(M1)** | 2 Agent | F05, F07, F09 | detailed | DONE | 2026-12-15 | see tag `F10-done` | 582 passed, 2 skipped with FreeCAD (512 passed + 1 skipped non-FreeCAD; 70 passed + 1 skipped FreeCAD); ruff clean; 53 new (25 planning/policy/recovery/measure unit, 18 execution with MockAdapter, 6 CLI, 2 FreeCAD flagship + box, 1 FreeCAD STEP export, 1 STEP capability unit); no Ollama run; flagship passes on MockAdapter and FreeCAD (M1) |
+| F11 | [Persistence, repositories and audit log](features/F11_persistence.md) | 3 Platform | F10 | detailed | IN_PROGRESS | | | |
+| F12 | [Backend API v1](features/F12_api-v1.md) | 3 Platform | F11 | detailed | IN_PROGRESS | | | |
+| F13 | [Background jobs and live events](features/F13_jobs-events.md) | 3 Platform | F12 | detailed | IN_PROGRESS | | | |
+| F14 | [Authentication and authorization (Milestone M2)](features/F14_auth.md) **(M2)** | 3 Platform | F13 | detailed | IN_PROGRESS | | | |
+| F15 | [Web app shell and Claude-style design system](features/F15_web-shell.md) | 4 Interface | F14 | detailed | IN_PROGRESS | | | |
+| F16 | [Chat workspace: clarification, plan approval, tool steps](features/F16_chat-workspace.md) | 4 Interface | F15, F13 | detailed | IN_PROGRESS | | | |
+| F17 | [Artifact panel and 3D viewer](features/F17_artifact-viewer.md) | 4 Interface | F16 | detailed | IN_PROGRESS | | | |
 | F18 | [Project, document, revision, job and settings screens (Milestone M3)](features/F18_project-screens.md) **(M3)** | 4 Interface | F17 | outline | NOT_STARTED | | | |
 | F19 | [Local CAD bridge](features/F19_local-bridge.md) | 4 Interface | F14, F13 | outline | NOT_STARTED | | | |
 | F20 | [Desktop shell (Milestone M4)](features/F20_desktop-shell.md) **(M4)** | 4 Interface | F19, F18 | outline | NOT_STARTED | | | |
@@ -68,6 +68,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 
 | Date | Contract | Change | ADR | Features affected |
 |---|---|---|---|---|
+| 2026-12-15 | all | **Frozen at 1.0.** Additions only: `APPROVAL_REQUIRED`/`VALIDATION_FAILED` usage (C2), lifecycle implemented (C9), STEP in the FreeCAD capability report (C8), runtime op `export_step` (C13), plan-expectation check ids and status `unmeasured` (C14). No shape broken. | D-021 | F10 |
 | 2026-12-15 | none | F09 uses C3, C6, C9 as written; no contract change (ADR D-020 records agent decisions) | D-020 | F09 |
 | 2026-12-14 | C1–C4 | Implementation pointers only (module names, `ok_result` constructor name). No shape change. | D-011 | F01 |
 | 2026-12-14 | C13, C14 | Request path via env var `CADSTUDIO_REQUEST_FILE`; optional `tolerances` in request; primitive check ids listed. Contracts version 0.2. | D-013 | F02 |
@@ -155,13 +156,24 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F09 | Fractions ("1 1/2 in") are not read as numbers; the value is asked again | low | as needed |
 | F09 | Clarification answers are keyed by field name; the UI must send those keys | low | F16 |
 
+| F10 | Only create_mounting_plate, create_box, create_cylinder can be executed; `modify_parameter` and `inspect_document` intents stop with `CAPABILITY_UNSUPPORTED`. Modifying an existing document through F05 staging is not wired | medium | F21 / next agent feature |
+| F10 | Edge-offset layouts support exactly 4 corner holes; other counts need explicit positions | low | as needed |
+| F10 | FreeCAD box/cylinder documents cannot be re-inspected (F07); validation uses the operation's own report and says so | low | F22 or inspect for primitives |
+| F10 | STEP export is verified by re-reading it in FreeCAD (volume), not by a full geometric round-trip; no IGES or import | low | F22 |
+| F10 | Not run against a real model: the live Ollama path (`python -m agent_core.cli`) and the F09 golden pass rate are unmeasured; configured model `llama3.1:8b` is not installed here | medium | prompt tuning / first live session |
+| F10 | `ExecutionDeps.adapter` is one already-connected adapter; no routing between adapters in a run (out of scope) | low | F28 |
+| F10 | Scratch documents `<tag>_sN` stay in the adapter workspace after a run (revisions are separate); no cleanup | low | F11 |
+| F10 | CLI keeps the checkpoint in memory; a pending approval does not survive a CLI restart (`sqlite_checkpointer` exists) | low | F12 / F16 |
+| F10 | Audit events hold the plan and operation ids; file sink is not tamper-evident | low | F11 / F30 |
+| F10 | `hole_reference` plate_edges with explicit positions is read as measured from the lower-left corner | low | F16 (ask in UI) |
+
 Full list with context: `docs/plan/AUDIT.md` §5.
 
 ## Milestones
 
 | Milestone | Status | Verified on |
 |---|---|---|
-| M1 Vertical slice | not reached | |
+| M1 Vertical slice | reached | 2026-12-15 (flagship: MockAdapter `tests/agent/test_execution.py`, FreeCAD `tests/agent/test_flagship_freecad.py`) |
 | M2 Platform | not reached | |
 | M3 Web product | not reached | |
 | M4 Hybrid | not reached | |

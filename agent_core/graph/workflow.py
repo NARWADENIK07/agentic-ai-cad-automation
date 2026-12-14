@@ -1,13 +1,21 @@
-"""Graph builder and a small runner (F09).
+"""Graph builder and a small runner (F09, F10).
 
 ```
 START -> classify_intent --ok--> extract_requirements -> validate_requirements
               |                                              |
-              +--unsupported/error--> END       complete --> END
+              +--unsupported/error--> END       complete --> build_cad_ir (F10) or END (no execution deps)
                                                 missing  --> clarify (interrupt)
                                                                 |
                                                 answers --------+--> validate_requirements
                                                 cancel / too many rounds --> END
+
+build_cad_ir -> plan -> capability_check -> policy_check --approval needed--> approval (interrupt)
+     |             |            |                |  auto-approved                 | approve
+     +-------------+------------+----------------+----> report                    | reject --> report
+                                                  |                               | edit --> validate_requirements
+                                                  +--> execute <------------------+
+execute --step failed--> recover --retry--> execute        recover --stop--> report
+execute --ok--> inspect -> validate_model --fail--> report ; --pass/warn--> artifacts -> report -> END
 ```
 
 Run one request with ``start_request``; when it pauses (status
@@ -29,9 +37,20 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agent_core.graph.deps import AgentDeps
 from agent_core.graph.nodes import (
+    make_approval,
+    make_artifacts,
+    make_build_cad_ir,
+    make_capability_check,
     make_clarify,
     make_classify_intent,
+    make_execute,
     make_extract_requirements,
+    make_inspect,
+    make_plan,
+    make_policy_check,
+    make_recover,
+    make_report,
+    make_validate_model,
     make_validate_requirements,
 )
 from agent_core.graph.state import AgentState
@@ -46,8 +65,41 @@ def _after_extract(state: AgentState) -> Literal["validate_requirements", "__end
     return END if state.get("error") else "validate_requirements"
 
 
-def _after_validate(state: AgentState) -> Literal["clarify", "__end__"]:
+def _after_validate_plain(state: AgentState) -> Literal["clarify", "__end__"]:
     return "clarify" if state.get("missing_information") else END
+
+
+def _after_validate_exec(state: AgentState) -> Literal["clarify", "build_cad_ir"]:
+    return "clarify" if state.get("missing_information") else "build_cad_ir"
+
+
+def _or_report(next_node: str):
+    """Continue to ``next_node`` unless the run failed, then write the report."""
+
+    def route(state: AgentState) -> str:
+        return "report" if state.get("error") or state.get("status") == "failed" else next_node
+
+    return route
+
+
+def _after_policy(state: AgentState) -> Literal["execute", "approval"]:
+    return "execute" if state.get("approval_status") == "auto_approved" else "approval"
+
+
+def _after_approval(state: AgentState) -> Literal["execute", "validate_requirements", "report"]:
+    if state.get("error") or state.get("approval_status") == "rejected":
+        return "report"
+    return "validate_requirements" if state.get("approval_status") == "edited" else "execute"
+
+
+def _after_execute(state: AgentState) -> Literal["recover", "inspect", "report"]:
+    if state.get("step_error"):
+        return "recover"
+    return "report" if state.get("error") else "inspect"
+
+
+def _after_recover(state: AgentState) -> Literal["execute", "report"]:
+    return "execute" if state.get("status") == "recovering" else "report"
 
 
 def _after_clarify(state: AgentState) -> Literal["validate_requirements", "__end__"]:
@@ -68,8 +120,31 @@ def build_graph(deps: AgentDeps, checkpointer: Any = None):
     g.add_edge(START, "classify_intent")
     g.add_conditional_edges("classify_intent", _after_classify)
     g.add_conditional_edges("extract_requirements", _after_extract)
-    g.add_conditional_edges("validate_requirements", _after_validate)
+    g.add_conditional_edges("validate_requirements", _after_validate_exec if deps.execution is not None else _after_validate_plain)
     g.add_conditional_edges("clarify", _after_clarify)
+    if deps.execution is not None:
+        g.add_node("build_cad_ir", make_build_cad_ir(deps))
+        g.add_node("plan", make_plan(deps))
+        g.add_node("capability_check", make_capability_check(deps))
+        g.add_node("policy_check", make_policy_check(deps))
+        g.add_node("approval", make_approval(deps))
+        g.add_node("execute", make_execute(deps))
+        g.add_node("recover", make_recover(deps))
+        g.add_node("inspect", make_inspect(deps))
+        g.add_node("validate_model", make_validate_model(deps))
+        g.add_node("artifacts", make_artifacts(deps))
+        g.add_node("report", make_report(deps))
+        g.add_conditional_edges("build_cad_ir", _or_report("plan"))
+        g.add_conditional_edges("plan", _or_report("capability_check"))
+        g.add_conditional_edges("capability_check", _or_report("policy_check"))
+        g.add_conditional_edges("policy_check", _after_policy)
+        g.add_conditional_edges("approval", _after_approval)
+        g.add_conditional_edges("execute", _after_execute)
+        g.add_conditional_edges("recover", _after_recover)
+        g.add_edge("inspect", "validate_model")
+        g.add_conditional_edges("validate_model", _or_report("artifacts"))
+        g.add_edge("artifacts", "report")
+        g.add_edge("report", END)
     return g.compile(checkpointer=checkpointer or InMemorySaver())
 
 
@@ -91,12 +166,17 @@ class AgentResult(BaseModel):
     requirements: dict[str, dict[str, Any]] = Field(default_factory=dict)
     missing_information: list[dict[str, Any]] = Field(default_factory=list)
     questions: list[dict[str, Any]] = Field(default_factory=list)
+    approval: dict[str, Any] | None = None  # pending approval: plan, plan_hash, policy
+    plan: dict[str, Any] | None = None
+    report: dict[str, Any] | None = None
+    artifacts: list[dict[str, Any]] = Field(default_factory=list)
+    revision: dict[str, Any] | None = None
     error: dict[str, Any] | None = None
     audit_context: dict[str, Any] = Field(default_factory=dict)
 
     @property
     def paused(self) -> bool:
-        return bool(self.questions)
+        return bool(self.questions) or self.approval is not None
 
 
 def _config(thread_id: str) -> dict[str, Any]:
@@ -108,9 +188,13 @@ def read_result(graph: Any, thread_id: str) -> AgentResult:
     snap = graph.get_state(_config(thread_id))
     values = snap.values
     questions: list[dict[str, Any]] = []
+    approval: dict[str, Any] | None = None
     for task in snap.tasks:
         for pending in task.interrupts:
-            questions.extend((pending.value or {}).get("questions", []))
+            payload = pending.value or {}
+            if payload.get("type") == "approval":
+                approval = payload
+            questions.extend(payload.get("questions", []))
     return AgentResult(
         request_id=values.get("request_id", thread_id),
         status=values.get("status", "received"),
@@ -118,6 +202,11 @@ def read_result(graph: Any, thread_id: str) -> AgentResult:
         requirements=values.get("requirements") or {},
         missing_information=values.get("missing_information") or [],
         questions=questions,
+        approval=approval,
+        plan=values.get("execution_plan"),
+        report=values.get("report"),
+        artifacts=values.get("artifacts") or [],
+        revision=values.get("revision"),
         error=values.get("error"),
         audit_context=values.get("audit_context") or {},
     )
@@ -148,6 +237,8 @@ def start_request(
         "status": "received",
         "clarification_round": 0,
         "retry_count": 0,
+        "approval_round": 0,
+        "recovery": {},
         "operation_results": [],
         "validation_results": [],
         "artifacts": [],
@@ -161,5 +252,19 @@ def start_request(
 def resume_request(graph: Any, request_id: str, answers: dict[str, str] | None) -> AgentResult:
     """Answer the pending questions of ``request_id`` (``None`` cancels the request)."""
     reply: dict[str, Any] = {"cancel": True} if answers is None else {"answers": answers}
+    graph.invoke(Command(resume=reply), _config(request_id))
+    return read_result(graph, request_id)
+
+
+def resume_approval(
+    graph: Any, request_id: str, decision: str, answers: dict[str, str] | None = None
+) -> AgentResult:
+    """Answer the pending approval: ``approve``, ``reject`` or ``edit`` (with ``answers``).
+
+    Anything that is not exactly ``approve`` or ``edit`` is treated as a rejection.
+    """
+    reply: dict[str, Any] = {"decision": decision}
+    if answers is not None:
+        reply["answers"] = answers
     graph.invoke(Command(resume=reply), _config(request_id))
     return read_result(graph, request_id)
