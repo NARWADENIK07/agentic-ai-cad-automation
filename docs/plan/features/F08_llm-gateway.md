@@ -63,4 +63,8 @@ Written by `/finish-feature`, read by later features. Facts only: paths, names, 
 - Config keys for provider and model selection
 - Measured Ollama latency on the dev machine, if tested
 
-_Not yet written._
+- **Script the fake:** `fake = FakeProvider([{"a": 1}, "not json", SomeModel(...), CADError(ErrorCode.LLM_UNAVAILABLE, "x", retryable=True), lambda msgs: "text"])`; `fake.queue(...)` adds more; `fake.calls[i].messages/.json_schema` record prompts; an empty queue raises `FakeProviderExhausted`. `FakeProvider(is_local=False)` tests the privacy gate. `gw = LLMGateway(fake, sleep=lambda s: None)`; `gw.structured(messages, Model)` -> `res.ok`, `res.data.value` (a `Model`), `res.data.repaired`, `res.data.usage`.
+- **Errors:** `LLM_OUTPUT_INVALID` after one repair (2 calls total), `LLM_UNAVAILABLE`, `PERMISSION_DENIED` for refused external provider. Envelopes, not exceptions.
+- **Config keys** (`configs/model_providers.yaml`): `default_provider`, `privacy.allow_external_data_transfer`, `privacy.log_content`, `retry.{max_attempts,backoff_seconds,max_backoff_seconds}`, `timeout_seconds`, `providers.<name>.{kind,model,context_size,base_url,api_key_env}`. Env: `CADSTUDIO_LLM_PROVIDER`; `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`. `build_gateway()` reads them.
+- **Ollama on the dev machine:** server at `localhost:11434`; models `qwen3:30b-a3b`, `nomic-embed-text` (embedding only, cannot chat). Live structured round trip: 1 test, 36.5 s wall (includes model load; one call). The shipped default model `llama3.1:8b` is not installed.
+- Gotchas: log extras must be `extra={"fields": {...}}` or `JsonFormatter` drops them. Ollama `format` takes the JSON schema directly.

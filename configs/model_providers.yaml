@@ -1,0 +1,32 @@
+# LLM provider configuration (F08).
+# Secrets never go here: cloud providers name the environment variable that
+# holds their key (api_key_env). Unknown keys are rejected.
+default_provider: ollama
+
+privacy:
+  # Project policy. A non-local provider is refused unless this is true.
+  allow_external_data_transfer: false
+  # Log redacted prompts and responses. Off by default.
+  log_content: false
+
+retry:
+  max_attempts: 3
+  backoff_seconds: 0.5
+  max_backoff_seconds: 8.0
+
+timeout_seconds: 60.0
+
+providers:
+  ollama:
+    kind: ollama
+    base_url: http://localhost:11434
+    model: llama3.1:8b
+    context_size: 8192
+  anthropic:
+    kind: anthropic
+    model: claude-sonnet-5-5
+    api_key_env: ANTHROPIC_API_KEY
+  openai:
+    kind: openai
+    model: gpt-4.1
+    api_key_env: OPENAI_API_KEY

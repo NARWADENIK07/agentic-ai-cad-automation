@@ -167,3 +167,16 @@ Decision:
 - Conformance suite lives in `tests/adapters/conformance.py` as a base class; a skip is allowed only through `require_operation`/`require_format`, which cite the capability the adapter reported.
 Consequences: CONTRACTS 0.6 (C7, C8 details, C13 `probe_runtime`).
 
+
+## D-019 LLM gateway: provider interface, privacy gate, retries, repair
+Status: Accepted · Date: 2026-12-14 · Feature: F08
+Context: Every model call must go through one interface that is testable without a model, bounded, and private by default.
+Decision:
+- `LLMProvider` (protocol) does one call: `chat(messages, json_schema=, temperature=, timeout_seconds=) -> ChatResult`, plus `info` (`ModelInfo`: provider_id, model_id, context_size, is_local). Providers raise `CADError(LLM_UNAVAILABLE)`; `retryable=True` marks transient failures (connection, timeout, HTTP 429/5xx). Everything else (HTTP 4xx, unreadable body, not configured) is non-retryable.
+- `LLMGateway` owns policy, in order: privacy gate (non-local provider and no `allow_external_data_transfer` -> `PERMISSION_DENIED`, provider never called), bounded retries (`RetryPolicy`, exponential backoff, only retryable errors), structured output (schema sent, Pydantic validation, exactly one repair call, then `LLM_OUTPUT_INVALID`, `retryable=false`). Both entry points return C1 envelopes and do not raise. `FakeProviderExhausted` (an `AssertionError`) is deliberately not caught.
+- The repair prompt lists field paths and messages only, never the offending values.
+- `OllamaProvider.info.is_local` is derived from the base URL host (loopback only), not from config, so a remote Ollama is treated as external.
+- Content logging is off by default. When on, prompts/responses are logged through `redact()` plus a token scrub (`sk-...`, `Bearer ...`). Log fields go in `extra={"fields": ...}` (what `JsonFormatter` emits).
+- Config: `configs/model_providers.yaml` (`ProvidersConfig`, extra keys forbidden, so a literal `api_key` is rejected). Cloud providers name an env var (`api_key_env`). `CADSTUDIO_LLM_PROVIDER` overrides `default_provider`.
+- `AnthropicProvider`/`OpenAIProvider` are stubs: not configured or not implemented, never a network call. HTTP uses `httpx` (already pinned); tests inject `httpx.MockTransport`.
+Consequences: CONTRACTS 0.7 (C2 detail). No new dependency.

@@ -1,6 +1,6 @@
 # CONTRACTS — shared interfaces
 
-**Version:** 0.6 (draft). Frozen as 1.0 when F10 is DONE.
+**Version:** 0.7 (draft). Frozen as 1.0 when F10 is DONE.
 **Change rule:** edit only with an ADR in `DECISIONS.md`, a version bump here, updated tests, and a line in PROGRESS.md → Contract changes log. Where an older document uses a different name, this file wins. F00 may map existing code names onto these; existing code names win for operations that already exist, and the mapping is recorded under C5.
 
 ---
@@ -31,6 +31,8 @@ Implemented in `common/results.py` (`ResultEnvelope`, `ErrorInfo`, `Diagnostics`
 Each code has a fixed HTTP status (table lives in `common/errors.py`, tested) and a default `retryable` flag. Only transient failures (`EXECUTION_TIMEOUT`, `LLM_UNAVAILABLE`, `SESSION_UNAVAILABLE`, `RATE_LIMITED`) may be retryable.
 
 Implemented in `common/errors.py`: `ErrorCode`, `HTTP_STATUS`, `RETRYABLE_BY_DEFAULT`, `CADError`. The HTTP values are chosen in ADR D-011.
+
+F08 (D-019): `LLM_UNAVAILABLE` = provider unreachable, rejected or not configured (`retryable=true` only for transient causes; `details.reason` e.g. `not_configured`). `LLM_OUTPUT_INVALID` = no schema-valid answer after one repair attempt (`retryable=false`, `details.attempts`, `details.problems`). A non-local provider refused by project policy fails with `PERMISSION_DENIED` (`details.reason=external_transfer_not_allowed`).
 
 ## C3 Units and coordinates
 

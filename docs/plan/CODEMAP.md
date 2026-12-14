@@ -51,9 +51,10 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 
 | What | Command or path |
 |---|---|
-| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (380 passed, 3 skipped) |
+| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (410 passed, 2 skipped) |
 | FreeCAD tests | `python -m pytest -m freecad` (67 passed, 1 skipped) |
-| All tests | `python -m pytest` (447 passed, 4 skipped) |
+| All tests | `python -m pytest` (478 passed, 3 skipped) |
+| Live Ollama test | `python -m pytest -m ollama` (skips when no server) |
 | Lint | `python -m ruff check .` (rules `E4,E7,E9,F` in `pyproject.toml`) |
 | Health check | `python scripts/doctor.py` (`--json` for machine output) |
 | Health check via CLI | `python -m backend.app.main doctor` (older CLI, same environment checks) |
@@ -120,6 +121,12 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `tests/adapters/conformance.py` | Shared suite `AdapterConformance` + `Harness`; how to add an adapter is in its docstring | — | F07 | both conformance test files |
 | `scripts/gen_capability_matrix.py` | Probes real adapters, writes `docs/CAPABILITY_MATRIX.md`; `--check` exits 1 if stale | `render()`, `collect()`, `main()` | F07 | `test_matrix_renders_reports_and_failures` |
 | `cad_engine/runtime/freecad_runtime.py`, `cad_engine/executor/primitives.py` | (changed) `probe_runtime` operation; `PrimitiveExecutor.probe_runtime()`; `READ_ONLY_OPERATIONS` includes it | `probe_runtime()` | F07 | `test_freecad_adapter_probe.py` |
+| `llm_gateway/models.py` | `Message`, `ModelInfo`, `Usage`, `ChatResult`, `StructuredResult`, `PrivacyPolicy`, `RetryPolicy` | `from llm_gateway import ...` | F08 | `tests/unit/test_llm_gateway.py` |
+| `llm_gateway/providers/` | `LLMProvider` protocol (`info`, `chat(messages, json_schema=, temperature=, timeout_seconds=)`); `FakeProvider` (scripted queue, `.calls`, `.queue()`); `OllamaProvider` (httpx, `transport=` injectable); `AnthropicProvider`/`OpenAIProvider` stubs. To add a provider: implement the protocol, raise `CADError(LLM_UNAVAILABLE, retryable=...)`, add a `kind` in `config.py` | `FakeProvider`, `OllamaProvider` | F08 | same |
+| `llm_gateway/service.py` | `LLMGateway(provider, policy=, retry=, sleep=, timeout_seconds=)`: `.chat(messages)`, `.structured(messages, SchemaModel)` return C1 envelopes (D-019) | `LLMGateway` | F08 | same |
+| `llm_gateway/config.py` | Loads `configs/model_providers.yaml`; `build_gateway(path=, provider_name=, environ=, transport=)` | `build_gateway()`, `load_providers_config()` | F08 | same |
+| `configs/model_providers.yaml` | Provider, privacy, retry and timeout settings; env var names only, no secrets | — | F08 | same |
+| `tests/unit/test_llm_ollama_live.py` | Real round trip, marker `ollama`, skips when no server | — | F08 | live |
 | `tests/unit/test_common_*.py` | Tests for every `common/` module (196 non-FreeCAD tests in total at F01 end) | — | F01 | — |
 
 ## Legacy paths and shims
@@ -144,7 +151,7 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | Folder | Contents | Marker |
 |---|---|---|
 | `tests/` (flat, existing) | 18 files: API, services, registries, schemas, document manager, FreeCAD creation tests | `freecad` on 15 tests; the rest are `unit` by `conftest.py` |
-| `tests/unit/` | `test_doctor.py`, `test_contract_c5_names.py`, `test_common_{errors,results,units,ids,logging,config,isolation}.py`, `test_revisions_store.py` (26), `test_cad_ir.py` (31), `test_adapters.py` (23) | `unit`, one `freecad` |
+| `tests/unit/` | `test_doctor.py`, `test_contract_c5_names.py`, `test_common_{errors,results,units,ids,logging,config,isolation}.py`, `test_revisions_store.py` (26), `test_cad_ir.py` (31), `test_adapters.py` (23), `test_llm_gateway.py` (29), `test_llm_ollama_live.py` (1, `ollama`) | `unit`, one `freecad` |
 | `tests/adapters/` | `test_primitives_freecad.py` (8), `test_modeling_freecad.py` (12), `test_features_freecad.py` (15), `test_revisions_freecad.py` (1), `test_cad_ir_freecad.py` (1), `test_conformance_freecad.py` (13), `test_freecad_adapter_probe.py` (3), `test_conformance_mock.py` (13, no FreeCAD, unmarked) real FreeCAD runs (except the mock file), workspace under `output/test_workspaces/` | `freecad` |
 | `tests/agent/`, `tests/api/`, `tests/e2e/` | not created yet | — |
 
