@@ -46,7 +46,19 @@ Each registered operation declares: `name` (snake_case), `version` (int), Pydant
 
 Initial operation names: `create_box` `create_cylinder` `create_sphere` `create_cone` `create_sketch` `add_pad` `add_pocket` `add_hole` `create_fillet` `create_chamfer` `modify_parameter` `inspect_document` `validate_document` `save_document` `export_document`.
 
-_Mapping to names already in the repo (filled by F00):_ none yet.
+_Mapping to names already in the repo (filled by F00, see D-010):_
+
+| C5 name | Existing name in repo | Kind |
+|---|---|---|
+| `create_box` | `create_box` | creation operation |
+| `create_cylinder` | `create_cylinder` | creation operation |
+| `create_sphere` | `create_sphere` | creation operation |
+| `create_cone` | `create_cone` | creation operation |
+| `create_sketch` | `create_sketch` | creation operation |
+| `add_pad` | `create_pad` (new document) and `append_pad` (existing document) | creation operation and document action |
+| `add_pocket` | `create_pocket` (new document) and `append_pocket` (existing document) | creation operation and document action |
+| `inspect_document` | `inspect_document` | document action |
+| `add_hole`, `create_fillet`, `create_chamfer`, `modify_parameter`, `validate_document`, `save_document`, `export_document` | none yet | not implemented |
 
 Every call carries an `operation_id`. Repeating the same id against the same document revision returns the stored result and creates nothing new.
 

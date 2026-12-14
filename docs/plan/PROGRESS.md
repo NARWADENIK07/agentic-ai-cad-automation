@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none started
-- Next up: F00 — Repository baseline and audit
+- Feature: none in progress (F00 closed on 2026-12-14)
+- Next up: F01 — Core contracts: results, errors, units, IDs, logging
 
 ## Ledger
 
@@ -13,7 +13,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 | ID | Feature | Phase | Depends on | Spec | Status | Done on | Commit | Tests |
 |---|---|---|---|---|---|---|---|---|
-| F00 | [Repository baseline and audit](features/F00_baseline-audit.md) | 1 CAD core | — | detailed | NOT_STARTED | | | |
+| F00 | [Repository baseline and audit](features/F00_baseline-audit.md) | 1 CAD core | — | detailed | DONE | 2026-12-14 | see tag `F00-done` | 111 passed with FreeCAD (96 unit + 15 freecad); 96 passed with FreeCAD hidden; ruff clean; doctor tested |
 | F01 | [Core contracts: results, errors, units, IDs, logging](features/F01_core-contracts.md) | 1 CAD core | F00 | detailed | NOT_STARTED | | | |
 | F02 | [Executor hardening, primitives and geometry validation](features/F02_executor-primitives.md) | 1 CAD core | F01 | detailed | NOT_STARTED | | | |
 | F03 | [Sketches, pad, pocket and feature inspection](features/F03_sketch-pad-pocket.md) | 1 CAD core | F02 | detailed | NOT_STARTED | | | |
@@ -54,25 +54,41 @@ _(none)_
 
 ## Environment facts
 
-Filled by F00. Correct them whenever they change. Nothing below is verified yet.
+Filled by F00 on 2026-12-14, measured on the development machine used for F00 (Linux). Correct them whenever they change. Windows is not yet verified.
 
-- OS: _unknown_
-- App Python (venv): _unknown_ — an earlier session reported 3.14.x; F00 must confirm it can install FastAPI, Pydantic v2, SQLAlchemy, Alembic, LangGraph and PySide6
-- FreeCAD executable: _unknown_ — an earlier session reported `C:/Program Files/FreeCAD 1.1/bin/freecadcmd.exe`
-- FreeCAD version / bundled Python: _unknown_ — an earlier session reported Python 3.11.x
-- Git: _unknown_
-- Baseline test result: _unknown_
-- Unit test command: _see CLAUDE.md_
+- OS: Linux 7.0.0-48-generic (F00 machine). Windows (CLAUDE.md dev machine): not verified; run `python scripts/doctor.py` there first.
+- App Python (venv): `.venv` on Python 3.14.4 (`/usr/bin/python3.14`). FastAPI 0.166.0, Pydantic 2.14.4, SQLAlchemy 2.1.10, Alembic 1.20.1, LangGraph 1.3.3 and PySide6 6.12.1 all resolve on it (dry run). No ADR needed.
+- FreeCAD executable: `/snap/bin/freecad.cmd` (Snap, Linux). Earlier note for Windows `C:/Program Files/FreeCAD 1.1/bin/freecadcmd.exe` is unverified here.
+- FreeCAD version / bundled Python: FreeCAD **1.1.4** (Revision 44227 +813) / bundled Python **3.12.3**
+- Git: 2.53.0
+- Baseline test result: before F00 changes, 95 passed with FreeCAD; 14 failed and 81 passed with FreeCAD hidden. After F00: 111 passed with FreeCAD; 96 passed and 15 skipped with FreeCAD hidden (see `AUDIT.md` §1, §6).
+- Unit test command: `python -m pytest -m "not freecad and not integration"` (96 tests). FreeCAD tests: `python -m pytest -m freecad` (15). Lint: `python -m ruff check .`. Health check: `python scripts/doctor.py`.
 
 ## Contract changes log
 
 | Date | Contract | Change | ADR | Features affected |
 |---|---|---|---|---|
+| 2026-12-14 | C5 | Filled the existing-name mapping (`add_pad`/`add_pocket` map to `create_*` and `append_*`; 7 names not implemented). Locked by `tests/unit/test_contract_c5_names.py`. No name renamed. | D-010 | F00 |
 
 ## Open issues and tech debt
 
 | Found in | Issue | Severity | Planned fix |
 |---|---|---|---|
+| F00 | `CADExecutor.run_macro` returns no `log_file`; `create_box` error says `Check log: None` | low | F02 |
+| F00 | `ConeParameters` / `CreateConeOperation` lack `strict=True`, unlike other creation schemas | low | F01 or F02 |
+| F00 | Ruff runs only `E4,E7,E9,F`; import sorting, bugbear, pyupgrade and RUF022 (36 findings with defaults) deferred | low | separate chore |
+| F00 | Tests flat in `tests/`, not the CLAUDE.md folders (`unit/ adapters/ agent/ api/ e2e/`); only `tests/unit/` exists | low | move each folder with its feature |
+| F00 | Test runs write real `.FCStd`/`.STEP` into `output/` (218 files at F00 start) | low | F05 |
+| F00 | `ruff format --check .` fails on 38 files; not enforced, not reformatted | low | dedicated formatting commit |
+| F00 | `DocumentManager.apply_pad` and `apply_pocket` duplicate about 150 lines | medium | F05 |
+| F00 | Import-time side effects: `document_action_registry` and `cad_service` create `DocumentManager` → `CADExecutor` (resolves FreeCAD, creates `output/`) | low | F01 or F11 |
+| F00 | Not verified on Windows (CLAUDE.md dev machine); `find_freecad_cmd` Windows paths unexercised | medium | first session on Windows: run `python scripts/doctor.py` |
+| F00 | `AppendPadOperation` not in the creation union `CADOperation`; intentional, undocumented | low | F03 |
+| F00 | `add_pad` / `add_pocket` (C5) have no single operation name (D-010) | low | F03 decides |
+| F00 | Stray older checkout at `/home/dark-nik/agentic-ai-cad-automation/` with its own `scripts/freecadcmd`; not used here | low | none |
+| F00 | `doctor.py` FreeCAD check uses `FREECAD_CMD` strictly but the executor falls back to `PATH`; behavior difference kept on purpose | low | revisit in F07 |
+
+Full list with context: `docs/plan/AUDIT.md` §5.
 
 ## Milestones
 

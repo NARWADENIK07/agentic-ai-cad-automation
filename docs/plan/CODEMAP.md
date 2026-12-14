@@ -1,6 +1,6 @@
 # CODEMAP — where things live
 
-Kept current by `/finish-feature`. This is how a fresh session orients itself without re-exploring the repo. F00 fills it from the audit; every later feature adds its modules.
+Kept current by `/finish-feature`. This is how a fresh session orients itself without re-exploring the repo. F00 filled it from the audit (`docs/plan/AUDIT.md`); every later feature adds its modules.
 
 ## Target repository structure
 
@@ -51,38 +51,68 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 
 | What | Command or path |
 |---|---|
-| Unit tests | _see CLAUDE.md_ |
-| Health check | `scripts/doctor.py` |
-| API app | `backend/app/main.py` _(verify in F00)_ |
+| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (96 tests) |
+| FreeCAD tests | `python -m pytest -m freecad` (15 tests; skipped when FreeCAD is absent) |
+| All tests | `python -m pytest` (111 tests) |
+| Lint | `python -m ruff check .` (rules `E4,E7,E9,F` in `pyproject.toml`) |
+| Health check | `python scripts/doctor.py` (`--json` for machine output) |
+| Health check via CLI | `python -m backend.app.main doctor` (older CLI, same environment checks) |
+| FreeCAD smoke test | `python scripts/smoke_test.py` |
+| API app (FastAPI) | `backend/app/api.py` → `app` (run: `uvicorn backend.app.api:app`) |
 | Agent CLI | _added in F10_ |
 
 ## Packages and modules
 
+Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
+
 | Path | Purpose | Public entry points | Added by | Tests |
 |---|---|---|---|---|
-| `cad_engine/executor/cad_executor.py` | Runs FreeCAD operations | _F00 fills_ | existing | |
-| `cad_engine/registry/operation_registry.py` | Operation registry | | existing | |
-| `cad_engine/registry/document_action_registry.py` | Document-level actions | | existing | |
-| `cad_engine/service/cad_service.py` | Service boundary for CAD work | | existing | |
-| `cad_engine/document_manager/manager.py` | Document lifecycle | | existing | |
-| `backend/app/api.py` | Existing API endpoints | | existing | |
+| `cad_engine/executor/cad_executor.py` | Runs a FreeCAD macro in a subprocess and saves a JSON log under `output/logs` | `CADExecutor.run_macro()`, `CADExecutionError` | existing | FreeCAD tests (indirect) |
+| `cad_engine/registry/operation_registry.py` | Creation-operation dispatch | `OperationRegistry`, `operation_registry`, `.list_operations()`, `.execute()` | existing | `test_operation_registry.py` |
+| `cad_engine/registry/document_action_registry.py` | Actions on existing `.FCStd` files | `DocumentActionRegistry`, `document_action_registry`, `.list_actions()`, `.execute()` | existing | `test_document_action_registry.py` |
+| `cad_engine/service/cad_service.py` | Service boundary used by the API | `CADService`, `cad_service` | existing | `test_cad_service.py` |
+| `cad_engine/document_manager/manager.py` | List, inspect, append Pad and Pocket with backup and rollback | `DocumentManager` | existing | `test_document_manager.py`, `test_append_pad.py` |
+| `cad_engine/schemas/operation.py` | Pydantic v2 operation, sketch and constraint models | `Create*Operation`, `AppendPadOperation`, geometry and constraint models | existing | `test_*_schema.py`, `test_sketch_constraints.py` |
+| `cad_engine/validators/operation_validator.py` | Discriminated-union validation of creation payloads | `CADOperation`, `validate_operation()` | existing | `test_operation_schema.py` |
+| `cad_engine/operations/create_{box,cylinder,sphere,cone,sketch,pad,pocket}.py` | One creation operation per module, each running its macro | `create_box()` … `create_pocket()` | existing | matching `test_create_*.py` (FreeCAD) |
+| `cad_engine/macros/*.FCMacro` | FreeCAD macros run in FreeCAD's own process | executed by the operations above | existing | via FreeCAD tests |
+| `backend/app/api.py` | FastAPI application | `app`; routes `/health`, `/operations`, `/document-actions`, `/documents`, `/models`, `/documents/inspect`, `/documents/pad`, `/documents/pocket` | existing | `test_api.py` |
+| `backend/app/main.py` | Command-line entry point (`doctor` subcommand) | `main()` | existing | manual |
+| `backend/app/core/environment_check.py` | Environment probes shared by executor, doctor and CLI | `PROJECT_ROOT`, `OUTPUT_DIR`, `find_freecad_cmd()`, `check_*()` | existing | indirect |
+| `scripts/doctor.py` | Health check: Python, git, FreeCAD path and version, output dir, packages, optional services | `build_report()`, `main()` | F00 | `tests/unit/test_doctor.py` |
+| `scripts/smoke_test.py` | FreeCAD regression check (renamed from `test_cad_executor.py`) | `main()` | F00 (renamed) | manual, exit 0 |
+| `tests/conftest.py` | Marker handling: skips `freecad` without FreeCAD, tags others `unit` | pytest hook | F00 | — |
+| `tests/unit/test_contract_c5_names.py` | Locks the C5 operation-name mapping (ADR D-010) | — | F00 | 5 tests |
 
 ## Legacy paths and shims
 
 | Old path/import | Replacement | Shim removed when |
 |---|---|---|
+| `scripts/test_cad_executor.py` | `scripts/smoke_test.py` | renamed in F00; no shim kept (nothing imported it) |
+| `backend/app/main.py` as API entry | `backend/app/api.py` is the API; `main.py` is only the CLI | not a shim; documented here so nobody looks in the wrong file |
 
 ## Config files
 
 | File | Purpose |
 |---|---|
+| `pyproject.toml` | ruff rule set and pytest config (`testpaths`, `pythonpath`, markers). No package metadata yet |
+| `requirements.txt` | pinned runtime and test dependencies |
+| `requirements-dev.txt` | `-r requirements.txt` plus `ruff==0.17.7` |
+| `.gitignore` | ignores `output/`, `logs/`, `.venv/`, generated CAD files |
 
 ## Test layout
 
 | Folder | Contents | Marker |
 |---|---|---|
+| `tests/` (flat, existing) | 18 files: API, services, registries, schemas, document manager, FreeCAD creation tests | `freecad` on 15 tests; the rest are `unit` by `conftest.py` |
+| `tests/unit/` | `test_doctor.py`, `test_contract_c5_names.py` | `unit`, one `freecad` |
+| `tests/adapters/`, `tests/agent/`, `tests/api/`, `tests/e2e/` | not created yet | — |
+
+Existing flat tests are to be moved into the CLAUDE.md folders when their feature touches them (AUDIT.md §5 issue 4).
 
 ## Fixtures and golden data
 
 | Path | Used by |
 |---|---|
+| `output/` (git-ignored) | written by FreeCAD tests and the smoke test; `output/logs/` gets one JSON per executor run |
+| `tests/conftest.py` | every test (marker handling) |

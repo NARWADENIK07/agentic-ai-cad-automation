@@ -60,3 +60,9 @@ Decision: The look follows `DESIGN_SYSTEM.md`. No Anthropic or Claude name, logo
 ## D-009 Error code naming
 Status: Accepted · Date: baseline · Feature: F01
 Decision: The list in CONTRACTS C2 is canonical. Older documents used variants (`UNSUPPORTED_ADAPTER_CAPABILITY`, `CAD_APPLICATION_NOT_FOUND`, `AUTHORIZATION_FAILED`); use `CAPABILITY_UNSUPPORTED`, `CAD_NOT_INSTALLED`, `PERMISSION_DENIED`.
+
+## D-010 Operation names: existing registry names win (C5 mapping)
+Status: Accepted · Date: 2026-12-14 · Feature: F00
+Context: CONTRACTS C5 lists initial operation names. The repository already registers operations under other names for some of them: `add_pad` and `add_pocket` exist as the new-document operations `create_pad` and `create_pocket` plus the document actions `append_pad` and `append_pocket`. The contract requires that existing code names win.
+Decision: Record the mapping in CONTRACTS C5 without renaming anything. `create_box`, `create_cylinder`, `create_sphere`, `create_cone`, `create_sketch` keep their names. `add_pad` maps to `create_pad` (new document) and `append_pad` (existing document action); `add_pocket` maps to `create_pocket` and `append_pocket`. `inspect_document` is a document action. The seven remaining contract names (`add_hole`, `create_fillet`, `create_chamfer`, `modify_parameter`, `validate_document`, `save_document`, `export_document`) are not implemented. `tests/unit/test_contract_c5_names.py` locks this mapping and fails when a name is added or removed, so the mapping gets updated in the same change.
+Consequences: `add_pad` and `add_pocket` are not a single operation name yet. F03 decides whether the unified name is a new operation or an alias. Until then, callers use the names above.
