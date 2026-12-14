@@ -96,3 +96,17 @@ Decision:
 - The app re-checks the validation report (status and every check must be `pass`, at least one check) and that the saved `.FCStd` exists and is a zip, instead of trusting `ok: true`.
 - `ConeParameters` / `CreateConeOperation` now have `strict=True` like the other creation schemas (AUDIT issue 2).
 Consequences: Legacy `create_*` operations and `CADExecutor.run_macro` are unchanged except that `run_macro` now returns `log_file` (AUDIT issue 1). New code uses `PrimitiveExecutor`. CONTRACTS C13 updated, version 0.2.
+
+## D-014 Modeling operations: new names, source/target documents, solver reporting, C15 shape
+Status: Accepted · Date: 2026-12-14 · Feature: F03
+Context: C5 left `add_pad` / `add_pocket` open (D-010). The legacy `create_pad`/`append_pad`/`create_pocket` macros build one rectangle per run and cannot chain features, so they cannot carry real sketches. Rule 7 forbids overwriting a source document; F05 (revisions) is not built yet.
+Decision:
+- `create_sketch`, `add_pad`, `add_pocket` and `inspect_document` are new operations on the C13 protocol (schemas in `cad_engine/schemas/sketch.py`, handlers in `freecad_runtime.py`, run by `PrimitiveExecutor`). The legacy names and macros are untouched; `add_pad`/`add_pocket` are the unified names and do not alias the legacy ones.
+- All features live in one PartDesign Body named `Body`. A feature id is the FreeCAD object `Name` (snake_case, max 64) and is the stable handle for upstream links.
+- `request.json` gains optional `source_document_path`. A modeling run opens the source (never saved) and writes a NEW document; an existing target is `CONFLICT`. `create_sketch` may omit the source and start a new part. `inspect_document` is read-only and writes nothing. F05 replaces this stop-gap with real staging and revisions.
+- Lengths are C3 quantities on input; the runtime receives millimetres and degrees. Sketch references are `{geometry, part}` with parts `start end center edge` (line/arc/circle) and `sw se ne nw bottom right top left` (rectangle). A rectangle expands to 4 lines with built-in coincident/horizontal/vertical constraints.
+- Solver status comes from FreeCAD (`solve()`, `DoF`, `ConflictingConstraints`, `RedundantConstraints`, `MalformedConstraints`; FreeCAD indices are 1-based and are mapped back to `constraints[n]`). `fully_constrained` is true only when the solver succeeds and `DoF == 0`. Conflicting, redundant or malformed constraints fail with `VALIDATION_FAILED` and the solver detail in `error.details.solver`. An under-constrained sketch succeeds with warning `SKETCH_UNDER_CONSTRAINED`.
+- Pad/pocket are checked against an independent expectation: profile area x length from the sketch face. Pad: added volume equals it (first feature) or is in (0, it]. Pocket: removed volume in (0, it] (any positive for through-all). Solid count must be 1. Failures are `GEOMETRY_VALIDATION_FAILED`.
+- A pad with `through_all` is rejected (no meaningful FreeCAD meaning); a pocket accepts it. Pocket needs an existing solid (`INVALID_OPERATION` otherwise).
+Consequences: C13 gains `source_document_path` (version 0.3); C14 gains check ids; C15 is finalized (see CONTRACTS). `inspect_document` here is the new typed model; the legacy `DocumentManager.inspect_document` keeps its own shape until F07 wraps it. Every modeling step writes a new `.FCStd` until F05.
+

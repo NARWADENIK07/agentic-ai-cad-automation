@@ -51,9 +51,9 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 
 | What | Command or path |
 |---|---|
-| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (236 tests) |
-| FreeCAD tests | `python -m pytest -m freecad` (23 tests; skipped when FreeCAD is absent) |
-| All tests | `python -m pytest` (259 tests) |
+| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (265 tests) |
+| FreeCAD tests | `python -m pytest -m freecad` (35 tests; skipped when FreeCAD is absent) |
+| All tests | `python -m pytest` (300 tests) |
 | Lint | `python -m ruff check .` (rules `E4,E7,E9,F` in `pyproject.toml`) |
 | Health check | `python scripts/doctor.py` (`--json` for machine output) |
 | Health check via CLI | `python -m backend.app.main doctor` (older CLI, same environment checks) |
@@ -97,6 +97,10 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `cad_engine/executor/primitives.py` | Validates units/ranges, safe paths, idempotency, launches runtime, interprets response; returns C1 envelope | `PrimitiveExecutor(workspace_root, freecad_cmd, timeout_seconds, launcher, tolerances).execute(operation, params, operation_id, document_name)` | F02 | `test_executor_protocol.py` (39 + 1), `tests/adapters/test_primitives_freecad.py` (8) |
 | `cad_engine/executor/cad_executor.py` | (changed) `run_macro` report now has `log_file` | — | F02 | smoke test |
 | `cad_engine/schemas/operation.py` | (changed) cone schemas `strict=True` | — | F02 | `test_operation_schema.py` |
+| `cad_engine/schemas/sketch.py` | F03 parameter schemas: sketch geometry (`line rectangle circle arc`), constraints (`coincident horizontal vertical equal distance radius diameter symmetric fix`), pad, pocket. Lengths are C3 quantities in, mm floats out. **To add a sketch element:** add the model, extend `PART_KINDS` and `_check_references`, then `_add_geometry`/`_REF_TABLE`/`_add_constraints` in the runtime | `CreateSketchParams`, `AddPadParams`, `AddPocketParams`, `MODELING_PARAMS`, `normalize_modeling_params()` | F03 | `tests/unit/test_sketch_schemas.py` (29) |
+| `cad_engine/runtime/freecad_runtime.py` | (changed) modeling section: `MODEL_HANDLERS` (`create_sketch`, `add_pad`, `add_pocket`, `inspect_document`) inside one PartDesign Body named `Body`; `_run_modeling` opens the source, writes a new document; solver status via `_solver_status`; `_Failure` carries C2 codes | `MODEL_HANDLERS`, `_run_modeling()` | F03 | `tests/adapters/test_modeling_freecad.py` (12) |
+| `cad_engine/executor/primitives.py` | (changed) `execute(..., source_document=)`; `MODELING_OPERATIONS`, `READ_ONLY_OPERATIONS`; modeling params validated by `normalize_modeling_params`; warnings from the runtime pass through | `PrimitiveExecutor.execute()` | F03 | `test_executor_protocol.py`, `test_modeling_freecad.py` |
+| `cad_engine/executor/protocol.py` | (changed) `RuntimeRequest.source_document_path` | — | F03 | `test_executor_protocol.py` |
 | `tests/unit/test_common_*.py` | Tests for every `common/` module (196 non-FreeCAD tests in total at F01 end) | — | F01 | — |
 
 ## Legacy paths and shims
@@ -122,7 +126,7 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 |---|---|---|
 | `tests/` (flat, existing) | 18 files: API, services, registries, schemas, document manager, FreeCAD creation tests | `freecad` on 15 tests; the rest are `unit` by `conftest.py` |
 | `tests/unit/` | `test_doctor.py`, `test_contract_c5_names.py`, `test_common_{errors,results,units,ids,logging,config,isolation}.py` | `unit`, one `freecad` |
-| `tests/adapters/` | `test_primitives_freecad.py` (8 real FreeCAD runs, workspace under `output/test_workspaces/`) | `freecad` |
+| `tests/adapters/` | `test_primitives_freecad.py` (8), `test_modeling_freecad.py` (12) real FreeCAD runs, workspace under `output/test_workspaces/` | `freecad` |
 | `tests/agent/`, `tests/api/`, `tests/e2e/` | not created yet | — |
 
 Existing flat tests are to be moved into the CLAUDE.md folders when their feature touches them (AUDIT.md §5 issue 4).

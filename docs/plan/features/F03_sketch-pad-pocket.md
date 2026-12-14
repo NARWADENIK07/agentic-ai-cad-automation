@@ -51,10 +51,10 @@ Test markers: use `freecad` for tests that need FreeCAD, `integration` for servi
 
 ## 7. Definition of done
 
-- [ ] The mounting-plate base (no holes) can be produced from a registered-operation list alone
-- [ ] Inspection model documented in CONTRACTS C15
-- [ ] Existing Pad/Pocket tests still pass
-- [ ] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
+- [x] The mounting-plate base (no holes) can be produced from a registered-operation list alone
+- [x] Inspection model documented in CONTRACTS C15
+- [x] Existing Pad/Pocket tests still pass
+- [x] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
 
 ## 8. Handoff
 
@@ -64,4 +64,9 @@ Written by `/finish-feature`, read by later features. Facts only: paths, names, 
 - How DoF and solver messages are surfaced
 - Known FreeCAD behaviors that affected the design
 
-_Not yet written._
+- **Operations** (C13 protocol, run by `PrimitiveExecutor.execute(op, params, operation_id, document_name, source_document)`): `create_sketch`, `add_pad`, `add_pocket`, `inspect_document`. Schemas: `cad_engine/schemas/sketch.py`; handlers: `cad_engine/runtime/freecad_runtime.py` (`MODEL_HANDLERS`). Legacy `create_pad`/`append_pad`/`create_pocket` macros untouched (D-014).
+- **Documents:** each modeling step reads `source_document` (never saved) and writes a NEW `documents/<document_name>.FCStd`; an existing target is `CONFLICT`. `create_sketch` may omit the source. `inspect_document` is read-only, not idempotent-recorded. F05 must replace this chaining with staging/revisions. One PartDesign Body named `Body`; feature id = FreeCAD object `Name`.
+- **Sketch vocabulary:** geometry `line rectangle circle arc` (rectangle = 4 lines + builtin coincident/horizontal/vertical, 4 DoF). Refs `{geometry, part}`; parts `start end center edge` and rectangle `sw se ne nw bottom right top left`. Constraints `coincident horizontal vertical equal distance radius diameter symmetric fix`. `distance` = line length, point-point, or with `axis` x/y a signed offset (omitted `b` = from origin). `fix` on a point = DistanceX/Y to origin at its current position; on an edge = Block. Dimensional constraints require `name` (CAD-IR parameter id). Not implemented: tangent, perpendicular, parallel, angle, point-on-object, construction geometry, datum plane creation (a named datum must already exist).
+- **Solver surfacing:** `data.sketch.solver` = `{solved, fully_constrained, degrees_of_freedom, conflicting[], redundant[], malformed[], solve_code}`; entries map FreeCAD 1-based indices to `constraints[n]`. Conflict/redundant/malformed -> `VALIDATION_FAILED`, detail in `error.details.solver`, nothing saved. Under-constrained -> ok + warning `SKETCH_UNDER_CONSTRAINED`.
+- **FreeCAD behaviors:** `sk.DoF` is current after `sk.solve()`; solve code 0 ok, -2 redundant, -4 conflicting. Two 180-degree arcs between horizontal lines make an equal-radius constraint redundant (the solver catches it). Pocket cuts opposite the sketch normal, so a pocket sketch on a plate top uses `plane_offset` = plate thickness. Pad has no through-all (rejected by schema). Snap FreeCAD still needs the workspace under home.
+- **Tests:** 29 schema unit tests, 12 FreeCAD tests (`tests/adapters/test_modeling_freecad.py`). Full suite 300 passed.

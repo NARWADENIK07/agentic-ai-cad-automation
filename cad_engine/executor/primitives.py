@@ -37,6 +37,7 @@ from cad_engine.executor.protocol import (
     RuntimeRequest,
     RuntimeResponse,
 )
+from cad_engine.schemas.sketch import MODELING_PARAMS, normalize_modeling_params
 from cad_engine.validators.operation_validator import validate_operation
 from common.config import Tolerances
 from common.errors import CADError, ErrorCode
@@ -46,17 +47,38 @@ from common.results import Diagnostics, ResultEnvelope, Warning
 from common.units import parse_quantity
 
 RUNTIME_SCRIPT = PROJECT_ROOT / "cad_engine" / "runtime" / "freecad_runtime.py"
-SUPPORTED_OPERATIONS = ("create_box", "create_cylinder", "create_sphere", "create_cone")
+PRIMITIVE_OPERATIONS = ("create_box", "create_cylinder", "create_sphere", "create_cone")
+# F03 modeling operations edit a PartDesign Body: they read a source document and
+# write a new one (``create_sketch`` may start from nothing). ``inspect_document``
+# is read-only and writes nothing.
+MODELING_OPERATIONS = tuple(MODELING_PARAMS)
+READ_ONLY_OPERATIONS = ("inspect_document",)
+SUPPORTED_OPERATIONS = PRIMITIVE_OPERATIONS + MODELING_OPERATIONS
 _DOCUMENT_NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,80}")
 
 logger = get_logger(__name__)
 
 
-def _fingerprint(operation: str, params: dict[str, float], document_path: Path) -> str:
+def _fingerprint(
+    operation: str, params: dict[str, Any], document_path: Path, source: Path | None = None
+) -> str:
     blob = json.dumps(
-        {"op": operation, "params": params, "doc": document_path.name}, sort_keys=True
+        {
+            "op": operation,
+            "params": params,
+            "doc": document_path.name,
+            **({"source": source.name} if source else {}),
+        },
+        sort_keys=True,
     )
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
+def _warnings(response: RuntimeResponse) -> list[Warning]:
+    return [
+        Warning(code=str(w.get("code", "WARNING")), message=str(w.get("message", "")))
+        for w in response.warnings
+    ]
 
 
 class PrimitiveExecutor:
@@ -94,8 +116,14 @@ class PrimitiveExecutor:
         params: dict[str, Any],
         operation_id: str | None = None,
         document_name: str | None = None,
+        source_document: str | None = None,
     ) -> ResultEnvelope[dict[str, Any]]:
-        """Create one primitive solid and return a C1 envelope.
+        """Run one operation and return a C1 envelope.
+
+        Primitives create ``document_name``. Modeling operations (F03) read
+        ``source_document`` (never modified) and write ``document_name`` as a new
+        document; ``create_sketch`` may omit the source and start a new part.
+        ``inspect_document`` reads ``source_document`` and writes nothing.
 
         Success means: a well-formed response file, a passing C14 report, and a
         saved document that exists on disk. Nothing else counts.
@@ -114,11 +142,28 @@ class PrimitiveExecutor:
             try:
                 parse_id(op_id, IdPrefix.OPERATION)
                 clean = self._validate(operation, params)
-                document_path = self._document_path(op_id if document_name is None else document_name)
+                read_only = operation in READ_ONLY_OPERATIONS
+                source_path = self._source_path(operation, source_document)
+                document_path = (
+                    source_path
+                    if read_only and source_path is not None
+                    else self._document_path(op_id if document_name is None else document_name)
+                )
             except CADError as exc:
                 return ResultEnvelope.from_error(exc, diagnostics=diag())
 
-            fingerprint = _fingerprint(operation, clean, document_path)
+            missing = ResultEnvelope.fail(
+                ErrorCode.CAD_NOT_INSTALLED,
+                "FreeCAD was not found. Install it or set FREECAD_CMD.",
+                diagnostics=diag(),
+            )
+            freecad_ready = self.freecad_cmd is not None and self.freecad_cmd.is_file()
+            if read_only:  # nothing is created, so nothing to make idempotent
+                if not freecad_ready:
+                    return missing
+                return self._run(op_id, operation, clean, document_path, diag, source_path)
+
+            fingerprint = _fingerprint(operation, clean, document_path, source_path)
             record = self.workspace_root / "idempotency" / f"{op_id}.json"
             try:
                 replay = self._replay(record, fingerprint, document_path)
@@ -126,15 +171,10 @@ class PrimitiveExecutor:
                 return ResultEnvelope.from_error(exc, diagnostics=diag())
             if replay is not None:
                 return self._finish_replay(replay, diag())
+            if not freecad_ready:
+                return missing
 
-            if self.freecad_cmd is None or not self.freecad_cmd.is_file():
-                return ResultEnvelope.fail(
-                    ErrorCode.CAD_NOT_INSTALLED,
-                    "FreeCAD was not found. Install it or set FREECAD_CMD.",
-                    diagnostics=diag(),
-                )
-
-            envelope = self._run(op_id, operation, clean, document_path, diag)
+            envelope = self._run(op_id, operation, clean, document_path, diag, source_path)
             if envelope.ok and envelope.data is not None:
                 record.parent.mkdir(parents=True, exist_ok=True)
                 record.write_text(
@@ -144,12 +184,17 @@ class PrimitiveExecutor:
             return envelope
 
     # ----------------------------------------------------------- helpers
-    def _validate(self, operation: str, params: dict[str, Any]) -> dict[str, float]:
-        """Validate before any process starts. Returns parameters in mm."""
+    def _validate(self, operation: str, params: dict[str, Any]) -> dict[str, Any]:
+        """Validate before any process starts. Returns parameters in mm (degrees)."""
         if operation not in SUPPORTED_OPERATIONS:
             raise CADError(ErrorCode.UNKNOWN_OPERATION, "Operation is not registered.")
         if not isinstance(params, dict):
             raise CADError(ErrorCode.INVALID_PARAMETERS, "Parameters must be an object.")
+        if operation in MODELING_OPERATIONS:
+            try:
+                return normalize_modeling_params(operation, params)
+            except ValidationError as exc:
+                raise self._invalid(exc, depth=0) from exc
         in_mm = {
             name: parse_quantity(raw, name=name).to_mm(allow_negative=False)
             for name, raw in params.items()
@@ -157,17 +202,39 @@ class PrimitiveExecutor:
         try:
             validate_operation({"operation": operation, "parameters": in_mm})
         except ValidationError as exc:
-            problems = [
-                {"parameter": ".".join(str(p) for p in e["loc"][2:]), "reason": e["type"]}
-                for e in exc.errors()
-            ]
-            code = (
-                ErrorCode.MISSING_REQUIRED_PARAMETER
-                if any(e["type"] == "missing" for e in exc.errors())
-                else ErrorCode.INVALID_PARAMETERS
-            )
-            raise CADError(code, "Parameters failed validation.", details={"problems": problems}) from exc
+            raise self._invalid(exc, depth=2) from exc
         return in_mm
+
+    @staticmethod
+    def _invalid(exc: ValidationError, depth: int) -> CADError:
+        """Convert a pydantic error into a safe CADError listing parameter paths."""
+        problems = [
+            {"parameter": ".".join(str(p) for p in e["loc"][depth:]), "reason": e["type"]}
+            for e in exc.errors()
+        ]
+        code = (
+            ErrorCode.MISSING_REQUIRED_PARAMETER
+            if any(e["type"] == "missing" for e in exc.errors())
+            else ErrorCode.INVALID_PARAMETERS
+        )
+        return CADError(code, "Parameters failed validation.", details={"problems": problems})
+
+    def _source_path(self, operation: str, source_document: str | None) -> Path | None:
+        """Resolve the source document of a modeling operation (must already exist)."""
+        if operation not in MODELING_OPERATIONS:
+            return None
+        if source_document is None:
+            if operation == "create_sketch":
+                return None
+            raise CADError(
+                ErrorCode.MISSING_REQUIRED_PARAMETER,
+                "This operation needs a source document.",
+                details={"parameter": "source_document"},
+            )
+        path = self._document_path(source_document)
+        if not path.is_file():
+            raise CADError(ErrorCode.DOCUMENT_NOT_FOUND, "The source document does not exist.")
+        return path
 
     def _document_path(self, name: str) -> Path:
         if not _DOCUMENT_NAME_RE.fullmatch(name):
@@ -197,7 +264,9 @@ class PrimitiveExecutor:
             diagnostics=diagnostics,
         )
 
-    def _run(self, op_id, operation, params, document_path, diag) -> ResultEnvelope[dict[str, Any]]:
+    def _run(
+        self, op_id, operation, params, document_path, diag, source_path=None
+    ) -> ResultEnvelope[dict[str, Any]]:
         run_dir = self.workspace_root / "runs" / f"{op_id}_{os.urandom(4).hex()}"
         run_dir.mkdir(parents=True, exist_ok=True)
         request = RuntimeRequest(
@@ -206,6 +275,7 @@ class PrimitiveExecutor:
             params=params,
             document_path=document_path.as_posix(),
             workspace_root=self.workspace_root.as_posix(),
+            source_document_path=source_path.as_posix() if source_path else None,
             tolerances={
                 "linear_mm": self.tolerances.linear_mm,
                 "volume_relative": self.tolerances.volume_relative,
@@ -230,12 +300,23 @@ class PrimitiveExecutor:
                 diagnostics=diag(),
             )
         try:
-            return self._interpret(result, run_dir / RESPONSE_FILE_NAME, document_path, diag())
+            return self._interpret(
+                result,
+                run_dir / RESPONSE_FILE_NAME,
+                document_path,
+                diag(),
+                writes_document=operation not in READ_ONLY_OPERATIONS,
+            )
         finally:
             shutil.rmtree(run_dir, ignore_errors=True)
 
     def _interpret(
-        self, result: LaunchResult, response_file: Path, document_path: Path, diagnostics: Diagnostics
+        self,
+        result: LaunchResult,
+        response_file: Path,
+        document_path: Path,
+        diagnostics: Diagnostics,
+        writes_document: bool = True,
     ) -> ResultEnvelope[dict[str, Any]]:
         tail = {"stderr_tail": result.stderr[-1000:], "exit_code": result.returncode}
         if result.timed_out:
@@ -274,6 +355,10 @@ class PrimitiveExecutor:
                 details=tail,
                 diagnostics=diagnostics,
             )
+        if not writes_document:  # inspection reports state; it does not require a pass
+            return ResultEnvelope.ok_result(
+                response.data, warnings=_warnings(response), diagnostics=diagnostics
+            )
         report = response.data.get("validation") or {}
         checks = report.get("checks") or []
         if report.get("status") != "pass" or not checks or any(c.get("status") != "pass" for c in checks):
@@ -289,4 +374,6 @@ class PrimitiveExecutor:
                 "The saved document is missing or unreadable.",
                 diagnostics=diagnostics,
             )
-        return ResultEnvelope.ok_result(response.data, diagnostics=diagnostics)
+        return ResultEnvelope.ok_result(
+            response.data, warnings=_warnings(response), diagnostics=diagnostics
+        )

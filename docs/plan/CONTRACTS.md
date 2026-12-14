@@ -1,6 +1,6 @@
 # CONTRACTS — shared interfaces
 
-**Version:** 0.2 (draft). Frozen as 1.0 when F10 is DONE.
+**Version:** 0.3 (draft). Frozen as 1.0 when F10 is DONE.
 **Change rule:** edit only with an ADR in `DECISIONS.md`, a version bump here, updated tests, and a line in PROGRESS.md → Contract changes log. Where an older document uses a different name, this file wins. F00 may map existing code names onto these; existing code names win for operations that already exist, and the mapping is recorded under C5.
 
 ---
@@ -62,10 +62,10 @@ _Mapping to names already in the repo (filled by F00, see D-010):_
 | `create_cylinder` | `create_cylinder` | creation operation |
 | `create_sphere` | `create_sphere` | creation operation |
 | `create_cone` | `create_cone` | creation operation |
-| `create_sketch` | `create_sketch` | creation operation |
-| `add_pad` | `create_pad` (new document) and `append_pad` (existing document) | creation operation and document action |
-| `add_pocket` | `create_pocket` (new document) and `append_pocket` (existing document) | creation operation and document action |
-| `inspect_document` | `inspect_document` | document action |
+| `create_sketch` | `create_sketch` (legacy macro) and the F03 protocol operation of the same name (D-014) | both |
+| `add_pad` | new operation `add_pad` (F03, D-014); legacy `create_pad` (new document) and `append_pad` (existing document) stay | C13 protocol operation; legacy kept |
+| `add_pocket` | new operation `add_pocket` (F03, D-014); legacy `create_pocket` and `append_pocket` stay | C13 protocol operation; legacy kept |
+| `inspect_document` | `inspect_document` (legacy `DocumentManager`) and the F03 typed C15 operation of the same name | both |
 | `add_hole`, `create_fillet`, `create_chamfer`, `modify_parameter`, `validate_document`, `save_document`, `export_document` | none yet | not implemented |
 
 Every call carries an `operation_id`. Repeating the same id against the same document revision returns the stored result and creates nothing new.
@@ -148,7 +148,7 @@ The app writes `request.json`, launches the FreeCAD runtime script with a timeou
 
 A missing, unparsable or schema-invalid `response.json` is `CAD_PROCESS_FAILED`, even when the exit code is 0.
 
-Details fixed in F02 (ADR D-013): the request path is passed in the environment variable `CADSTUDIO_REQUEST_FILE` (FreeCAD opens argv entries as documents); `request.json` has an optional `tolerances` object; the runtime script is `cad_engine/runtime/freecad_runtime.py`; app side is `cad_engine/executor/primitives.py` (`PrimitiveExecutor`), `protocol.py`, `process.py`. A run with exit code 0 and `ok: true` is still a failure unless the C14 report passes and the document file exists.
+Details fixed in F02 (ADR D-013): the request path is passed in the environment variable `CADSTUDIO_REQUEST_FILE` (FreeCAD opens argv entries as documents); `request.json` has an optional `tolerances` object; the runtime script is `cad_engine/runtime/freecad_runtime.py`; app side is `cad_engine/executor/primitives.py` (`PrimitiveExecutor`), `protocol.py`, `process.py`. F03 (D-014) adds optional `source_document_path` (existing document in the workspace, opened but never saved) for modeling operations, which write a new document at `document_path`; `inspect_document` ignores `document_path`, writes nothing. A run with exit code 0 and `ok: true` is still a failure unless the C14 report passes and the document file exists.
 
 ## C14 Validation report
 
@@ -161,8 +161,33 @@ Details fixed in F02 (ADR D-013): the request path is passed in the environment 
 
 Implemented in the runtime's `validate_object`. Check ids for primitives: `object_exists`, `recompute_ok`, `shape_present`, `shape_valid`, `solid_count`, `bbox_x`, `bbox_y`, `bbox_z`, `volume`.
 
+F03 adds: sketch checks `sketch_solved`, `sketch_no_conflicts`, `sketch_no_redundant`, `sketch_no_malformed`, `recompute_ok`; pad/pocket checks `recompute_ok`, `shape_present`, `shape_valid`, `solid_count`, `volume_added` (pad) and `volume_removed` (pocket); inspection checks `feature_state_<id>`, `solid_count`, `shape_valid`. A sketch that is merely under-constrained is not a failed check: it returns the warning `SKETCH_UNDER_CONSTRAINED` and `solver.fully_constrained=false` (D-014).
+
 Validity is geometric only. The report never states or implies safety, compliance or manufacturability.
 
 ## C15 Inspection model
 
-`inspect_document` returns an ordered feature tree: `[{"id", "name", "type", "parameters", "upstream": [ids], "state": "valid | error", "message"}]` plus body-level `bounding_box`, `volume`, `solid_count`. It is a stable typed model, not a raw CAD dump. Selection of geometry in operations uses criteria (`EdgeSelector`), never CAD-internal names.
+Finalized in F03 (D-014). `inspect_document` returns, in `data`:
+
+```json
+{
+  "body": {"id": "Body", "tip": "cut_pocket", "solid_count": 1, "volume_mm3": 95000.0,
+           "bounding_box_mm": {"min": [0,0,0], "max": [120,80,10], "size": [120,80,10]}},
+  "features": [
+    {"id": "base_sketch", "name": "base_sketch", "type": "sketch", "upstream": [], "state": "valid", "message": "",
+     "parameters": {"plane": "XY", "plane_offset_mm": 0.0, "geometry_count": 4, "constraint_count": 12,
+                    "dimensions": {"plate_length": 120.0}, "solver": {"solved": true, "fully_constrained": true,
+                    "degrees_of_freedom": 0, "conflicting": [], "redundant": [], "malformed": [], "solve_code": 0}}},
+    {"id": "base_pad", "name": "base_pad", "type": "pad", "upstream": ["base_sketch"], "state": "valid", "message": "",
+     "parameters": {"type": "Length", "length_mm": 10.0, "reversed": false, "midplane": false}}
+  ],
+  "validation": {"status": "pass", "checks": []}
+}
+```
+
+- `features` is the Body's feature order. `id` is the stable handle (the FreeCAD object name; the same id the operation request used). `type` is `sketch | pad | pocket | datum_plane`, or the lower-cased CAD type for anything else.
+- `upstream`: a sketch lists its datum-plane support (standard origin planes are not features); a pad or pocket lists its profile sketch, then the previous feature it builds on.
+- `state` is `valid` or `error`; `message` says why. A sketch is in `error` when its solver does not solve.
+- `body.volume_mm3` / `bounding_box_mm` are `0` / `null` while the Body holds no solid. Units mm, mm^3.
+- The model is typed and stable; raw CAD dumps are never returned. Selection of geometry in operations uses criteria (`EdgeSelector`), never CAD-internal names.
+- Legacy `DocumentManager.inspect_document` (document action) keeps its older shape until F07.

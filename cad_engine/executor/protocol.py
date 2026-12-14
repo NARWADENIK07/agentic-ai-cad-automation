@@ -27,6 +27,7 @@ class RuntimeRequest(BaseModel):
     params: dict[str, Any]
     document_path: str
     workspace_root: str
+    source_document_path: str | None = None
     tolerances: dict[str, float] = Field(default_factory=dict)
 
 
