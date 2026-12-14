@@ -1,10 +1,10 @@
-
-from unittest import result
+import pytest
 
 from cad_engine.operations.create_sketch import create_sketch
 from cad_engine.schemas.operation import CreateSketchOperation
 
 
+@pytest.mark.freecad
 def test_create_sketch_with_freecad():
 
     operation = CreateSketchOperation(
@@ -43,6 +43,7 @@ def test_create_sketch_with_freecad():
     assert result["geometry_types"] == ["line", "circle"]
 
 
+@pytest.mark.freecad
 def test_create_rectangle_sketch_with_freecad():
 
     operation = CreateSketchOperation(
@@ -72,6 +73,7 @@ def test_create_rectangle_sketch_with_freecad():
     assert result["geometry_types"] == ["rectangle"]
 
 
+@pytest.mark.freecad
 def test_create_constrained_rectangle_with_freecad():
 
     request = {

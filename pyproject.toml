@@ -1,0 +1,23 @@
+# Project tooling configuration (F00).
+# No package metadata yet: the repo is a modular monolith run from its root (D-001).
+
+[tool.ruff]
+target-version = "py311"
+extend-exclude = ["output", "docs"]
+
+[tool.ruff.lint]
+# Syntax errors, undefined names and pyflakes checks only.
+# Import sorting, bugbear and pyupgrade rules are deferred (see PROGRESS.md -> Open issues).
+select = ["E4", "E7", "E9", "F"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Makes `cad_engine` and `backend` importable with bare `pytest` as well as `python -m pytest`.
+pythonpath = ["."]
+markers = [
+    "unit: no external dependency; runs everywhere",
+    "freecad: needs a working FreeCAD command-line executable (skipped when absent)",
+    "integration: needs an external service such as PostgreSQL",
+    "ollama: needs a running Ollama model server",
+    "slow: takes more than a few seconds",
+]

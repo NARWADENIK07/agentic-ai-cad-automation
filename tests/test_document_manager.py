@@ -11,6 +11,7 @@ from cad_engine.schemas.operation import CreatePadOperation, CreatePocketOperati
 from cad_engine.operations.create_pad import create_pad
 
 
+@pytest.mark.freecad
 def test_inspect_existing_freecad_document():
     # 1. Create a real FreeCAD document using existing Pad operation.
     pad_request = {
@@ -132,6 +133,7 @@ def create_source_pad(output_name):
     )
 
 
+@pytest.mark.freecad
 def test_append_pocket_to_existing_document():
     source_path = OUTPUT_DIR / "append_pocket_source.FCStd"
 
@@ -201,6 +203,7 @@ def test_append_pocket_to_existing_document():
     )
 
 
+@pytest.mark.freecad
 def test_failed_pocket_preserves_original_document():
     source_path = OUTPUT_DIR / "failed_append_pocket_source.FCStd"
 

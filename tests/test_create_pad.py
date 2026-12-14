@@ -5,6 +5,7 @@ from cad_engine.schemas.operation import CreatePadOperation
 from cad_engine.operations.create_pad import create_pad
 
 
+@pytest.mark.freecad
 def test_create_pad_with_freecad():
 
     request = {

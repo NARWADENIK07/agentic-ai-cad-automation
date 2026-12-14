@@ -1,3 +1,4 @@
+import pytest
 
 import math
 
@@ -5,6 +6,7 @@ from cad_engine.operations.create_cone import create_cone
 from cad_engine.schemas.operation import CreateConeOperation
 
 
+@pytest.mark.freecad
 def test_create_cone_with_freecad():
     operation = CreateConeOperation(
         operation="create_cone",

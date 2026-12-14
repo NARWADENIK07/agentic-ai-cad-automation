@@ -70,6 +70,7 @@ def make_append_pad_operation(x=20.0):
     })
 
 
+@pytest.mark.freecad
 def test_append_pad_to_existing_document():
     """Verify that a Pad is successfully appended."""
 
@@ -120,6 +121,7 @@ def test_append_pad_to_existing_document():
     assert body["tip"]["name"] == "AppendedPad"
 
 
+@pytest.mark.freecad
 def test_failed_pad_preserves_original_document():
     """Verify that an invalid Pad does not modify the source document."""
 

@@ -5,6 +5,7 @@ from cad_engine.operations.create_box import create_box
 from cad_engine.schemas.operation import CreateBoxOperation
 
 
+@pytest.mark.freecad
 def test_create_box_with_freecad():
     operation = CreateBoxOperation(
         operation="create_box",

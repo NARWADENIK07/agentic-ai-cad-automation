@@ -7,7 +7,6 @@ from pathlib import Path
 
 from cad_engine.executor.cad_executor import (
     CADExecutor,
-    CADExecutionError,
 )
 
 from cad_engine.schemas.operation import CreateCylinderOperation

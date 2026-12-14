@@ -1,3 +1,4 @@
+import pytest
 
 import math
 from pathlib import Path
@@ -6,6 +7,7 @@ from cad_engine.operations.create_sphere import create_sphere
 from cad_engine.schemas.operation import CreateSphereOperation
 
 
+@pytest.mark.freecad
 def test_create_sphere_with_freecad():
 
     operation = CreateSphereOperation(

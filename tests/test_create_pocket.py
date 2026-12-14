@@ -5,6 +5,7 @@ from cad_engine.schemas.operation import CreatePocketOperation
 from cad_engine.operations.create_pocket import create_pocket
 
 
+@pytest.mark.freecad
 def test_create_pocket_with_freecad():
 
     request = {

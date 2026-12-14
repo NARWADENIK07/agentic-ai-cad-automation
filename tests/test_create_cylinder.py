@@ -1,3 +1,4 @@
+import pytest
 
 import math
 from pathlib import Path
@@ -6,6 +7,7 @@ from cad_engine.operations.create_cylinder import create_cylinder
 from cad_engine.schemas.operation import CreateCylinderOperation
 
 
+@pytest.mark.freecad
 def test_create_cylinder_with_freecad():
 
     operation = CreateCylinderOperation(
