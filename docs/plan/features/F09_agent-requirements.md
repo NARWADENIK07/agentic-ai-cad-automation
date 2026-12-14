@@ -51,10 +51,10 @@ Test markers: use `freecad` for tests that need FreeCAD, `integration` for servi
 
 ## 7. Definition of done
 
-- [ ] No requirement value is ever filled without a source
-- [ ] All golden cases pass with FakeProvider
-- [ ] State model and graph diagram documented in CODEMAP
-- [ ] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
+- [x] No requirement value is ever filled without a source (`verify.py`; asserted for every golden case in `test_golden.py`; hallucinated-span cases dropped)
+- [x] All golden cases pass with FakeProvider (22 cases, `python -m pytest tests/agent`: all passed)
+- [x] State model and graph diagram documented in CODEMAP (section "Agent graph (F09)")
+- [x] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
 
 ## 8. Handoff
 
@@ -64,4 +64,12 @@ Written by `/finish-feature`, read by later features. Facts only: paths, names, 
 - How to add a golden case and a new intent
 - Prompt versioning convention
 
-_Not yet written._
+- Package `agent_core/`: `graph/` (`state.py`, `deps.py`, `workflow.py`, `nodes/{classify,extract,validate,clarify}.py`), `requirements/`, `prompts/`. Rules and reasons: ADR D-020.
+- State fields and nodes: see CODEMAP "Agent graph (F09)". Nodes: `classify_intent`, `extract_requirements`, `validate_requirements`, `clarify`. State values are plain JSON dicts (checkpoint-safe). F10 fields (`cad_ir`, `execution_plan`, ...) are declared but unset.
+- Entry points: `build_graph(AgentDeps(gateway), checkpointer)`, `sqlite_checkpointer(path)`, `start_request(graph, user_request=, user_id=, project_id=, conversation_id=, attachments=)`, `resume_request(graph, request_id, {"field": "answer text"} | None)`, `read_result()`. `request_id` is the checkpoint thread id. Without a checkpointer an in-memory one is used.
+- Outcomes: complete = `status "classified"` and empty `missing_information`; paused = `needs_clarification` with `questions`; unsupported = `failed` + `error.code CAPABILITY_UNSUPPORTED`. Requirement values are mm (lengths, positions), int (counts), str; provenance `user` (request/answer) or `extracted` (attachment).
+- F10 must turn requirements into CAD-IR: `hole_edge_offset` / `hole_offset_x,y` / `hole_positions` plus `hole_reference` still have to be expanded to explicit positions; box/cylinder fields are `length width height` / `diameter height` (radius = diameter/2 is `derived`).
+- Add a golden case: copy a block in `tests/agent/golden/requests.yaml` (scripted `llm.classify` / `llm.extract`, then `expect`). Every span must occur verbatim in the request/attachment and contain the number.
+- Add an intent: `IntentSpec` in `requirements/fields.py` (+ `FieldSpec`s), then golden cases. Add a field kind: extend `verify._build_one` and `answers._parse`.
+- Prompts: `agent_core/prompts/<name>.v<N>.md`; highest version loads; add `.v<N+1>` rather than editing. Placeholders `{{x}}`. Version refs are stored in `audit_context.prompts`.
+- Gotchas: the Ollama pass-rate test (`-m ollama`) calls the model 2x per case and is slow on a 30B model (over 20 min, aborted, no rate measured). Unlabelled numbers in answers like `10` are rejected (unit required). A model that converts units (writes 127 for 5 in) fails the span check by design.

@@ -51,9 +51,9 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 
 | What | Command or path |
 |---|---|
-| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (410 passed, 2 skipped) |
+| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (462 passed, 1 skipped) |
 | FreeCAD tests | `python -m pytest -m freecad` (67 passed, 1 skipped) |
-| All tests | `python -m pytest` (478 passed, 3 skipped) |
+| All tests | `python -m pytest` (529 passed, 2 skipped; plus 1 ollama) |
 | Live Ollama test | `python -m pytest -m ollama` (skips when no server) |
 | Lint | `python -m ruff check .` (rules `E4,E7,E9,F` in `pyproject.toml`) |
 | Health check | `python scripts/doctor.py` (`--json` for machine output) |
@@ -61,6 +61,7 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 | FreeCAD smoke test | `python scripts/smoke_test.py` |
 | API app (FastAPI) | `backend/app/api.py` → `app` (run: `uvicorn backend.app.api:app`) |
 | Agent CLI | _added in F10_ |
+| Agent requirements graph | `from agent_core.graph import AgentDeps, build_graph, sqlite_checkpointer, start_request, resume_request` |
 
 ## Packages and modules
 
@@ -127,7 +128,25 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `llm_gateway/config.py` | Loads `configs/model_providers.yaml`; `build_gateway(path=, provider_name=, environ=, transport=)` | `build_gateway()`, `load_providers_config()` | F08 | same |
 | `configs/model_providers.yaml` | Provider, privacy, retry and timeout settings; env var names only, no secrets | — | F08 | same |
 | `tests/unit/test_llm_ollama_live.py` | Real round trip, marker `ollama`, skips when no server | — | F08 | live |
+| `agent_core/requirements/` | Pure requirement code. `fields.py` (`FIELDS`, `INTENTS`: required fields and groups per intent), `verify.py` (`build_requirements`: span and number verification, units, conflicts; `ExtractionResult`), `rules.py` (`find_missing`), `answers.py` (`apply_answers`), `models.py` (`Requirement`, `MissingItem`), `numbers.py`. **To add an intent:** add an `IntentSpec` to `INTENTS` (+ fields in `FIELDS`), add golden cases | `build_requirements()`, `find_missing()`, `apply_answers()` | F09 | `tests/unit/test_agent_requirements.py` (20) |
+| `agent_core/prompts/` | Versioned prompt files `<name>.v<N>.md` (`classify_intent.v1`, `extract_requirements.v1`); `load_prompt()`, `wrap_untrusted()`, `wrap_request()` | `load_prompt()`, `Prompt.render()` | F09 | same |
+| `agent_core/graph/state.py` | `AgentState` TypedDict (JSON values only); see graph below | `AgentState`, `Lifecycle` | F09 | `tests/agent/` |
+| `agent_core/graph/nodes/` | `classify_intent`, `extract_requirements`, `validate_requirements`, `clarify`, each `make_<name>(deps)`; `deps.py` has `AgentDeps(gateway)` | `make_*` | F09 | `tests/agent/` |
+| `agent_core/graph/workflow.py` | `build_graph(deps, checkpointer)`, `sqlite_checkpointer(path)`, `start_request()`, `resume_request()`, `read_result()`, `AgentResult` | same | F09 | `test_golden.py` (23), `test_clarification.py` (9), `test_golden_ollama.py` (ollama) |
+| `tests/agent/golden/requests.yaml` | 22 golden cases: scripted model replies plus expected outcome. Add a case: copy one | — | F09 | `test_golden.py` |
 | `tests/unit/test_common_*.py` | Tests for every `common/` module (196 non-FreeCAD tests in total at F01 end) | — | F01 | — |
+
+## Agent graph (F09)
+
+```
+START -> classify_intent -- ok --> extract_requirements -> validate_requirements -- complete --> END
+              |                                                  ^        |
+              +-- unsupported / LLM error --> END                |        +-- missing --> clarify (interrupt)
+                                                                 +------------ answers ------+   |
+                                                                       cancel / 3 rounds --> END
+```
+
+State fields (`AgentState`): `request_id` (also the checkpoint thread id) `user_id` `project_id` `conversation_id` `user_request` `attachments` `status` (C9) `intent` `requirements` (field -> `Requirement` dump) `extraction_issues` `missing_information` `clarification_round`; reserved for F10: `cad_ir` `execution_plan` `adapter_id` `capabilities` `approval_status` `operation_results` `validation_results` `retry_count` `artifacts`; `error` (C1 shape) `audit_context`. Why and rules: ADR D-020.
 
 ## Legacy paths and shims
 
@@ -153,7 +172,8 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `tests/` (flat, existing) | 18 files: API, services, registries, schemas, document manager, FreeCAD creation tests | `freecad` on 15 tests; the rest are `unit` by `conftest.py` |
 | `tests/unit/` | `test_doctor.py`, `test_contract_c5_names.py`, `test_common_{errors,results,units,ids,logging,config,isolation}.py`, `test_revisions_store.py` (26), `test_cad_ir.py` (31), `test_adapters.py` (23), `test_llm_gateway.py` (29), `test_llm_ollama_live.py` (1, `ollama`) | `unit`, one `freecad` |
 | `tests/adapters/` | `test_primitives_freecad.py` (8), `test_modeling_freecad.py` (12), `test_features_freecad.py` (15), `test_revisions_freecad.py` (1), `test_cad_ir_freecad.py` (1), `test_conformance_freecad.py` (13), `test_freecad_adapter_probe.py` (3), `test_conformance_mock.py` (13, no FreeCAD, unmarked) real FreeCAD runs (except the mock file), workspace under `output/test_workspaces/` | `freecad` |
-| `tests/agent/`, `tests/api/`, `tests/e2e/` | not created yet | — |
+| `tests/agent/` | `test_golden.py`, `test_clarification.py`, `test_golden_ollama.py` (`ollama`), `agent_test_support.py`, `golden/requests.yaml` | `unit`, one `ollama` |
+| `tests/api/`, `tests/e2e/` | not created yet | — |
 
 Existing flat tests are to be moved into the CLAUDE.md folders when their feature touches them (AUDIT.md §5 issue 4).
 

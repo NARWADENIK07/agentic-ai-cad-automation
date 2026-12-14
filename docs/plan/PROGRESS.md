@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress (F08 closed on 2026-12-14)
-- Next up: F09 — Agent graph part 1: intent, requirements, clarification
+- Feature: none in progress (F09 closed on 2026-12-15)
+- Next up: F10 — Agent graph part 2: plan, approve, execute, validate, report (Milestone M1)
 
 ## Ledger
 
@@ -22,7 +22,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F06 | [CAD-IR v0.1 and translator](features/F06_cad-ir.md) | 1 CAD core | F04 | detailed | DONE | 2026-12-14 | see tag `F06-done` | 399 passed with FreeCAD (347 non-FreeCAD + 52 freecad); 347 passed with FreeCAD hidden; ruff clean; smoke test passes; 31 unit + 1 FreeCAD new |
 | F07 | [Adapter layer, FreeCAD adapter, mock adapter, capabilities](features/F07_adapter-layer.md) | 1 CAD core | F05, F06 | detailed | DONE | 2026-12-14 | see tag `F07-done` | 447 passed, 4 skipped with FreeCAD (380 passed + 3 skipped non-FreeCAD; 67 passed + 1 skipped FreeCAD); ruff clean; smoke test passes; 48 new (23 unit, 13+13 conformance, 3 probe) |
 | F08 | [LLM gateway with Ollama and a fake provider](features/F08_llm-gateway.md) | 2 Agent | F01 | detailed | DONE | 2026-12-14 | see tag `F08-done` | 478 passed, 3 skipped with FreeCAD and live Ollama (410 passed + 2 skipped non-FreeCAD; 67 passed + 1 skipped FreeCAD; 1 ollama); ruff clean; 30 new (29 unit, 1 ollama) |
-| F09 | [Agent graph part 1: intent, requirements, clarification](features/F09_agent-requirements.md) | 2 Agent | F06, F08 | detailed | NOT_STARTED | | | |
+| F09 | [Agent graph part 1: intent, requirements, clarification](features/F09_agent-requirements.md) | 2 Agent | F06, F08 | detailed | DONE | 2026-12-15 | see tag `F09-done` | 529 passed, 2 skipped with FreeCAD (462 passed + 1 skipped non-FreeCAD; 67 passed + 1 skipped FreeCAD); ruff clean; 52 new (23 golden, 9 flow, 20 unit) + 1 ollama test; Ollama golden pass rate not measured |
 | F10 | [Agent graph part 2: plan, approve, execute, validate, report (Milestone M1)](features/F10_agent-execution.md) **(M1)** | 2 Agent | F05, F07, F09 | detailed | NOT_STARTED | | | |
 | F11 | [Persistence, repositories and audit log](features/F11_persistence.md) | 3 Platform | F10 | detailed | NOT_STARTED | | | |
 | F12 | [Backend API v1](features/F12_api-v1.md) | 3 Platform | F11 | detailed | NOT_STARTED | | | |
@@ -68,6 +68,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 
 | Date | Contract | Change | ADR | Features affected |
 |---|---|---|---|---|
+| 2026-12-15 | none | F09 uses C3, C6, C9 as written; no contract change (ADR D-020 records agent decisions) | D-020 | F09 |
 | 2026-12-14 | C1–C4 | Implementation pointers only (module names, `ok_result` constructor name). No shape change. | D-011 | F01 |
 | 2026-12-14 | C13, C14 | Request path via env var `CADSTUDIO_REQUEST_FILE`; optional `tolerances` in request; primitive check ids listed. Contracts version 0.2. | D-013 | F02 |
 | 2026-12-14 | C2 | `LLM_UNAVAILABLE` / `LLM_OUTPUT_INVALID` behavior, privacy refusal uses `PERMISSION_DENIED`. Contracts version 0.7. | D-019 | F08 |
@@ -145,6 +146,14 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F08 | `configs/model_providers.yaml` default model `llama3.1:8b` is not installed on the dev machine (has `qwen3:30b-a3b`); set it before real use | low | F09 |
 | F08 | Repair makes a second full-price call; usage sums both. No cost/budget limit yet | low | F10 |
 | F08 | Text scrub covers `sk-` keys and `Bearer` tokens only; other key formats in prompts would be logged if `log_content` is on | low | F30 |
+
+| F09 | Ollama golden pass rate not measured: the live run was aborted after over 20 min on `qwen3:30b-a3b` (2 calls per case) | low | run `-m ollama` with a smaller model or fewer cases |
+| F09 | Prompts untuned against a real model; extraction needs span/number discipline that small models may miss | medium | F10 / prompt tuning after the pass rate is known |
+| F09 | Attachments are plain text only; no PDF/drawing parsing | low | F25 |
+| F09 | Hole positions from offsets are not expanded to coordinates; `hole_reference` is not tied to a CAD-IR coordinate system | medium | F10 |
+| F09 | `modify_parameter.new_value` accepts lengths only (no angles or counts) | low | F21 |
+| F09 | Fractions ("1 1/2 in") are not read as numbers; the value is asked again | low | as needed |
+| F09 | Clarification answers are keyed by field name; the UI must send those keys | low | F16 |
 
 Full list with context: `docs/plan/AUDIT.md` §5.
 
