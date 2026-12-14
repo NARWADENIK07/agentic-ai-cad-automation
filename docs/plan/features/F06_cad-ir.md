@@ -64,4 +64,9 @@ Written by `/finish-feature`, read by later features. Facts only: paths, names, 
 - Feature types supported and their operation mapping
 - Fixture locations
 
-_Not yet written._
+- **Imports:** `from cad_ir import CADIR, parse_cad_ir, loads, dumps`; `from cad_ir.translators.to_operations import build_report, translate_to_operations, TranslationReport, PlannedOperation`; `from cad_ir.feature_graph import topological_order`.
+- **Supported types -> operations:** `box`->`create_box`, `cylinder`->`create_cylinder`, `rectangle_sketch`/`circle_sketch`->`create_sketch`, `extrude`->`add_pad`, `pocket`->`add_pocket`, `hole_pattern`->`add_hole`, `fillet`->`create_fillet`, `chamfer`->`create_chamfer`. Parameter keys per type: `cad_ir/models/feature_types.py`.
+- **Running the output:** step 0 runs with no source; each step's `source_document` is the previous step's `document_name` (see `tests/adapters/test_cad_ir_freecad.py`). The flagship plate gives 120x80x10 minus 4 holes of 8 mm (verified by FreeCAD).
+- **Errors:** invalid IR `CAD_IR_INVALID` (`details.problems`); unsupported `CAPABILITY_UNSUPPORTED` (`details.features`); missing values `CLARIFICATION_REQUIRED` (`details.missing`, entries `field:<name>` / `param:<id>`).
+- **Fixtures:** `tests/fixtures/cad_ir/` (plate with positions, plate with `positions: null`, golden operations). Schema: `schemas/cad_ir_0.1.json`, regenerate with `python -m cad_ir.serialization.schema`.
+- **Gotchas:** status is derived on load; unknown fields fail unless `x_*`; ids are lower-case snake_case, at most 56 chars; `constraints`/`validation_expectations` are not translated (listed in `report.ignored`); a repeated parameter in one sketch becomes an `equal` constraint; `approval_blockers()` lists unconfirmed parameters.

@@ -1,0 +1,178 @@
+{
+  "features": [
+    {
+      "feature_id": "base_sketch",
+      "type": "rectangle_sketch",
+      "status": "translated",
+      "operations": [
+        "create_sketch"
+      ],
+      "blocked_by": [],
+      "notes": []
+    },
+    {
+      "feature_id": "base_pad",
+      "type": "extrude",
+      "status": "translated",
+      "operations": [
+        "add_pad"
+      ],
+      "blocked_by": [],
+      "notes": []
+    },
+    {
+      "feature_id": "mount_holes",
+      "type": "hole_pattern",
+      "status": "translated",
+      "operations": [
+        "add_hole"
+      ],
+      "blocked_by": [],
+      "notes": []
+    }
+  ],
+  "operations": [
+    {
+      "step": 0,
+      "feature_id": "base_sketch",
+      "operation": "create_sketch",
+      "params": {
+        "sketch_id": "base_sketch",
+        "plane": "XY",
+        "plane_offset": {
+          "value": 0.0,
+          "unit": "mm"
+        },
+        "geometry": [
+          {
+            "type": "rectangle",
+            "origin": {
+              "x": {
+                "value": 0,
+                "unit": "mm"
+              },
+              "y": {
+                "value": 0,
+                "unit": "mm"
+              }
+            },
+            "width": {
+              "value": 120.0,
+              "unit": "mm"
+            },
+            "height": {
+              "value": 80.0,
+              "unit": "mm"
+            }
+          }
+        ],
+        "constraints": [
+          {
+            "type": "fix",
+            "a": {
+              "geometry": 0,
+              "part": "sw"
+            }
+          },
+          {
+            "type": "distance",
+            "name": "plate_length",
+            "value": {
+              "value": 120.0,
+              "unit": "mm"
+            },
+            "a": {
+              "geometry": 0,
+              "part": "bottom"
+            }
+          },
+          {
+            "type": "distance",
+            "name": "plate_width",
+            "value": {
+              "value": 80.0,
+              "unit": "mm"
+            },
+            "a": {
+              "geometry": 0,
+              "part": "left"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": 1,
+      "feature_id": "base_pad",
+      "operation": "add_pad",
+      "params": {
+        "feature_id": "base_pad",
+        "sketch_id": "base_sketch",
+        "length": {
+          "value": 10.0,
+          "unit": "mm"
+        }
+      }
+    },
+    {
+      "step": 2,
+      "feature_id": "mount_holes",
+      "operation": "add_hole",
+      "params": {
+        "feature_id": "mount_holes",
+        "placement": {
+          "face": "top"
+        },
+        "diameter": {
+          "value": 8.0,
+          "unit": "mm"
+        },
+        "positions": [
+          {
+            "x": {
+              "value": 10,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 10,
+              "unit": "mm"
+            }
+          },
+          {
+            "x": {
+              "value": 110,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 10,
+              "unit": "mm"
+            }
+          },
+          {
+            "x": {
+              "value": 10,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 70,
+              "unit": "mm"
+            }
+          },
+          {
+            "x": {
+              "value": 110,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 70,
+              "unit": "mm"
+            }
+          }
+        ],
+        "through_all": true
+      }
+    }
+  ],
+  "ignored": [],
+  "approval_blockers": []
+}

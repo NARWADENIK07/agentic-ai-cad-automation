@@ -51,9 +51,9 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 
 | What | Command or path |
 |---|---|
-| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (316 tests) |
-| FreeCAD tests | `python -m pytest -m freecad` (51 tests; skipped when FreeCAD is absent) |
-| All tests | `python -m pytest` (367 tests) |
+| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (347 tests) |
+| FreeCAD tests | `python -m pytest -m freecad` (52 tests; skipped when FreeCAD is absent) |
+| All tests | `python -m pytest` (399 tests) |
 | Lint | `python -m ruff check .` (rules `E4,E7,E9,F` in `pyproject.toml`) |
 | Health check | `python scripts/doctor.py` (`--json` for machine output) |
 | Health check via CLI | `python -m backend.app.main doctor` (older CLI, same environment checks) |
@@ -108,6 +108,12 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `storage/revisions/store.py` | `RevisionStore` protocol + `FilesystemRevisionStore(workspace_root)`: `init_document`, `get_manifest`, `revision_path` (verifies sha256), `stage`, `advance_staging`, `promote`, `discard`, `rollback_to`. Layout and rules in D-016 | `FilesystemRevisionStore`, `RevisionStore`, `sha256_of()` | F05 | `test_revisions_store.py` (26), `tests/adapters/test_revisions_freecad.py` (1) |
 | `storage/revisions/lock.py` | Per-document lock file, stale recovery, `DOCUMENT_LOCKED` | `document_lock()` | F05 | `test_revisions_store.py` |
 | `storage/revisions/paths.py` | Name validation and inside-workspace check | `check_name()`, `ensure_inside()` | F05 | `test_revisions_store.py` |
+| `cad_ir/models/` | CAD-IR v0.1 pydantic models: `CADIR`, `Document`, `CoordinateSystem`, `Parameter`, `Feature`, `Constraint`, `ValidationExpectation`; `feature_types.py` (`FEATURE_SPECS`, per-type keys), `values.py` (`{"ref"}` helpers). Derives status, rejects cycles, dangling refs, default-sourced critical params, unknown fields (except `x_*`) | `CADIR` (`ordered_features()`, `approval_blockers()`, `parameters_by_id()`), `Feature`, `Parameter` | F06 | `tests/unit/test_cad_ir.py` (31) |
+| `cad_ir/feature_graph/graph.py` | Pure DAG helpers | `topological_order()`, `ancestors()`, `FeatureGraphError` | F06 | same |
+| `cad_ir/serialization/` | JSON in/out wrapping errors as `CAD_IR_INVALID`; JSON Schema export (`python -m cad_ir.serialization.schema` -> `schemas/cad_ir_0.1.json`) | `parse_cad_ir()`, `loads()`, `dumps()`, `json_schema()`, `render()` | F06 | same |
+| `cad_ir/translators/to_operations.py` | IR -> ordered registered operations; per-feature `native/translated/limited/unsupported` | `build_report()`, `translate_to_operations()`, `TranslationReport`, `PlannedOperation`, `FeatureTranslation` | F06 | same, `tests/adapters/test_cad_ir_freecad.py` (1) |
+| `schemas/cad_ir_0.1.json` | Generated JSON Schema (committed; test fails if stale) | — | F06 | `test_committed_json_schema_is_current` |
+| `tests/fixtures/cad_ir/` | `mounting_plate.json`, `mounting_plate_positions_null.json`, golden `mounting_plate.operations.json` | — | F06 | `test_cad_ir.py` |
 | `tests/unit/test_common_*.py` | Tests for every `common/` module (196 non-FreeCAD tests in total at F01 end) | — | F01 | — |
 
 ## Legacy paths and shims
@@ -132,8 +138,8 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | Folder | Contents | Marker |
 |---|---|---|
 | `tests/` (flat, existing) | 18 files: API, services, registries, schemas, document manager, FreeCAD creation tests | `freecad` on 15 tests; the rest are `unit` by `conftest.py` |
-| `tests/unit/` | `test_doctor.py`, `test_contract_c5_names.py`, `test_common_{errors,results,units,ids,logging,config,isolation}.py`, `test_revisions_store.py` (26) | `unit`, one `freecad` |
-| `tests/adapters/` | `test_primitives_freecad.py` (8), `test_modeling_freecad.py` (12), `test_features_freecad.py` (15), `test_revisions_freecad.py` (1) real FreeCAD runs, workspace under `output/test_workspaces/` | `freecad` |
+| `tests/unit/` | `test_doctor.py`, `test_contract_c5_names.py`, `test_common_{errors,results,units,ids,logging,config,isolation}.py`, `test_revisions_store.py` (26), `test_cad_ir.py` (31) | `unit`, one `freecad` |
+| `tests/adapters/` | `test_primitives_freecad.py` (8), `test_modeling_freecad.py` (12), `test_features_freecad.py` (15), `test_revisions_freecad.py` (1), `test_cad_ir_freecad.py` (1) real FreeCAD runs, workspace under `output/test_workspaces/` | `freecad` |
 | `tests/agent/`, `tests/api/`, `tests/e2e/` | not created yet | — |
 
 Existing flat tests are to be moved into the CLAUDE.md folders when their feature touches them (AUDIT.md §5 issue 4).

@@ -1,6 +1,6 @@
 # CONTRACTS — shared interfaces
 
-**Version:** 0.4 (draft). Frozen as 1.0 when F10 is DONE.
+**Version:** 0.5 (draft). Frozen as 1.0 when F10 is DONE.
 **Change rule:** edit only with an ADR in `DECISIONS.md`, a version bump here, updated tests, and a line in PROGRESS.md → Contract changes log. Where an older document uses a different name, this file wins. F00 may map existing code names onto these; existing code names win for operations that already exist, and the mapping is recorded under C5.
 
 ---
@@ -93,6 +93,13 @@ Every call carries an `operation_id`. Repeating the same id against the same doc
 - Features form a DAG. Cycles and dangling references are rejected.
 - Translation marks each feature `native | translated | limited | unsupported`. Unsupported features fail loudly. Nothing is silently substituted.
 - CAD-IR does not replace native documents and does not claim lossless representation.
+
+Details fixed in F06 (ADR D-017), implemented in `cad_ir/models/` and `cad_ir/translators/to_operations.py`:
+- A feature may carry `coordinate_system` (id) and a computed `blocked_by` list. Status is derived on load, not trusted. `inputs` must be a subset of `depends_on`.
+- Feature parameters are literals or `{"ref": "<parameter id>"}`. Supported feature types: `box cylinder rectangle_sketch circle_sketch extrude pocket hole_pattern fillet chamfer`; any other type is `unsupported`.
+- Parameter values and tolerances are stored in canonical units (mm, deg). Unknown fields are rejected unless named `x_*` (preserved).
+- Mapping: `box`/`cylinder`/`fillet`/`chamfer` native (`create_*`); `rectangle_sketch`/`circle_sketch` -> `create_sketch`; `extrude` -> `add_pad`; `pocket` -> `add_pocket`; `hole_pattern` -> `add_hole` (explicit positions). Failures: `CAD_IR_INVALID`, `CAPABILITY_UNSUPPORTED`, `CLARIFICATION_REQUIRED`.
+- JSON Schema: `schemas/cad_ir_0.1.json`.
 
 ## C7 CADAdapter
 

@@ -1,0 +1,166 @@
+{
+  "schema_version": "0.1",
+  "document": {
+    "document_type": "part",
+    "name": "mounting_plate",
+    "units": "mm"
+  },
+  "coordinate_systems": [
+    {
+      "id": "cs_plate",
+      "origin": "plate lower-left corner",
+      "axes": "X right, Y up, Z out of plate",
+      "handedness": "right"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "plate_length",
+      "name": "Plate length",
+      "value": 120,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "plate_width",
+      "name": "Plate width",
+      "value": 80,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "plate_thickness",
+      "name": "Plate thickness",
+      "value": 10,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "hole_diameter",
+      "name": "Hole diameter",
+      "value": 8,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    }
+  ],
+  "features": [
+    {
+      "id": "base_sketch",
+      "type": "rectangle_sketch",
+      "inputs": [],
+      "parameters": {
+        "origin": {
+          "x": {
+            "value": 0,
+            "unit": "mm"
+          },
+          "y": {
+            "value": 0,
+            "unit": "mm"
+          }
+        },
+        "width": {
+          "ref": "plate_length"
+        },
+        "height": {
+          "ref": "plate_width"
+        }
+      },
+      "depends_on": [],
+      "status": "ready",
+      "coordinate_system": "cs_plate"
+    },
+    {
+      "id": "base_pad",
+      "type": "extrude",
+      "inputs": [
+        "base_sketch"
+      ],
+      "parameters": {
+        "length": {
+          "ref": "plate_thickness"
+        }
+      },
+      "depends_on": [
+        "base_sketch"
+      ],
+      "status": "ready"
+    },
+    {
+      "id": "mount_holes",
+      "type": "hole_pattern",
+      "inputs": [],
+      "parameters": {
+        "placement": {
+          "face": "top"
+        },
+        "diameter": {
+          "ref": "hole_diameter"
+        },
+        "positions": [
+          {
+            "x": {
+              "value": 10,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 10,
+              "unit": "mm"
+            }
+          },
+          {
+            "x": {
+              "value": 110,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 10,
+              "unit": "mm"
+            }
+          },
+          {
+            "x": {
+              "value": 10,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 70,
+              "unit": "mm"
+            }
+          },
+          {
+            "x": {
+              "value": 110,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 70,
+              "unit": "mm"
+            }
+          }
+        ],
+        "through_all": true
+      },
+      "depends_on": [
+        "base_pad"
+      ],
+      "status": "ready",
+      "coordinate_system": "cs_plate"
+    }
+  ],
+  "constraints": [],
+  "validation_expectations": [],
+  "metadata": {}
+}

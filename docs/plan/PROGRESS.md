@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress (F05 closed on 2026-12-14)
-- Next up: F06 — CAD-IR v0.1 and translator (F08 also unblocked)
+- Feature: none in progress (F06 closed on 2026-12-14)
+- Next up: F07 — Adapter layer, FreeCAD adapter, mock adapter, capabilities (F08 also unblocked)
 
 ## Ledger
 
@@ -19,7 +19,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F03 | [Sketches, pad, pocket and feature inspection](features/F03_sketch-pad-pocket.md) | 1 CAD core | F02 | detailed | DONE | 2026-12-14 | see tag `F03-done` | 300 passed with FreeCAD (265 non-FreeCAD + 35 freecad); 265 passed with FreeCAD hidden; ruff clean; smoke test passes; 29 schema unit + 12 FreeCAD new |
 | F04 | [Holes, fillets, chamfers and parameter modification](features/F04_holes-fillets-modify.md) | 1 CAD core | F03 | detailed | DONE | 2026-12-14 | see tag `F04-done` | 340 passed with FreeCAD (290 non-FreeCAD + 50 freecad); 290 passed with FreeCAD hidden; ruff clean; smoke test passes; 25 schema unit + 15 FreeCAD new |
 | F05 | [Staging, snapshots and revisions](features/F05_revisions-staging.md) | 1 CAD core | F02 | detailed | DONE | 2026-12-14 | see tag `F05-done` | 367 passed with FreeCAD (316 non-FreeCAD + 51 freecad); 316 passed with FreeCAD hidden; ruff clean; smoke test passes; 26 unit + 1 FreeCAD new |
-| F06 | [CAD-IR v0.1 and translator](features/F06_cad-ir.md) | 1 CAD core | F04 | detailed | NOT_STARTED | | | |
+| F06 | [CAD-IR v0.1 and translator](features/F06_cad-ir.md) | 1 CAD core | F04 | detailed | DONE | 2026-12-14 | see tag `F06-done` | 399 passed with FreeCAD (347 non-FreeCAD + 52 freecad); 347 passed with FreeCAD hidden; ruff clean; smoke test passes; 31 unit + 1 FreeCAD new |
 | F07 | [Adapter layer, FreeCAD adapter, mock adapter, capabilities](features/F07_adapter-layer.md) | 1 CAD core | F05, F06 | detailed | NOT_STARTED | | | |
 | F08 | [LLM gateway with Ollama and a fake provider](features/F08_llm-gateway.md) | 2 Agent | F01 | detailed | NOT_STARTED | | | |
 | F09 | [Agent graph part 1: intent, requirements, clarification](features/F09_agent-requirements.md) | 2 Agent | F06, F08 | detailed | NOT_STARTED | | | |
@@ -72,6 +72,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | 2026-12-14 | C13, C14 | Request path via env var `CADSTUDIO_REQUEST_FILE`; optional `tolerances` in request; primitive check ids listed. Contracts version 0.2. | D-013 | F02 |
 | 2026-12-14 | C5, C13, C14, C15 | `add_pad`/`add_pocket` are new protocol operations (legacy kept); C13 gains optional `source_document_path`; C14 gains sketch/pad/pocket check ids; C15 finalized. Contracts version 0.3. | D-014 | F03 |
 | 2026-12-14 | C5, C14, C15 | `add_hole`/`create_fillet`/`create_chamfer`/`modify_parameter` are new protocol operations; `EdgeSelector` documented; C14 check ids; C15 adds `body.holes`, fillet/chamfer features. Contracts version 0.4. | D-015 | F04 |
+| 2026-12-14 | C6 | Reference syntax, derived status, `coordinate_system`, `blocked_by`, `x_*` extensions, supported types and operation mapping. Contracts version 0.5. | D-017 | F06 |
 | 2026-12-14 | C5 | Filled the existing-name mapping (`add_pad`/`add_pocket` map to `create_*` and `append_*`; 7 names not implemented). Locked by `tests/unit/test_contract_c5_names.py`. No name renamed. | D-010 | F00 |
 
 ## Open issues and tech debt
@@ -122,6 +123,12 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F05 | Stale-lock pid probe is POSIX only (Windows uses age, 600 s); not verified on Windows | low | Windows session |
 | F05 | Checksum/integrity failures use `INTERNAL_ERROR` + `details.reason` (no C2 code) | low | add a code via ADR if F12 needs a distinct HTTP status |
 | F05 | Manifest is trusted; only revision files are checksummed (manifest tampering undetected) | low | F11 / F30 |
+
+| F06 | `constraints` and `validation_expectations` are stored but not translated or checked | medium | F10 (validation) |
+| F06 | Translation is a linear chain: no branching history, no primitive mixed with sketch/pad features | low | revisit with F23 or when needed |
+| F06 | Sketch position is pinned with `fix`, not a parameter; such sketches are `limited` | low | F21 |
+| F06 | Hole `face: top` is resolved at execution time, so the F04 `SKETCH_PLANE_NOT_FOLLOWING` caveat still applies | medium | F21 |
+| F06 | Feature parameter shapes (selector, placement) are checked only at translation, by the operation schemas | low | F09 if the agent needs earlier errors |
 
 Full list with context: `docs/plan/AUDIT.md` §5.
 

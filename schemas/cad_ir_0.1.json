@@ -1,0 +1,395 @@
+{
+  "$defs": {
+    "Constraint": {
+      "additionalProperties": true,
+      "description": "A design relation between features or parameters. Recorded, not translated, in v0.1.",
+      "properties": {
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,55}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "targets": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{0,55}$",
+            "type": "string"
+          },
+          "title": "Targets",
+          "type": "array"
+        },
+        "type": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "title": "Constraint",
+      "type": "object"
+    },
+    "CoordinateSystem": {
+      "additionalProperties": true,
+      "properties": {
+        "axes": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Axes",
+          "type": "string"
+        },
+        "handedness": {
+          "enum": [
+            "right",
+            "left"
+          ],
+          "title": "Handedness",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,55}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "origin": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Origin",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "origin",
+        "axes",
+        "handedness"
+      ],
+      "title": "CoordinateSystem",
+      "type": "object"
+    },
+    "Document": {
+      "additionalProperties": true,
+      "properties": {
+        "document_type": {
+          "const": "part",
+          "title": "Document Type",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "units": {
+          "enum": [
+            "mm",
+            "cm",
+            "m",
+            "in",
+            "ft"
+          ],
+          "title": "Units",
+          "type": "string"
+        }
+      },
+      "required": [
+        "document_type",
+        "name",
+        "units"
+      ],
+      "title": "Document",
+      "type": "object"
+    },
+    "Feature": {
+      "additionalProperties": true,
+      "properties": {
+        "blocked_by": {
+          "description": "Computed: 'param:<id>' or 'field:<name>'.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Blocked By",
+          "type": "array"
+        },
+        "coordinate_system": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,55}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Coordinate System"
+        },
+        "depends_on": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{0,55}$",
+            "type": "string"
+          },
+          "title": "Depends On",
+          "type": "array"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,55}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "inputs": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{0,55}$",
+            "type": "string"
+          },
+          "title": "Inputs",
+          "type": "array"
+        },
+        "parameters": {
+          "additionalProperties": true,
+          "title": "Parameters",
+          "type": "object"
+        },
+        "status": {
+          "default": "ready",
+          "enum": [
+            "ready",
+            "blocked_missing_parameters",
+            "unsupported",
+            "executed",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "type": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "title": "Feature",
+      "type": "object"
+    },
+    "Parameter": {
+      "additionalProperties": true,
+      "description": "One named design value. ``value`` null means unknown (never guessed).",
+      "properties": {
+        "confirmed": {
+          "title": "Confirmed",
+          "type": "boolean"
+        },
+        "critical": {
+          "default": false,
+          "title": "Critical",
+          "type": "boolean"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,55}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "user",
+            "extracted",
+            "derived",
+            "default"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "tolerance": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tolerance"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "value",
+        "unit",
+        "source",
+        "confirmed"
+      ],
+      "title": "Parameter",
+      "type": "object"
+    },
+    "ValidationExpectation": {
+      "additionalProperties": true,
+      "description": "What the finished model should measure like. Checked by F10, not by the translator.",
+      "properties": {
+        "expected": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected"
+        },
+        "feature_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,55}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Feature Id"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,55}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "tolerance": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tolerance"
+        },
+        "type": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Type",
+          "type": "string"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "title": "ValidationExpectation",
+      "type": "object"
+    }
+  },
+  "$id": "https://agentic-cad-studio.local/schemas/cad_ir_0.1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "description": "The whole design. Validation enforces C6: a DAG, no dangling references, no implicit units.",
+  "properties": {
+    "constraints": {
+      "items": {
+        "$ref": "#/$defs/Constraint"
+      },
+      "title": "Constraints",
+      "type": "array"
+    },
+    "coordinate_systems": {
+      "items": {
+        "$ref": "#/$defs/CoordinateSystem"
+      },
+      "title": "Coordinate Systems",
+      "type": "array"
+    },
+    "document": {
+      "$ref": "#/$defs/Document"
+    },
+    "features": {
+      "items": {
+        "$ref": "#/$defs/Feature"
+      },
+      "title": "Features",
+      "type": "array"
+    },
+    "metadata": {
+      "additionalProperties": true,
+      "title": "Metadata",
+      "type": "object"
+    },
+    "parameters": {
+      "items": {
+        "$ref": "#/$defs/Parameter"
+      },
+      "title": "Parameters",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "0.1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "validation_expectations": {
+      "items": {
+        "$ref": "#/$defs/ValidationExpectation"
+      },
+      "title": "Validation Expectations",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "document"
+  ],
+  "title": "CADIR",
+  "type": "object"
+}
