@@ -123,3 +123,17 @@ Decision:
 - Holes are validated by measuring the saved result (`_measure_holes`), not by trusting the request. Also exposed as `body.holes` in `inspect_document`.
 - Missing coordinates map to `MISSING_REQUIRED_PARAMETER` through the existing pydantic `missing` rule; a selector mismatch is `INVALID_OPERATION`.
 Consequences: CONTRACTS 0.4 (C5 mapping and EdgeSelector, C14 ids, C15 additive fields). A hole sketch sits on a fixed plane offset, so it does not follow later changes of the part's height; `modify_parameter` warns `SKETCH_PLANE_NOT_FOLLOWING` (see open issues).
+
+## D-016 Revision store: layout, manifest, promote rules, error mapping
+Status: Accepted · Date: 2026-12-14 · Feature: F05
+Context: Rule 7 forbids overwriting a source document; F03/F04 wrote a new file per step as a stop-gap. F05 needs staging, validated promotion and append-only history with no database (F11 comes later).
+Decision:
+- New package `storage/revisions/` (`models.py`, `paths.py`, `lock.py`, `store.py`); no vendor CAD imports, no new dependency. `RevisionStore` is a `Protocol`; `FilesystemRevisionStore` implements it. Methods raise `CADError`; callers convert with `ResultEnvelope.from_error`.
+- Layout `<workspace>/<project>/<document>/{manifest.json, revisions/rNNNN.FCStd, revisions/rNNNN.validation.json, staging/<stg_id>/documents/working.FCStd + staging.json, .lock}`. Project/document names match `[A-Za-z0-9][A-Za-z0-9_-]{0,79}`; every resolved path (symlinks followed) must stay inside the workspace, else `INVALID_PARAMETERS`.
+- The staging working copy lives at `<staging>/documents/working.FCStd` so `PrimitiveExecutor(workspace_root=<staging dir>)` runs operations on it unchanged (`source_document="working"`, new `document_name`), then `advance_staging` moves the produced file over the working copy. No executor change.
+- The manifest is the commit point and is replaced atomically (temp file, fsync, `os.replace`). A revision file without a manifest entry is an orphan from a crashed promote: ignored, and replaced by the next promote. Revision files are never rewritten.
+- `promote` is the only way to create a revision from staging. It needs a C14 report with status `pass` or `warn`; otherwise a non-empty `override_reason` (recorded) or `VALIDATION_FAILED`. It refuses an unchanged copy (`INVALID_OPERATION`) and a staging whose base is no longer the head (`CONFLICT`; no merging).
+- `rollback_to` appends a `rollback` revision with the old content, parent = current head. `init_document` on an existing document is `CONFLICT` unless `overwrite=True`, which appends an `overwrite` revision. `discard` of a modified working copy is `CONFLICT` unless `force=True` (explicit handling of unsaved changes).
+- Checksum mismatch and missing revision file use `INTERNAL_ERROR` with `details.reason` = `CHECKSUM_MISMATCH` / `REVISION_FILE_MISSING`, because C2 has no integrity code and C2 is frozen without an ADR.
+- Lock: `.lock` created with `O_EXCL`, holds pid/host/token/time. Stale when older than 600 s, or when the owner pid is dead on the same host (POSIX). Contention is `DOCUMENT_LOCKED`.
+Consequences: No CONTRACTS shape change; manifest format recorded in CODEMAP. On Windows only the age rule detects stale locks (no safe pid probe); unverified there.

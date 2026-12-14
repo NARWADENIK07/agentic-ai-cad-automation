@@ -65,4 +65,9 @@ Written by `/finish-feature`, read by later features. Facts only: paths, names, 
 - How callers stage, run, promote, discard
 - RevisionStore interface for the DB implementation
 
-_Not yet written._
+- **Package:** `storage/revisions/` (`FilesystemRevisionStore`, `RevisionStore` protocol). Decision: D-016. Manifest fields: see CODEMAP row for `models.py`.
+- **Layout:** `<workspace>/<project>/<document>/manifest.json`, `revisions/r0001.FCStd`, `revisions/r0001.validation.json`, `staging/<stg_id>/documents/working.FCStd`, `.lock`.
+- **Caller flow:** `init_document(project, doc, file, actor=)` -> `st = stage(project, doc)` -> `PrimitiveExecutor(Path(st.directory)).execute(op, params, document_name="next", source_document="working")` -> `advance_staging(st, <dir>/documents/next.FCStd)` (repeat per step) -> `promote(st, actor=, validation_report=<C14>, adapter_id=, adapter_version=, operation_ids=)` or `discard(st, force=True)` on failure. `rollback_to(project, doc, revision_id, actor=)` appends a new revision.
+- **Errors:** raises `CADError`. `DOCUMENT_LOCKED`, `DOCUMENT_NOT_FOUND`, `NOT_FOUND`, `CONFLICT` (stale base, existing document, unsaved changes), `VALIDATION_FAILED` (no passing report, no override), `INVALID_PARAMETERS` (bad name/path), `INTERNAL_ERROR` with `details.reason` `CHECKSUM_MISMATCH`.
+- **For F11:** implement the `RevisionStore` protocol methods in `store.py`; keep the same error codes. Promote must stay atomic (file first, manifest/row last).
+- **Gotchas:** the legacy `DocumentManager` and `output/` flow do not use the store yet (F07 wires the adapter). The stale-lock pid check is POSIX only. Staging is not auto-cleaned if a caller crashes; no garbage collector yet.

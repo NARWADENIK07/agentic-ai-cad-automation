@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress (F04 closed on 2026-12-14)
-- Next up: F05 — Staging, snapshots and revisions (F06 also unblocked)
+- Feature: none in progress (F05 closed on 2026-12-14)
+- Next up: F06 — CAD-IR v0.1 and translator (F08 also unblocked)
 
 ## Ledger
 
@@ -18,7 +18,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F02 | [Executor hardening, primitives and geometry validation](features/F02_executor-primitives.md) | 1 CAD core | F01 | detailed | DONE | 2026-12-14 | see tag `F02-done` | 259 passed with FreeCAD (236 non-FreeCAD + 23 freecad); 236 passed with FreeCAD hidden; ruff clean; smoke test passes |
 | F03 | [Sketches, pad, pocket and feature inspection](features/F03_sketch-pad-pocket.md) | 1 CAD core | F02 | detailed | DONE | 2026-12-14 | see tag `F03-done` | 300 passed with FreeCAD (265 non-FreeCAD + 35 freecad); 265 passed with FreeCAD hidden; ruff clean; smoke test passes; 29 schema unit + 12 FreeCAD new |
 | F04 | [Holes, fillets, chamfers and parameter modification](features/F04_holes-fillets-modify.md) | 1 CAD core | F03 | detailed | DONE | 2026-12-14 | see tag `F04-done` | 340 passed with FreeCAD (290 non-FreeCAD + 50 freecad); 290 passed with FreeCAD hidden; ruff clean; smoke test passes; 25 schema unit + 15 FreeCAD new |
-| F05 | [Staging, snapshots and revisions](features/F05_revisions-staging.md) | 1 CAD core | F02 | detailed | NOT_STARTED | | | |
+| F05 | [Staging, snapshots and revisions](features/F05_revisions-staging.md) | 1 CAD core | F02 | detailed | DONE | 2026-12-14 | see tag `F05-done` | 367 passed with FreeCAD (316 non-FreeCAD + 51 freecad); 316 passed with FreeCAD hidden; ruff clean; smoke test passes; 26 unit + 1 FreeCAD new |
 | F06 | [CAD-IR v0.1 and translator](features/F06_cad-ir.md) | 1 CAD core | F04 | detailed | NOT_STARTED | | | |
 | F07 | [Adapter layer, FreeCAD adapter, mock adapter, capabilities](features/F07_adapter-layer.md) | 1 CAD core | F05, F06 | detailed | NOT_STARTED | | | |
 | F08 | [LLM gateway with Ollama and a fake provider](features/F08_llm-gateway.md) | 2 Agent | F01 | detailed | NOT_STARTED | | | |
@@ -116,6 +116,12 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F04 | Hole placement faces only ±Z top/bottom; other faces need `plane` + `plane_offset` | low | as needed |
 | F04 | Fillet/chamfer only validate "volume decreased" and edge count, not an analytic volume; no variable radius or chamfer angle | low | F06 checks |
 | F04 | No hole-pattern kind beyond rectangular grid (out of scope by spec) | low | none |
+
+| F05 | Revision store is not yet used by `CADService`/`DocumentManager`/the API; they still write into `output/` | medium | F07 (adapter) and F10 |
+| F05 | Staging folders are not garbage-collected after a caller crash; orphan `rNNNN.FCStd` files are only replaced on the next promote | low | F11 |
+| F05 | Stale-lock pid probe is POSIX only (Windows uses age, 600 s); not verified on Windows | low | Windows session |
+| F05 | Checksum/integrity failures use `INTERNAL_ERROR` + `details.reason` (no C2 code) | low | add a code via ADR if F12 needs a distinct HTTP status |
+| F05 | Manifest is trusted; only revision files are checksummed (manifest tampering undetected) | low | F11 / F30 |
 
 Full list with context: `docs/plan/AUDIT.md` §5.
 

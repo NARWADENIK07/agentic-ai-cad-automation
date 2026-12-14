@@ -51,9 +51,9 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 
 | What | Command or path |
 |---|---|
-| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (290 tests) |
-| FreeCAD tests | `python -m pytest -m freecad` (50 tests; skipped when FreeCAD is absent) |
-| All tests | `python -m pytest` (340 tests) |
+| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (316 tests) |
+| FreeCAD tests | `python -m pytest -m freecad` (51 tests; skipped when FreeCAD is absent) |
+| All tests | `python -m pytest` (367 tests) |
 | Lint | `python -m ruff check .` (rules `E4,E7,E9,F` in `pyproject.toml`) |
 | Health check | `python scripts/doctor.py` (`--json` for machine output) |
 | Health check via CLI | `python -m backend.app.main doctor` (older CLI, same environment checks) |
@@ -104,6 +104,10 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `cad_engine/schemas/features.py` | F04 schemas: `AddHoleParams` (explicit positions, `HolePlacement`, `RectangularHolePattern` expanded by `expand_rectangular_pattern`), `CreateFilletParams`, `CreateChamferParams`, `EdgeSelector` (3 kinds), `ModifyParameterParams`. Combines with F03 schemas | `FEATURE_PARAMS`, `ALL_MODELING_PARAMS`, `normalize_params()` | F04 | `tests/unit/test_feature_schemas.py` (25) |
 | `cad_engine/runtime/freecad_runtime.py` | (changed) features section: `_op_add_hole`, `_op_create_fillet`, `_op_create_chamfer`, `_op_modify_parameter`, `_select_edges`, `_measure_holes`; `inspect_document` gains `body.holes` and fillet/chamfer features. Now about 1250 lines | `MODEL_HANDLERS` | F04 | `tests/adapters/test_features_freecad.py` (15) |
 | `cad_engine/executor/primitives.py` | (changed) uses `ALL_MODELING_PARAMS` / `normalize_params` from `features.py`, so the 4 new operations are in `MODELING_OPERATIONS` | — | F04 | both test files above |
+| `storage/revisions/models.py` | Manifest and staging models. `RevisionRecord`: `revision_id` (rev_), `number`, `parent_revision_id`, `file`, `sha256`, `size_bytes`, `kind` (initial/promote/rollback/overwrite), `adapter_id`, `adapter_version`, `operation_ids`, `validation_status`, `validation_report_ref`, `validation_override_reason`, `rolled_back_to`, `created_at`, `actor`. `DocumentManifest`: `manifest_version`, `project`, `document`, `head_revision_id`, `revisions[]` | `RevisionRecord`, `DocumentManifest`, `StagingArea` | F05 | `test_revisions_store.py` |
+| `storage/revisions/store.py` | `RevisionStore` protocol + `FilesystemRevisionStore(workspace_root)`: `init_document`, `get_manifest`, `revision_path` (verifies sha256), `stage`, `advance_staging`, `promote`, `discard`, `rollback_to`. Layout and rules in D-016 | `FilesystemRevisionStore`, `RevisionStore`, `sha256_of()` | F05 | `test_revisions_store.py` (26), `tests/adapters/test_revisions_freecad.py` (1) |
+| `storage/revisions/lock.py` | Per-document lock file, stale recovery, `DOCUMENT_LOCKED` | `document_lock()` | F05 | `test_revisions_store.py` |
+| `storage/revisions/paths.py` | Name validation and inside-workspace check | `check_name()`, `ensure_inside()` | F05 | `test_revisions_store.py` |
 | `tests/unit/test_common_*.py` | Tests for every `common/` module (196 non-FreeCAD tests in total at F01 end) | — | F01 | — |
 
 ## Legacy paths and shims
@@ -128,8 +132,8 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | Folder | Contents | Marker |
 |---|---|---|
 | `tests/` (flat, existing) | 18 files: API, services, registries, schemas, document manager, FreeCAD creation tests | `freecad` on 15 tests; the rest are `unit` by `conftest.py` |
-| `tests/unit/` | `test_doctor.py`, `test_contract_c5_names.py`, `test_common_{errors,results,units,ids,logging,config,isolation}.py` | `unit`, one `freecad` |
-| `tests/adapters/` | `test_primitives_freecad.py` (8), `test_modeling_freecad.py` (12), `test_features_freecad.py` (15) real FreeCAD runs, workspace under `output/test_workspaces/` | `freecad` |
+| `tests/unit/` | `test_doctor.py`, `test_contract_c5_names.py`, `test_common_{errors,results,units,ids,logging,config,isolation}.py`, `test_revisions_store.py` (26) | `unit`, one `freecad` |
+| `tests/adapters/` | `test_primitives_freecad.py` (8), `test_modeling_freecad.py` (12), `test_features_freecad.py` (15), `test_revisions_freecad.py` (1) real FreeCAD runs, workspace under `output/test_workspaces/` | `freecad` |
 | `tests/agent/`, `tests/api/`, `tests/e2e/` | not created yet | — |
 
 Existing flat tests are to be moved into the CLAUDE.md folders when their feature touches them (AUDIT.md §5 issue 4).
