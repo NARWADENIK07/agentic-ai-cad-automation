@@ -37,7 +37,7 @@ from cad_engine.executor.protocol import (
     RuntimeRequest,
     RuntimeResponse,
 )
-from cad_engine.schemas.sketch import MODELING_PARAMS, normalize_modeling_params
+from cad_engine.schemas.features import ALL_MODELING_PARAMS, normalize_params
 from cad_engine.validators.operation_validator import validate_operation
 from common.config import Tolerances
 from common.errors import CADError, ErrorCode
@@ -51,7 +51,7 @@ PRIMITIVE_OPERATIONS = ("create_box", "create_cylinder", "create_sphere", "creat
 # F03 modeling operations edit a PartDesign Body: they read a source document and
 # write a new one (``create_sketch`` may start from nothing). ``inspect_document``
 # is read-only and writes nothing.
-MODELING_OPERATIONS = tuple(MODELING_PARAMS)
+MODELING_OPERATIONS = tuple(ALL_MODELING_PARAMS)
 READ_ONLY_OPERATIONS = ("inspect_document",)
 SUPPORTED_OPERATIONS = PRIMITIVE_OPERATIONS + MODELING_OPERATIONS
 _DOCUMENT_NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,80}")
@@ -192,7 +192,7 @@ class PrimitiveExecutor:
             raise CADError(ErrorCode.INVALID_PARAMETERS, "Parameters must be an object.")
         if operation in MODELING_OPERATIONS:
             try:
-                return normalize_modeling_params(operation, params)
+                return normalize_params(operation, params)
             except ValidationError as exc:
                 raise self._invalid(exc, depth=0) from exc
         in_mm = {

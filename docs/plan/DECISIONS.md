@@ -110,3 +110,16 @@ Decision:
 - A pad with `through_all` is rejected (no meaningful FreeCAD meaning); a pocket accepts it. Pocket needs an existing solid (`INVALID_OPERATION` otherwise).
 Consequences: C13 gains `source_document_path` (version 0.3); C14 gains check ids; C15 is finalized (see CONTRACTS). `inspect_document` here is the new typed model; the legacy `DocumentManager.inspect_document` keeps its own shape until F07 wraps it. Every modeling step writes a new `.FCStd` until F05.
 
+
+## D-015 Holes, fillets, chamfers and parameter modification
+Status: Accepted · Date: 2026-12-14 · Feature: F04
+Context: C5 names `add_hole`, `create_fillet`, `create_chamfer`, `modify_parameter` were unimplemented. Edge and face names (`Edge7`) change when a model changes, so they cannot be a public handle (rule 5, F04 spec).
+Decision:
+- All four are C13 protocol operations (schemas `cad_engine/schemas/features.py`, handlers in `freecad_runtime.py`, run by `PrimitiveExecutor`). They read a source document and write a new one, like F03.
+- A hole is a named sketch `<id>_sketch` of circles plus a pocket `<id>` (not `PartDesign::Hole`), so every value has a stable name: constraints `diameter` (others equal to it), `x<i>`, `y<i>` (offsets from the plane origin). Hole `feature_id` is limited to 56 characters.
+- Hole positions are required, explicit 2D coordinates in the placement plane's frame from its origin. Placement is `face: top|bottom` (planar +Z / -Z face at the part's extreme, resolved to the XY plane at that height; bottom cuts upward) or `plane` + `plane_offset`. A `pattern` (rectangular grid) is accepted as input sugar and expanded to explicit positions in the schema; it is never stored or sent on. Overlapping holes are rejected.
+- `EdgeSelector` kinds and semantics are documented in CONTRACTS C5. Edge names exist only inside the runtime; the selector is resolved there and the count is checked. Cylinder seam edges are excluded from `parallel_to_axis` (found when a hole made the selector match 8 edges, not 4).
+- `modify_parameter` addresses `feature_id` + `parameter`: sketch -> dimensional constraint name; pad/pocket -> `length` or a profile-sketch constraint name (hole: `diameter`, `x0`...); fillet `radius`; chamfer `size`. It reports `edited_feature`, `affected_features` (edited object plus everything downstream, body order) and `changed_features` (shape fingerprint differs).
+- Holes are validated by measuring the saved result (`_measure_holes`), not by trusting the request. Also exposed as `body.holes` in `inspect_document`.
+- Missing coordinates map to `MISSING_REQUIRED_PARAMETER` through the existing pydantic `missing` rule; a selector mismatch is `INVALID_OPERATION`.
+Consequences: CONTRACTS 0.4 (C5 mapping and EdgeSelector, C14 ids, C15 additive fields). A hole sketch sits on a fixed plane offset, so it does not follow later changes of the part's height; `modify_parameter` warns `SKETCH_PLANE_NOT_FOLLOWING` (see open issues).

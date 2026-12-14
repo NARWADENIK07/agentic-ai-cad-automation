@@ -49,10 +49,10 @@ Test markers: use `freecad` for tests that need FreeCAD, `integration` for servi
 
 ## 7. Definition of done
 
-- [ ] The flagship plate geometry is reproducible from registered operations alone
-- [ ] No FreeCAD edge or face names appear in any public operation schema
-- [ ] Selector semantics documented
-- [ ] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
+- [x] The flagship plate geometry is reproducible from registered operations alone
+- [x] No FreeCAD edge or face names appear in any public operation schema
+- [x] Selector semantics documented
+- [x] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
 
 ## 8. Handoff
 
@@ -62,4 +62,8 @@ Written by `/finish-feature`, read by later features. Facts only: paths, names, 
 - Coordinate convention used for hole positions
 - How modify_parameter addresses parameters
 
-_Not yet written._
+- **EdgeSelector kinds** (CONTRACTS C5, `cad_engine/schemas/features.py`): `parallel_to_axis {axis}` all straight edges parallel to X/Y/Z, cylinder seams excluded; `face_normal {normal: ±X/±Y/±Z}` all edges of the planar faces with that outward normal at the extreme position (hole rims included); `bbox_corner {x,y,z: min|max}` all edges with a vertex at that bounding-box corner. Optional `expected_count`; zero or mismatch -> `INVALID_OPERATION`, `details.matched`.
+- **Hole coordinates**: 2D, in the placement plane's frame from its origin. `face: top|bottom` = XY plane at the part's max/min Z, x/y = global X/Y (plate at origin: measured from the lower-left corner). `plane` + `plane_offset` for others (sketch axes). Cuts opposite the normal; bottom face cuts upward. `positions` required (missing -> `MISSING_REQUIRED_PARAMETER`); `pattern` is expanded to positions in the schema.
+- **modify_parameter addressing**: `feature_id` + `parameter`. Sketch: constraint name. Pad/pocket: `length` or a profile-sketch constraint name. Hole (use the pocket id): `diameter`, `x<i>`, `y<i>`. Fillet `radius`, chamfer `size`. Result: `edited_feature`, `affected_features`, `changed_features`, `old_value_mm`, `new_value_mm`.
+- A hole is sketch `<id>_sketch` + pocket `<id>`; flagship plate feature order: `base_sketch, base_pad, mount_holes_sketch, mount_holes, corner_fillet`.
+- Gotchas: hole sketch is on a fixed plane offset and does not follow a later pad-length change (warning `SKETCH_PLANE_NOT_FOLLOWING`); a fillet radius too large fails with `GEOMETRY_VALIDATION_FAILED` or `EXECUTION_FAILED`; the runtime file is large (see PROGRESS open issues); modeling ops still write a new `.FCStd` per step (F05).

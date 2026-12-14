@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress (F03 closed on 2026-12-14)
-- Next up: F04 — Holes, fillets, chamfers and parameter modification (F05 also unblocked)
+- Feature: none in progress (F04 closed on 2026-12-14)
+- Next up: F05 — Staging, snapshots and revisions (F06 also unblocked)
 
 ## Ledger
 
@@ -17,7 +17,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F01 | [Core contracts: results, errors, units, IDs, logging](features/F01_core-contracts.md) | 1 CAD core | F00 | detailed | DONE | 2026-12-14 | see tag `F01-done` | 211 passed with FreeCAD (196 non-FreeCAD + 15 freecad); ruff clean; 100 new `tests/unit/test_common_*` tests |
 | F02 | [Executor hardening, primitives and geometry validation](features/F02_executor-primitives.md) | 1 CAD core | F01 | detailed | DONE | 2026-12-14 | see tag `F02-done` | 259 passed with FreeCAD (236 non-FreeCAD + 23 freecad); 236 passed with FreeCAD hidden; ruff clean; smoke test passes |
 | F03 | [Sketches, pad, pocket and feature inspection](features/F03_sketch-pad-pocket.md) | 1 CAD core | F02 | detailed | DONE | 2026-12-14 | see tag `F03-done` | 300 passed with FreeCAD (265 non-FreeCAD + 35 freecad); 265 passed with FreeCAD hidden; ruff clean; smoke test passes; 29 schema unit + 12 FreeCAD new |
-| F04 | [Holes, fillets, chamfers and parameter modification](features/F04_holes-fillets-modify.md) | 1 CAD core | F03 | detailed | NOT_STARTED | | | |
+| F04 | [Holes, fillets, chamfers and parameter modification](features/F04_holes-fillets-modify.md) | 1 CAD core | F03 | detailed | DONE | 2026-12-14 | see tag `F04-done` | 340 passed with FreeCAD (290 non-FreeCAD + 50 freecad); 290 passed with FreeCAD hidden; ruff clean; smoke test passes; 25 schema unit + 15 FreeCAD new |
 | F05 | [Staging, snapshots and revisions](features/F05_revisions-staging.md) | 1 CAD core | F02 | detailed | NOT_STARTED | | | |
 | F06 | [CAD-IR v0.1 and translator](features/F06_cad-ir.md) | 1 CAD core | F04 | detailed | NOT_STARTED | | | |
 | F07 | [Adapter layer, FreeCAD adapter, mock adapter, capabilities](features/F07_adapter-layer.md) | 1 CAD core | F05, F06 | detailed | NOT_STARTED | | | |
@@ -71,6 +71,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | 2026-12-14 | C1–C4 | Implementation pointers only (module names, `ok_result` constructor name). No shape change. | D-011 | F01 |
 | 2026-12-14 | C13, C14 | Request path via env var `CADSTUDIO_REQUEST_FILE`; optional `tolerances` in request; primitive check ids listed. Contracts version 0.2. | D-013 | F02 |
 | 2026-12-14 | C5, C13, C14, C15 | `add_pad`/`add_pocket` are new protocol operations (legacy kept); C13 gains optional `source_document_path`; C14 gains sketch/pad/pocket check ids; C15 finalized. Contracts version 0.3. | D-014 | F03 |
+| 2026-12-14 | C5, C14, C15 | `add_hole`/`create_fillet`/`create_chamfer`/`modify_parameter` are new protocol operations; `EdgeSelector` documented; C14 check ids; C15 adds `body.holes`, fillet/chamfer features. Contracts version 0.4. | D-015 | F04 |
 | 2026-12-14 | C5 | Filled the existing-name mapping (`add_pad`/`add_pocket` map to `create_*` and `append_*`; 7 names not implemented). Locked by `tests/unit/test_contract_c5_names.py`. No name renamed. | D-010 | F00 |
 
 ## Open issues and tech debt
@@ -109,6 +110,12 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F03 | `PrimitiveExecutor` now runs primitives and modeling ops; legacy `inspect_document` (DocumentManager) has a different shape from C15 | low | F07 |
 | F03 | Pad has no through-all / up-to-face; a sketch with free DoF may pad with a warning only | low | revisit in F06 (CAD-IR checks) |
 | F03 | Modeling runtime code is in one growing file `freecad_runtime.py` (about 800 lines) because FreeCAD's interpreter cannot import repo modules | low | split in F07 if a safe import path is found |
+
+| F04 | Hole sketch sits on a fixed plane offset; a later pad-length change leaves the hole short (only warned: `SKETCH_PLANE_NOT_FOLLOWING`) | medium | F06 (CAD-IR derives plane from dependencies) or F21 |
+| F04 | `freecad_runtime.py` is now about 1250 lines; the 4 new handlers add about 450 | low | split in F07 if a safe import path is found |
+| F04 | Hole placement faces only ±Z top/bottom; other faces need `plane` + `plane_offset` | low | as needed |
+| F04 | Fillet/chamfer only validate "volume decreased" and edge count, not an analytic volume; no variable radius or chamfer angle | low | F06 checks |
+| F04 | No hole-pattern kind beyond rectangular grid (out of scope by spec) | low | none |
 
 Full list with context: `docs/plan/AUDIT.md` §5.
 

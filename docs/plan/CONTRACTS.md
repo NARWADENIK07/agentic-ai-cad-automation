@@ -1,6 +1,6 @@
 # CONTRACTS — shared interfaces
 
-**Version:** 0.3 (draft). Frozen as 1.0 when F10 is DONE.
+**Version:** 0.4 (draft). Frozen as 1.0 when F10 is DONE.
 **Change rule:** edit only with an ADR in `DECISIONS.md`, a version bump here, updated tests, and a line in PROGRESS.md → Contract changes log. Where an older document uses a different name, this file wins. F00 may map existing code names onto these; existing code names win for operations that already exist, and the mapping is recorded under C5.
 
 ---
@@ -66,7 +66,10 @@ _Mapping to names already in the repo (filled by F00, see D-010):_
 | `add_pad` | new operation `add_pad` (F03, D-014); legacy `create_pad` (new document) and `append_pad` (existing document) stay | C13 protocol operation; legacy kept |
 | `add_pocket` | new operation `add_pocket` (F03, D-014); legacy `create_pocket` and `append_pocket` stay | C13 protocol operation; legacy kept |
 | `inspect_document` | `inspect_document` (legacy `DocumentManager`) and the F03 typed C15 operation of the same name | both |
-| `add_hole`, `create_fillet`, `create_chamfer`, `modify_parameter`, `validate_document`, `save_document`, `export_document` | none yet | not implemented |
+| `add_hole`, `create_fillet`, `create_chamfer`, `modify_parameter` | new C13 protocol operations (F04, D-015); no legacy equivalent | C13 protocol operation |
+| `validate_document`, `save_document`, `export_document` | none yet | not implemented |
+
+`EdgeSelector` (F04, D-015) picks edges by geometry, never by CAD names. Kinds, evaluated against the solid the feature builds on: `parallel_to_axis` (`axis` X/Y/Z: every straight edge parallel to it; cylinder seam lines never match), `face_normal` (`normal` ±X/±Y/±Z: all edges of the planar faces with that outward normal at the extreme position along it; hole rims in that face match), `bbox_corner` (`x`,`y`,`z` each `min`/`max`: every edge with an end vertex at that bounding-box corner). Optional `expected_count`. Zero matches, or a count different from `expected_count`, fails with `INVALID_OPERATION` and `details.matched` (and `expected`).
 
 Every call carries an `operation_id`. Repeating the same id against the same document revision returns the stored result and creates nothing new.
 
@@ -163,6 +166,8 @@ Implemented in the runtime's `validate_object`. Check ids for primitives: `objec
 
 F03 adds: sketch checks `sketch_solved`, `sketch_no_conflicts`, `sketch_no_redundant`, `sketch_no_malformed`, `recompute_ok`; pad/pocket checks `recompute_ok`, `shape_present`, `shape_valid`, `solid_count`, `volume_added` (pad) and `volume_removed` (pocket); inspection checks `feature_state_<id>`, `solid_count`, `shape_valid`. A sketch that is merely under-constrained is not a failed check: it returns the warning `SKETCH_UNDER_CONSTRAINED` and `solver.fully_constrained=false` (D-014).
 
+F04 adds: `add_hole` checks `hole_count`, `hole_diameter_<k>`, `hole_position_<k>` (measured from the resulting shape, not from the request) and, for blind holes, `hole_volume`, besides the pocket checks; `create_fillet`/`create_chamfer` check `recompute_ok`, `shape_present`, `edge_count`, `shape_valid`, `solid_count`, `volume_removed`; `modify_parameter` checks `recompute_ok`, `parameter_applied`, `shape_present`, `sketch_solved`, `shape_valid`, `solid_count`.
+
 Validity is geometric only. The report never states or implies safety, compliance or manufacturability.
 
 ## C15 Inspection model
@@ -190,4 +195,5 @@ Finalized in F03 (D-014). `inspect_document` returns, in `data`:
 - `state` is `valid` or `error`; `message` says why. A sketch is in `error` when its solver does not solve.
 - `body.volume_mm3` / `bounding_box_mm` are `0` / `null` while the Body holds no solid. Units mm, mm^3.
 - The model is typed and stable; raw CAD dumps are never returned. Selection of geometry in operations uses criteria (`EdgeSelector`), never CAD-internal names.
+- F04 (additive): `body.holes` lists holes measured from geometry (concave full-circle cylindrical faces): `{"diameter_mm", "center_mm": [x,y,z] (axis point at the lower end), "axis": [x,y,z] (first non-zero component positive), "depth_mm"}`. Feature `type` also takes `fillet` (`parameters.radius_mm`) and `chamfer` (`parameters.size_mm`), each with `upstream` = the feature it builds on. A hole is two features: sketch `<id>_sketch` and pocket `<id>`.
 - Legacy `DocumentManager.inspect_document` (document action) keeps its older shape until F07.
