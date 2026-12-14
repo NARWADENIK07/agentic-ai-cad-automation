@@ -1,6 +1,6 @@
 # CONTRACTS — shared interfaces
 
-**Version:** 0.5 (draft). Frozen as 1.0 when F10 is DONE.
+**Version:** 0.6 (draft). Frozen as 1.0 when F10 is DONE.
 **Change rule:** edit only with an ADR in `DECISIONS.md`, a version bump here, updated tests, and a line in PROGRESS.md → Contract changes log. Where an older document uses a different name, this file wins. F00 may map existing code names onto these; existing code names win for operations that already exist, and the mapping is recorded under C5.
 
 ---
@@ -109,6 +109,8 @@ Typed Pydantic request/response models for each method; every method returns a C
 
 Adapters never contain agent logic. Agent code never imports adapters' vendor libraries.
 
+Implemented in F07 (ADR D-018): `cad_adapters/base/` (`CADAdapter` protocol, `AdapterConfig`, `DocumentRef`, `OperationRequest`, `ExportRequest`, `AdapterRegistry`, `select_adapter`), `cad_adapters/freecad/`, `cad_adapters/mock/`. Methods take typed models: `execute_operation(OperationRequest)`, `export_document(ExportRequest)`, `inspect_document(DocumentRef)`. Before `connect`, every method except `connect`/`disconnect` fails with `SESSION_UNAVAILABLE`.
+
 ## C8 Capability report
 
 Detected at runtime, never hard-coded as universal support.
@@ -121,6 +123,8 @@ Detected at runtime, never hard-coded as universal support.
   "formats": {"export": ["FCStd", "STEP"], "import": ["FCStd", "STEP"]}
 }
 ```
+
+Details fixed in F07 (D-018): `CapabilityReport` adds `reasons` (operation -> why it is not native; required for every `limited` or `unsupported` operation). Levels are `native | translated | limited | unsupported`. FreeCAD fills the report from the runtime probe, never from constants.
 
 ## C9 Agent request lifecycle
 
@@ -158,7 +162,7 @@ The app writes `request.json`, launches the FreeCAD runtime script with a timeou
 
 A missing, unparsable or schema-invalid `response.json` is `CAD_PROCESS_FAILED`, even when the exit code is 0.
 
-Details fixed in F02 (ADR D-013): the request path is passed in the environment variable `CADSTUDIO_REQUEST_FILE` (FreeCAD opens argv entries as documents); `request.json` has an optional `tolerances` object; the runtime script is `cad_engine/runtime/freecad_runtime.py`; app side is `cad_engine/executor/primitives.py` (`PrimitiveExecutor`), `protocol.py`, `process.py`. F03 (D-014) adds optional `source_document_path` (existing document in the workspace, opened but never saved) for modeling operations, which write a new document at `document_path`; `inspect_document` ignores `document_path`, writes nothing. A run with exit code 0 and `ok: true` is still a failure unless the C14 report passes and the document file exists.
+Details fixed in F02 (ADR D-013): the request path is passed in the environment variable `CADSTUDIO_REQUEST_FILE` (FreeCAD opens argv entries as documents); `request.json` has an optional `tolerances` object; the runtime script is `cad_engine/runtime/freecad_runtime.py`; app side is `cad_engine/executor/primitives.py` (`PrimitiveExecutor`), `protocol.py`, `process.py`. F03 (D-014) adds optional `source_document_path` (existing document in the workspace, opened but never saved) for modeling operations, which write a new document at `document_path`; `inspect_document` ignores `document_path`, writes nothing. F07 (D-018) adds the read-only operation `probe_runtime` (no document; `data` = `freecad_version`, `modules` {part, sketcher, partdesign, techdraw, assembly}); it is reachable only through `PrimitiveExecutor.probe_runtime()`. A run with exit code 0 and `ok: true` is still a failure unless the C14 report passes and the document file exists.
 
 ## C14 Validation report
 

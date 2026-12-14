@@ -52,7 +52,7 @@ PRIMITIVE_OPERATIONS = ("create_box", "create_cylinder", "create_sphere", "creat
 # write a new one (``create_sketch`` may start from nothing). ``inspect_document``
 # is read-only and writes nothing.
 MODELING_OPERATIONS = tuple(ALL_MODELING_PARAMS)
-READ_ONLY_OPERATIONS = ("inspect_document",)
+READ_ONLY_OPERATIONS = ("inspect_document", "probe_runtime")
 SUPPORTED_OPERATIONS = PRIMITIVE_OPERATIONS + MODELING_OPERATIONS
 _DOCUMENT_NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,80}")
 
@@ -182,6 +182,34 @@ class PrimitiveExecutor:
                     encoding="utf-8",
                 )
             return envelope
+
+    def probe_runtime(self) -> ResultEnvelope[dict[str, Any]]:
+        """Ask the FreeCAD runtime for its version and workbench availability (F07).
+
+        Reads and writes no document. ``data`` holds ``freecad_version`` and
+        ``modules`` (``part``, ``sketcher``, ``partdesign``, ``techdraw``,
+        ``assembly`` -> bool).
+        """
+        start = time.perf_counter()
+        op_id = new_id(IdPrefix.OPERATION)
+
+        def diag() -> Diagnostics:
+            return Diagnostics(
+                operation_id=op_id,
+                adapter_id="freecad",
+                duration_ms=int((time.perf_counter() - start) * 1000),
+            )
+
+        if self.freecad_cmd is None or not self.freecad_cmd.is_file():
+            return ResultEnvelope.fail(
+                ErrorCode.CAD_NOT_INSTALLED,
+                "FreeCAD was not found. Install it or set FREECAD_CMD.",
+                diagnostics=diag(),
+            )
+        self.workspace_root.mkdir(parents=True, exist_ok=True)
+        return self._run(
+            op_id, "probe_runtime", {}, self.workspace_root / "probe_unused.FCStd", diag
+        )
 
     # ----------------------------------------------------------- helpers
     def _validate(self, operation: str, params: dict[str, Any]) -> dict[str, Any]:

@@ -49,10 +49,10 @@ Test markers: use `freecad` for tests that need FreeCAD, `integration` for servi
 
 ## 7. Definition of done
 
-- [ ] Existing service-level tests still pass
-- [ ] Capability matrix generated
-- [ ] Conformance suite is the documented way to add an adapter
-- [ ] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
+- [x] Existing service-level tests still pass
+- [x] Capability matrix generated
+- [x] Conformance suite is the documented way to add an adapter
+- [x] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
 
 ## 8. Handoff
 
@@ -62,4 +62,10 @@ Written by `/finish-feature`, read by later features. Facts only: paths, names, 
 - MockAdapter failure-injection API
 - Capability names in use
 
-_Not yet written._
+- Decision record: D-018. The FreeCAD adapter wraps `PrimitiveExecutor`, not `CADService` (legacy path untouched).
+- Register and use: `reg = AdapterRegistry(); reg.register("freecad", FreeCADAdapter); a = reg.get("freecad"); a.connect(AdapterConfig(workspace_root=..., cad_executable=None, timeout_seconds=60))`. Every method returns a C1 envelope; all but `connect`/`disconnect` fail `SESSION_UNAVAILABLE` until connected. Documents are bare names (`DocumentRef(name="plate")`) under `<workspace>/documents/`; operations write a new document (`target_name`) and never modify `source`.
+- Routing: `select_adapter(RoutingRequest(requested_cad=None|id, required_operations=[...]), registry)` -> `RoutingDecision.decision` in `selected | ask | rejected`; `alternatives`, `missing_operations`, `limited_operations`. Callers must surface `ask` and `limited_operations` to the user.
+- Add an adapter: write `tests/adapters/test_conformance_<x>.py` with a `Harness` (see docstring of `tests/adapters/conformance.py`), run it. Run: `python -m pytest tests/adapters/test_conformance_mock.py` (no CAD) and `-m freecad` for FreeCAD.
+- MockAdapter: `MockAdapter(operations=None, cad_version, export_formats=["MOCK"], adapter_id="mock", simulated=True)`; `inject_failure(op, ErrorCode, message, times=None)`, `inject_timeout(op, times=None)`, `clear_injections()`, `.recorded` (list of `OperationRequest`), `.documents`. A repeated `operation_id` returns the stored result. Needs `connect()` first. Pass `simulated=False` to make routing treat it as a real CAD.
+- Capability names in use (C5): `create_box create_cylinder create_sphere create_cone create_sketch add_pad add_pocket add_hole create_fillet create_chamfer modify_parameter inspect_document validate_document save_document export_document`. FreeCAD 1.1.4 here: all native except `validate_document` translated, `export_document` limited (FCStd copy only), `save_document` unsupported. Feature flags: `sketch_constraints`, `assembly`, `drawing`. Matrix: `docs/CAPABILITY_MATRIX.md` (`python scripts/gen_capability_matrix.py [--check]`).
+- Gotchas: `inspect_document`/`validate_document` only work on documents with a PartDesign Body (primitive boxes return `NOT_FOUND`). The probe costs one FreeCAD launch (about 1 s); it is cached at `connect`. `-I` Python ignores `PYTHONPATH`, so subprocess tests insert the repo into `sys.path`. Conformance tests import `from conformance import ...` (tests have no `__init__.py`).

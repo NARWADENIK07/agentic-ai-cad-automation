@@ -1152,6 +1152,41 @@ def _within(root, path):
     return os.path.commonpath([root, path]) == root
 
 
+def _probe_runtime(App, request, response_path):
+    """Report the FreeCAD version and which workbench modules import (F07, C8).
+
+    Reads and writes no document. A module that fails to import is reported
+    ``false``; nothing is assumed.
+    """
+    import importlib
+
+    modules = {
+        "part": "Part",
+        "sketcher": "Sketcher",
+        "partdesign": "PartDesign",
+        "techdraw": "TechDraw",
+        "assembly": "Assembly",
+    }
+    available = {}
+    for key, name in modules.items():
+        try:
+            importlib.import_module(name)
+            available[key] = True
+        except Exception:
+            available[key] = False
+    _write_response(
+        response_path,
+        {
+            "protocol_version": PROTOCOL_VERSION,
+            "ok": True,
+            "data": {"freecad_version": ".".join(App.Version()[:3]), "modules": available},
+            "error": None,
+            "warnings": [],
+            "diagnostics": {},
+        },
+    )
+
+
 def run(request_path):
     response_path = os.path.join(os.path.dirname(request_path), "response.json")
     doc = None
@@ -1162,6 +1197,9 @@ def run(request_path):
             request = json.load(handle)
         if request.get("protocol_version") != PROTOCOL_VERSION:
             _write_response(response_path, _failure("INVALID_OPERATION", "Unsupported protocol version."))
+            return
+        if request.get("operation") == "probe_runtime":
+            _probe_runtime(App, request, response_path)
             return
         if request.get("operation") in MODEL_HANDLERS:
             _run_modeling(App, request, response_path)

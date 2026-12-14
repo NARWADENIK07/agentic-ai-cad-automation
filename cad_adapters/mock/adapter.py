@@ -1,0 +1,263 @@
+"""Deterministic in-memory adapter for agent and API tests (F07).
+
+No CAD, no files, no clock-dependent output. It records every operation and can
+inject failures and timeouts:
+
+    mock = MockAdapter()
+    mock.inject_failure("add_pad", ErrorCode.EXECUTION_FAILED, times=1)
+    mock.inject_timeout("create_box")
+    mock.recorded            # list[OperationRequest], in call order
+    mock.documents           # {name: {"operations": [...]}}
+    mock.clear_injections()
+
+Parameters are validated with the same pure-pydantic schemas the real executor
+uses, so an invalid request fails the same way. Results are plausible shapes, not
+geometry: the mock never claims a real validation.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from pydantic import ValidationError
+
+from cad_adapters.base.models import (
+    AdapterConfig,
+    CapabilityReport,
+    DocumentRef,
+    ExportRequest,
+    OperationRequest,
+    Support,
+)
+from cad_engine.executor.primitives import MODELING_OPERATIONS, PRIMITIVE_OPERATIONS
+from cad_engine.schemas.features import normalize_params
+from cad_engine.validators.operation_validator import validate_operation
+from common.errors import CADError, ErrorCode
+from common.ids import IdPrefix, new_id
+from common.results import Diagnostics, ResultEnvelope
+from common.units import parse_quantity
+
+ADAPTER_ID = "mock"
+ADAPTER_VERSION = "0.1.0"
+ALL_OPERATIONS = PRIMITIVE_OPERATIONS + tuple(MODELING_OPERATIONS)
+
+
+class _Injection:
+    def __init__(self, code: ErrorCode, message: str, times: int | None) -> None:
+        self.code = code
+        self.message = message
+        self.times = times  # None = every call
+
+
+class MockAdapter:
+    adapter_id = ADAPTER_ID
+    adapter_version = ADAPTER_VERSION
+
+    def __init__(
+        self,
+        operations: dict[str, Support] | None = None,
+        cad_version: str = "mock-1.0",
+        export_formats: list[str] | None = None,
+        adapter_id: str = ADAPTER_ID,
+        simulated: bool = True,
+    ) -> None:
+        # ``simulated`` adapters are never proposed as alternatives by routing.
+        # Routing tests pass ``simulated=False`` to stand in for a real CAD.
+        self.simulated = simulated
+        self.adapter_id = adapter_id
+        self.cad_version = cad_version
+        self._operations: dict[str, Support] = operations or {
+            **{name: "native" for name in ALL_OPERATIONS},
+            "validate_document": "native",
+            "export_document": "native",
+            "save_document": "unsupported",
+        }
+        self._export_formats = export_formats if export_formats is not None else ["MOCK"]
+        self._connected = False
+        self._injections: dict[str, _Injection] = {}
+        self._results: dict[str, ResultEnvelope[dict[str, Any]]] = {}
+        self.recorded: list[OperationRequest] = []
+        self.documents: dict[str, dict[str, Any]] = {}
+
+    # ------------------------------------------------------- injection
+    def inject_failure(
+        self,
+        operation: str,
+        code: ErrorCode = ErrorCode.EXECUTION_FAILED,
+        message: str = "Injected failure.",
+        times: int | None = None,
+    ) -> None:
+        """Make ``operation`` fail with ``code`` (``times`` calls, or always)."""
+        self._injections[operation] = _Injection(code, message, times)
+
+    def inject_timeout(self, operation: str, times: int | None = None) -> None:
+        self.inject_failure(
+            operation, ErrorCode.EXECUTION_TIMEOUT, "The operation timed out.", times
+        )
+
+    def clear_injections(self) -> None:
+        self._injections.clear()
+
+    # ---------------------------------------------------------- helpers
+    @staticmethod
+    def _diag(op_id: str | None = None) -> Diagnostics:
+        return Diagnostics(operation_id=op_id, adapter_id=ADAPTER_ID, duration_ms=0)
+
+    def _not_connected(self) -> ResultEnvelope[Any]:
+        return ResultEnvelope.fail(
+            ErrorCode.SESSION_UNAVAILABLE,
+            "The adapter is not connected. Call connect first.",
+            diagnostics=self._diag(),
+        )
+
+    def _take_injection(self, operation: str) -> _Injection | None:
+        injection = self._injections.get(operation)
+        if injection is None:
+            return None
+        if injection.times is not None:
+            injection.times -= 1
+            if injection.times <= 0:
+                del self._injections[operation]
+        return injection
+
+    @staticmethod
+    def _check_params(operation: str, params: dict[str, Any]) -> None:
+        try:
+            if operation in MODELING_OPERATIONS:
+                normalize_params(operation, params)
+            else:
+                in_mm = {
+                    k: parse_quantity(v, name=k).to_mm(allow_negative=False)
+                    for k, v in params.items()
+                }
+                validate_operation({"operation": operation, "parameters": in_mm})
+        except ValidationError as exc:
+            missing = any(e["type"] == "missing" for e in exc.errors())
+            raise CADError(
+                ErrorCode.MISSING_REQUIRED_PARAMETER if missing else ErrorCode.INVALID_PARAMETERS,
+                "Parameters failed validation.",
+            ) from exc
+
+    # --------------------------------------------------------- contract
+    def connect(self, config: AdapterConfig) -> ResultEnvelope[dict[str, Any]]:
+        self._connected = True
+        return ResultEnvelope.ok_result({"connected": True, "cad_version": self.cad_version}, diagnostics=self._diag())
+
+    def disconnect(self) -> ResultEnvelope[dict[str, Any]]:
+        self._connected = False
+        return ResultEnvelope.ok_result({"connected": False}, diagnostics=self._diag())
+
+    def health_check(self) -> ResultEnvelope[dict[str, Any]]:
+        if not self._connected:
+            return self._not_connected()
+        return ResultEnvelope.ok_result({"healthy": True, "cad_version": self.cad_version}, diagnostics=self._diag())
+
+    def get_capabilities(self) -> ResultEnvelope[CapabilityReport]:
+        if not self._connected:
+            return self._not_connected()
+        report = CapabilityReport(
+            adapter_id=self.adapter_id,
+            adapter_version=ADAPTER_VERSION,
+            cad_version=self.cad_version,
+            operations=dict(self._operations),
+            features={"simulated": True},
+            reasons={
+                op: "The mock adapter does not implement this operation."
+                for op, level in self._operations.items()
+                if level in ("limited", "unsupported")
+            },
+            formats={"export": list(self._export_formats), "import": []},
+        )
+        return ResultEnvelope.ok_result(report, diagnostics=self._diag())
+
+    def execute_operation(self, operation: OperationRequest) -> ResultEnvelope[dict[str, Any]]:
+        if not self._connected:
+            return self._not_connected()
+        op_id = operation.operation_id or new_id(IdPrefix.OPERATION)
+        diagnostics = self._diag(op_id)
+        if operation.operation_id and operation.operation_id in self._results:
+            return self._results[operation.operation_id]  # same id: stored result, nothing new
+        self.recorded.append(operation)
+        if operation.operation not in ALL_OPERATIONS:
+            return ResultEnvelope.fail(ErrorCode.UNKNOWN_OPERATION, "Operation is not registered.", diagnostics=diagnostics)
+        if self._operations.get(operation.operation, "unsupported") == "unsupported":
+            return ResultEnvelope.fail(
+                ErrorCode.CAPABILITY_UNSUPPORTED,
+                f"The mock adapter does not support '{operation.operation}'.",
+                diagnostics=diagnostics,
+            )
+        injection = self._take_injection(operation.operation)
+        if injection is not None:
+            return ResultEnvelope.fail(injection.code, injection.message, diagnostics=diagnostics)
+        try:
+            self._check_params(operation.operation, operation.params)
+        except CADError as exc:
+            return ResultEnvelope.from_error(exc, diagnostics=diagnostics)
+
+        read_only = operation.operation == "inspect_document"
+        source = operation.source.name if operation.source else None
+        if source is not None and source not in self.documents:
+            return ResultEnvelope.fail(ErrorCode.DOCUMENT_NOT_FOUND, "The source document does not exist.", diagnostics=diagnostics)
+        if source is None and operation.operation in MODELING_OPERATIONS and operation.operation != "create_sketch":
+            return ResultEnvelope.fail(
+                ErrorCode.MISSING_REQUIRED_PARAMETER, "This operation needs a source document.", diagnostics=diagnostics
+            )
+        if read_only:
+            result = ResultEnvelope.ok_result(self._inspection(source or ""), diagnostics=diagnostics)
+        else:
+            name = operation.target_name or op_id
+            if name in self.documents:
+                return ResultEnvelope.fail(ErrorCode.CONFLICT, "Document already exists; it is never overwritten.", diagnostics=diagnostics)
+            history = list(self.documents[source]["operations"]) if source else []
+            history.append(operation.operation)
+            self.documents[name] = {"operations": history}
+            result = ResultEnvelope.ok_result(
+                {"operation": operation.operation, "document": name, "validation": self._validation()},
+                diagnostics=diagnostics,
+            )
+        if operation.operation_id:
+            self._results[operation.operation_id] = result
+        return result
+
+    @staticmethod
+    def _validation() -> dict[str, Any]:
+        return {"status": "pass", "checks": [{"id": "mock_recorded", "type": "mock", "status": "pass", "message": "Simulated; no geometry was built."}]}
+
+    def _inspection(self, name: str) -> dict[str, Any]:
+        return {
+            "document": name,
+            "features": [{"id": f"f{i}", "type": op, "state": "valid"} for i, op in enumerate(self.documents[name]["operations"])],
+            "validation": self._validation(),
+        }
+
+    def inspect_document(self, document: DocumentRef) -> ResultEnvelope[dict[str, Any]]:
+        if not self._connected:
+            return self._not_connected()
+        if document.name not in self.documents:
+            return ResultEnvelope.fail(ErrorCode.DOCUMENT_NOT_FOUND, "The document does not exist.", diagnostics=self._diag())
+        return ResultEnvelope.ok_result(self._inspection(document.name), diagnostics=self._diag())
+
+    def validate_document(self, document: DocumentRef) -> ResultEnvelope[dict[str, Any]]:
+        inspected = self.inspect_document(document)
+        if not inspected.ok or inspected.data is None:
+            return inspected
+        return ResultEnvelope.ok_result(
+            {"document": document.name, "validation": inspected.data["validation"]}, diagnostics=self._diag()
+        )
+
+    def export_document(self, request: ExportRequest) -> ResultEnvelope[dict[str, Any]]:
+        if not self._connected:
+            return self._not_connected()
+        if request.target_format not in self._export_formats:
+            return ResultEnvelope.fail(
+                ErrorCode.EXPORT_UNSUPPORTED,
+                f"Export to {request.target_format} is not supported by this adapter.",
+                details={"supported": list(self._export_formats)},
+                diagnostics=self._diag(),
+            )
+        if request.document.name not in self.documents:
+            return ResultEnvelope.fail(ErrorCode.DOCUMENT_NOT_FOUND, "The document does not exist.", diagnostics=self._diag())
+        return ResultEnvelope.ok_result(
+            {"format": request.target_format, "file": f"memory://{request.document.name}.{request.target_format.lower()}"},
+            diagnostics=self._diag(),
+        )

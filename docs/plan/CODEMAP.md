@@ -51,9 +51,9 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 
 | What | Command or path |
 |---|---|
-| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (347 tests) |
-| FreeCAD tests | `python -m pytest -m freecad` (52 tests; skipped when FreeCAD is absent) |
-| All tests | `python -m pytest` (399 tests) |
+| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (380 passed, 3 skipped) |
+| FreeCAD tests | `python -m pytest -m freecad` (67 passed, 1 skipped) |
+| All tests | `python -m pytest` (447 passed, 4 skipped) |
 | Lint | `python -m ruff check .` (rules `E4,E7,E9,F` in `pyproject.toml`) |
 | Health check | `python scripts/doctor.py` (`--json` for machine output) |
 | Health check via CLI | `python -m backend.app.main doctor` (older CLI, same environment checks) |
@@ -114,6 +114,12 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `cad_ir/translators/to_operations.py` | IR -> ordered registered operations; per-feature `native/translated/limited/unsupported` | `build_report()`, `translate_to_operations()`, `TranslationReport`, `PlannedOperation`, `FeatureTranslation` | F06 | same, `tests/adapters/test_cad_ir_freecad.py` (1) |
 | `schemas/cad_ir_0.1.json` | Generated JSON Schema (committed; test fails if stale) | — | F06 | `test_committed_json_schema_is_current` |
 | `tests/fixtures/cad_ir/` | `mounting_plate.json`, `mounting_plate_positions_null.json`, golden `mounting_plate.operations.json` | — | F06 | `test_cad_ir.py` |
+| `cad_adapters/base/` | C7/C8 contract: `models.py` (`AdapterConfig`, `DocumentRef`, `OperationRequest`, `ExportRequest`, `CapabilityReport`, `Support`), `adapter.py` (`CADAdapter` protocol), `registry.py` (`AdapterRegistry.register/register_instance/discover/get`), `routing.py` (`select_adapter`, `RoutingRequest`, `RoutingDecision`). Imports no CAD library or `cad_engine` | `from cad_adapters.base import ...` | F07 | `tests/unit/test_adapters.py` |
+| `cad_adapters/freecad/adapter.py` | `FreeCADAdapter(executor=None, probe=None)` wraps `PrimitiveExecutor`; `build_capabilities(probe_data)` | `FreeCADAdapter`, `build_capabilities()` | F07 | `test_adapters.py`, `tests/adapters/test_conformance_freecad.py`, `test_freecad_adapter_probe.py` |
+| `cad_adapters/mock/adapter.py` | Deterministic in-memory adapter; `inject_failure(op, code, message, times)`, `inject_timeout(op, times)`, `clear_injections()`, `.recorded`, `.documents`; `simulated=True` by default | `MockAdapter` | F07 | `test_conformance_mock.py`, `test_adapters.py` |
+| `tests/adapters/conformance.py` | Shared suite `AdapterConformance` + `Harness`; how to add an adapter is in its docstring | — | F07 | both conformance test files |
+| `scripts/gen_capability_matrix.py` | Probes real adapters, writes `docs/CAPABILITY_MATRIX.md`; `--check` exits 1 if stale | `render()`, `collect()`, `main()` | F07 | `test_matrix_renders_reports_and_failures` |
+| `cad_engine/runtime/freecad_runtime.py`, `cad_engine/executor/primitives.py` | (changed) `probe_runtime` operation; `PrimitiveExecutor.probe_runtime()`; `READ_ONLY_OPERATIONS` includes it | `probe_runtime()` | F07 | `test_freecad_adapter_probe.py` |
 | `tests/unit/test_common_*.py` | Tests for every `common/` module (196 non-FreeCAD tests in total at F01 end) | — | F01 | — |
 
 ## Legacy paths and shims
@@ -138,8 +144,8 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | Folder | Contents | Marker |
 |---|---|---|
 | `tests/` (flat, existing) | 18 files: API, services, registries, schemas, document manager, FreeCAD creation tests | `freecad` on 15 tests; the rest are `unit` by `conftest.py` |
-| `tests/unit/` | `test_doctor.py`, `test_contract_c5_names.py`, `test_common_{errors,results,units,ids,logging,config,isolation}.py`, `test_revisions_store.py` (26), `test_cad_ir.py` (31) | `unit`, one `freecad` |
-| `tests/adapters/` | `test_primitives_freecad.py` (8), `test_modeling_freecad.py` (12), `test_features_freecad.py` (15), `test_revisions_freecad.py` (1), `test_cad_ir_freecad.py` (1) real FreeCAD runs, workspace under `output/test_workspaces/` | `freecad` |
+| `tests/unit/` | `test_doctor.py`, `test_contract_c5_names.py`, `test_common_{errors,results,units,ids,logging,config,isolation}.py`, `test_revisions_store.py` (26), `test_cad_ir.py` (31), `test_adapters.py` (23) | `unit`, one `freecad` |
+| `tests/adapters/` | `test_primitives_freecad.py` (8), `test_modeling_freecad.py` (12), `test_features_freecad.py` (15), `test_revisions_freecad.py` (1), `test_cad_ir_freecad.py` (1), `test_conformance_freecad.py` (13), `test_freecad_adapter_probe.py` (3), `test_conformance_mock.py` (13, no FreeCAD, unmarked) real FreeCAD runs (except the mock file), workspace under `output/test_workspaces/` | `freecad` |
 | `tests/agent/`, `tests/api/`, `tests/e2e/` | not created yet | — |
 
 Existing flat tests are to be moved into the CLAUDE.md folders when their feature touches them (AUDIT.md §5 issue 4).

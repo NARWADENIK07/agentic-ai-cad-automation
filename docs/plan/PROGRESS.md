@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress (F06 closed on 2026-12-14)
-- Next up: F07 — Adapter layer, FreeCAD adapter, mock adapter, capabilities (F08 also unblocked)
+- Feature: none in progress (F07 closed on 2026-12-14)
+- Next up: F08 — LLM gateway with Ollama and a fake provider (F09 needs F08 first)
 
 ## Ledger
 
@@ -20,7 +20,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F04 | [Holes, fillets, chamfers and parameter modification](features/F04_holes-fillets-modify.md) | 1 CAD core | F03 | detailed | DONE | 2026-12-14 | see tag `F04-done` | 340 passed with FreeCAD (290 non-FreeCAD + 50 freecad); 290 passed with FreeCAD hidden; ruff clean; smoke test passes; 25 schema unit + 15 FreeCAD new |
 | F05 | [Staging, snapshots and revisions](features/F05_revisions-staging.md) | 1 CAD core | F02 | detailed | DONE | 2026-12-14 | see tag `F05-done` | 367 passed with FreeCAD (316 non-FreeCAD + 51 freecad); 316 passed with FreeCAD hidden; ruff clean; smoke test passes; 26 unit + 1 FreeCAD new |
 | F06 | [CAD-IR v0.1 and translator](features/F06_cad-ir.md) | 1 CAD core | F04 | detailed | DONE | 2026-12-14 | see tag `F06-done` | 399 passed with FreeCAD (347 non-FreeCAD + 52 freecad); 347 passed with FreeCAD hidden; ruff clean; smoke test passes; 31 unit + 1 FreeCAD new |
-| F07 | [Adapter layer, FreeCAD adapter, mock adapter, capabilities](features/F07_adapter-layer.md) | 1 CAD core | F05, F06 | detailed | NOT_STARTED | | | |
+| F07 | [Adapter layer, FreeCAD adapter, mock adapter, capabilities](features/F07_adapter-layer.md) | 1 CAD core | F05, F06 | detailed | DONE | 2026-12-14 | see tag `F07-done` | 447 passed, 4 skipped with FreeCAD (380 passed + 3 skipped non-FreeCAD; 67 passed + 1 skipped FreeCAD); ruff clean; smoke test passes; 48 new (23 unit, 13+13 conformance, 3 probe) |
 | F08 | [LLM gateway with Ollama and a fake provider](features/F08_llm-gateway.md) | 2 Agent | F01 | detailed | NOT_STARTED | | | |
 | F09 | [Agent graph part 1: intent, requirements, clarification](features/F09_agent-requirements.md) | 2 Agent | F06, F08 | detailed | NOT_STARTED | | | |
 | F10 | [Agent graph part 2: plan, approve, execute, validate, report (Milestone M1)](features/F10_agent-execution.md) **(M1)** | 2 Agent | F05, F07, F09 | detailed | NOT_STARTED | | | |
@@ -70,6 +70,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 |---|---|---|---|---|
 | 2026-12-14 | C1–C4 | Implementation pointers only (module names, `ok_result` constructor name). No shape change. | D-011 | F01 |
 | 2026-12-14 | C13, C14 | Request path via env var `CADSTUDIO_REQUEST_FILE`; optional `tolerances` in request; primitive check ids listed. Contracts version 0.2. | D-013 | F02 |
+| 2026-12-14 | C7, C8, C13 | Adapter models and implementation pointers; `reasons` in the capability report; read-only `probe_runtime` operation. Contracts version 0.6. | D-018 | F07 |
 | 2026-12-14 | C5, C13, C14, C15 | `add_pad`/`add_pocket` are new protocol operations (legacy kept); C13 gains optional `source_document_path`; C14 gains sketch/pad/pocket check ids; C15 finalized. Contracts version 0.3. | D-014 | F03 |
 | 2026-12-14 | C5, C14, C15 | `add_hole`/`create_fillet`/`create_chamfer`/`modify_parameter` are new protocol operations; `EdgeSelector` documented; C14 check ids; C15 adds `body.holes`, fillet/chamfer features. Contracts version 0.4. | D-015 | F04 |
 | 2026-12-14 | C6 | Reference syntax, derived status, `coordinate_system`, `blocked_by`, `x_*` extensions, supported types and operation mapping. Contracts version 0.5. | D-017 | F06 |
@@ -129,6 +130,14 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F06 | Sketch position is pinned with `fix`, not a parameter; such sketches are `limited` | low | F21 |
 | F06 | Hole `face: top` is resolved at execution time, so the F04 `SKETCH_PLANE_NOT_FOLLOWING` caveat still applies | medium | F21 |
 | F06 | Feature parameter shapes (selector, placement) are checked only at translation, by the operation schemas | low | F09 if the agent needs earlier errors |
+
+| F07 | `CADService` and legacy registries are not behind the adapter (adapter wraps `PrimitiveExecutor`); legacy API routes still return dicts | medium | F10/F12 |
+| F07 | No STEP/IGES export or import; FCStd export is a file copy | low | F22 |
+| F07 | `inspect_document`/`validate_document` need a PartDesign Body; primitive-only documents return `NOT_FOUND` | low | F10 or F22 |
+| F07 | Capabilities are probed once at `connect` and cached; a FreeCAD upgrade needs reconnect | low | none |
+| F07 | `FreeCADAdapter.export_document` calls `PrimitiveExecutor._document_path` (private) | low | make it public when touched |
+| F07 | `doctor.py` vs executor FreeCAD path lookup difference (F00 note) not revisited | low | F11 or doctor rework |
+| F07 | Agent-side isolation test skips `agent_core`/`llm_gateway` until they exist | low | active automatically in F08/F09 |
 
 Full list with context: `docs/plan/AUDIT.md` §5.
 
