@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -40,15 +41,42 @@ def flagship_script(intent: str = "create_mounting_plate") -> list[dict[str, Any
 FLAGSHIP_ANSWERS = {"hole_edge_offset": "10 mm", "hole_reference": "corner"}
 
 
+def db_backends(tmp_path: Path, project_id: str = IDS["project_id"]):
+    """F11: a migrated SQLite database with one project, and the DB revision store + audit sink on it."""
+    from backend.app.database import make_engine, make_session_factory
+    from backend.app.database.migrate import upgrade
+    from backend.app.database.models import Organization, Project, User
+    from backend.app.repositories import Scope
+    from backend.app.repositories.audit_sink import DbAuditSink
+    from backend.app.repositories.revision_store import DbRevisionStore
+
+    url = f"sqlite:///{(tmp_path / 'app.sqlite3').as_posix()}"
+    upgrade(url)
+    factory = make_session_factory(make_engine(url))
+    with factory.begin() as session:
+        session.add_all([User(id="usr_test", email="t@example.test"), Organization(id="org_test", name="t")])
+        session.flush()
+        session.add(Project(id=project_id, organization_id="org_test", name="t", created_by="usr_test"))
+    store = DbRevisionStore(factory, tmp_path / "store", actor="agent")
+    return store, DbAuditSink(factory, Scope("agent", project_id)), factory
+
+
 class Env:
-    """One graph wired to a mock adapter, a temp revision store and an in-memory audit sink."""
+    """One graph wired to a mock adapter, a temp revision store and an in-memory audit sink.
+
+    With ``CADSTUDIO_TEST_DB=1`` the same tests run against the F11 database-backed store and audit sink.
+    """
 
     def __init__(self, tmp_path: Path, *, adapter: MockAdapter | None = None, script: list[Any] | None = None,
                  auto_run: bool = False, **exec_kwargs: Any) -> None:
         self.adapter = adapter or MockAdapter()
         assert self.adapter.connect(AdapterConfig(workspace_root=str(tmp_path / "ws"))).ok
-        self.store = FilesystemRevisionStore(tmp_path / "store")
-        self.audit = InMemoryAuditSink()
+        self.factory = None
+        if os.environ.get("CADSTUDIO_TEST_DB") == "1":
+            self.store, self.audit, self.factory = db_backends(tmp_path)
+        else:
+            self.store = FilesystemRevisionStore(tmp_path / "store")
+            self.audit = InMemoryAuditSink()
         self.execution = ExecutionDeps(
             adapter=self.adapter, store=self.store, audit=self.audit, artifacts_dir=tmp_path / "artifacts",
             auto_run_low_risk=auto_run, **exec_kwargs,

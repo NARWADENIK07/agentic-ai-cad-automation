@@ -1,0 +1,141 @@
+"""Repositories for agent-run data. All are project scoped (see ``ScopedRepository``)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy import func, select
+
+from backend.app.database.models import (
+    Approval, AuditLog, CadDocument, CadOperation, CadRevision, ChangeRequest, Conversation, ExecutionJob,
+    ExecutionPlan, ImpactReport, JobEvent, Message, ValidationReport,
+)
+from backend.app.repositories.base import ScopedRepository, not_found
+
+
+class ConversationRepository(ScopedRepository[Conversation]):
+    model = Conversation
+
+    def create(self, conversation_id: str, title: str = "") -> Conversation:
+        return self._add(id=conversation_id, title=title, created_by=self.scope.actor)
+
+
+class MessageRepository(ScopedRepository[Message]):
+    model = Message
+
+    def add(self, conversation_id: str, role: str, content: str, data: dict[str, Any] | None = None) -> Message:
+        ConversationRepository(self.session, self.scope).get(conversation_id)  # must be in this project
+        return self._add(conversation_id=conversation_id, role=role, content=content, data=data or {})
+
+    def for_conversation(self, conversation_id: str) -> list[Message]:
+        return list(self.session.scalars(self._select().where(Message.conversation_id == conversation_id).order_by(Message.id)))
+
+
+class PlanRepository(ScopedRepository[ExecutionPlan]):
+    model = ExecutionPlan
+
+    def add(self, plan_id: str, request_id: str, plan_hash: str, plan: dict[str, Any]) -> ExecutionPlan:
+        return self._add(id=plan_id, request_id=request_id, plan_hash=plan_hash, plan=plan, created_by=self.scope.actor)
+
+    def for_request(self, request_id: str) -> list[ExecutionPlan]:
+        return list(self.session.scalars(self._select().where(ExecutionPlan.request_id == request_id).order_by(ExecutionPlan.created_at)))
+
+
+class ApprovalRepository(ScopedRepository[Approval]):
+    model = Approval
+
+    def add(self, request_id: str, plan_hash: str, decision: str, actor: str, reason: str = "") -> Approval:
+        return self._add(request_id=request_id, plan_hash=plan_hash, decision=decision, actor=actor, reason=reason)
+
+    def for_request(self, request_id: str) -> list[Approval]:
+        return list(self.session.scalars(self._select().where(Approval.request_id == request_id).order_by(Approval.id)))
+
+
+class OperationRepository(ScopedRepository[CadOperation]):
+    model = CadOperation
+
+    def add(self, request_id: str, record: dict[str, Any]) -> CadOperation:
+        return self._add(
+            request_id=request_id, operation_id=record["operation_id"], step=record.get("step"),
+            feature_id=record.get("feature_id"), operation=record["operation"], attempt=int(record.get("attempt") or 1),
+            ok=bool(record["ok"]), error=record.get("error"), validation_status=record.get("validation_status"),
+        )
+
+    def for_request(self, request_id: str) -> list[CadOperation]:
+        return list(self.session.scalars(self._select().where(CadOperation.request_id == request_id).order_by(CadOperation.id)))
+
+
+class ValidationReportRepository(ScopedRepository[ValidationReport]):
+    model = ValidationReport
+
+    def add(self, request_id: str, status: str, report: dict[str, Any], revision_id: str | None = None) -> ValidationReport:
+        return self._add(request_id=request_id, status=status, report=report, revision_id=revision_id)
+
+    def for_request(self, request_id: str) -> list[ValidationReport]:
+        return list(self.session.scalars(self._select().where(ValidationReport.request_id == request_id).order_by(ValidationReport.id)))
+
+
+class DocumentRepository(ScopedRepository[CadDocument]):
+    model = CadDocument
+
+    def by_name(self, name: str) -> CadDocument:
+        row = self.session.scalars(self._select().where(CadDocument.name == name)).first()
+        if row is None:
+            raise not_found("document", name=name)
+        return row
+
+    def find_by_name(self, name: str) -> CadDocument | None:
+        return self.session.scalars(self._select().where(CadDocument.name == name)).first()
+
+
+class RevisionRepository(ScopedRepository[CadRevision]):
+    """Revisions are immutable: there is no update and no delete here."""
+
+    model = CadRevision
+
+    def for_document(self, document_id: str) -> list[CadRevision]:
+        return list(self.session.scalars(self._select().where(CadRevision.document_id == document_id).order_by(CadRevision.number)))
+
+    def next_number(self, document_id: str) -> int:
+        top = self.session.scalar(select(func.max(CadRevision.number)).where(
+            CadRevision.project_id == self.scope.project_id, CadRevision.document_id == document_id))
+        return (top or 0) + 1
+
+    def add(self, **fields: Any) -> CadRevision:
+        return self._add(**fields)
+
+
+class JobRepository(ScopedRepository[ExecutionJob]):
+    model = ExecutionJob
+
+
+class JobEventRepository(ScopedRepository[JobEvent]):
+    model = JobEvent
+
+    def append(self, job_id: str, type_: str, payload: dict[str, Any] | None = None) -> JobEvent:
+        JobRepository(self.session, self.scope).get(job_id)
+        top = self.session.scalar(select(func.max(JobEvent.sequence)).where(JobEvent.job_id == job_id))
+        return self._add(job_id=job_id, sequence=(top or 0) + 1, type=type_, payload=payload or {})
+
+
+class AuditRepository(ScopedRepository[AuditLog]):
+    """Append-only: ``add`` and reads only."""
+
+    model = AuditLog
+
+    def add(self, audit_id: str, request_id: str, kind: str, actor: str, data: dict[str, Any], timestamp: str) -> AuditLog:
+        return self._add(id=audit_id, request_id=request_id, kind=kind, actor=actor, data=data, timestamp=timestamp)
+
+    def for_request(self, request_id: str | None = None) -> list[AuditLog]:
+        query = self._select().order_by(AuditLog.timestamp, AuditLog.id)
+        if request_id is not None:
+            query = query.where(AuditLog.request_id == request_id)
+        return list(self.session.scalars(query))
+
+
+class ChangeRequestRepository(ScopedRepository[ChangeRequest]):
+    model = ChangeRequest
+
+
+class ImpactReportRepository(ScopedRepository[ImpactReport]):
+    model = ImpactReport

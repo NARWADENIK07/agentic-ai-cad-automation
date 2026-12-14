@@ -1,0 +1,19 @@
+# Optional services. Nothing here is needed for development: SQLite is the default (ADR D-004, D-022).
+# PostgreSQL profile:   docker compose --profile postgres up -d
+#   export CADSTUDIO_DATABASE_URL=postgresql+psycopg://cadstudio:cadstudio@localhost:5432/cadstudio
+#   python -m backend.app.database.migrate
+# The password below is a throwaway for a local development container only.
+services:
+  postgres:
+    image: postgres:16
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_USER: cadstudio
+      POSTGRES_PASSWORD: cadstudio
+      POSTGRES_DB: cadstudio
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - cadstudio_pg:/var/lib/postgresql/data
+volumes:
+  cadstudio_pg:

@@ -51,9 +51,9 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 
 | What | Command or path |
 |---|---|
-| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (512 passed, 1 skipped, ollama excluded) |
-| FreeCAD tests | `python -m pytest -m freecad` (70 passed, 1 skipped) |
-| All tests | `python -m pytest` (582 passed, 2 skipped; plus 2 ollama) |
+| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (529 passed, 1 skipped; add `and not ollama` when a model server is running) |
+| FreeCAD tests | `python -m pytest -m freecad` (71 passed, 1 skipped) |
+| All tests | `python -m pytest` (600 passed, 2 skipped; plus 2 ollama) |
 | Live Ollama test | `python -m pytest -m ollama` (skips when no server) |
 | Lint | `python -m ruff check .` (rules `E4,E7,E9,F` in `pyproject.toml`) |
 | Health check | `python scripts/doctor.py` (`--json` for machine output) |
@@ -61,6 +61,9 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 | FreeCAD smoke test | `python scripts/smoke_test.py` |
 | API app (FastAPI) | `backend/app/api.py` → `app` (run: `uvicorn backend.app.api:app`) |
 | Agent CLI | `python -m agent_core.cli --adapter freecad\|mock --workspace output/agent --project proj_demo` (usage in README and `agent_core/cli.py`) |
+| Run migrations (SQLite default or `CADSTUDIO_DATABASE_URL`) | `python -m backend.app.database.migrate [url]`; new migration: `alembic -x url=<url> revision --autogenerate -m msg` (a test fails if models and migrations differ) |
+| Tests on PostgreSQL | `docker compose --profile postgres up -d`, `CADSTUDIO_TEST_POSTGRES_URL=postgresql+psycopg://cadstudio:cadstudio@localhost:5432/cadstudio python -m pytest -m integration` |
+| Agent tests on the DB sinks | `CADSTUDIO_TEST_DB=1 python -m pytest tests/agent -m "not freecad and not ollama"` |
 | Agent requirements graph | `from agent_core.graph import AgentDeps, build_graph, sqlite_checkpointer, start_request, resume_request` |
 
 ## Packages and modules
@@ -138,12 +141,20 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `agent_core/planning/plan.py` | `ExecutionPlan` (steps with pre-assigned `operation_id`, parameters with source, expectations, assumptions, limitations), `describe()`, `plan_hash()` | `build_plan()`, `plan_hash()`, `ExecutionPlan` | F10 | same |
 | `agent_core/policy.py` | C12 decision | `decide_policy()`, `PolicyDecision` | F10 | same |
 | `agent_core/recovery.py` | Failure classes and bounded retries (2 per step, 3 per run) | `classify_failure()`, `decide_recovery()`, `RecoveryPolicy` | F10 | same |
-| `agent_core/audit.py` | `AuditSink` protocol; `InMemoryAuditSink`; `FileAuditSink` (JSON lines, redacted). F11 adds the DB sink | `AuditEvent`, `AuditSink` | F10 | `test_execution.py` |
+| `agent_core/audit.py` | `AuditSink` protocol; `InMemoryAuditSink`; `FileAuditSink` (JSON lines, redacted). The DB sink is `backend/app/repositories/audit_sink.py` (F11) | `AuditEvent`, `AuditSink` | F10 | `test_execution.py` |
 | `agent_core/execution/` | `deps.py` (`ExecutionDeps`: connected adapter, store, audit, artifacts dir, `auto_run_low_risk`), `runner.py` (`PlanRunner.run_pending`; chain documents `<plan tag>_s<N>`), `measure.py` (`measurements_from`, `check_expectations`; `unmeasured` never passes), `artifacts.py` (`create_artifacts`: revision via `init_document`, STEP copy), `report.py` (`build_report`, `render_report`) | see files | F10 | `test_execution.py`, `test_flagship_freecad.py` |
 | `agent_core/graph/nodes/planning.py`, `running.py` | F10 nodes: `build_cad_ir`, `plan`, `capability_check`, `policy_check`, `approval`, `execute` (`is_approved` re-checks the plan hash), `recover`, `inspect`, `validate_model`, `artifacts`, `report` | `make_*` | F10 | same |
 | `agent_core/cli.py` | Interactive loop and `main()`; adapters loaded by name | `run_session()`, `build_runtime()`, `render_plan()`, `main()` | F10 | `tests/agent/test_cli.py` (6) |
 | `cad_engine/runtime/freecad_runtime.py`, `cad_engine/executor/primitives.py`, `cad_adapters/freecad/adapter.py` | (changed) `export_step` runtime operation, `PrimitiveExecutor.export_step()`, adapter exports `STEP` | `export_document(target_format="STEP")` | F10 | `test_freecad_adapter_probe.py`, `test_adapters.py` |
 | `storage/revisions/store.py` | (changed) `init_document` also takes `validation_report`, `adapter_id`, `adapter_version`, `operation_ids` | — | F10 | `test_execution.py`, FreeCAD flagship |
+| `backend/app/database/` | `base.py` (`Base`, naming convention, `utc_now`), `models.py` (17 tables, `SCOPED_TABLES`), `session.py` (`make_engine`, `make_session_factory`, `default_database_url`, env `CADSTUDIO_DATABASE_URL`), `migrate.py` (`upgrade`, `downgrade`, CLI) | `make_engine()`, `upgrade()` | F11 | `tests/unit/test_persistence.py` |
+| `migrations/`, `alembic.ini` | Alembic environment (URL: `-x url=` > config > env > default SQLite) and `versions/0001_initial_schema.py` | `python -m backend.app.database.migrate [url]` | F11 | same |
+| `backend/app/repositories/base.py` | `Scope(actor, project_id)`, `ScopedRepository` (`_select`, `get`, `list`, `_add`, `soft_delete`). **To add a table:** model with `project_id` + `@_scoped`, subclass with `model = ...`, new migration | `Scope`, `ScopedRepository` | F11 | same |
+| `backend/app/repositories/projects.py` | `AccountRepository` (users, orgs, members), `ProjectRepository(session, actor)` (membership-checked `get/list/create`, `scope_for`) | same | F11 | same |
+| `backend/app/repositories/runs.py` | Scoped repositories: conversations, messages, plans, approvals, operations, validation reports, documents, revisions, jobs, job events (`append` keeps `sequence`), audit logs (append-only), change requests, impact reports | `PlanRepository` ... | F11 | same |
+| `backend/app/repositories/audit_sink.py` | `DbAuditSink(session_factory, scope)`: audit row plus projection into plan/approval/operation/validation tables, one transaction | `DbAuditSink` | F11 | same, `test_flagship_freecad.py` |
+| `backend/app/repositories/revision_store.py` | `DbRevisionStore(session_factory, workspace_root, actor)`: same interface as `FilesystemRevisionStore`; file first, rows second, cleanup on failure | `DbRevisionStore` | F11 | same |
+| `docker-compose.yml` | Optional `postgres` profile (local dev only) | `docker compose --profile postgres up -d` | F11 | `-m integration` |
 | `tests/unit/test_common_*.py` | Tests for every `common/` module (196 non-FreeCAD tests in total at F01 end) | — | F01 | — |
 
 ## Agent graph (F09 + F10)
@@ -188,7 +199,7 @@ State fields (`AgentState`): `request_id` (also the checkpoint thread id) `user_
 | Folder | Contents | Marker |
 |---|---|---|
 | `tests/` (flat, existing) | 18 files: API, services, registries, schemas, document manager, FreeCAD creation tests | `freecad` on 15 tests; the rest are `unit` by `conftest.py` |
-| `tests/unit/` | `test_doctor.py`, `test_contract_c5_names.py`, `test_common_{errors,results,units,ids,logging,config,isolation}.py`, `test_revisions_store.py` (26), `test_cad_ir.py` (31), `test_adapters.py` (23), `test_llm_gateway.py` (29), `test_llm_ollama_live.py` (1, `ollama`) | `unit`, one `freecad` |
+| `tests/unit/` | `test_persistence.py` (17 + 1 `integration`), `test_doctor.py`, `test_contract_c5_names.py`, `test_common_{errors,results,units,ids,logging,config,isolation}.py`, `test_revisions_store.py` (26), `test_cad_ir.py` (31), `test_adapters.py` (23), `test_llm_gateway.py` (29), `test_llm_ollama_live.py` (1, `ollama`) | `unit`, one `freecad` |
 | `tests/adapters/` | `test_primitives_freecad.py` (8), `test_modeling_freecad.py` (12), `test_features_freecad.py` (15), `test_revisions_freecad.py` (1), `test_cad_ir_freecad.py` (1), `test_conformance_freecad.py` (13), `test_freecad_adapter_probe.py` (3), `test_conformance_mock.py` (13, no FreeCAD, unmarked) real FreeCAD runs (except the mock file), workspace under `output/test_workspaces/` | `freecad` |
 | `tests/agent/` | `test_golden.py`, `test_clarification.py`, `test_golden_ollama.py` (`ollama`), `agent_test_support.py`, `golden/requests.yaml`; F10: `test_execution.py` (18, mock), `test_cli.py` (6), `exec_support.py`, `test_flagship_freecad.py` (2, `freecad`) | `unit`, one `ollama`, 2 `freecad` |
 | `tests/api/`, `tests/e2e/` | not created yet | — |

@@ -104,3 +104,31 @@ def test_a_box_goes_through_the_primitive_path_and_the_report_says_what_was_not_
     assert checks["exp_bbox_z"]["measured"] == pytest.approx(10, abs=0.01) and checks["exp_solid_count"]["status"] == "pass"
     assert done.revision["number"] == 1
     assert any("could not be re-inspected independently" in x for x in done.report["limitations"])
+
+
+def test_flagship_with_database_store_persists_revision_plan_operations_and_audit(workspace):
+    """F11: same run, DB-backed revision store and audit sink; the revision row matches the file on disk."""
+    from exec_support import db_backends
+
+    from backend.app.repositories import Scope
+    from backend.app.repositories.runs import AuditRepository, OperationRepository, PlanRepository, RevisionRepository
+
+    store, audit, factory = db_backends(workspace)
+    adapter = FreeCADAdapter()
+    assert adapter.connect(AdapterConfig(workspace_root=str(workspace / "cad"), timeout_seconds=120)).ok
+    execution = ExecutionDeps(adapter=adapter, store=store, audit=audit, artifacts_dir=workspace / "artifacts")
+    graph = build_graph(AgentDeps(gateway=LLMGateway(FakeProvider(flagship_script())), execution=execution), InMemorySaver())
+    first = start_request(graph, user_request=FLAGSHIP, **IDS)
+    second = resume_request(graph, first.request_id, FLAGSHIP_ANSWERS)
+    done = resume_approval(graph, second.request_id, "approve")
+    assert done.status == "completed", done.error
+    scope = Scope("agent", IDS["project_id"])
+    with factory() as s:
+        row = RevisionRepository(s, scope).get(done.revision["revision_id"])
+        assert row.sha256 == sha256_of(store.revision_path(IDS["project_id"], row.storage_key.split("/")[1], row.id))
+        assert row.validation_status in ("pass", "warn") and row.validation_report["checks"]
+        assert len(PlanRepository(s, scope).for_request(first.request_id)) == 1
+        assert [o.operation for o in OperationRepository(s, scope).for_request(first.request_id)] == [
+            "create_sketch", "add_pad", "add_hole"]
+        kinds = {a.kind for a in AuditRepository(s, scope).for_request(first.request_id)}
+        assert {"plan_created", "approval_decided", "revision_promoted", "run_finished"} <= kinds

@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress (F10 closed on 2026-12-15; Milestone M1 reached)
-- Next up: F11 — Persistence, repositories and audit log
+- Feature: none in progress (F11 closed on 2026-12-15)
+- Next up: F12 — Backend API v1
 
 ## Ledger
 
@@ -24,13 +24,13 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F08 | [LLM gateway with Ollama and a fake provider](features/F08_llm-gateway.md) | 2 Agent | F01 | detailed | DONE | 2026-12-14 | see tag `F08-done` | 478 passed, 3 skipped with FreeCAD and live Ollama (410 passed + 2 skipped non-FreeCAD; 67 passed + 1 skipped FreeCAD; 1 ollama); ruff clean; 30 new (29 unit, 1 ollama) |
 | F09 | [Agent graph part 1: intent, requirements, clarification](features/F09_agent-requirements.md) | 2 Agent | F06, F08 | detailed | DONE | 2026-12-15 | see tag `F09-done` | 529 passed, 2 skipped with FreeCAD (462 passed + 1 skipped non-FreeCAD; 67 passed + 1 skipped FreeCAD); ruff clean; 52 new (23 golden, 9 flow, 20 unit) + 1 ollama test; Ollama golden pass rate not measured |
 | F10 | [Agent graph part 2: plan, approve, execute, validate, report (Milestone M1)](features/F10_agent-execution.md) **(M1)** | 2 Agent | F05, F07, F09 | detailed | DONE | 2026-12-15 | see tag `F10-done` | 582 passed, 2 skipped with FreeCAD (512 passed + 1 skipped non-FreeCAD; 70 passed + 1 skipped FreeCAD); ruff clean; 53 new (25 planning/policy/recovery/measure unit, 18 execution with MockAdapter, 6 CLI, 2 FreeCAD flagship + box, 1 FreeCAD STEP export, 1 STEP capability unit); no Ollama run; flagship passes on MockAdapter and FreeCAD (M1) |
-| F11 | [Persistence, repositories and audit log](features/F11_persistence.md) | 3 Platform | F10 | detailed | IN_PROGRESS | | | |
-| F12 | [Backend API v1](features/F12_api-v1.md) | 3 Platform | F11 | detailed | IN_PROGRESS | | | |
-| F13 | [Background jobs and live events](features/F13_jobs-events.md) | 3 Platform | F12 | detailed | IN_PROGRESS | | | |
-| F14 | [Authentication and authorization (Milestone M2)](features/F14_auth.md) **(M2)** | 3 Platform | F13 | detailed | IN_PROGRESS | | | |
-| F15 | [Web app shell and Claude-style design system](features/F15_web-shell.md) | 4 Interface | F14 | detailed | IN_PROGRESS | | | |
-| F16 | [Chat workspace: clarification, plan approval, tool steps](features/F16_chat-workspace.md) | 4 Interface | F15, F13 | detailed | IN_PROGRESS | | | |
-| F17 | [Artifact panel and 3D viewer](features/F17_artifact-viewer.md) | 4 Interface | F16 | detailed | IN_PROGRESS | | | |
+| F11 | [Persistence, repositories and audit log](features/F11_persistence.md) | 3 Platform | F10 | detailed | DONE | 2026-12-15 | see tag `F11-done` | 600 passed, 2 skipped with FreeCAD (529 passed + 1 skipped non-FreeCAD, ollama excluded; 71 passed + 1 skipped FreeCAD); ruff clean; 18 new (17 unit, 1 PostgreSQL integration, passed against postgres:16) + 1 FreeCAD DB flagship; agent suite also passes on the DB sinks (56) |
+| F12 | [Backend API v1](features/F12_api-v1.md) | 3 Platform | F11 | detailed | NOT_STARTED | | | |
+| F13 | [Background jobs and live events](features/F13_jobs-events.md) | 3 Platform | F12 | detailed | NOT_STARTED | | | |
+| F14 | [Authentication and authorization (Milestone M2)](features/F14_auth.md) **(M2)** | 3 Platform | F13 | detailed | NOT_STARTED | | | |
+| F15 | [Web app shell and Claude-style design system](features/F15_web-shell.md) | 4 Interface | F14 | detailed | NOT_STARTED | | | |
+| F16 | [Chat workspace: clarification, plan approval, tool steps](features/F16_chat-workspace.md) | 4 Interface | F15, F13 | detailed | NOT_STARTED | | | |
+| F17 | [Artifact panel and 3D viewer](features/F17_artifact-viewer.md) | 4 Interface | F16 | detailed | NOT_STARTED | | | |
 | F18 | [Project, document, revision, job and settings screens (Milestone M3)](features/F18_project-screens.md) **(M3)** | 4 Interface | F17 | outline | NOT_STARTED | | | |
 | F19 | [Local CAD bridge](features/F19_local-bridge.md) | 4 Interface | F14, F13 | outline | NOT_STARTED | | | |
 | F20 | [Desktop shell (Milestone M4)](features/F20_desktop-shell.md) **(M4)** | 4 Interface | F19, F18 | outline | NOT_STARTED | | | |
@@ -68,6 +68,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 
 | Date | Contract | Change | ADR | Features affected |
 |---|---|---|---|---|
+| 2026-12-15 | none | F11 uses C4 and C9 as written; table definitions recorded in CODEMAP (ADR D-022) | D-022 | F11 |
 | 2026-12-15 | all | **Frozen at 1.0.** Additions only: `APPROVAL_REQUIRED`/`VALIDATION_FAILED` usage (C2), lifecycle implemented (C9), STEP in the FreeCAD capability report (C8), runtime op `export_step` (C13), plan-expectation check ids and status `unmeasured` (C14). No shape broken. | D-021 | F10 |
 | 2026-12-15 | none | F09 uses C3, C6, C9 as written; no contract change (ADR D-020 records agent decisions) | D-020 | F09 |
 | 2026-12-14 | C1–C4 | Implementation pointers only (module names, `ok_result` constructor name). No shape change. | D-011 | F01 |
@@ -166,6 +167,14 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F10 | CLI keeps the checkpoint in memory; a pending approval does not survive a CLI restart (`sqlite_checkpointer` exists) | low | F12 / F16 |
 | F10 | Audit events hold the plan and operation ids; file sink is not tamper-evident | low | F11 / F30 |
 | F10 | `hole_reference` plate_edges with explicit positions is read as measured from the lower-left corner | low | F16 (ask in UI) |
+
+| F11 | `DbRevisionStore` acts for one fixed actor and does not check membership; real identity and authorization come with F14 | medium | F14 |
+| F11 | Only SQLite runs the full suite; PostgreSQL is verified for migrations only (`-m integration`) | low | F12 CI or first PostgreSQL deployment |
+| F11 | Job, change-request and impact-report tables have only generic repositories; no job state machine | low | F13, F21 |
+| F11 | Retention fields (`retain_until`, `projects.retention_days`) exist but nothing purges or sets them | low | F30 |
+| F11 | `audit_logs` are append-only by repository convention, not tamper-evident (no hash chain, no DB trigger) | low | F30 |
+| F11 | Staging folders and scratch documents are still not garbage-collected (F05/F10 notes) | low | F13 jobs |
+| F11 | The CLI still uses the filesystem store and file audit sink; no flag selects the database yet | low | F12 |
 
 Full list with context: `docs/plan/AUDIT.md` §5.
 

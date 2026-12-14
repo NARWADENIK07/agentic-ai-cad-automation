@@ -1,0 +1,260 @@
+"""Table definitions (F11). Documented in CODEMAP.
+
+Rules: ids are C4 prefixed strings; CAD binaries are never stored here (only
+``storage_key``, ``sha256`` and metadata); every table that belongs to a project
+carries ``project_id`` and is only reached through ``ScopedRepository``.
+``deleted_at`` is soft delete; ``retain_until`` is a retention deadline (ISO-8601)
+after which a purge job may remove the row.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from backend.app.database.base import Base, utc_now
+
+# Tables whose rows belong to exactly one project (scope column ``project_id``).
+SCOPED_TABLES: list[str] = []
+
+
+def _scoped(cls: type[Base]) -> type[Base]:
+    SCOPED_TABLES.append(cls.__tablename__)
+    return cls
+
+
+def _project_fk() -> Mapped[str]:
+    return mapped_column(ForeignKey("projects.id"), index=True)
+
+
+# ---- identity and tenancy (authentication itself is F14) ---------------------------------
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)
+    email: Mapped[str] = mapped_column(String(320), unique=True)
+    display_name: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+    deleted_at: Mapped[str | None] = mapped_column(String(40), default=None)
+
+
+class Organization(Base):
+    __tablename__ = "organizations"
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+    deleted_at: Mapped[str | None] = mapped_column(String(40), default=None)
+
+
+class Membership(Base):
+    __tablename__ = "memberships"
+    __table_args__ = (UniqueConstraint("organization_id", "user_id"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    role: Mapped[str] = mapped_column(String(32), default="member")  # owner | admin | member | viewer
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+
+
+class Project(Base):
+    __tablename__ = "projects"
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[str] = mapped_column(String(48))
+    retention_days: Mapped[int | None] = mapped_column(Integer, default=None)
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+    deleted_at: Mapped[str | None] = mapped_column(String(40), default=None)
+
+
+# ---- documents and revisions ----------------------------------------------------------
+@_scoped
+class CadDocument(Base):
+    __tablename__ = "cad_documents"
+    __table_args__ = (UniqueConstraint("project_id", "name"),)
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)
+    project_id: Mapped[str] = _project_fk()
+    name: Mapped[str] = mapped_column(String(128))
+    adapter_id: Mapped[str | None] = mapped_column(String(64), default=None)
+    head_revision_id: Mapped[str | None] = mapped_column(String(48), default=None)  # no FK: circular
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+    deleted_at: Mapped[str | None] = mapped_column(String(40), default=None)
+
+
+@_scoped
+class CadRevision(Base):
+    """Immutable. The file lives at ``storage_key`` (relative to the workspace root)."""
+
+    __tablename__ = "cad_revisions"
+    __table_args__ = (UniqueConstraint("document_id", "number"),)
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)
+    project_id: Mapped[str] = _project_fk()
+    document_id: Mapped[str] = mapped_column(ForeignKey("cad_documents.id"), index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    parent_revision_id: Mapped[str | None] = mapped_column(String(48), default=None)
+    storage_key: Mapped[str] = mapped_column(String(512))
+    sha256: Mapped[str] = mapped_column(String(64))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(16))  # initial | promote | rollback | overwrite
+    adapter_id: Mapped[str | None] = mapped_column(String(64), default=None)
+    adapter_version: Mapped[str | None] = mapped_column(String(64), default=None)
+    operation_ids: Mapped[list[str]] = mapped_column(JSON, default=list)
+    validation_status: Mapped[str] = mapped_column(String(8), default="none")
+    validation_report: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
+    validation_override_reason: Mapped[str | None] = mapped_column(Text, default=None)
+    rolled_back_to: Mapped[str | None] = mapped_column(String(48), default=None)
+    actor: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+
+
+# ---- agent runs ------------------------------------------------------------------------
+@_scoped
+class Conversation(Base):
+    __tablename__ = "conversations"
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)
+    project_id: Mapped[str] = _project_fk()
+    title: Mapped[str] = mapped_column(String(300), default="")
+    created_by: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+    deleted_at: Mapped[str | None] = mapped_column(String(40), default=None)
+
+
+@_scoped
+class Message(Base):
+    __tablename__ = "messages"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[str] = _project_fk()
+    conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id"), index=True)
+    role: Mapped[str] = mapped_column(String(16))  # user | assistant | system | tool
+    content: Mapped[str] = mapped_column(Text)
+    data: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+    retain_until: Mapped[str | None] = mapped_column(String(40), default=None)
+
+
+@_scoped
+class ExecutionPlan(Base):
+    __tablename__ = "execution_plans"
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)  # plan_
+    project_id: Mapped[str] = _project_fk()
+    request_id: Mapped[str] = mapped_column(String(48), index=True)
+    plan_hash: Mapped[str] = mapped_column(String(64))
+    plan: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+
+
+@_scoped
+class Approval(Base):
+    __tablename__ = "approvals"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[str] = _project_fk()
+    request_id: Mapped[str] = mapped_column(String(48), index=True)
+    plan_hash: Mapped[str] = mapped_column(String(64))
+    decision: Mapped[str] = mapped_column(String(16))  # approved | auto_approved | rejected | edit
+    actor: Mapped[str] = mapped_column(String(64))
+    reason: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+
+
+@_scoped
+class CadOperation(Base):
+    """One execution attempt of one plan step (a retry is a new row with a higher ``attempt``)."""
+
+    __tablename__ = "cad_operations"
+    __table_args__ = (UniqueConstraint("request_id", "operation_id", "attempt"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[str] = _project_fk()
+    request_id: Mapped[str] = mapped_column(String(48), index=True)
+    operation_id: Mapped[str] = mapped_column(String(48))  # op_
+    step: Mapped[int | None] = mapped_column(Integer, default=None)
+    feature_id: Mapped[str | None] = mapped_column(String(128), default=None)
+    operation: Mapped[str] = mapped_column(String(64))
+    attempt: Mapped[int] = mapped_column(Integer, default=1)
+    ok: Mapped[bool] = mapped_column(Boolean)
+    error: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
+    validation_status: Mapped[str | None] = mapped_column(String(8), default=None)
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+
+
+@_scoped
+class ValidationReport(Base):
+    __tablename__ = "validation_reports"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[str] = _project_fk()
+    request_id: Mapped[str] = mapped_column(String(48), index=True)
+    revision_id: Mapped[str | None] = mapped_column(String(48), default=None, index=True)
+    status: Mapped[str] = mapped_column(String(8))  # pass | warn | fail
+    report: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+
+
+@_scoped
+class ExecutionJob(Base):
+    __tablename__ = "execution_jobs"
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)  # job_
+    project_id: Mapped[str] = _project_fk()
+    request_id: Mapped[str | None] = mapped_column(String(48), default=None, index=True)
+    status: Mapped[str] = mapped_column(String(16), default="queued")
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), default=None)
+    created_by: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+    updated_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+    __table_args__ = (UniqueConstraint("project_id", "idempotency_key"),)
+
+
+@_scoped
+class JobEvent(Base):
+    """C10 job event. ``sequence`` increases by one per job."""
+
+    __tablename__ = "job_events"
+    __table_args__ = (UniqueConstraint("job_id", "sequence"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[str] = _project_fk()
+    job_id: Mapped[str] = mapped_column(ForeignKey("execution_jobs.id"), index=True)
+    sequence: Mapped[int] = mapped_column(Integer)
+    type: Mapped[str] = mapped_column(String(32))
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    timestamp: Mapped[str] = mapped_column(String(40), default=utc_now)
+    retain_until: Mapped[str | None] = mapped_column(String(40), default=None)
+
+
+# ---- audit and change tracking ------------------------------------------------------
+@_scoped
+class AuditLog(Base):
+    """Append-only. The repository offers no update or delete."""
+
+    __tablename__ = "audit_logs"
+    __table_args__ = (Index("ix_audit_logs_project_id_request_id", "project_id", "request_id"),)
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)  # aud_
+    project_id: Mapped[str] = _project_fk()
+    request_id: Mapped[str] = mapped_column(String(48))
+    kind: Mapped[str] = mapped_column(String(48))
+    actor: Mapped[str] = mapped_column(String(64))
+    data: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    timestamp: Mapped[str] = mapped_column(String(40), default=utc_now)
+    retain_until: Mapped[str | None] = mapped_column(String(40), default=None)
+
+
+@_scoped
+class ChangeRequest(Base):  # filled by F21
+    __tablename__ = "change_requests"
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)  # chg_
+    project_id: Mapped[str] = _project_fk()
+    document_id: Mapped[str | None] = mapped_column(ForeignKey("cad_documents.id"), default=None)
+    status: Mapped[str] = mapped_column(String(16), default="draft")
+    request: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_by: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+
+
+@_scoped
+class ImpactReport(Base):  # filled by F21
+    __tablename__ = "impact_reports"
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)  # imp_
+    project_id: Mapped[str] = _project_fk()
+    change_request_id: Mapped[str] = mapped_column(ForeignKey("change_requests.id"), index=True)
+    report: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)

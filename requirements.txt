@@ -52,3 +52,9 @@ uuid_utils==0.20.0
 websockets==17.4
 xxhash==4.1.0
 zstandard==0.26.0
+SQLAlchemy==2.1.10
+alembic==1.20.1
+Mako==1.4.3
+MarkupSafe==3.0.4
+psycopg==3.3.10
+psycopg-binary==3.3.10

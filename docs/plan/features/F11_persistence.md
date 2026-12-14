@@ -49,10 +49,10 @@ Test markers: use `freecad` for tests that need FreeCAD, `integration` for servi
 
 ## 7. Definition of done
 
-- [ ] Existing agent tests still pass with the DB-backed sinks
-- [ ] Cross-project read test exists and passes
-- [ ] Migration instructions in CODEMAP
-- [ ] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
+- [x] Existing agent tests still pass with the DB-backed sinks (`CADSTUDIO_TEST_DB=1`, 56 passed)
+- [x] Cross-project read test exists and passes (`test_project_a_scope_cannot_read_project_b_rows`)
+- [x] Migration instructions in CODEMAP
+- [x] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
 
 ## 8. Handoff
 
@@ -62,4 +62,8 @@ Written by `/finish-feature`, read by later features. Facts only: paths, names, 
 - Repository base class and how scoping is enforced
 - How to run migrations on both databases
 
-_Not yet written._
+- **Tables (17):** `users organizations memberships projects cad_documents cad_revisions cad_operations conversations messages execution_plans execution_jobs job_events validation_reports approvals audit_logs change_requests impact_reports`. Project-owned (carry `project_id`, list in `models.SCOPED_TABLES`): everything except users, organizations, memberships, projects. Relationships: organization 1-n project; project 1-n document 1-n revision; conversation 1-n message; job 1-n job_event; change_request 1-n impact_report. `cad_documents.head_revision_id` has no FK on purpose (circular).
+- **Scoping:** `backend/app/repositories/base.py`: `Scope(actor, project_id)` + `ScopedRepository` (`_select()` adds the project filter). Get a checked scope with `ProjectRepository(session, actor).scope_for(project_id)`. Foreign project rows are `NOT_FOUND`. Projects, users and orgs are not scoped; `ProjectRepository` filters by membership.
+- **DB sinks:** `DbRevisionStore(session_factory, workspace_root, actor)` and `DbAuditSink(session_factory, scope)`; pass them as `ExecutionDeps.store` / `.audit`. `DbRevisionStore` requires the project row to exist. The audit sink also fills plans, approvals, operations and validation reports. Revision files: `<workspace>/<project>/<document>/revisions/rNNNN.FCStd`.
+- **Migrations:** `python -m backend.app.database.migrate [url]` (SQLite default `output/cadstudio.sqlite3`; PostgreSQL via `CADSTUDIO_DATABASE_URL=postgresql+psycopg://...`, `docker compose --profile postgres up -d`). New migration: `alembic -x url=<url> revision --autogenerate -m "..."`; a unit test fails if models and migrations differ.
+- **Gotchas:** the MockAdapter produces no file, so only FreeCAD runs save revisions. `DbRevisionStore` trusts the actor it was built with (real identity is F14). Tests run on SQLite; PostgreSQL is verified by one `integration` test (migrations only), not the whole suite. `session.expire_on_commit=False`. Do not run `-m "not freecad and not integration"` without `and not ollama` when an Ollama server is up: the live tests take over 20 minutes.
