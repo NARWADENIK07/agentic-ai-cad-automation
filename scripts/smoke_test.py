@@ -1,10 +1,16 @@
 
-from pathlib import Path
+import sys
 
-from cad_engine.executor.cad_executor import CADExecutor
+from pathlib import Path
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+# Running this file directly puts scripts/ on sys.path, not the project root.
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from cad_engine.executor.cad_executor import CADExecutor  # noqa: E402
 
 MACRO_PATH = (
     PROJECT_ROOT
@@ -27,7 +33,8 @@ def main() -> None:
     print("Status:", report["status"])
     print("Return code:", report["return_code"])
     print("Duration:", report["duration_seconds"], "seconds")
-    print("Log:", report["log_file"])
+    # CADExecutor saves its JSON log under output/logs but does not return its path.
+    print("Log:", report.get("log_file", "not recorded in report"))
 
     print("\nFreeCAD output:")
     print(report["stdout"])
