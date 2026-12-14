@@ -51,9 +51,9 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 
 | What | Command or path |
 |---|---|
-| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (96 tests) |
+| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (196 tests) |
 | FreeCAD tests | `python -m pytest -m freecad` (15 tests; skipped when FreeCAD is absent) |
-| All tests | `python -m pytest` (111 tests) |
+| All tests | `python -m pytest` (211 tests) |
 | Lint | `python -m ruff check .` (rules `E4,E7,E9,F` in `pyproject.toml`) |
 | Health check | `python scripts/doctor.py` (`--json` for machine output) |
 | Health check via CLI | `python -m backend.app.main doctor` (older CLI, same environment checks) |
@@ -83,6 +83,15 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `scripts/smoke_test.py` | FreeCAD regression check (renamed from `test_cad_executor.py`) | `main()` | F00 (renamed) | manual, exit 0 |
 | `tests/conftest.py` | Marker handling: skips `freecad` without FreeCAD, tags others `unit` | pytest hook | F00 | — |
 | `tests/unit/test_contract_c5_names.py` | Locks the C5 operation-name mapping (ADR D-010) | — | F00 | 5 tests |
+| `common/__init__.py` | Package marker. Must not import FreeCAD, FastAPI or a database | — | F01 | `test_common_isolation.py` |
+| `common/errors.py` | C2 error codes, HTTP status table, retryable defaults, base exception | `ErrorCode`, `HTTP_STATUS`, `RETRYABLE_BY_DEFAULT`, `http_status()`, `is_retryable_by_default()`, `CADError` (`code`, `message`, `retryable`, `details`, `correlation_id`, `http_status`) | F01 | `test_common_errors.py` (ADR D-011) |
+| `common/results.py` | C1 result envelope and legacy conversion | `ResultEnvelope[T]` (`ok_result()`, `fail()`, `from_error()`), `ErrorInfo`, `Diagnostics`, `Warning`, `from_legacy_result()` | F01 | `test_common_results.py` |
+| `common/units.py` | C3 quantities and unit conversion | `Quantity` (`to_mm(allow_negative=)`, `to_deg()`), `parse_quantity()`, `LENGTH_TO_MM`, `ANGLE_TO_DEG`, `ACCEPTED_UNITS` | F01 | `test_common_units.py` |
+| `common/ids.py` | C4 prefixed IDs and correlation ids | `IdPrefix`, `new_id()`, `parse_id()`, `ParsedId`, `new_correlation_id()` | F01 | `test_common_ids.py` |
+| `common/logging.py` | Structured JSON logging, correlation/operation ids, secret redaction | `configure_logging()`, `get_logger()`, `log_context()`, `redact()`, `is_sensitive_key()`, `JsonFormatter`, `ContextFilter`, `RedactionFilter` | F01 | `test_common_logging.py` (ADR D-011) |
+| `common/config.py` | Typed settings: init > `CADSTUDIO_*` env > `configs/settings.yaml` > defaults | `AppSettings`, `Tolerances`, `load_settings()`, `config_file_path()`, `PROJECT_ROOT` | F01 | `test_common_config.py` (ADR D-012) |
+| `configs/settings.yaml` | Non-secret settings (environment, log_level, output_dir, tolerances) | read by `common/config.py` | F01 | `test_common_config.py` |
+| `tests/unit/test_common_*.py` | Tests for every `common/` module (196 non-FreeCAD tests in total at F01 end) | — | F01 | — |
 
 ## Legacy paths and shims
 
@@ -96,6 +105,7 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | File | Purpose |
 |---|---|
 | `pyproject.toml` | ruff rule set and pytest config (`testpaths`, `pythonpath`, markers). No package metadata yet |
+| `configs/settings.yaml` | Non-secret app settings, read by `common/config.py` (F01) |
 | `requirements.txt` | pinned runtime and test dependencies |
 | `requirements-dev.txt` | `-r requirements.txt` plus `ruff==0.17.7` |
 | `.gitignore` | ignores `output/`, `logs/`, `.venv/`, generated CAD files |
@@ -105,7 +115,7 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | Folder | Contents | Marker |
 |---|---|---|
 | `tests/` (flat, existing) | 18 files: API, services, registries, schemas, document manager, FreeCAD creation tests | `freecad` on 15 tests; the rest are `unit` by `conftest.py` |
-| `tests/unit/` | `test_doctor.py`, `test_contract_c5_names.py` | `unit`, one `freecad` |
+| `tests/unit/` | `test_doctor.py`, `test_contract_c5_names.py`, `test_common_{errors,results,units,ids,logging,config,isolation}.py` | `unit`, one `freecad` |
 | `tests/adapters/`, `tests/agent/`, `tests/api/`, `tests/e2e/` | not created yet | — |
 
 Existing flat tests are to be moved into the CLAUDE.md folders when their feature touches them (AUDIT.md §5 issue 4).

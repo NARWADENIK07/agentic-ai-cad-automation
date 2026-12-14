@@ -67,4 +67,18 @@ Written by `/finish-feature`, read by later features. Facts only: paths, names, 
 - How to log with a correlation id
 - Name of the legacy conversion function
 
-_Not yet written._
+- Package: `common/` at repo root (not `backend/`, so `cad_engine/`, `cad_ir/`, `llm_gateway/` can all import it). Import paths:
+  - Errors: `from common.errors import ErrorCode, CADError, http_status, is_retryable_by_default`
+  - Envelope: `from common.results import ResultEnvelope, ErrorInfo, Diagnostics, Warning, from_legacy_result`
+  - Units: `from common.units import Quantity, parse_quantity`
+  - IDs: `from common.ids import IdPrefix, new_id, parse_id, new_correlation_id`
+  - Logging: `from common.logging import configure_logging, get_logger, log_context, redact`
+  - Config: `from common.config import AppSettings, load_settings, Tolerances`
+- Success: `ResultEnvelope.ok_result(data)`. Failure: `ResultEnvelope.fail(ErrorCode.X, "safe text")` or `ResultEnvelope.from_error(cad_error)`. There is no `ok()` method, because `ok` is the field name.
+- Legacy conversion: `from_legacy_result(report, operation_id=..., adapter_id=..., correlation_id=...)`. It accepts the `CADExecutor.run_macro` report dict. It does not accept `CADServiceError`, which the service still raises.
+- Logging with a correlation id: call `configure_logging()` once at process start. Then `with log_context(correlation_id=cid, operation_id=op): get_logger(__name__).info("msg", extra={"fields": {...}})`. Keys named like password/token/api_key/secret/authorization are redacted at any depth.
+- Settings: `load_settings()`. Precedence is init > `CADSTUDIO_*` env (nested with `__`) > `configs/settings.yaml` > defaults. Override the YAML path with `CADSTUDIO_CONFIG_FILE`.
+- Units: `Quantity(value=, unit=)` needs an explicit unit. Accepted: mm cm m in ft (length), deg rad (angle). `to_mm(allow_negative=False)` rejects negative sizes.
+- Gotchas: nothing in the app calls `configure_logging()` or `load_settings()` yet; the executor and service still print and return their old shapes (F02 and later). PyYAML 6.0.4 is pinned in `requirements.txt`.
+- Tests: `tests/unit/test_common_*.py`, 100 tests. 196 non-FreeCAD tests in the whole suite.
+- ADRs: D-011 (naming, HTTP table, redaction), D-012 (PyYAML).

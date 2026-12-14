@@ -1,0 +1,10 @@
+# Non-secret application settings (F01).
+# Precedence: init arguments > environment variables (CADSTUDIO_*) > this file > defaults.
+# Never put passwords, tokens or API keys here; unknown keys are rejected.
+environment: development
+log_level: INFO
+output_dir: output
+tolerances:
+  linear_mm: 0.01
+  angular_deg: 0.01
+  volume_relative: 0.0001

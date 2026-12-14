@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress (F00 closed on 2026-12-14)
-- Next up: F01 — Core contracts: results, errors, units, IDs, logging
+- Feature: none in progress (F01 closed on 2026-12-14)
+- Next up: F02 — Executor hardening, primitives and geometry validation
 
 ## Ledger
 
@@ -14,7 +14,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | ID | Feature | Phase | Depends on | Spec | Status | Done on | Commit | Tests |
 |---|---|---|---|---|---|---|---|---|
 | F00 | [Repository baseline and audit](features/F00_baseline-audit.md) | 1 CAD core | — | detailed | DONE | 2026-12-14 | see tag `F00-done` | 111 passed with FreeCAD (96 unit + 15 freecad); 96 passed with FreeCAD hidden; ruff clean; doctor tested |
-| F01 | [Core contracts: results, errors, units, IDs, logging](features/F01_core-contracts.md) | 1 CAD core | F00 | detailed | NOT_STARTED | | | |
+| F01 | [Core contracts: results, errors, units, IDs, logging](features/F01_core-contracts.md) | 1 CAD core | F00 | detailed | DONE | 2026-12-14 | see tag `F01-done` | 211 passed with FreeCAD (196 non-FreeCAD + 15 freecad); ruff clean; 100 new `tests/unit/test_common_*` tests |
 | F02 | [Executor hardening, primitives and geometry validation](features/F02_executor-primitives.md) | 1 CAD core | F01 | detailed | NOT_STARTED | | | |
 | F03 | [Sketches, pad, pocket and feature inspection](features/F03_sketch-pad-pocket.md) | 1 CAD core | F02 | detailed | NOT_STARTED | | | |
 | F04 | [Holes, fillets, chamfers and parameter modification](features/F04_holes-fillets-modify.md) | 1 CAD core | F03 | detailed | NOT_STARTED | | | |
@@ -68,6 +68,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 
 | Date | Contract | Change | ADR | Features affected |
 |---|---|---|---|---|
+| 2026-12-14 | C1–C4 | Implementation pointers only (module names, `ok_result` constructor name). No shape change. | D-011 | F01 |
 | 2026-12-14 | C5 | Filled the existing-name mapping (`add_pad`/`add_pocket` map to `create_*` and `append_*`; 7 names not implemented). Locked by `tests/unit/test_contract_c5_names.py`. No name renamed. | D-010 | F00 |
 
 ## Open issues and tech debt
@@ -87,6 +88,12 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F00 | `add_pad` / `add_pocket` (C5) have no single operation name (D-010) | low | F03 decides |
 | F00 | Stray older checkout at `/home/dark-nik/agentic-ai-cad-automation/` with its own `scripts/freecadcmd`; not used here | low | none |
 | F00 | `doctor.py` FreeCAD check uses `FREECAD_CMD` strictly but the executor falls back to `PATH`; behavior difference kept on purpose | low | revisit in F07 |
+
+| F01 | `from_legacy_result` takes only the executor report dict; `CADService` raises `CADServiceError` instead, so service failures are not yet converted | low | F02 (executor) and F07 (adapter) |
+| F01 | `configure_logging()` and `load_settings()` are not called by any app entry point yet | low | F02 wires logging into the executor |
+| F01 | Redaction matches by key name only, not by value | low | revisit with F08 (LLM gateway handles keys) |
+| F01 | "Tests pass without FreeCAD" was verified with `-m "not freecad"` (196 passed, 15 deselected), not by uninstalling FreeCAD | low | first Windows or no-FreeCAD machine run |
+| F01 | `common/errors.py` `HTTP_STATUS` values are a judgement call (ADR D-011) | low | review at F12 (API) |
 
 Full list with context: `docs/plan/AUDIT.md` §5.
 

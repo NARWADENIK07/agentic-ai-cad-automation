@@ -22,11 +22,15 @@ Every service, adapter and executor call returns this shape.
 Failure: `ok=false`, `data=null`, `error={"code": ErrorCode, "message": "safe text", "retryable": bool, "details": {}, "correlation_id": "…"}`.
 Invariant: `ok == true` exactly when `error == null`. Messages are safe for users: no stack traces, secrets or filesystem details. Stack traces go to protected logs.
 
+Implemented in `common/results.py` (`ResultEnvelope`, `ErrorInfo`, `Diagnostics`, `Warning`). Success is built with `ResultEnvelope.ok_result(...)` (not `ok()`, because `ok` is the field name); failure with `ResultEnvelope.fail(...)`. Legacy executor reports convert with `from_legacy_result(...)`. See ADR D-011.
+
 ## C2 Error codes (stable strings)
 
 `UNKNOWN_OPERATION` · `INVALID_OPERATION` · `INVALID_PARAMETERS` · `MISSING_REQUIRED_PARAMETER` · `CLARIFICATION_REQUIRED` · `PLAN_INVALID` · `CAD_IR_INVALID` · `ADAPTER_NOT_FOUND` · `CAPABILITY_UNSUPPORTED` · `CAD_NOT_INSTALLED` · `CAD_VERSION_UNSUPPORTED` · `LICENSE_UNAVAILABLE` · `SESSION_UNAVAILABLE` · `CAD_PROCESS_FAILED` · `EXECUTION_FAILED` · `EXECUTION_TIMEOUT` · `DOCUMENT_NOT_FOUND` · `DOCUMENT_LOCKED` · `GEOMETRY_VALIDATION_FAILED` · `VALIDATION_FAILED` · `IMPORT_FAILED` · `EXPORT_FAILED` · `EXPORT_UNSUPPORTED` · `APPROVAL_REQUIRED` · `AUTHENTICATION_REQUIRED` · `PERMISSION_DENIED` · `LLM_UNAVAILABLE` · `LLM_OUTPUT_INVALID` · `NOT_FOUND` · `CONFLICT` · `RATE_LIMITED` · `INTERNAL_ERROR`
 
 Each code has a fixed HTTP status (table lives in `common/errors.py`, tested) and a default `retryable` flag. Only transient failures (`EXECUTION_TIMEOUT`, `LLM_UNAVAILABLE`, `SESSION_UNAVAILABLE`, `RATE_LIMITED`) may be retryable.
+
+Implemented in `common/errors.py`: `ErrorCode`, `HTTP_STATUS`, `RETRYABLE_BY_DEFAULT`, `CADError`. The HTTP values are chosen in ADR D-011.
 
 ## C3 Units and coordinates
 
@@ -36,9 +40,13 @@ Each code has a fixed HTTP status (table lives in `common/errors.py`, tested) an
 - Coordinate systems are always stated explicitly in CAD-IR (origin, axes, handedness). Hole positions are only meaningful relative to a stated coordinate system.
 - Default tolerances (configurable): linear 0.01 mm, angular 0.01°, volume relative 1e-4. Never compare floats for equality.
 
+Implemented in `common/units.py` (`Quantity`, `parse_quantity`, `LENGTH_TO_MM`, `ANGLE_TO_DEG`). Tolerance defaults live in `common/config.py` (`Tolerances`), overridable via `configs/settings.yaml` and `CADSTUDIO_*` environment variables.
+
 ## C4 Identifiers
 
 Prefixed UUIDs: `usr_ org_ proj_ doc_ rev_ conv_ req_ plan_ op_ job_ art_ chg_ imp_ aud_`. Timestamps are UTC ISO-8601. Correlation IDs travel in the `X-Correlation-ID` header and in every log line.
+
+Implemented in `common/ids.py` (`IdPrefix`, `new_id`, `parse_id`, `new_correlation_id`) and `common/logging.py` (`log_context`, `configure_logging`, `redact`). Secret-looking log keys are redacted at any depth (ADR D-011).
 
 ## C5 Operation definition and registry
 

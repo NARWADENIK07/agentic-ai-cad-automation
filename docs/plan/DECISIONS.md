@@ -66,3 +66,20 @@ Status: Accepted · Date: 2026-12-14 · Feature: F00
 Context: CONTRACTS C5 lists initial operation names. The repository already registers operations under other names for some of them: `add_pad` and `add_pocket` exist as the new-document operations `create_pad` and `create_pocket` plus the document actions `append_pad` and `append_pocket`. The contract requires that existing code names win.
 Decision: Record the mapping in CONTRACTS C5 without renaming anything. `create_box`, `create_cylinder`, `create_sphere`, `create_cone`, `create_sketch` keep their names. `add_pad` maps to `create_pad` (new document) and `append_pad` (existing document action); `add_pocket` maps to `create_pocket` and `append_pocket`. `inspect_document` is a document action. The seven remaining contract names (`add_hole`, `create_fillet`, `create_chamfer`, `modify_parameter`, `validate_document`, `save_document`, `export_document`) are not implemented. `tests/unit/test_contract_c5_names.py` locks this mapping and fails when a name is added or removed, so the mapping gets updated in the same change.
 Consequences: `add_pad` and `add_pocket` are not a single operation name yet. F03 decides whether the unified name is a new operation or an alias. Until then, callers use the names above.
+
+## D-011 Foundation API naming, HTTP mapping and logging redaction (common/)
+Status: Accepted · Date: 2026-12-14 · Feature: F01
+Context: CONTRACTS C1–C4 define shapes but not the Python names, HTTP statuses or how logs redact secrets. The `ok` field in C1 blocks a classmethod named `ok`.
+Decision:
+- Success is built with `ResultEnvelope.ok_result(data)`; failure with `ResultEnvelope.fail(code, message)`. The spec's `ok()` name is not used because it would shadow the `ok` field.
+- HTTP statuses (`common/errors.py` `HTTP_STATUS`): 400 INVALID_OPERATION; 401 AUTHENTICATION_REQUIRED; 403 PERMISSION_DENIED; 404 UNKNOWN_OPERATION, ADAPTER_NOT_FOUND, DOCUMENT_NOT_FOUND, NOT_FOUND; 409 APPROVAL_REQUIRED, CONFLICT; 422 INVALID_PARAMETERS, MISSING_REQUIRED_PARAMETER, CLARIFICATION_REQUIRED, PLAN_INVALID, CAD_IR_INVALID, CAPABILITY_UNSUPPORTED, GEOMETRY_VALIDATION_FAILED, VALIDATION_FAILED, IMPORT_FAILED, EXPORT_UNSUPPORTED; 423 DOCUMENT_LOCKED; 429 RATE_LIMITED; 500 CAD_PROCESS_FAILED, EXECUTION_FAILED, EXPORT_FAILED, INTERNAL_ERROR; 502 LLM_OUTPUT_INVALID; 503 CAD_NOT_INSTALLED, CAD_VERSION_UNSUPPORTED, LICENSE_UNAVAILABLE, SESSION_UNAVAILABLE, LLM_UNAVAILABLE; 504 EXECUTION_TIMEOUT.
+- Retryable by default only for EXECUTION_TIMEOUT, LLM_UNAVAILABLE, SESSION_UNAVAILABLE, RATE_LIMITED.
+- Legacy executor reports convert with `from_legacy_result`. On success `stdout`/`stderr` are dropped from `data`; on failure the message is generic text built from status and exit code, so no paths or raw output reach users.
+- Logging: JSON lines; secrets are redacted by key name (password, passwd, token, apikey, secret, authorization; case and separators ignored, substring match) at any depth, applied to `extra={"fields": ...}`. Correlation and operation ids come from `contextvars` via `log_context`.
+Consequences: Statuses are a judgement call and can change with a note here; the table is locked by tests that check every code has one. Log redaction matches by key only, not by value, so callers must put secrets under such keys or not log them.
+
+## D-012 PyYAML added for configs/settings.yaml
+Status: Accepted · Date: 2026-12-14 · Feature: F01
+Context: F01 requires non-secret settings in `configs/settings.yaml`. `pydantic-settings` reads YAML only with PyYAML, which was not installed.
+Decision: Pin `PyYAML==6.0.4` in `requirements.txt`. Settings precedence is init > `CADSTUDIO_*` env > YAML > defaults; unknown YAML keys are rejected.
+Consequences: One new runtime dependency, pure Python in the app venv. No FreeCAD import.
