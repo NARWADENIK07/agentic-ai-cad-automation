@@ -1,0 +1,292 @@
+"""Protocol-based execution of primitive solids (box, cylinder, sphere, cone).
+
+Flow (CONTRACTS C13/C14): validate parameters in-process -> write
+``request.json`` in a per-run directory under the workspace -> launch the
+FreeCAD runtime with a hard timeout -> read ``response.json`` -> check it and
+the saved document independently -> return a C1 ``ResultEnvelope``.
+
+The app never imports FreeCAD. Parameters are ``Quantity`` mappings
+(``{"value": 50, "unit": "mm"}``); a bare number is a missing unit.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import time
+import zipfile
+from pathlib import Path
+from typing import Any
+
+from pydantic import ValidationError
+
+from backend.app.core.environment_check import PROJECT_ROOT, find_freecad_cmd
+from cad_engine.executor.process import (
+    LaunchResult,
+    ProcessLauncher,
+    SubprocessLauncher,
+)
+from cad_engine.executor.protocol import (
+    PROTOCOL_VERSION,
+    REQUEST_ENV_VAR,
+    REQUEST_FILE_NAME,
+    RESPONSE_FILE_NAME,
+    RuntimeRequest,
+    RuntimeResponse,
+)
+from cad_engine.validators.operation_validator import validate_operation
+from common.config import Tolerances
+from common.errors import CADError, ErrorCode
+from common.ids import IdPrefix, new_id, parse_id
+from common.logging import get_logger, log_context
+from common.results import Diagnostics, ResultEnvelope, Warning
+from common.units import parse_quantity
+
+RUNTIME_SCRIPT = PROJECT_ROOT / "cad_engine" / "runtime" / "freecad_runtime.py"
+SUPPORTED_OPERATIONS = ("create_box", "create_cylinder", "create_sphere", "create_cone")
+_DOCUMENT_NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,80}")
+
+logger = get_logger(__name__)
+
+
+def _fingerprint(operation: str, params: dict[str, float], document_path: Path) -> str:
+    blob = json.dumps(
+        {"op": operation, "params": params, "doc": document_path.name}, sort_keys=True
+    )
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
+class PrimitiveExecutor:
+    """Runs primitive-creation operations through the C13 protocol.
+
+    Args:
+        workspace_root: Directory all documents, run folders and idempotency
+            records live under. Every path is resolved and must stay inside it.
+        freecad_cmd: FreeCAD command-line executable; discovered when omitted.
+        timeout_seconds: Hard limit for one FreeCAD run, in seconds.
+        launcher: Process launcher; tests pass a fake.
+        tolerances: Validation tolerances (mm, relative volume).
+    """
+
+    def __init__(
+        self,
+        workspace_root: str | Path,
+        freecad_cmd: str | Path | None = None,
+        timeout_seconds: float = 60,
+        launcher: ProcessLauncher | None = None,
+        tolerances: Tolerances | None = None,
+    ) -> None:
+        self.workspace_root = Path(workspace_root).expanduser().resolve()
+        self.freecad_cmd = (
+            Path(freecad_cmd).expanduser().absolute() if freecad_cmd else find_freecad_cmd()
+        )
+        self.timeout_seconds = timeout_seconds
+        self.launcher: ProcessLauncher = launcher or SubprocessLauncher()
+        self.tolerances = tolerances or Tolerances()
+
+    # ------------------------------------------------------------ public
+    def execute(
+        self,
+        operation: str,
+        params: dict[str, Any],
+        operation_id: str | None = None,
+        document_name: str | None = None,
+    ) -> ResultEnvelope[dict[str, Any]]:
+        """Create one primitive solid and return a C1 envelope.
+
+        Success means: a well-formed response file, a passing C14 report, and a
+        saved document that exists on disk. Nothing else counts.
+        """
+        start = time.perf_counter()
+        op_id = operation_id or new_id(IdPrefix.OPERATION)
+
+        def diag() -> Diagnostics:
+            return Diagnostics(
+                operation_id=op_id,
+                adapter_id="freecad",
+                duration_ms=int((time.perf_counter() - start) * 1000),
+            )
+
+        with log_context(operation_id=op_id):
+            try:
+                parse_id(op_id, IdPrefix.OPERATION)
+                clean = self._validate(operation, params)
+                document_path = self._document_path(op_id if document_name is None else document_name)
+            except CADError as exc:
+                return ResultEnvelope.from_error(exc, diagnostics=diag())
+
+            fingerprint = _fingerprint(operation, clean, document_path)
+            record = self.workspace_root / "idempotency" / f"{op_id}.json"
+            try:
+                replay = self._replay(record, fingerprint, document_path)
+            except CADError as exc:
+                return ResultEnvelope.from_error(exc, diagnostics=diag())
+            if replay is not None:
+                return self._finish_replay(replay, diag())
+
+            if self.freecad_cmd is None or not self.freecad_cmd.is_file():
+                return ResultEnvelope.fail(
+                    ErrorCode.CAD_NOT_INSTALLED,
+                    "FreeCAD was not found. Install it or set FREECAD_CMD.",
+                    diagnostics=diag(),
+                )
+
+            envelope = self._run(op_id, operation, clean, document_path, diag)
+            if envelope.ok and envelope.data is not None:
+                record.parent.mkdir(parents=True, exist_ok=True)
+                record.write_text(
+                    json.dumps({"fingerprint": fingerprint, "data": envelope.data}),
+                    encoding="utf-8",
+                )
+            return envelope
+
+    # ----------------------------------------------------------- helpers
+    def _validate(self, operation: str, params: dict[str, Any]) -> dict[str, float]:
+        """Validate before any process starts. Returns parameters in mm."""
+        if operation not in SUPPORTED_OPERATIONS:
+            raise CADError(ErrorCode.UNKNOWN_OPERATION, "Operation is not registered.")
+        if not isinstance(params, dict):
+            raise CADError(ErrorCode.INVALID_PARAMETERS, "Parameters must be an object.")
+        in_mm = {
+            name: parse_quantity(raw, name=name).to_mm(allow_negative=False)
+            for name, raw in params.items()
+        }
+        try:
+            validate_operation({"operation": operation, "parameters": in_mm})
+        except ValidationError as exc:
+            problems = [
+                {"parameter": ".".join(str(p) for p in e["loc"][2:]), "reason": e["type"]}
+                for e in exc.errors()
+            ]
+            code = (
+                ErrorCode.MISSING_REQUIRED_PARAMETER
+                if any(e["type"] == "missing" for e in exc.errors())
+                else ErrorCode.INVALID_PARAMETERS
+            )
+            raise CADError(code, "Parameters failed validation.", details={"problems": problems}) from exc
+        return in_mm
+
+    def _document_path(self, name: str) -> Path:
+        if not _DOCUMENT_NAME_RE.fullmatch(name):
+            raise CADError(ErrorCode.INVALID_PARAMETERS, "Document name is not allowed.")
+        path = (self.workspace_root / "documents" / f"{name}.FCStd").resolve()
+        if not path.is_relative_to(self.workspace_root):
+            raise CADError(ErrorCode.INVALID_PARAMETERS, "Path is outside the workspace.")
+        return path
+
+    @staticmethod
+    def _replay(record: Path, fingerprint: str, document_path: Path) -> dict[str, Any] | None:
+        if not record.is_file():
+            return None
+        stored = json.loads(record.read_text(encoding="utf-8"))
+        if stored["fingerprint"] != fingerprint:
+            raise CADError(
+                ErrorCode.CONFLICT,
+                "This operation_id was already used with different input.",
+            )
+        return stored["data"] if document_path.is_file() else None
+
+    @staticmethod
+    def _finish_replay(data: dict[str, Any], diagnostics: Diagnostics) -> ResultEnvelope[dict[str, Any]]:
+        return ResultEnvelope.ok_result(
+            data,
+            warnings=[Warning(code="IDEMPOTENT_REPLAY", message="Stored result returned; nothing was created.")],
+            diagnostics=diagnostics,
+        )
+
+    def _run(self, op_id, operation, params, document_path, diag) -> ResultEnvelope[dict[str, Any]]:
+        run_dir = self.workspace_root / "runs" / f"{op_id}_{os.urandom(4).hex()}"
+        run_dir.mkdir(parents=True, exist_ok=True)
+        request = RuntimeRequest(
+            operation_id=op_id,
+            operation=operation,
+            params=params,
+            document_path=document_path.as_posix(),
+            workspace_root=self.workspace_root.as_posix(),
+            tolerances={
+                "linear_mm": self.tolerances.linear_mm,
+                "volume_relative": self.tolerances.volume_relative,
+            },
+        )
+        request_file = run_dir / REQUEST_FILE_NAME
+        request_file.write_text(request.model_dump_json(), encoding="utf-8")
+        env = dict(os.environ)
+        env[REQUEST_ENV_VAR] = str(request_file)
+        try:
+            result = self.launcher.launch(
+                [str(self.freecad_cmd), str(RUNTIME_SCRIPT)],
+                env=env,
+                cwd=run_dir,
+                timeout_seconds=self.timeout_seconds,
+            )
+        except OSError:
+            shutil.rmtree(run_dir, ignore_errors=True)
+            return ResultEnvelope.fail(
+                ErrorCode.CAD_NOT_INSTALLED,
+                "FreeCAD could not be started.",
+                diagnostics=diag(),
+            )
+        try:
+            return self._interpret(result, run_dir / RESPONSE_FILE_NAME, document_path, diag())
+        finally:
+            shutil.rmtree(run_dir, ignore_errors=True)
+
+    def _interpret(
+        self, result: LaunchResult, response_file: Path, document_path: Path, diagnostics: Diagnostics
+    ) -> ResultEnvelope[dict[str, Any]]:
+        tail = {"stderr_tail": result.stderr[-1000:], "exit_code": result.returncode}
+        if result.timed_out:
+            return ResultEnvelope.fail(
+                ErrorCode.EXECUTION_TIMEOUT,
+                f"FreeCAD did not finish within {self.timeout_seconds:g} s and was stopped.",
+                details=tail,
+                diagnostics=diagnostics,
+            )
+        try:
+            response = RuntimeResponse.model_validate_json(response_file.read_text(encoding="utf-8"))
+            if response.protocol_version != PROTOCOL_VERSION:
+                raise ValueError("protocol version")
+        except (OSError, ValueError):  # missing, unparsable or schema-invalid
+            logger.error("runtime produced no valid response file; exit=%s", result.returncode)
+            return ResultEnvelope.fail(
+                ErrorCode.CAD_PROCESS_FAILED,
+                "FreeCAD did not return a valid response.",
+                details=tail,
+                diagnostics=diagnostics,
+            )
+        if not response.ok:
+            code = response.error.code if response.error else ""
+            known = code in {c.value for c in ErrorCode}
+            details = {**(response.error.details if response.error else {}), **response.diagnostics}
+            return ResultEnvelope.fail(
+                ErrorCode(code) if known else ErrorCode.EXECUTION_FAILED,
+                response.error.message if response.error else "FreeCAD reported a failure.",
+                details=details,
+                diagnostics=diagnostics,
+            )
+        if result.returncode != 0 or response.data is None:
+            return ResultEnvelope.fail(
+                ErrorCode.CAD_PROCESS_FAILED,
+                "FreeCAD reported success but exited abnormally.",
+                details=tail,
+                diagnostics=diagnostics,
+            )
+        report = response.data.get("validation") or {}
+        checks = report.get("checks") or []
+        if report.get("status") != "pass" or not checks or any(c.get("status") != "pass" for c in checks):
+            return ResultEnvelope.fail(
+                ErrorCode.GEOMETRY_VALIDATION_FAILED,
+                "The geometry did not pass validation.",
+                details={"validation": report},
+                diagnostics=diagnostics,
+            )
+        if not (document_path.is_file() and zipfile.is_zipfile(document_path)):
+            return ResultEnvelope.fail(
+                ErrorCode.VALIDATION_FAILED,
+                "The saved document is missing or unreadable.",
+                diagnostics=diagnostics,
+            )
+        return ResultEnvelope.ok_result(response.data, diagnostics=diagnostics)

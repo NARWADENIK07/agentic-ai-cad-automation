@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress (F01 closed on 2026-12-14)
-- Next up: F02 — Executor hardening, primitives and geometry validation
+- Feature: F02 — Executor hardening, primitives and geometry validation (IN_PROGRESS, branch `feature/F02-executor-primitives`)
+- Next up: F03 after F02
 
 ## Ledger
 
@@ -15,7 +15,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 |---|---|---|---|---|---|---|---|---|
 | F00 | [Repository baseline and audit](features/F00_baseline-audit.md) | 1 CAD core | — | detailed | DONE | 2026-12-14 | see tag `F00-done` | 111 passed with FreeCAD (96 unit + 15 freecad); 96 passed with FreeCAD hidden; ruff clean; doctor tested |
 | F01 | [Core contracts: results, errors, units, IDs, logging](features/F01_core-contracts.md) | 1 CAD core | F00 | detailed | DONE | 2026-12-14 | see tag `F01-done` | 211 passed with FreeCAD (196 non-FreeCAD + 15 freecad); ruff clean; 100 new `tests/unit/test_common_*` tests |
-| F02 | [Executor hardening, primitives and geometry validation](features/F02_executor-primitives.md) | 1 CAD core | F01 | detailed | NOT_STARTED | | | |
+| F02 | [Executor hardening, primitives and geometry validation](features/F02_executor-primitives.md) | 1 CAD core | F01 | detailed | IN_PROGRESS | | | |
 | F03 | [Sketches, pad, pocket and feature inspection](features/F03_sketch-pad-pocket.md) | 1 CAD core | F02 | detailed | NOT_STARTED | | | |
 | F04 | [Holes, fillets, chamfers and parameter modification](features/F04_holes-fillets-modify.md) | 1 CAD core | F03 | detailed | NOT_STARTED | | | |
 | F05 | [Staging, snapshots and revisions](features/F05_revisions-staging.md) | 1 CAD core | F02 | detailed | NOT_STARTED | | | |

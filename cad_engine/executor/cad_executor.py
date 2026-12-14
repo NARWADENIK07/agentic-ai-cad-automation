@@ -126,7 +126,8 @@ class CADExecutor:
                 f"Could not start FreeCAD: {exc}"
             ) from exc
 
-        self._save_log(report)
+        log_path = self._save_log(report)
+        report["log_file"] = str(log_path)
 
         return report
 

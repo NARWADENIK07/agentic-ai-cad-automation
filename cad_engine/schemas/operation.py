@@ -84,6 +84,7 @@ class CreateSphereOperation(BaseModel):
 class ConeParameters(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
+        strict=True,
         allow_inf_nan=False,
     )
 
@@ -92,7 +93,7 @@ class ConeParameters(BaseModel):
 
 
 class CreateConeOperation(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     operation: Literal["create_cone"]
     parameters: ConeParameters
