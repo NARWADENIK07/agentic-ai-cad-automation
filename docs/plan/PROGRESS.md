@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: F02 — Executor hardening, primitives and geometry validation (IN_PROGRESS, branch `feature/F02-executor-primitives`)
-- Next up: F03 after F02
+- Feature: none in progress (F02 closed on 2026-12-14)
+- Next up: F03 — Sketches, pad, pocket and feature inspection (F05 also unblocked)
 
 ## Ledger
 
@@ -15,7 +15,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 |---|---|---|---|---|---|---|---|---|
 | F00 | [Repository baseline and audit](features/F00_baseline-audit.md) | 1 CAD core | — | detailed | DONE | 2026-12-14 | see tag `F00-done` | 111 passed with FreeCAD (96 unit + 15 freecad); 96 passed with FreeCAD hidden; ruff clean; doctor tested |
 | F01 | [Core contracts: results, errors, units, IDs, logging](features/F01_core-contracts.md) | 1 CAD core | F00 | detailed | DONE | 2026-12-14 | see tag `F01-done` | 211 passed with FreeCAD (196 non-FreeCAD + 15 freecad); ruff clean; 100 new `tests/unit/test_common_*` tests |
-| F02 | [Executor hardening, primitives and geometry validation](features/F02_executor-primitives.md) | 1 CAD core | F01 | detailed | IN_PROGRESS | | | |
+| F02 | [Executor hardening, primitives and geometry validation](features/F02_executor-primitives.md) | 1 CAD core | F01 | detailed | DONE | 2026-12-14 | see tag `F02-done` | 259 passed with FreeCAD (236 non-FreeCAD + 23 freecad); 236 passed with FreeCAD hidden; ruff clean; smoke test passes |
 | F03 | [Sketches, pad, pocket and feature inspection](features/F03_sketch-pad-pocket.md) | 1 CAD core | F02 | detailed | NOT_STARTED | | | |
 | F04 | [Holes, fillets, chamfers and parameter modification](features/F04_holes-fillets-modify.md) | 1 CAD core | F03 | detailed | NOT_STARTED | | | |
 | F05 | [Staging, snapshots and revisions](features/F05_revisions-staging.md) | 1 CAD core | F02 | detailed | NOT_STARTED | | | |
@@ -69,6 +69,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | Date | Contract | Change | ADR | Features affected |
 |---|---|---|---|---|
 | 2026-12-14 | C1–C4 | Implementation pointers only (module names, `ok_result` constructor name). No shape change. | D-011 | F01 |
+| 2026-12-14 | C13, C14 | Request path via env var `CADSTUDIO_REQUEST_FILE`; optional `tolerances` in request; primitive check ids listed. Contracts version 0.2. | D-013 | F02 |
 | 2026-12-14 | C5 | Filled the existing-name mapping (`add_pad`/`add_pocket` map to `create_*` and `append_*`; 7 names not implemented). Locked by `tests/unit/test_contract_c5_names.py`. No name renamed. | D-010 | F00 |
 
 ## Open issues and tech debt
@@ -94,6 +95,13 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F01 | Redaction matches by key name only, not by value | low | revisit with F08 (LLM gateway handles keys) |
 | F01 | "Tests pass without FreeCAD" was verified with `-m "not freecad"` (196 passed, 15 deselected), not by uninstalling FreeCAD | low | first Windows or no-FreeCAD machine run |
 | F01 | `common/errors.py` `HTTP_STATUS` values are a judgement call (ADR D-011) | low | review at F12 (API) |
+
+| F02 | Only primitives (box, cylinder, sphere, cone) use the C13 protocol; legacy `create_*` ops, sketch/pad/pocket and `DocumentManager` still use the old macro path and dict results | medium | F03/F05/F07 migrate |
+| F02 | `OperationRegistry` / `CADService` do not yet call `PrimitiveExecutor`; nothing in the API uses envelopes yet | medium | F07 (adapter) |
+| F02 | Timeout test uses 0.05 s; Snap launcher refuses signals briefly after start, so `kill_process_tree` retries (up to ~5 s) | low | none |
+| F02 | Snap FreeCAD cannot read `/tmp`; workspace must be under home. Not checked on Windows | low | Windows session |
+| F02 | Idempotency records are plain files without locking; concurrent calls with one id can race | low | F11 |
+| F02 | `.FCStd` check is exists + zip only; no second independent FreeCAD reopen of the saved document | low | F03 `inspect_document` |
 
 Full list with context: `docs/plan/AUDIT.md` §5.
 

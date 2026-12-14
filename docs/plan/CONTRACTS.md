@@ -1,6 +1,6 @@
 # CONTRACTS — shared interfaces
 
-**Version:** 0.1 (draft). Frozen as 1.0 when F10 is DONE.
+**Version:** 0.2 (draft). Frozen as 1.0 when F10 is DONE.
 **Change rule:** edit only with an ADR in `DECISIONS.md`, a version bump here, updated tests, and a line in PROGRESS.md → Contract changes log. Where an older document uses a different name, this file wins. F00 may map existing code names onto these; existing code names win for operations that already exist, and the mapping is recorded under C5.
 
 ---
@@ -148,6 +148,8 @@ The app writes `request.json`, launches the FreeCAD runtime script with a timeou
 
 A missing, unparsable or schema-invalid `response.json` is `CAD_PROCESS_FAILED`, even when the exit code is 0.
 
+Details fixed in F02 (ADR D-013): the request path is passed in the environment variable `CADSTUDIO_REQUEST_FILE` (FreeCAD opens argv entries as documents); `request.json` has an optional `tolerances` object; the runtime script is `cad_engine/runtime/freecad_runtime.py`; app side is `cad_engine/executor/primitives.py` (`PrimitiveExecutor`), `protocol.py`, `process.py`. A run with exit code 0 and `ok: true` is still a failure unless the C14 report passes and the document file exists.
+
 ## C14 Validation report
 
 ```json
@@ -156,6 +158,8 @@ A missing, unparsable or schema-invalid `response.json` is `CAD_PROCESS_FAILED`,
   "checks": [{"id": "bbox_x", "type": "dimension", "expected": 120, "measured": 120.0, "tolerance": 0.01, "unit": "mm", "status": "pass", "message": ""}]
 }
 ```
+
+Implemented in the runtime's `validate_object`. Check ids for primitives: `object_exists`, `recompute_ok`, `shape_present`, `shape_valid`, `solid_count`, `bbox_x`, `bbox_y`, `bbox_z`, `volume`.
 
 Validity is geometric only. The report never states or implies safety, compliance or manufacturability.
 

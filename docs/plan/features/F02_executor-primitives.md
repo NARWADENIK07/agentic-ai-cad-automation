@@ -71,4 +71,9 @@ Written by `/finish-feature`, read by later features. Facts only: paths, names, 
 - Validator check ids available
 - Tolerances that held in practice
 
-_Not yet written._
+- Runtime script: `cad_engine/runtime/freecad_runtime.py`. Add an operation: write `_handle_xxx(doc, params) -> (obj, {"bbox": (x,y,z), "volume": v})`, register in `HANDLERS`, add the name to `SUPPORTED_OPERATIONS` in `cad_engine/executor/primitives.py`. F03 sketches/pad/pocket need a richer expectation than bbox+volume.
+- Call: `PrimitiveExecutor(workspace).execute("create_cylinder", {"radius": {"value": 25, "unit": "mm"}, "height": {...}}, operation_id=..., document_name=...)` returns `ResultEnvelope`; `data` has `file`, `object_name`, `object_count`, `geometry`, `validation`. Bare numbers are `MISSING_REQUIRED_PARAMETER`.
+- Validator check ids: `object_exists`, `recompute_ok`, `shape_present`, `shape_valid`, `solid_count`, `bbox_x/y/z`, `volume`.
+- Tolerances that held: linear 0.01 mm and volume relative 1e-4 (C3 defaults) for box, cylinder, sphere, cone (tessellation-free analytic volumes).
+- Gotchas: FreeCAD opens every argv entry as a file, so the request path goes in env `CADSTUDIO_REQUEST_FILE`; Snap FreeCAD cannot read `/tmp`; Snap launcher refuses SIGKILL for the first ~100 ms (kill retries); a FreeCAD box run takes about 0.2 s; `cad_engine/schemas/operation.py` uses CRLF line endings, edit it in binary-safe mode; `IdPrefix.OPERATION` is the op_ prefix.
+- Legacy `create_*` functions and registries are untouched. See PROGRESS open issues for what is not yet migrated.

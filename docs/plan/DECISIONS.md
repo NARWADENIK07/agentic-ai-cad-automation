@@ -83,3 +83,16 @@ Status: Accepted · Date: 2026-12-14 · Feature: F01
 Context: F01 requires non-secret settings in `configs/settings.yaml`. `pydantic-settings` reads YAML only with PyYAML, which was not installed.
 Decision: Pin `PyYAML==6.0.4` in `requirements.txt`. Settings precedence is init > `CADSTUDIO_*` env > YAML > defaults; unknown YAML keys are rejected.
 Consequences: One new runtime dependency, pure Python in the app venv. No FreeCAD import.
+
+## D-013 C13 protocol details: request path via environment variable, additive `tolerances`, workspace location
+Status: Accepted · Date: 2026-12-14 · Feature: F02
+Context: C13 says the app launches the runtime script and reads `response.json`, but not how the runtime learns the request path. Measured on FreeCAD 1.1.4: `freecadcmd` tries to open every trailing command-line argument as a document and logs an error for `request.json`. A Snap-confined FreeCAD cannot read `/tmp`. Validation tolerances (C3) must reach the runtime.
+Decision:
+- The request path is passed in the environment variable `CADSTUDIO_REQUEST_FILE`, not argv. The command line is just `<freecadcmd> cad_engine/runtime/freecad_runtime.py`.
+- `request.json` gains an optional field `tolerances` (`linear_mm`, `volume_relative`). Additive; C13's other fields are unchanged. The runtime has the C3 defaults when it is absent.
+- The runtime may also return `GEOMETRY_VALIDATION_FAILED`, `CONFLICT` (document exists, never overwritten) and `UNKNOWN_OPERATION` in `response.json` `error.code`; an unknown code maps to `EXECUTION_FAILED`.
+- The workspace must live where FreeCAD can read it (not `/tmp` with Snap). Tests use `output/test_workspaces/`.
+- Idempotency records are `<workspace>/idempotency/<operation_id>.json` holding a fingerprint (operation, parameters in mm, document name). Same id and same fingerprint returns the stored result with warning `IDEMPOTENT_REPLAY`; same id with different input is `CONFLICT`.
+- The app re-checks the validation report (status and every check must be `pass`, at least one check) and that the saved `.FCStd` exists and is a zip, instead of trusting `ok: true`.
+- `ConeParameters` / `CreateConeOperation` now have `strict=True` like the other creation schemas (AUDIT issue 2).
+Consequences: Legacy `create_*` operations and `CADExecutor.run_macro` are unchanged except that `run_macro` now returns `log_file` (AUDIT issue 1). New code uses `PrimitiveExecutor`. CONTRACTS C13 updated, version 0.2.

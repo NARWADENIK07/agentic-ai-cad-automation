@@ -51,9 +51,9 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 
 | What | Command or path |
 |---|---|
-| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (196 tests) |
-| FreeCAD tests | `python -m pytest -m freecad` (15 tests; skipped when FreeCAD is absent) |
-| All tests | `python -m pytest` (211 tests) |
+| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (236 tests) |
+| FreeCAD tests | `python -m pytest -m freecad` (23 tests; skipped when FreeCAD is absent) |
+| All tests | `python -m pytest` (259 tests) |
 | Lint | `python -m ruff check .` (rules `E4,E7,E9,F` in `pyproject.toml`) |
 | Health check | `python scripts/doctor.py` (`--json` for machine output) |
 | Health check via CLI | `python -m backend.app.main doctor` (older CLI, same environment checks) |
@@ -91,6 +91,12 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `common/logging.py` | Structured JSON logging, correlation/operation ids, secret redaction | `configure_logging()`, `get_logger()`, `log_context()`, `redact()`, `is_sensitive_key()`, `JsonFormatter`, `ContextFilter`, `RedactionFilter` | F01 | `test_common_logging.py` (ADR D-011) |
 | `common/config.py` | Typed settings: init > `CADSTUDIO_*` env > `configs/settings.yaml` > defaults | `AppSettings`, `Tolerances`, `load_settings()`, `config_file_path()`, `PROJECT_ROOT` | F01 | `test_common_config.py` (ADR D-012) |
 | `configs/settings.yaml` | Non-secret settings (environment, log_level, output_dir, tolerances) | read by `common/config.py` | F01 | `test_common_config.py` |
+| `cad_engine/runtime/freecad_runtime.py` | **Runs inside FreeCAD** (own Python 3.12, imports nothing from the repo). Reads `request.json` named by `CADSTUDIO_REQUEST_FILE`, runs a handler from `HANDLERS` (`create_box/cylinder/sphere/cone`), validates with `validate_object` (C14), saves the `.FCStd`, writes `response.json`. **To add an operation:** write `_handle_xxx(doc, params) -> (obj, {"bbox", "volume"})`, add it to `HANDLERS`, add it to `SUPPORTED_OPERATIONS` in `primitives.py` | `run()`, `HANDLERS`, `validate_object()` | F02 | `test_executor_protocol.py` (validator), `tests/adapters/test_primitives_freecad.py` |
+| `cad_engine/executor/protocol.py` | C13 request/response Pydantic models and constants | `RuntimeRequest`, `RuntimeResponse`, `REQUEST_ENV_VAR` | F02 | `test_executor_protocol.py` |
+| `cad_engine/executor/process.py` | Subprocess launcher with hard timeout, process-tree kill, output truncation and secret masking | `SubprocessLauncher`, `ProcessLauncher` (protocol), `LaunchResult`, `kill_process_tree()`, `sanitize_output()` | F02 | `test_executor_protocol.py`, freecad timeout test |
+| `cad_engine/executor/primitives.py` | Validates units/ranges, safe paths, idempotency, launches runtime, interprets response; returns C1 envelope | `PrimitiveExecutor(workspace_root, freecad_cmd, timeout_seconds, launcher, tolerances).execute(operation, params, operation_id, document_name)` | F02 | `test_executor_protocol.py` (39 + 1), `tests/adapters/test_primitives_freecad.py` (8) |
+| `cad_engine/executor/cad_executor.py` | (changed) `run_macro` report now has `log_file` | — | F02 | smoke test |
+| `cad_engine/schemas/operation.py` | (changed) cone schemas `strict=True` | — | F02 | `test_operation_schema.py` |
 | `tests/unit/test_common_*.py` | Tests for every `common/` module (196 non-FreeCAD tests in total at F01 end) | — | F01 | — |
 
 ## Legacy paths and shims
@@ -116,7 +122,8 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 |---|---|---|
 | `tests/` (flat, existing) | 18 files: API, services, registries, schemas, document manager, FreeCAD creation tests | `freecad` on 15 tests; the rest are `unit` by `conftest.py` |
 | `tests/unit/` | `test_doctor.py`, `test_contract_c5_names.py`, `test_common_{errors,results,units,ids,logging,config,isolation}.py` | `unit`, one `freecad` |
-| `tests/adapters/`, `tests/agent/`, `tests/api/`, `tests/e2e/` | not created yet | — |
+| `tests/adapters/` | `test_primitives_freecad.py` (8 real FreeCAD runs, workspace under `output/test_workspaces/`) | `freecad` |
+| `tests/agent/`, `tests/api/`, `tests/e2e/` | not created yet | — |
 
 Existing flat tests are to be moved into the CLAUDE.md folders when their feature touches them (AUDIT.md §5 issue 4).
 
