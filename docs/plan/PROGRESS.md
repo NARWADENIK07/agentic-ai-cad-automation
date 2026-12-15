@@ -4,7 +4,7 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress. F30 closed on 2026-12-16. F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
+- Feature: F31 IN_PROGRESS (started 2026-12-16, branch `feature/F31-beta-release`; spec rewritten to detailed, approved by the user). F30 closed on 2026-12-16. F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
 - Next up: F31 Packaging, documentation and beta (Spec depth `outline`: `/start-feature` rewrites it and waits for a go-ahead; depends on F30, done). It needs the approved `ruff format` chore first (Open issues).
 - **Gate before F27: cleared 2026-12-15** by the timing chore on branch `chore/flaky-api-timing` (see the row at the end of Open issues for the cause and the evidence). F27 may start.
 - Previous: F27 closed on 2026-12-15 (Milestone M5 reached); F26 closed on 2026-12-15; F25 closed on 2026-12-15; F24 closed on 2026-12-15; F23 closed on 2026-12-15; F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
@@ -46,7 +46,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F28 | [Onshape adapter](features/F28_onshape-adapter.md) | 6 Multi-CAD | F07, F10 | detailed | DONE | 2026-12-16 | see tag `F28-done` | Python 1502 passed + 5 skipped in one full run (`not integration and not ollama and not onshape`, includes FreeCAD; baseline was 1460, so +42 and nothing lost); new: 13 conformance (`test_conformance_onshape`, no skips) and 29 adapter tests against a **synthetic** server, 5 in `test_edit_guards`; ruff clean; capability matrix current. **Not run: any live Onshape call** (`-m onshape` test written, no account). Operations narrower than the outline: only `add_pad` is native; holes, fillets, chamfers, sphere, cone unsupported (not in the public docs); parity report in fixture mode only |
 | F29 | [SOLIDWORKS adapter prototype (Milestone M6)](features/F29_solidworks-adapter.md) **(M6)** | 6 Multi-CAD | F07, F28 | outline | SKIPPED | 2026-12-16 | none | no code written. Reason: the feature file requires a licensed SOLIDWORKS install and says to skip without one; this machine is Linux (no Windows, no Wine, no SOLIDWORKS variables) |
 | F30 | [Security review and hardening](features/F30_security-hardening.md) | 7 Release | F27, F20 | detailed | DONE | 2026-12-16 | see tag `F30-done` | Python 1882 passed + 5 skipped in one full run (`not integration and not ollama and not onshape`, includes FreeCAD; baseline 1502, +380, nothing lost); 374 new in `tests/security` (each shown red against the unfixed behavior, or caught by a deliberate break where no bug existed); ruff clean; `pip-audit`: 4 chromadb advisories with no fix, registered (L-01); `npm audit` 0. 9 defects fixed (F30-01..09), no authorization bug found. **Not run:** Windows, PostgreSQL, Ollama, live Onshape, a real model against hostile text, the CI workflow, an external penetration test, Vitest and Playwright (no web change) |
-| F31 | [Packaging, documentation and beta (Milestone M7)](features/F31_beta-release.md) **(M7)** | 7 Release | F30 | outline | NOT_STARTED | | | |
+| F31 | [Packaging, documentation and beta (Milestone M7)](features/F31_beta-release.md) **(M7)** | 7 Release | F30 | detailed | IN_PROGRESS | | | |
 
 ## Work in progress
 
