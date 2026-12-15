@@ -694,6 +694,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/drawings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Drawing
+         * @description Upload a drawing as the raw body (PDF, PNG or JPEG, up to 20 MiB). It is read by code (PDF text, or OCR for
+         *     images and scanned PDFs): the response lists every value found with its place on the sheet, its confidence
+         *     and what needs confirmation (`pending`). Pass the returned `id` as `drawing_id` of a request. Nothing is
+         *     planned or executed by this call. A file that cannot be read is `INVALID_PARAMETERS` with `details.reason`.
+         */
+        post: operations["upload_drawing_api_v1_projects__project_id__drawings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/drawings/{drawing_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Drawing */
+        get: operations["get_drawing_api_v1_projects__project_id__drawings__drawing_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/drawings/{drawing_id}/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Drawing Source
+         * @description The original file, to show next to the interpretation.
+         */
+        get: operations["drawing_source_api_v1_projects__project_id__drawings__drawing_id__source_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/jobs": {
         parameters: {
             query?: never;
@@ -907,6 +967,28 @@ export interface paths {
          * @description Answer the pending questions (keys = question `field`). `answers: null` cancels the request.
          */
         post: operations["answer_clarifications_api_v1_projects__project_id__requests__request_id__clarifications_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/requests/{request_id}/drawing-confirmations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Drawing
+         * @description Decide the pending drawing items (`awaiting: "drawing_confirmation"`). Every critical or uncertain value must be
+         *     confirmed before the request goes on; a decision that cannot hold is refused with a `notice` on `drawing_confirmation`.
+         *     `confirmations: null` cancels the request.
+         */
+        post: operations["confirm_drawing_api_v1_projects__project_id__requests__request_id__drawing_confirmations_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1251,6 +1333,31 @@ export interface components {
             /** Height */
             height: number;
         };
+        /**
+         * Confirmation
+         * @description One decision about one item.
+         */
+        Confirmation: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "accept" | "correct" | "reject";
+            /**
+             * Field
+             * @description Optional: assign or change the role.
+             */
+            field?: string | null;
+            /** Item Id */
+            item_id: string;
+            /** Kind */
+            kind?: ("length" | "diameter" | "radius") | null;
+            /**
+             * Value Mm
+             * @description Required for correct. Millimetres.
+             */
+            value_mm?: number | null;
+        };
         /** CreateBoxOperation */
         CreateBoxOperation: {
             /**
@@ -1380,6 +1487,14 @@ export interface components {
             /** Value */
             value: number;
         };
+        /** DrawingConfirmations */
+        DrawingConfirmations: {
+            /**
+             * Confirmations
+             * @description One decision per pending item (`accept`, `correct` with `value_mm`, `reject`; optional `field` and `kind`). `null` cancels the request.
+             */
+            confirmations: components["schemas"]["Confirmation"][] | null;
+        };
         /** EditBody */
         EditBody: {
             /**
@@ -1425,6 +1540,11 @@ export interface components {
             adapter_id?: string | null;
             /** Conversation Id */
             conversation_id?: string | null;
+            /**
+             * Drawing Id
+             * @description A drawing uploaded with `POST /drawings` (F25). The request then waits for every critical or uncertain drawing value to be confirmed before anything is planned.
+             */
+            drawing_id?: string | null;
             /**
              * Text
              * @description The engineering request in plain language.
@@ -1606,6 +1726,11 @@ export interface components {
             adapter_id?: string | null;
             /** Conversation Id */
             conversation_id?: string | null;
+            /**
+             * Drawing Id
+             * @description A drawing uploaded with `POST /drawings` (F25). The request then waits for every critical or uncertain drawing value to be confirmed before anything is planned.
+             */
+            drawing_id?: string | null;
             /**
              * Text
              * @description The engineering request in plain language.
@@ -2874,6 +2999,108 @@ export interface operations {
             };
         };
     };
+    upload_drawing_api_v1_projects__project_id__drawings_post: {
+        parameters: {
+            query?: {
+                /** @description A label only; the file type comes from its bytes. */
+                filename?: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_drawing_api_v1_projects__project_id__drawings__drawing_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drawing_source_api_v1_projects__project_id__drawings__drawing_id__source_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_jobs_api_v1_projects__project_id__jobs_get: {
         parameters: {
             query?: {
@@ -3320,6 +3547,44 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ClarificationAnswers"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_drawing_api_v1_projects__project_id__requests__request_id__drawing_confirmations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrawingConfirmations"];
             };
         };
         responses: {

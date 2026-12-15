@@ -1,6 +1,6 @@
 """Runs one job segment in a worker thread (F13, ADR D-024).
 
-A job is one agent request. Each segment is one command: ``start``, ``clarify``, ``decide`` or
+A job is one agent request. Each segment is one command: ``start``, ``clarify``, ``confirm_drawing`` (F25), ``decide`` or
 ``cancel``. The runner streams the graph node by node: every node becomes a ``progress`` event,
 and between nodes it checks the cancel token (cancel flag or deadline). A CAD process that is
 running when the token trips is killed by the process launcher (``common.cancellation``).
@@ -18,6 +18,7 @@ from backend.app.jobs.states import EventType, JobStatus
 from backend.app.jobs.store import JobStore
 from backend.app.repositories.base import Scope
 from backend.app.services.agent_graph import build_request_graph, public_error, scrub
+from backend.app.services.drawings import load_interpretation
 from common.cancellation import CancelToken, StopReason, use_token
 from common.errors import CADError, ErrorCode, is_retryable_by_default
 
@@ -72,14 +73,17 @@ class JobRunner:
             current = read_result(graph, rid)
             if current.approval is not None:
                 return resume_approval(graph, rid, "reject")
-            if current.questions:
+            if current.questions or current.drawing_confirmation is not None:
                 return resume_request(graph, rid, None)
             return current
         graph = build_request_graph(self.runtime, scope, adapter_id, connect=True)
         observer = self._observer(job.id, token)
         if action == "start":
+            drawing = load_interpretation(self.runtime, scope, command["drawing_id"]) if command.get("drawing_id") else None
             return start_request(graph, user_request=command["text"], user_id=job.created_by, project_id=job.project_id,
-                                 conversation_id=command["conversation_id"], request_id=rid, observer=observer)
+                                 conversation_id=command["conversation_id"], request_id=rid, observer=observer, drawing=drawing)
+        if action == "confirm_drawing":
+            return resume_request(graph, rid, None, observer, confirmations=command.get("confirmations"))
         if action == "clarify":
             return resume_request(graph, rid, command.get("answers"), observer)
         if action == "decide":
@@ -112,6 +116,10 @@ class JobRunner:
         elif result.questions:
             store.transition(job_id, JobStatus.NEEDS_CLARIFICATION, EventType.PROGRESS,
                              {"phase": "clarification_required", "fields": [q.get("field") for q in result.questions]})
+        elif result.drawing_confirmation is not None:
+            pending = [p["item_id"] for p in result.drawing_confirmation.get("pending", [])]
+            store.transition(job_id, JobStatus.NEEDS_CLARIFICATION, EventType.PROGRESS,
+                             {"phase": "drawing_confirmation_required", "items": pending})
         elif result.status == "completed":
             validation = (result.revision or {}).get("validation_status")
             summary = {"request_status": "completed", "validation_status": validation,

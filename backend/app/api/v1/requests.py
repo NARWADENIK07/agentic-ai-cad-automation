@@ -8,7 +8,14 @@ from fastapi import APIRouter, Response
 from fastapi.responses import FileResponse
 
 from backend.app.api.deps import DEFAULT_PAGE, AgentRequests, Cursor, IdempotencyKey, Limit
-from backend.app.api.v1.schemas import ApprovalBody, ClarificationAnswers, EditBody, RejectBody, RequestCreate
+from backend.app.api.v1.schemas import (
+    ApprovalBody,
+    ClarificationAnswers,
+    DrawingConfirmations,
+    EditBody,
+    RejectBody,
+    RequestCreate,
+)
 
 router = APIRouter(prefix="/projects/{project_id}/requests", tags=["Agent requests"])
 
@@ -20,7 +27,7 @@ def create_request(project_id: str, body: RequestCreate, requests: AgentRequests
     `GET /jobs/{job_id}/events` or the WebSocket `/ws/jobs/{job_id}`, read the outcome with `GET /requests/{id}`.
     With `Idempotency-Key`, a repeat returns the first response (status 200, header `Idempotent-Replay: true`)."""
     view, replayed = requests.create(project_id, body.text, body.adapter_id, body.conversation_id, idempotency_key,
-                                     body.timeout_seconds)
+                                     body.timeout_seconds, body.drawing_id)
     if replayed:
         response.status_code = 200
         response.headers["Idempotent-Replay"] = "true"
@@ -42,6 +49,14 @@ def get_request(project_id: str, request_id: str, requests: AgentRequests) -> di
 def answer_clarifications(project_id: str, request_id: str, body: ClarificationAnswers, requests: AgentRequests) -> dict[str, Any]:
     """Answer the pending questions (keys = question `field`). `answers: null` cancels the request."""
     return requests.clarify(project_id, request_id, body.answers)
+
+
+@router.post("/{request_id}/drawing-confirmations", status_code=202)
+def confirm_drawing(project_id: str, request_id: str, body: DrawingConfirmations, requests: AgentRequests) -> dict[str, Any]:
+    """Decide the pending drawing items (`awaiting: "drawing_confirmation"`). Every critical or uncertain value must be
+    confirmed before the request goes on; a decision that cannot hold is refused with a `notice` on `drawing_confirmation`.
+    `confirmations: null` cancels the request."""
+    return requests.confirm_drawing(project_id, request_id, body.confirmations)
 
 
 @router.get("/{request_id}/plan")

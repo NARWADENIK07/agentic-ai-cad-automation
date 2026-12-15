@@ -19,6 +19,7 @@ from backend.app.repositories.base import Scope, not_found
 from backend.app.repositories.runs import AgentRequestRepository, ConversationRepository, MessageRepository
 from backend.app.services import idempotency
 from backend.app.services.agent_graph import PRIVATE_KEYS, build_request_graph, public_error, scrub
+from backend.app.services.drawings import load_interpretation
 from backend.app.services.jobs import JobService
 from backend.app.services.pagination import Page, paginate
 from backend.app.services.projects import ProjectService
@@ -69,20 +70,24 @@ class AgentRequestService:
         data = result.model_dump(mode="json", exclude={"audit_context", "artifacts", "error", "report", "revision", "approval"})
         return {
             "id": result.request_id, "project_id": project_id, **scrub(data),
-            "awaiting": ("approval" if result.approval else "clarification" if result.questions else None),
+            "awaiting": ("approval" if result.approval else "clarification" if result.questions
+                         else "drawing_confirmation" if result.drawing_confirmation else None),
             "approval": scrub(result.approval), "report": scrub(result.report), "revision": scrub(result.revision),
             "artifacts": artifacts, "error": public_error(result.error),
         }
 
     # ---- use cases -----------------------------------------------------------------
     def create(self, project_id: str, text: str, adapter_id: str | None, conversation_id: str | None,
-               idempotency_key: str | None, timeout_seconds: float | None = None) -> tuple[dict[str, Any], bool]:
+               idempotency_key: str | None, timeout_seconds: float | None = None,
+               drawing_id: str | None = None) -> tuple[dict[str, Any], bool]:
         """Record the request and queue its job. The response says where to watch (`job_id`)."""
         scope = self.projects.scope(project_id, Action.REQUEST_CREATE)
         text = text.strip()
         if not text or len(text) > MAX_TEXT_CHARS:
             raise CADError(ErrorCode.INVALID_PARAMETERS, f"The request text must be 1-{MAX_TEXT_CHARS} characters.",
                            details={"field": "text"})
+        if drawing_id is not None:
+            load_interpretation(self.runtime, scope, drawing_id)  # NOT_FOUND unless it is a drawing of this project
         adapter_id = adapter_id or self.runtime.default_adapter
         if not self.runtime.is_bridge(adapter_id) and adapter_id not in self.runtime.adapters.discover():
             self.runtime.adapters.get(adapter_id)  # raises ADAPTER_NOT_FOUND with the list
@@ -97,13 +102,15 @@ class AgentRequestService:
                     ConversationRepository(session, scope).get(conv)  # must be in this project
                 MessageRepository(session, scope).add(conv, "user", text, {"request_id": request_id})
                 AgentRequestRepository(session, scope).create(request_id, conv, adapter_id)
-            job = self.jobs.enqueue(scope, request_id, {"action": "start", "text": text, "adapter_id": adapter_id,
-                                                        "conversation_id": conv}, timeout_seconds)
+            command = {"action": "start", "text": text, "adapter_id": adapter_id, "conversation_id": conv}
+            if drawing_id is not None:
+                command["drawing_id"] = drawing_id
+            job = self.jobs.enqueue(scope, request_id, command, timeout_seconds)
             return request_id, {**self._accepted(project_id, request_id, job.id), "conversation_id": conv}
 
         return idempotency.run_once(self.runtime.session_factory, project_id, "request", idempotency_key,
                                     {"text": text, "adapter_id": adapter_id, "conversation_id": conversation_id,
-                                     "timeout_seconds": timeout_seconds}, create)
+                                     "timeout_seconds": timeout_seconds, "drawing_id": drawing_id}, create)
 
     @staticmethod
     def _accepted(project_id: str, request_id: str, job_id: str) -> dict[str, Any]:
@@ -140,8 +147,23 @@ class AgentRequestService:
         """Answer the pending questions; ``answers=None`` cancels the request. Queues the job."""
         scope = self.projects.scope(project_id, Action.REQUEST_CLARIFY)
         row = self._row(scope, request_id)
+        if answers is not None and read_result(self._graph(scope, row.adapter_id), request_id).drawing_confirmation is not None:
+            raise CADError(ErrorCode.CONFLICT, "The request waits for drawing confirmations, not answers.",
+                           details={"awaiting": "drawing_confirmation"})
         job = self.jobs.resume(scope, request_id, JobStatus.NEEDS_CLARIFICATION,
                                {"action": "clarify", "answers": answers, "adapter_id": row.adapter_id})
+        return self._accepted(project_id, request_id, job.id)
+
+    def confirm_drawing(self, project_id: str, request_id: str, confirmations: list[Any] | None) -> dict[str, Any]:
+        """Decide the pending drawing items (F25); ``None`` cancels. Queues the job. Nothing is planned until every
+        critical or uncertain item is confirmed; a refused decision comes back as a `notice` on the same request."""
+        scope = self.projects.scope(project_id, Action.REQUEST_CLARIFY)
+        row = self._row(scope, request_id)
+        if read_result(self._graph(scope, row.adapter_id), request_id).drawing_confirmation is None:
+            raise CADError(ErrorCode.CONFLICT, "The request is not waiting for drawing confirmations.")
+        payload = None if confirmations is None else [c.model_dump(mode="json", exclude_none=True) for c in confirmations]
+        job = self.jobs.resume(scope, request_id, JobStatus.NEEDS_CLARIFICATION,
+                               {"action": "confirm_drawing", "confirmations": payload, "adapter_id": row.adapter_id})
         return self._accepted(project_id, request_id, job.id)
 
     def plan(self, project_id: str, request_id: str) -> dict[str, Any]:

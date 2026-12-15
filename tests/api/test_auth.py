@@ -27,10 +27,10 @@ def openapi_routes(api: Api) -> list[tuple[str, str]]:
 def fill(path: str, project: str) -> str:
     return (path.replace("{project_id}", project).replace("{request_id}", BAD_REQ).replace("{job_id}", BAD_JOB)
             .replace("{artifact_id}", "art_x").replace("{revision_id}", "rev_x").replace("{adapter_id}", "mock")
-            .replace("{name}", "plate").replace("{change_id}", "chg_x"))
+            .replace("{name}", "plate").replace("{change_id}", "chg_x").replace("{drawing_id}", "art_x"))
 
 
-BODIES = {"/requests": {"text": "x"}, "/jobs": {"text": "x"}, "/clarifications": {"answers": {}}, "/edit": {"answers": {"a": "b"}},
+BODIES = {"/requests": {"text": "x"}, "/jobs": {"text": "x"}, "/clarifications": {"answers": {}}, "/drawing-confirmations": {"confirmations": None}, "/edit": {"answers": {"a": "b"}},
           "/export": {"format": "FCStd"}, "/projects": {"name": "x"}, "/rollback": {"confirm_name": "x"},
           "/members": {"email": "x@example.test", "role": "viewer"},
           "/changes": {"document": "plate", "feature_id": "holes", "parameter": "diameter", "new_value": {"value": 10, "unit": "mm"}},

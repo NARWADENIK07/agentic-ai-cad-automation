@@ -281,6 +281,72 @@
         "title": "ConeParameters",
         "type": "object"
       },
+      "Confirmation": {
+        "additionalProperties": false,
+        "description": "One decision about one item.",
+        "properties": {
+          "action": {
+            "enum": [
+              "accept",
+              "correct",
+              "reject"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional: assign or change the role.",
+            "title": "Field"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "length",
+                  "diameter",
+                  "radius"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "value_mm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required for correct. Millimetres.",
+            "title": "Value Mm"
+          }
+        },
+        "required": [
+          "item_id",
+          "action"
+        ],
+        "title": "Confirmation",
+        "type": "object"
+      },
       "CreateBoxOperation": {
         "additionalProperties": false,
         "properties": {
@@ -567,6 +633,31 @@
         "title": "DistanceYConstraint",
         "type": "object"
       },
+      "DrawingConfirmations": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Confirmation"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One decision per pending item (`accept`, `correct` with `value_mm`, `reject`; optional `field` and `kind`). `null` cancels the request.",
+            "title": "Confirmations"
+          }
+        },
+        "required": [
+          "confirmations"
+        ],
+        "title": "DrawingConfirmations",
+        "type": "object"
+      },
       "EditBody": {
         "additionalProperties": false,
         "properties": {
@@ -678,6 +769,19 @@
               }
             ],
             "title": "Conversation Id"
+          },
+          "drawing_id": {
+            "anyOf": [
+              {
+                "maxLength": 48,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A drawing uploaded with `POST /drawings` (F25). The request then waits for every critical or uncertain drawing value to be confirmed before anything is planned.",
+            "title": "Drawing Id"
           },
           "text": {
             "description": "The engineering request in plain language.",
@@ -1129,6 +1233,19 @@
               }
             ],
             "title": "Conversation Id"
+          },
+          "drawing_id": {
+            "anyOf": [
+              {
+                "maxLength": 48,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A drawing uploaded with `POST /drawings` (F25). The request then waits for every critical or uncertain drawing value to be confirmed before anything is planned.",
+            "title": "Drawing Id"
           },
           "text": {
             "description": "The engineering request in plain language.",
@@ -3312,6 +3429,167 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/drawings": {
+      "post": {
+        "description": "Upload a drawing as the raw body (PDF, PNG or JPEG, up to 20 MiB). It is read by code (PDF text, or OCR for\nimages and scanned PDFs): the response lists every value found with its place on the sheet, its confidence\nand what needs confirmation (`pending`). Pass the returned `id` as `drawing_id` of a request. Nothing is\nplanned or executed by this call. A file that cannot be read is `INVALID_PARAMETERS` with `details.reason`.",
+        "operationId": "upload_drawing_api_v1_projects__project_id__drawings_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A label only; the file type comes from its bytes.",
+            "in": "query",
+            "name": "filename",
+            "required": false,
+            "schema": {
+              "default": "drawing",
+              "description": "A label only; the file type comes from its bytes.",
+              "maxLength": 200,
+              "title": "Filename",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Upload Drawing Api V1 Projects  Project Id  Drawings Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Drawing",
+        "tags": [
+          "Drawings"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/drawings/{drawing_id}": {
+      "get": {
+        "operationId": "get_drawing_api_v1_projects__project_id__drawings__drawing_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "drawing_id",
+            "required": true,
+            "schema": {
+              "title": "Drawing Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Drawing Api V1 Projects  Project Id  Drawings  Drawing Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Drawing",
+        "tags": [
+          "Drawings"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/drawings/{drawing_id}/source": {
+      "get": {
+        "description": "The original file, to show next to the interpretation.",
+        "operationId": "drawing_source_api_v1_projects__project_id__drawings__drawing_id__source_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "drawing_id",
+            "required": true,
+            "schema": {
+              "title": "Drawing Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drawing Source",
+        "tags": [
+          "Drawings"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/jobs": {
       "get": {
         "operationId": "list_jobs_api_v1_projects__project_id__jobs_get",
@@ -4135,6 +4413,70 @@
           }
         },
         "summary": "Answer Clarifications",
+        "tags": [
+          "Agent requests"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/requests/{request_id}/drawing-confirmations": {
+      "post": {
+        "description": "Decide the pending drawing items (`awaiting: \"drawing_confirmation\"`). Every critical or uncertain value must be\nconfirmed before the request goes on; a decision that cannot hold is refused with a `notice` on `drawing_confirmation`.\n`confirmations: null` cancels the request.",
+        "operationId": "confirm_drawing_api_v1_projects__project_id__requests__request_id__drawing_confirmations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DrawingConfirmations"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Confirm Drawing Api V1 Projects  Project Id  Requests  Request Id  Drawing Confirmations Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Drawing",
         "tags": [
           "Agent requests"
         ]

@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from engineering.drawing_intake import Confirmation
+
 
 class _Body(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -21,6 +23,16 @@ class RequestCreate(_Body):
     adapter_id: str | None = Field(default=None, max_length=64)
     conversation_id: str | None = Field(default=None, max_length=48)
     timeout_seconds: float | None = Field(default=None, description="Time limit for each run segment of the job (1 s to 24 h).")
+    drawing_id: str | None = Field(
+        default=None, max_length=48,
+        description="A drawing uploaded with `POST /drawings` (F25). The request then waits for every critical or uncertain "
+                    "drawing value to be confirmed before anything is planned.")
+
+
+class DrawingConfirmations(_Body):
+    confirmations: list[Confirmation] | None = Field(
+        description="One decision per pending item (`accept`, `correct` with `value_mm`, `reject`; optional `field` and `kind`). "
+                    "`null` cancels the request.")
 
 
 class ClarificationAnswers(_Body):

@@ -22,7 +22,7 @@ def create_job(project_id: str, body: JobCreate, requests: AgentRequests, jobs: 
                idempotency_key: IdempotencyKey = None) -> dict[str, Any]:
     """Create an agent request and queue its job. Same idempotency scope as `POST /requests`."""
     view, replayed = requests.create(project_id, body.text, body.adapter_id, body.conversation_id, idempotency_key,
-                                     body.timeout_seconds)
+                                     body.timeout_seconds, body.drawing_id)
     if replayed:
         response.status_code = 200
         response.headers["Idempotent-Replay"] = "true"
