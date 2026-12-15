@@ -36,8 +36,17 @@ def _mm(value: float) -> dict[str, Any]:
     return {"value": round(float(value), 6), "unit": "mm"}
 
 
+def needs_confirmation(req: Requirement | None) -> bool:
+    """True for a value read from an attachment or drawing that no person has confirmed (F25).
+
+    Text the user typed (``provenance == "user"``) counts as confirmed; a value extracted from an attachment
+    does not until ``confirmed`` is set by an explicit confirmation.
+    """
+    return req is not None and req.provenance == "extracted" and not req.confirmed
+
+
 def _param(pid: str, name: str, value: float | None, req: Requirement | None, *, derived: bool = False,
-           unit: str = "mm") -> dict[str, Any]:
+           unit: str = "mm", basis: Requirement | None = None) -> dict[str, Any]:
     return {
         "id": pid,
         "name": name,
@@ -45,7 +54,7 @@ def _param(pid: str, name: str, value: float | None, req: Requirement | None, *,
         "unit": unit,
         "tolerance": None,
         "source": "derived" if derived else (req.provenance if req else "user"),
-        "confirmed": value is not None,
+        "confirmed": value is not None and not needs_confirmation(req) and not needs_confirmation(basis),
         "critical": True,
     }
 
@@ -194,7 +203,7 @@ def _cylinder(reqs: dict[str, Requirement], tol: float) -> dict[str, Any]:
         "coordinate_systems": [_CS_PART],
         "parameters": [
             _param("cyl_diameter", "Diameter", diameter, reqs["diameter"]),
-            _param("cyl_radius", "Radius (diameter / 2)", diameter / 2, None, derived=True),
+            _param("cyl_radius", "Radius (diameter / 2)", diameter / 2, None, derived=True, basis=reqs["diameter"]),
             _param("cyl_height", "Height", height, reqs["height"]),
         ],
         "features": [
@@ -226,7 +235,8 @@ def build_cad_ir(
         CADError: ``CAPABILITY_UNSUPPORTED`` for an intent the agent cannot execute yet;
             ``INVALID_PARAMETERS`` when the stated values cannot be placed (hole outside
             the plate, edge offset with a count other than four); ``CLARIFICATION_REQUIRED``
-            if a required value is absent; ``CAD_IR_INVALID`` from the IR validator.
+            if a required value is absent or an extracted value is unconfirmed (F25);
+            ``CAD_IR_INVALID`` from the IR validator.
     """
     builder = _BUILDERS.get(intent)
     if builder is None:
@@ -234,6 +244,13 @@ def build_cad_ir(
             ErrorCode.CAPABILITY_UNSUPPORTED,
             "The agent cannot build this kind of request yet.",
             details={"intent": intent},
+        )
+    unconfirmed = sorted(f for f, r in requirements.items() if needs_confirmation(r))
+    if unconfirmed:  # F25: nothing read from a drawing or attachment reaches a plan unconfirmed
+        raise CADError(
+            ErrorCode.CLARIFICATION_REQUIRED,
+            "Values read from an attachment must be confirmed before a plan is built.",
+            details={"unconfirmed": unconfirmed},
         )
     spec = builder(requirements, (tolerances or Tolerances()).linear_mm)
     name = spec.pop("name")
