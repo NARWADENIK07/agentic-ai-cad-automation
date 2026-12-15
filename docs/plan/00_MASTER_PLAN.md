@@ -120,6 +120,7 @@ Sequence is fixed by dependencies. There are no calendar dates here: a feature t
 | F29 | [SOLIDWORKS adapter prototype (Milestone M6)](features/F29_solidworks-adapter.md) **(M6)** | 6 Multi-CAD | F07, F28 | outline |
 | F30 | [Security review and hardening](features/F30_security-hardening.md) | 7 Release | F27, F20 | outline |
 | F31 | [Packaging, documentation and beta (Milestone M7)](features/F31_beta-release.md) **(M7)** | 7 Release | F30 | outline |
+| F32 | [Assembly validation that cannot pass an unsolved assembly](features/F32_assembly-validation.md) | 7 Release | F23, F31 | detailed |
 
 ## 7. The flagship test
 
