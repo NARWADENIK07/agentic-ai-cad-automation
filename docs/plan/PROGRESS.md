@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress (F24 closed on 2026-12-15, branch `feature/F24-cad-to-drawing`, tag `F24-done`)
-- Next up: F25 Drawing-to-CAD with confirmation (Spec depth `outline`: `/start-feature` rewrites it as a detailed spec and waits for a go-ahead)
+- Feature: F25 Drawing-to-CAD with confirmation, IN_PROGRESS, branch `feature/F25-drawing-to-cad` (spec detailed and approved 2026-12-15; web card conditional; PDF-only fallback approved if no OCR engine installs)
+- Next up: F26 Engineering knowledge (RAG) and rule packs
 - Previous: F24 closed on 2026-12-15; F23 closed on 2026-12-15; F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
 
 ## Ledger
@@ -39,7 +39,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F22 | [STEP/IGES import and export, honest conversion](features/F22_step-conversion.md) | 5 Engineering intelligence | F07 | detailed | DONE | 2026-12-15 | see tag `F22-done` | Python 1040 passed + 2 skipped (not integration, not ollama; includes FreeCAD: 12 export/import, 11 recognition, 7 API); new unit 27, API 15 + 7; Vitest 79 passed (8 new); Playwright 95 passed (4 new; 3 document-page baselines regenerated on purpose); `tsc` strict clean; ruff clean; openapi and capability matrix current; PostgreSQL, Ollama, Windows and bridge not run |
 | F23 | [Assembly intelligence](features/F23_assemblies.md) | 5 Engineering intelligence | F07, F10 | detailed | DONE | 2026-12-15 | see tag `F23-done` | Python 1096 passed + 2 skipped (not integration, not ollama; 965 + 1 skipped without FreeCAD, 131 + 1 skipped with `freecad`); new: 41 unit in `tests/unit/test_assembly.py`, 15 real-FreeCAD in `tests/adapters/test_assembly_freecad.py`; ruff clean; openapi and capability matrix current; no web change; PostgreSQL, Ollama, Windows, bridge and a FreeCAD without the Assembly workbench not run |
 | F24 | [CAD-to-drawing](features/F24_cad-to-drawing.md) | 5 Engineering intelligence | F07 | detailed | DONE | 2026-12-15 | see tag `F24-done` | Python 1137 passed + 2 skipped (not integration, not ollama; 997 + 1 skipped without FreeCAD, 140 + 1 skipped with `freecad`); new: 21 unit in `tests/unit/test_drawing_engine.py`, 11 in `tests/unit/test_drawing_adapters.py`, 9 real-FreeCAD in `tests/adapters/test_drawing_freecad.py`; ruff clean; capability matrix and openapi current; no web change; PostgreSQL, Ollama, Windows, bridge and a FreeCAD without TechDraw not run |
-| F25 | [Drawing-to-CAD with confirmation](features/F25_drawing-to-cad.md) | 5 Engineering intelligence | F24, F10 | outline | NOT_STARTED | | | |
+| F25 | [Drawing-to-CAD with confirmation](features/F25_drawing-to-cad.md) | 5 Engineering intelligence | F24, F10 | detailed | IN_PROGRESS | | | |
 | F26 | [Engineering knowledge (RAG) and rule packs](features/F26_knowledge-rag.md) | 5 Engineering intelligence | F11, F10 | outline | NOT_STARTED | | | |
 | F27 | [Automation studio and background batches (Milestone M5)](features/F27_automation-studio.md) **(M5)** | 5 Engineering intelligence | F13, F10 | outline | NOT_STARTED | | | |
 | F28 | [Onshape adapter](features/F28_onshape-adapter.md) | 6 Multi-CAD | F07, F10 | outline | NOT_STARTED | | | |
@@ -51,7 +51,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-None. F24 is closed; the block is cleared by `/finish-feature`.
+F25 started 2026-12-15. Step 1 of 7 (dependency spike, ADR D-036) in progress; nothing built yet.
 
 ## Environment facts
 
