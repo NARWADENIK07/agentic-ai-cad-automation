@@ -83,6 +83,7 @@ Written by `/finish-feature`, read by later features. Facts only: paths, names, 
 - Holes: concave, full 360 degree cylindrical walls; split walls are merged when coaxial (0.5 degrees, 0.1 mm) and touching along the axis; a flat disc closing the wall is a blind-hole bottom (explained); stepped or counterbored bores and partial cylinders are never holes.
 - Extrusion: exactly two opposite planar end faces and every other face planar or cylindrical and parallel to the axis within 0.5 degrees. A plain block is valid along three axes: reported once, `axis_ambiguous`, `low`, shortest axis. Vertical corner rounding stays an extrusion; end-face fillets, tapers, steps and cones do not.
 - Skipped above 2000 faces (`status: skipped`). Free-form (B-spline) solids recognize nothing. Tilted holes keep their measured axis, `axis_aligned: false`.
+- **Downstream caution (F23, F24):** `extrusion` means two planar ends with every side face parallel to one axis. A plate with rounded corners, slots or through-holes qualifies, so it is not "a plain rectangular prism". Use the end-face loop geometry and `profile_loops`, not the label alone, for outlines, views, dimensions, clearances or bounding-box assumptions. The item may need outline detail (arc counts, polygonal or not), which would be a contract extension through an ADR.
 - Not done: blind-hole bottoms other than flat, countersink and counterbore recognition, patterns, fillets, pockets, anything about order or intent.
 
 **Gotchas**

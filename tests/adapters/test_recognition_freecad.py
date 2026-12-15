@@ -117,6 +117,8 @@ def test_tilted_hole_reports_its_real_axis_and_no_extrusion(lab):
     rec = recognized(lab, "tilted")
     assert_invariants(rec)
     (hole,) = of(rec, "hole")
+    # an exact fit stays confident: only a real uncertainty (see the perturbed and countersink cases) lowers it
+    assert hole["confidence"] == "high" and hole["fit_residual_mm"] == 0.0
     assert hole["axis_aligned"] is False and abs(hole["axis"][0]) == pytest.approx(0.0523, abs=0.002)
     assert of(rec, "extrusion") == []
 

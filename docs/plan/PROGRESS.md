@@ -288,6 +288,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F22 | Provenance of stored revisions lives inside `validation_report` JSON (no column); older revisions report `unknown`. Export of a stored document runs synchronously inside the request, like F21 | low | when a column or job is needed |
 | F22 | The UI's short format texts duplicate the server's `CONVERSION_LIMITS` (a test checks their wording only); import and export through a bridge are not supported; no agent intent for import or export | low | when needed |
 | F22 | Recognition guards were checked on FreeCAD 1.1.4 on Linux only; Windows, PostgreSQL and Ollama not run | low | first Windows session |
+| F22 | Caution for F23 and F24: a recognized `extrusion` is not a plain rectangular prism (rounded corners, slots and through-holes qualify). Use end-face loop geometry and `profile_loops`, not the label alone | medium | F23, F24 (may need an outline-detail contract extension) |
 
 Full list with context: `docs/plan/AUDIT.md` §5.
 
