@@ -1,0 +1,87 @@
+[
+  {
+    "step": 0,
+    "feature_id": "assembly",
+    "operation": "create_assembly",
+    "params": {
+      "label": "two_part_stack"
+    }
+  },
+  {
+    "step": 1,
+    "feature_id": "block_a",
+    "operation": "insert_component",
+    "params": {
+      "component_id": "block_a",
+      "source_document": "pa",
+      "grounded": true
+    }
+  },
+  {
+    "step": 2,
+    "feature_id": "block_b",
+    "operation": "insert_component",
+    "params": {
+      "component_id": "block_b",
+      "source_document": "pb",
+      "grounded": false
+    }
+  },
+  {
+    "step": 3,
+    "feature_id": "block_a",
+    "operation": "place_component",
+    "params": {
+      "component_id": "block_a",
+      "position": {
+        "x": {
+          "value": 0.0,
+          "unit": "mm"
+        },
+        "y": {
+          "value": 0.0,
+          "unit": "mm"
+        },
+        "z": {
+          "value": 0.0,
+          "unit": "mm"
+        }
+      },
+      "rotation": {
+        "x": {
+          "value": 0.0,
+          "unit": "deg"
+        },
+        "y": {
+          "value": 0.0,
+          "unit": "deg"
+        },
+        "z": {
+          "value": 0.0,
+          "unit": "deg"
+        }
+      }
+    }
+  },
+  {
+    "step": 4,
+    "feature_id": "j1",
+    "operation": "add_joint",
+    "params": {
+      "joint_id": "j1",
+      "type": "fixed",
+      "component_a": "block_a",
+      "component_b": "block_b",
+      "reference_a": {
+        "kind": "planar_face",
+        "normal": "+Z",
+        "extreme": "max"
+      },
+      "reference_b": {
+        "kind": "planar_face",
+        "normal": "-Z",
+        "extreme": "min"
+      }
+    }
+  }
+]

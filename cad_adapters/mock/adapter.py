@@ -31,7 +31,10 @@ from cad_adapters.base.models import (
     OperationRequest,
     Support,
 )
+from cad_adapters.mock import assembly as mock_assembly
 from cad_engine.executor.primitives import MODELING_OPERATIONS, PRIMITIVE_OPERATIONS, _header_ok
+from cad_engine.schemas.assembly import ASSEMBLY_OPERATIONS, ASSEMBLY_READ_ONLY, JOINT_TYPES, normalize_assembly_params
+from engineering.assembly_engine import assess_interference
 from cad_engine.schemas.features import normalize_params
 from cad_engine.validators.operation_validator import validate_operation
 from common.errors import CADError, ErrorCode
@@ -41,7 +44,7 @@ from common.units import parse_quantity
 
 ADAPTER_ID = "mock"
 ADAPTER_VERSION = "0.1.0"
-ALL_OPERATIONS = PRIMITIVE_OPERATIONS + tuple(MODELING_OPERATIONS)
+ALL_OPERATIONS = PRIMITIVE_OPERATIONS + tuple(MODELING_OPERATIONS) + ASSEMBLY_OPERATIONS
 
 
 class _Injection:
@@ -86,6 +89,9 @@ class MockAdapter:
         # ``modify_effect(source_inspection, params)`` returns the target's inspection or raises CADError.
         self.inspections: dict[str, dict[str, Any]] = {}
         self.modify_effect: Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]] | None = None
+        # F23: simulated assemblies per document name, and the solver code every solve reports (0 = solved).
+        self.assemblies: dict[str, dict[str, Any]] = {}
+        self.solver_code = 0
 
     # ------------------------------------------------------- injection
     def inject_failure(
@@ -131,7 +137,9 @@ class MockAdapter:
     @staticmethod
     def _check_params(operation: str, params: dict[str, Any]) -> None:
         try:
-            if operation in MODELING_OPERATIONS:
+            if operation in ASSEMBLY_OPERATIONS:
+                normalize_assembly_params(operation, params)
+            elif operation in MODELING_OPERATIONS:
                 normalize_params(operation, params)
             else:
                 in_mm = {
@@ -168,7 +176,7 @@ class MockAdapter:
             adapter_version=ADAPTER_VERSION,
             cad_version=self.cad_version,
             operations=dict(self._operations),
-            features={"simulated": True},
+            features={"simulated": True, "assembly": True, "assembly_joints": list(JOINT_TYPES)},
             reasons={
                 op: "The mock adapter does not implement this operation."
                 for op, level in self._operations.items()
@@ -251,6 +259,11 @@ class MockAdapter:
         except CADError as exc:
             return ResultEnvelope.from_error(exc, diagnostics=diagnostics)
 
+        if operation.operation in ASSEMBLY_OPERATIONS:
+            result = self._assembly_operation(operation, diagnostics)
+            if operation.operation_id and result.ok:
+                self._results[operation.operation_id] = result
+            return result
         read_only = operation.operation == "inspect_document"
         source = operation.source.name if operation.source else None
         if source is not None and source not in self.documents:
@@ -280,6 +293,40 @@ class MockAdapter:
         if operation.operation_id:
             self._results[operation.operation_id] = result
         return result
+
+    def _assembly_operation(self, operation: OperationRequest, diagnostics: Diagnostics) -> ResultEnvelope[dict[str, Any]]:
+        """Simulated F23 operations. A failed validation is ``GEOMETRY_VALIDATION_FAILED`` and creates no document."""
+        name = operation.operation
+        source = operation.source.name if operation.source else None
+        if name != "create_assembly" and (source is None or source not in self.assemblies):
+            code = ErrorCode.MISSING_REQUIRED_PARAMETER if source is None else ErrorCode.DOCUMENT_NOT_FOUND
+            return ResultEnvelope.fail(code, "This operation needs an existing assembly document.", diagnostics=diagnostics)
+        read_only = name in ASSEMBLY_READ_ONLY
+        target = operation.target_name or operation.operation_id or new_id(IdPrefix.OPERATION)
+        if not read_only and target in self.documents:
+            return ResultEnvelope.fail(ErrorCode.CONFLICT, "Document already exists; it is never overwritten.", diagnostics=diagnostics)
+        try:
+            data, state = mock_assembly.run(
+                name, normalize_assembly_params(name, operation.params), self.assemblies.get(source) if source else None,
+                self.inspections, set(self.documents), self.solver_code,
+            )
+        except CADError as exc:
+            return ResultEnvelope.from_error(exc, diagnostics=diagnostics)
+        if name == "check_interference":
+            floor = float(operation.params.get("volume_floor_mm3", 1.0))
+            data = {**data, **assess_interference(data, 1e-4, floor)}
+        report = data.get("validation")
+        if not read_only and report and report["status"] != "pass":
+            return ResultEnvelope.fail(
+                ErrorCode.GEOMETRY_VALIDATION_FAILED, "The geometry did not pass validation.",
+                details={"validation": report}, diagnostics=diagnostics,
+            )
+        if not read_only and state is not None:
+            history = list(self.documents[source]["operations"]) if source else []
+            self.documents[target] = {"operations": [*history, name]}
+            self.assemblies[target] = state
+            data = {**data, "operation": name, "document": target}
+        return ResultEnvelope.ok_result(data, diagnostics=diagnostics)
 
     @staticmethod
     def _validation() -> dict[str, Any]:

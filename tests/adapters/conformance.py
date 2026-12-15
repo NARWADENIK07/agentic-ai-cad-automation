@@ -44,6 +44,8 @@ C5_NAMES = {
     "add_pad", "add_pocket", "add_hole", "create_fillet", "create_chamfer",
     "modify_parameter", "inspect_document", "validate_document", "save_document",
     "export_document",
+    # F23 (ADR D-034)
+    "create_assembly", "insert_component", "place_component", "add_joint", "inspect_assembly", "check_interference",
 }  # fmt: skip
 
 

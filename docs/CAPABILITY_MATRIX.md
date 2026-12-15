@@ -6,8 +6,11 @@ reports at runtime (CONTRACTS C8). Do not edit by hand. `—` means unsupported.
 | Operation | freecad 0.1.0 (1.1.4) |
 |---|---|
 | `add_hole` | native |
+| `add_joint` | native |
 | `add_pad` | native |
 | `add_pocket` | native |
+| `check_interference` | native |
+| `create_assembly` | native |
 | `create_box` | native |
 | `create_chamfer` | native |
 | `create_cone` | native |
@@ -16,14 +19,17 @@ reports at runtime (CONTRACTS C8). Do not edit by hand. `—` means unsupported.
 | `create_sketch` | native |
 | `create_sphere` | native |
 | `export_document` | limited |
+| `insert_component` | native |
+| `inspect_assembly` | native |
 | `inspect_document` | native |
 | `modify_parameter` | native |
+| `place_component` | native |
 | `save_document` | — |
 | `validate_document` | translated |
 
 ## freecad
 
-Features: assembly=True, drawing=True, feature_recognition=True, preview_mesh=True, sketch_constraints=True
+Features: assembly=True, assembly_joints=['fixed', 'revolute', 'slider'], drawing=True, feature_recognition=True, preview_mesh=True, sketch_constraints=True
 Export formats: FCStd, STEP, IGES, STL. Import formats: FCStd, STEP, IGES.
 
 | Operation | Level | Why |

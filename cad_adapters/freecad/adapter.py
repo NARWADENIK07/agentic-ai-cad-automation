@@ -23,6 +23,8 @@ from cad_adapters.base.models import (
     Support,
 )
 from cad_engine.executor.primitives import MODELING_OPERATIONS, PRIMITIVE_OPERATIONS, PrimitiveExecutor
+from cad_engine.schemas.assembly import ASSEMBLY_OPERATIONS, JOINT_TYPES
+from engineering.assembly_engine import assess_interference, compute_dof
 from common.errors import ErrorCode
 from common.results import Diagnostics, ResultEnvelope
 from common.logging import get_logger
@@ -53,6 +55,11 @@ def build_capabilities(probe_data: dict[str, Any]) -> CapabilityReport:
         operations[name] = "native" if ok else "unsupported"
         if not ok:
             reasons[name] = "FreeCAD Sketcher and PartDesign modules are required."
+    asm_ok = part and bool(modules.get("assembly"))
+    for name in ASSEMBLY_OPERATIONS:
+        operations[name] = "native" if asm_ok else "unsupported"
+        if not asm_ok:
+            reasons[name] = "The FreeCAD Assembly workbench and the Part module are required."
     operations["validate_document"] = "translated" if operations["inspect_document"] != "unsupported" else "unsupported"
     reasons["validate_document"] = "Runs inspect_document and returns its validation report."
     operations["save_document"] = "unsupported"
@@ -72,6 +79,7 @@ def build_capabilities(probe_data: dict[str, Any]) -> CapabilityReport:
         features={
             "sketch_constraints": bool(modules.get("sketcher")),
             "assembly": bool(modules.get("assembly")),
+            "assembly_joints": list(JOINT_TYPES) if asm_ok else [],  # F23: fixed, revolute, slider on planar faces
             "drawing": bool(modules.get("techdraw")),
             "preview_mesh": bool(part),  # F17: export_document(target_format="GLB"), a derived display mesh
             "feature_recognition": bool(part),  # F22: recognized (not original) holes and extrusions on imported geometry
@@ -211,13 +219,28 @@ class FreeCADAdapter:
         blocked = self._guarded(operation.operation, start)
         if blocked is not None:
             return blocked
-        return self._executor.execute(
+        result = self._executor.execute(
             operation.operation,
             operation.params,
             operation_id=operation.operation_id,
             document_name=operation.target_name,
             source_document=operation.source.name if operation.source else None,
         )
+        return self._finish_assembly(operation, result)
+
+    def _finish_assembly(self, operation: OperationRequest, result: ResultEnvelope[dict[str, Any]]) -> ResultEnvelope[dict[str, Any]]:
+        """The app, not the CAD process, computes degrees of freedom and the interference verdict (F23, D-034)."""
+        if not result.ok or result.data is None or self._executor is None:
+            return result
+        data = dict(result.data)
+        if operation.operation == "inspect_assembly":
+            data["degrees_of_freedom"] = compute_dof(data.get("components", []), data.get("joints", []))
+        elif operation.operation == "check_interference":
+            floor = float(operation.params.get("volume_floor_mm3", 1.0)) if isinstance(operation.params, dict) else 1.0
+            data = {**data, **assess_interference(data, self._executor.tolerances.volume_relative, floor)}
+        else:
+            return result
+        return result.model_copy(update={"data": data})
 
     def validate_document(self, document: DocumentRef) -> ResultEnvelope[dict[str, Any]]:
         """Independent re-inspection: the validation report comes from the saved file."""

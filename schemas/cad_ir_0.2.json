@@ -1,0 +1,299 @@
+{
+  "$defs": {
+    "AssemblyDocument": {
+      "additionalProperties": true,
+      "properties": {
+        "document_type": {
+          "const": "assembly",
+          "title": "Document Type",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "units": {
+          "enum": [
+            "mm",
+            "cm",
+            "m",
+            "in",
+            "ft"
+          ],
+          "title": "Units",
+          "type": "string"
+        }
+      },
+      "required": [
+        "document_type",
+        "name",
+        "units"
+      ],
+      "title": "AssemblyDocument",
+      "type": "object"
+    },
+    "Component": {
+      "additionalProperties": true,
+      "properties": {
+        "blocked_by": {
+          "description": "Computed: 'field:<name>'.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Blocked By",
+          "type": "array"
+        },
+        "grounded": {
+          "default": false,
+          "title": "Grounded",
+          "type": "boolean"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,55}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "placement": {
+          "$ref": "#/$defs/Placement"
+        },
+        "source_document": {
+          "pattern": "^[A-Za-z0-9_-]{1,80}$",
+          "title": "Source Document",
+          "type": "string"
+        },
+        "source_revision_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Revision Id"
+        },
+        "source_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Sha256"
+        },
+        "suppressed": {
+          "default": false,
+          "title": "Suppressed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "source_document"
+      ],
+      "title": "Component",
+      "type": "object"
+    },
+    "Joint": {
+      "additionalProperties": true,
+      "properties": {
+        "blocked_by": {
+          "description": "Computed: 'field:<name>'.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Blocked By",
+          "type": "array"
+        },
+        "component_a": {
+          "pattern": "^[a-z][a-z0-9_]{0,55}$",
+          "title": "Component A",
+          "type": "string"
+        },
+        "component_b": {
+          "pattern": "^[a-z][a-z0-9_]{0,55}$",
+          "title": "Component B",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,55}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "reference_a": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlanarFaceSelector"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reference_b": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlanarFaceSelector"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "suppressed": {
+          "default": false,
+          "title": "Suppressed",
+          "type": "boolean"
+        },
+        "type": {
+          "enum": [
+            "fixed",
+            "revolute",
+            "slider"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "component_a",
+        "component_b"
+      ],
+      "title": "Joint",
+      "type": "object"
+    },
+    "Placement": {
+      "additionalProperties": true,
+      "description": "Pose in the assembly frame: position in mm, rotation in degrees about fixed X, Y, Z (that order).",
+      "properties": {
+        "position_mm": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Position Mm"
+        },
+        "rotation_deg": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rotation Deg"
+        }
+      },
+      "title": "Placement",
+      "type": "object"
+    },
+    "PlanarFaceSelector": {
+      "additionalProperties": false,
+      "description": "The one planar face whose outward normal is ``normal`` and which lies at the ``extreme`` position along it.\n\nEvaluated in the component's own frame. Exactly one face must match: zero or several\nis ``INVALID_OPERATION`` with ``details.matched``.",
+      "properties": {
+        "extreme": {
+          "enum": [
+            "min",
+            "max"
+          ],
+          "title": "Extreme",
+          "type": "string"
+        },
+        "kind": {
+          "const": "planar_face",
+          "title": "Kind",
+          "type": "string"
+        },
+        "normal": {
+          "enum": [
+            "+X",
+            "-X",
+            "+Y",
+            "-Y",
+            "+Z",
+            "-Z"
+          ],
+          "title": "Normal",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "normal",
+        "extreme"
+      ],
+      "title": "PlanarFaceSelector",
+      "type": "object"
+    }
+  },
+  "$id": "https://agentic-cad-studio.local/schemas/cad_ir_0.2.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "description": "The whole assembly. Validation rejects duplicate ids, dangling joint endpoints and self-joints.",
+  "properties": {
+    "components": {
+      "items": {
+        "$ref": "#/$defs/Component"
+      },
+      "minItems": 1,
+      "title": "Components",
+      "type": "array"
+    },
+    "document": {
+      "$ref": "#/$defs/AssemblyDocument"
+    },
+    "joints": {
+      "items": {
+        "$ref": "#/$defs/Joint"
+      },
+      "title": "Joints",
+      "type": "array"
+    },
+    "metadata": {
+      "additionalProperties": true,
+      "title": "Metadata",
+      "type": "object"
+    },
+    "schema_version": {
+      "const": "0.2",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "document",
+    "components"
+  ],
+  "title": "AssemblyIR",
+  "type": "object"
+}

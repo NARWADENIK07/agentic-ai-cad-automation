@@ -205,7 +205,7 @@ def test_unknown_field_rejected_but_x_extensions_preserved():
 
 def test_wrong_schema_version_and_bad_json():
     data = fixture("mounting_plate")
-    data["schema_version"] = "0.2"
+    data["schema_version"] = "0.3"  # 0.2 is the assembly schema since F23; a part document claiming it is a different error
     assert "schema_version" in invalid(data).details["problems"][0]["path"]
     with pytest.raises(CADError) as info:
         loads("{nope")

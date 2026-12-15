@@ -38,6 +38,12 @@ from cad_engine.executor.protocol import (
     RuntimeRequest,
     RuntimeResponse,
 )
+from cad_engine.schemas.assembly import (
+    ASSEMBLY_NEW_DOCUMENT,
+    ASSEMBLY_OPERATIONS,
+    ASSEMBLY_READ_ONLY,
+    normalize_assembly_params,
+)
 from cad_engine.schemas.features import ALL_MODELING_PARAMS, normalize_params
 from cad_engine.validators.operation_validator import validate_operation
 from common.cancellation import call_timeout_cap
@@ -55,11 +61,15 @@ PRIMITIVE_OPERATIONS = ("create_box", "create_cylinder", "create_sphere", "creat
 # is read-only and writes nothing.
 MODELING_OPERATIONS = tuple(ALL_MODELING_PARAMS)
 # ``probe_runtime``, ``export_step``, ``export_geometry``, ``export_preview`` and ``import_geometry`` are reachable only through their own methods, never ``execute``.
-READ_ONLY_OPERATIONS = ("inspect_document", "probe_runtime", "export_step", "export_geometry", "export_preview")
+READ_ONLY_OPERATIONS = (
+    "inspect_document", "probe_runtime", "export_step", "export_geometry", "export_preview", *ASSEMBLY_READ_ONLY,
+)
 EXPORT_EXTENSIONS = {"STEP": ".step", "IGES": ".iges", "STL": ".stl"}
 IMPORT_EXTENSIONS = {"STEP": ".step", "IGES": ".iges"}
 MAX_IMPORT_BYTES = 50 * 1024 * 1024
-SUPPORTED_OPERATIONS = PRIMITIVE_OPERATIONS + MODELING_OPERATIONS
+# F23 assembly operations: same read-source, write-new-document pattern, but kept apart from the Body operations
+# (they need the Assembly workbench, not Sketcher/PartDesign).
+SUPPORTED_OPERATIONS = PRIMITIVE_OPERATIONS + MODELING_OPERATIONS + ASSEMBLY_OPERATIONS
 _DOCUMENT_NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,80}")
 
 logger = get_logger(__name__)
@@ -408,6 +418,11 @@ class PrimitiveExecutor:
             raise CADError(ErrorCode.UNKNOWN_OPERATION, "Operation is not registered.")
         if not isinstance(params, dict):
             raise CADError(ErrorCode.INVALID_PARAMETERS, "Parameters must be an object.")
+        if operation in ASSEMBLY_OPERATIONS:
+            try:
+                return normalize_assembly_params(operation, params)
+            except ValidationError as exc:
+                raise self._invalid(exc, depth=0) from exc
         if operation in MODELING_OPERATIONS:
             try:
                 return normalize_params(operation, params)
@@ -439,10 +454,10 @@ class PrimitiveExecutor:
 
     def _source_path(self, operation: str, source_document: str | None) -> Path | None:
         """Resolve the source document of a modeling operation (must already exist)."""
-        if operation not in MODELING_OPERATIONS:
+        if operation not in MODELING_OPERATIONS and operation not in ASSEMBLY_OPERATIONS:
             return None
         if source_document is None:
-            if operation == "create_sketch":
+            if operation == "create_sketch" or operation in ASSEMBLY_NEW_DOCUMENT:
                 return None
             raise CADError(
                 ErrorCode.MISSING_REQUIRED_PARAMETER,

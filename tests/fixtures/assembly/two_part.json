@@ -1,0 +1,14 @@
+{
+  "schema_version": "0.2",
+  "document": {"document_type": "assembly", "name": "two_part_stack", "units": "mm"},
+  "components": [
+    {"id": "block_a", "source_document": "pa", "grounded": true,
+     "placement": {"position_mm": [0, 0, 0], "rotation_deg": [0, 0, 0]}},
+    {"id": "block_b", "source_document": "pb"}
+  ],
+  "joints": [
+    {"id": "j1", "type": "fixed", "component_a": "block_a", "component_b": "block_b",
+     "reference_a": {"kind": "planar_face", "normal": "+Z", "extreme": "max"},
+     "reference_b": {"kind": "planar_face", "normal": "-Z", "extreme": "min"}}
+  ]
+}
