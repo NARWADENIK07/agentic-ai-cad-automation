@@ -24,7 +24,9 @@ from cad_adapters.base.models import (
 )
 from cad_engine.executor.primitives import MODELING_OPERATIONS, PRIMITIVE_OPERATIONS, PrimitiveExecutor
 from cad_engine.schemas.assembly import ASSEMBLY_OPERATIONS, JOINT_TYPES
+from cad_engine.schemas.drawing import DRAWING_OPERATIONS
 from engineering.assembly_engine import assess_interference, compute_dof
+from engineering.drawing_engine import auto_scale, x_levels
 from common.errors import ErrorCode
 from common.results import Diagnostics, ResultEnvelope
 from common.logging import get_logger
@@ -60,6 +62,11 @@ def build_capabilities(probe_data: dict[str, Any]) -> CapabilityReport:
         operations[name] = "native" if asm_ok else "unsupported"
         if not asm_ok:
             reasons[name] = "The FreeCAD Assembly workbench and the Part module are required."
+    draw_ok = part and bool(modules.get("techdraw"))
+    for name in DRAWING_OPERATIONS:
+        operations[name] = "native" if draw_ok else "unsupported"
+        if not draw_ok:
+            reasons[name] = "The FreeCAD TechDraw workbench and the Part module are required."
     operations["validate_document"] = "translated" if operations["inspect_document"] != "unsupported" else "unsupported"
     reasons["validate_document"] = "Runs inspect_document and returns its validation report."
     operations["save_document"] = "unsupported"
@@ -219,14 +226,49 @@ class FreeCADAdapter:
         blocked = self._guarded(operation.operation, start)
         if blocked is not None:
             return blocked
+        params = operation.params
+        resolved: float | None = None
+        if operation.operation == "create_drawing" and isinstance(params, dict) and params.get("scale") == "auto":
+            params, resolved, failure = self._resolve_auto_scale(params, start)
+            if failure is not None:
+                return failure
         result = self._executor.execute(
             operation.operation,
-            operation.params,
+            params,
             operation_id=operation.operation_id,
             document_name=operation.target_name,
             source_document=operation.source.name if operation.source else None,
         )
+        if resolved is not None and result.ok and result.data is not None:
+            result = result.model_copy(update={"data": {**result.data, "scale_resolved_from": "auto", "scale": resolved}})
         return self._finish_assembly(operation, result)
+
+    def _resolve_auto_scale(self, params: dict[str, Any], start: float) -> tuple[dict[str, Any], float | None, ResultEnvelope[dict[str, Any]] | None]:
+        """Replace ``scale: "auto"`` by the largest standard scale that fits the requested views (F24, ADR D-035).
+
+        Never guesses: a missing part, bounding box, sheet or view list is left to the executor to reject, and
+        a part that fits no standard scale on the sheet is ``INVALID_PARAMETERS``.
+        """
+        views, sheet, source = params.get("views"), params.get("sheet"), params.get("source_document")
+        if not views or not sheet or not source or self._executor is None:
+            return params, None, None  # the schema rejects it with the exact reason
+        inspected = self._executor.execute("inspect_document", {}, source_document=source)
+        if not inspected.ok or inspected.data is None:
+            return params, None, inspected
+        box = (inspected.data.get("body") or {}).get("bounding_box_mm")
+        if not box:
+            return params, None, ResultEnvelope.fail(
+                ErrorCode.INVALID_OPERATION, "The part has no measured bounding box, so no scale can be chosen.", diagnostics=self._diag(start))
+        size = tuple(float(box["max"][i]) - float(box["min"][i]) for i in range(3))
+        try:
+            scale = auto_scale(str(sheet), size, list(views), x_levels(inspected.data, list(views)))  # type: ignore[arg-type]
+        except KeyError:
+            return params, None, None
+        if scale is None:
+            return params, None, ResultEnvelope.fail(
+                ErrorCode.INVALID_PARAMETERS, "No standard scale fits these views on the sheet; choose a larger sheet.",
+                details={"sheet": sheet, "size_mm": list(size)}, diagnostics=self._diag(start))
+        return {**params, "scale": scale}, scale, None
 
     def _finish_assembly(self, operation: OperationRequest, result: ResultEnvelope[dict[str, Any]]) -> ResultEnvelope[dict[str, Any]]:
         """The app, not the CAD process, computes degrees of freedom and the interference verdict (F23, D-034)."""

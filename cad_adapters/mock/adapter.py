@@ -32,8 +32,10 @@ from cad_adapters.base.models import (
     Support,
 )
 from cad_adapters.mock import assembly as mock_assembly
+from cad_adapters.mock import drawing as mock_drawing
 from cad_engine.executor.primitives import MODELING_OPERATIONS, PRIMITIVE_OPERATIONS, _header_ok
 from cad_engine.schemas.assembly import ASSEMBLY_OPERATIONS, ASSEMBLY_READ_ONLY, JOINT_TYPES, normalize_assembly_params
+from cad_engine.schemas.drawing import DRAWING_OPERATIONS, DRAWING_READ_ONLY, normalize_drawing_params
 from engineering.assembly_engine import assess_interference
 from cad_engine.schemas.features import normalize_params
 from cad_engine.validators.operation_validator import validate_operation
@@ -44,7 +46,7 @@ from common.units import parse_quantity
 
 ADAPTER_ID = "mock"
 ADAPTER_VERSION = "0.1.0"
-ALL_OPERATIONS = PRIMITIVE_OPERATIONS + tuple(MODELING_OPERATIONS) + ASSEMBLY_OPERATIONS
+ALL_OPERATIONS = PRIMITIVE_OPERATIONS + tuple(MODELING_OPERATIONS) + ASSEMBLY_OPERATIONS + DRAWING_OPERATIONS
 
 
 class _Injection:
@@ -91,6 +93,8 @@ class MockAdapter:
         self.modify_effect: Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]] | None = None
         # F23: simulated assemblies per document name, and the solver code every solve reports (0 = solved).
         self.assemblies: dict[str, dict[str, Any]] = {}
+        # F24: simulated drawings per document name (built from scripted inspections).
+        self.drawings: dict[str, dict[str, Any]] = {}
         self.solver_code = 0
 
     # ------------------------------------------------------- injection
@@ -139,6 +143,8 @@ class MockAdapter:
         try:
             if operation in ASSEMBLY_OPERATIONS:
                 normalize_assembly_params(operation, params)
+            elif operation in DRAWING_OPERATIONS:
+                normalize_drawing_params(operation, params)
             elif operation in MODELING_OPERATIONS:
                 normalize_params(operation, params)
             else:
@@ -176,7 +182,7 @@ class MockAdapter:
             adapter_version=ADAPTER_VERSION,
             cad_version=self.cad_version,
             operations=dict(self._operations),
-            features={"simulated": True, "assembly": True, "assembly_joints": list(JOINT_TYPES)},
+            features={"simulated": True, "assembly": True, "assembly_joints": list(JOINT_TYPES), "drawing": True},
             reasons={
                 op: "The mock adapter does not implement this operation."
                 for op, level in self._operations.items()
@@ -264,6 +270,11 @@ class MockAdapter:
             if operation.operation_id and result.ok:
                 self._results[operation.operation_id] = result
             return result
+        if operation.operation in DRAWING_OPERATIONS:
+            result = self._drawing_operation(operation, diagnostics)
+            if operation.operation_id and result.ok:
+                self._results[operation.operation_id] = result
+            return result
         read_only = operation.operation == "inspect_document"
         source = operation.source.name if operation.source else None
         if source is not None and source not in self.documents:
@@ -325,6 +336,31 @@ class MockAdapter:
             history = list(self.documents[source]["operations"]) if source else []
             self.documents[target] = {"operations": [*history, name]}
             self.assemblies[target] = state
+            data = {**data, "operation": name, "document": target}
+        return ResultEnvelope.ok_result(data, diagnostics=diagnostics)
+
+    def _drawing_operation(self, operation: OperationRequest, diagnostics: Diagnostics) -> ResultEnvelope[dict[str, Any]]:
+        """Simulated F24 operations; a failed check is ``GEOMETRY_VALIDATION_FAILED`` and creates no document."""
+        name = operation.operation
+        source = operation.source.name if operation.source else None
+        if name != "create_drawing" and (source is None or source not in self.drawings):
+            code = ErrorCode.MISSING_REQUIRED_PARAMETER if source is None else ErrorCode.DOCUMENT_NOT_FOUND
+            return ResultEnvelope.fail(code, "This operation needs an existing drawing document.", diagnostics=diagnostics)
+        read_only = name in DRAWING_READ_ONLY
+        target = operation.target_name or operation.operation_id or new_id(IdPrefix.OPERATION)
+        if not read_only and target in self.documents:
+            return ResultEnvelope.fail(ErrorCode.CONFLICT, "Document already exists; it is never overwritten.", diagnostics=diagnostics)
+        try:
+            data, state = mock_drawing.run(
+                name, normalize_drawing_params(name, operation.params), self.drawings.get(source) if source else None,
+                self.inspections, set(self.documents),
+            )
+        except CADError as exc:
+            return ResultEnvelope.from_error(exc, diagnostics=diagnostics)
+        if not read_only and state is not None:
+            history = list(self.documents[source]["operations"]) if source else []
+            self.documents[target] = {"operations": [*history, name]}
+            self.drawings[target] = state
             data = {**data, "operation": name, "document": target}
         return ResultEnvelope.ok_result(data, diagnostics=diagnostics)
 

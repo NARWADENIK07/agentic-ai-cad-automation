@@ -37,7 +37,7 @@ def plate(holes: list[dict[str, Any]] | None = None) -> dict[str, Any]:
 
 def drawn(views: tuple[str, ...] = ("front", "top"), scale: float = 1.0, inspection: dict[str, Any] | None = None):
     insp = inspection or plate()
-    pos = layout_views("A3", (120, 80, 10), list(views), scale)
+    pos = layout_views("A3", (120, 80, 10), list(views), scale, 5)
     assert pos is not None
     return synthesize_drawing(insp, title="Mounting plate", source_document="plate", source_sha256="a" * 64,
                               sheet="A3", standard="ISO", scale=scale, view_positions=pos)
@@ -109,6 +109,20 @@ def test_auto_scale_picks_the_largest_standard_scale_that_fits_and_never_guesses
     assert small in STANDARD_SCALES and small < 1.0
     assert auto_scale("A4", (1e7, 1e7, 1e7), ["front", "top"]) is None
     assert scale_label(0.5) == "1:2" and scale_label(2.0) == "2:1" and scale_label(1.0) == "1:1"
+
+
+def test_layout_leaves_room_for_stacked_dimensions_and_the_step_matches_the_renderer():
+    from engineering.drawing_engine.plan import DIM_STEP_MM, x_levels
+    from engineering.drawing_engine.primitives import DIM_STEP_MM as RENDER_STEP
+
+    assert DIM_STEP_MM == RENDER_STEP and x_levels(plate(), ["front", "top"]) == 5
+    tight = layout_views("A3", (120, 80, 10), ["front", "top"], 1.0, 0)
+    roomy = layout_views("A3", (120, 80, 10), ["front", "top"], 1.0, 5)
+    assert roomy["top"][1] - roomy["front"][1] == tight["top"][1] - tight["front"][1] + 5 * DIM_STEP_MM
+    # 5 stacked lines of the top view end 8 + 4*7 = 36 mm below it: clear of the front view's top edge
+    front_top = roomy["front"][1] + 5
+    top_bottom = roomy["top"][1] - 40
+    assert top_bottom - 36 > front_top
 
 
 def test_layout_is_none_when_views_do_not_fit():

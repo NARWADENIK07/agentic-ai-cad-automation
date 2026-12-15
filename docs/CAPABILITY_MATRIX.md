@@ -5,20 +5,24 @@ reports at runtime (CONTRACTS C8). Do not edit by hand. `—` means unsupported.
 
 | Operation | freecad 0.1.0 (1.1.4) |
 |---|---|
+| `add_dimension` | native |
 | `add_hole` | native |
 | `add_joint` | native |
 | `add_pad` | native |
 | `add_pocket` | native |
+| `add_view` | native |
 | `check_interference` | native |
 | `create_assembly` | native |
 | `create_box` | native |
 | `create_chamfer` | native |
 | `create_cone` | native |
 | `create_cylinder` | native |
+| `create_drawing` | native |
 | `create_fillet` | native |
 | `create_sketch` | native |
 | `create_sphere` | native |
 | `export_document` | limited |
+| `export_drawing` | native |
 | `insert_component` | native |
 | `inspect_assembly` | native |
 | `inspect_document` | native |

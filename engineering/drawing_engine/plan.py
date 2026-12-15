@@ -35,6 +35,7 @@ AXIS_VIEWS: dict[str, tuple[tuple[str, str], ...]] = {
 VIEW_AXES: dict[str, tuple[str, str]] = {"top": ("x", "y"), "front": ("x", "z"), "right": ("y", "z")}
 ZERO_AXIS_TOL = 1e-6
 GAP_MM = 25.0  # space left between views and for dimension lines
+DIM_STEP_MM = 7.0  # one stacked dimension line (same value as primitives.DIM_STEP_MM; a test keeps them equal)
 
 
 class PlannedDimension(BaseModel):
@@ -124,25 +125,31 @@ def _extent(size: dict[str, float], view: str) -> tuple[float, float]:
     return size[a], size[b]
 
 
-def auto_scale(sheet: str, size_mm: tuple[float, float, float], views: list[str]) -> float | None:
+def x_levels(inspection: dict[str, Any], views: list[str]) -> int:
+    """How many horizontal dimension lines stack under the top view (they need room above the front view)."""
+    return sum(1 for d in plan_dimensions(inspection, views).dimensions if d.view == "top" and d.axis == "x")
+
+
+def auto_scale(sheet: str, size_mm: tuple[float, float, float], views: list[str], levels: int = 0) -> float | None:
     """Largest standard scale at which the orthographic ``views`` fit the usable sheet area.
 
     Returns ``None`` when no standard scale fits (never guesses). The layout used for the fit is
     the one ``layout_views`` produces. ``isometric`` is not laid out here and does not count.
     """
     for scale in STANDARD_SCALES:
-        if layout_views(sheet, size_mm, views, scale) is not None:
+        if layout_views(sheet, size_mm, views, scale, levels) is not None:
             return scale
     return None
 
 
 def layout_views(
-    sheet: str, size_mm: tuple[float, float, float], views: list[str], scale: float
+    sheet: str, size_mm: tuple[float, float, float], views: list[str], scale: float, levels: int = 0
 ) -> dict[str, tuple[float, float]] | None:
     """Sheet centers (mm) of the orthographic views at ``scale``, or ``None`` if they do not fit.
 
     Front at lower left, top above it (aligned in X), right beside the front (aligned in Z).
-    Spacing is ``GAP_MM`` so dimension lines have room. Only the requested views are placed.
+    Spacing is ``GAP_MM`` plus ``levels`` stacked dimension lines (``x_levels``) between front and top, so the
+    dimensions under the top view stay clear of the front view. Only the requested views are placed.
     """
     size = dict(zip("xyz", size_mm, strict=True))
     ux0, uy0, ux1, uy1 = usable_rect(sheet)
@@ -153,8 +160,9 @@ def layout_views(
     col_w = max([ext[v][0] for v in ("front", "top") if v in ortho] or [0.0])
     right_w = ext["right"][0] if "right" in ortho else 0.0
     total_w = col_w + (GAP_MM + right_w if right_w else 0.0)
+    vgap = GAP_MM + DIM_STEP_MM * levels
     total_h = (ext["front"][1] if "front" in ortho else 0.0) + (
-        (GAP_MM if "front" in ortho else 0.0) + ext["top"][1] if "top" in ortho else 0.0)
+        (vgap if "front" in ortho else 0.0) + ext["top"][1] if "top" in ortho else 0.0)
     if "front" not in ortho and "right" in ortho:
         total_h = max(total_h, ext["right"][1])
     if total_w + 2 * GAP_MM > ux1 - ux0 or total_h + 2 * GAP_MM > uy1 - uy0:
@@ -166,7 +174,7 @@ def layout_views(
     if "front" in ortho:
         w, h = ext["front"]
         out["front"] = (x0 + col_w / 2, cursor_y + h / 2)
-        cursor_y += h + GAP_MM
+        cursor_y += h + vgap
     if "top" in ortho:
         w, h = ext["top"]
         out["top"] = (x0 + col_w / 2, cursor_y + h / 2)

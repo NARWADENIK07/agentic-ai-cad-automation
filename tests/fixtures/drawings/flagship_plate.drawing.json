@@ -1,0 +1,47 @@
+{
+  "description": "F24 flagship: 120 x 80 x 10 mm plate, four 8 mm through holes, A3 ISO, scale 1:1, front and top views. Hole dimensions are listed by position because the hole order comes from the CAD measurement.",
+  "sheet": "A3",
+  "standard": "ISO",
+  "scale": 1.0,
+  "views": [
+    "front",
+    "top"
+  ],
+  "dimensions": {
+    "overall_x": {
+      "kind": "length",
+      "view": "top",
+      "value_mm": 120.0
+    },
+    "overall_y": {
+      "kind": "length",
+      "view": "top",
+      "value_mm": 80.0
+    },
+    "overall_z": {
+      "kind": "length",
+      "view": "front",
+      "value_mm": 10.0
+    }
+  },
+  "hole_diameter_mm": 8.0,
+  "hole_positions_mm": [
+    [
+      10,
+      10
+    ],
+    [
+      110,
+      10
+    ],
+    [
+      10,
+      70
+    ],
+    [
+      110,
+      70
+    ]
+  ],
+  "dimension_count": 15
+}

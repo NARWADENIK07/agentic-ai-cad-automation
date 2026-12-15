@@ -46,6 +46,8 @@ C5_NAMES = {
     "export_document",
     # F23 (ADR D-034)
     "create_assembly", "insert_component", "place_component", "add_joint", "inspect_assembly", "check_interference",
+    # F24 (ADR D-035)
+    "create_drawing", "add_view", "add_dimension", "export_drawing",
 }  # fmt: skip
 
 
