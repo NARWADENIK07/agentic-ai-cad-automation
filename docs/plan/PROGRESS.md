@@ -52,7 +52,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-F30 started 2026-12-16. Spec rewritten (detailed) and approved. Branch stack: `feature/F28-onshape-adapter` (not merged to main) -> `feature/F29-solidworks-adapter` (skip commit only, closed) -> `feature/F30-security-hardening`. Build order is section 3 of the F30 file; done so far: step 2 and 3 started: `docs/plan/security/THREAT_MODEL.md` (surfaces, process-launch table P1-P8, path table H1-H8, findings F30-01..04 open, unfixed). Next: finish path rows H5-H8 and P8 (bridge executor), then RELEASE_GATE.md, then tests/security, then fixes.
+F30 started 2026-12-16. Spec rewritten (detailed) and approved. Branch stack: `feature/F28-onshape-adapter` (not merged to main) -> `feature/F29-solidworks-adapter` (skip commit only, closed) -> `feature/F30-security-hardening`. Build order is section 3 of the F30 file; done so far: THREAT_MODEL.md complete for process (P1-P8) and path (H1-H8) review; RELEASE_GATE.md created with the failing-first log; F30-01 fixed red-then-green (`tests/security/test_process_environment.py`, 3 passed; `-m freecad` 143 passed, 1 skipped). Open findings: F30-02 output cap, F30-03 legacy run_macro env and cap, F30-04 legacy document path, F30-05 bridge project_id format. Still to write (each red first): test_cross_project, test_path_fuzz, test_malformed_operations, test_injection_fixtures, test_bridge_hostile (thin), test_upload_abuse, test_redaction; then pip-audit (dev requirement), security.yml, KNOWN_LIMITATIONS.md, full suite run (baseline 1502 passed + 5 skipped), finish-feature.
 
 ## Environment facts
 
