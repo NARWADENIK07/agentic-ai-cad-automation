@@ -7,10 +7,11 @@ import re
 import signal
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import IO, Protocol
 
 from common.cancellation import current_token
 from common.logging import get_logger, scrub_text
@@ -18,6 +19,9 @@ from common.logging import get_logger, scrub_text
 logger = get_logger(__name__)
 
 MAX_CAPTURE_CHARS = 4000
+# F30-02: a CAD process that writes more than this to one stream is stopped; only a short tail is ever kept in memory.
+MAX_STREAM_BYTES = 64 * 1024 * 1024
+_TAIL_BYTES = 64 * 1024
 _SECRET_RE = re.compile(
     r"(?i)\b(api[_-]?key|token|secret|password|authorization)\b(\s*[=:]\s*)\S+"
 )
@@ -55,6 +59,7 @@ class LaunchResult:
     timed_out: bool
     duration_seconds: float
     cancelled: bool = False
+    output_exceeded: bool = False
 
 
 class ProcessLauncher(Protocol):
@@ -81,6 +86,30 @@ def sanitize_output(text: str | bytes | None) -> str:
     if len(text) > MAX_CAPTURE_CHARS:
         text = "[truncated]..." + text[-MAX_CAPTURE_CHARS:]
     return text
+
+
+class _BoundedReader(threading.Thread):
+    """Drains one pipe, keeping only the last ``_TAIL_BYTES`` and counting what went by (F30-02)."""
+
+    def __init__(self, pipe: IO[bytes]) -> None:
+        super().__init__(daemon=True)
+        self.pipe, self.tail, self.total = pipe, bytearray(), 0
+        self.exceeded = threading.Event()
+
+    def run(self) -> None:
+        try:
+            while chunk := self.pipe.read(65536):
+                self.total += len(chunk)
+                self.tail += chunk
+                if len(self.tail) > 2 * _TAIL_BYTES:
+                    del self.tail[:-_TAIL_BYTES]
+                if self.total > MAX_STREAM_BYTES:
+                    self.exceeded.set()
+        except (OSError, ValueError):  # the pipe was closed under us after a kill
+            pass
+
+    def text(self) -> str:
+        return bytes(self.tail[-_TAIL_BYTES:]).decode("utf-8", errors="replace")
 
 
 def kill_process_tree(proc: subprocess.Popen[str], attempts: int = 50) -> bool:
@@ -143,37 +172,39 @@ class SubprocessLauncher:
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
             shell=False,
             **popen_kwargs,
         )
-        timed_out = cancelled = False
+        readers = (_BoundedReader(proc.stdout), _BoundedReader(proc.stderr))  # type: ignore[arg-type]
+        for reader in readers:
+            reader.start()
+        timed_out = cancelled = flooded = False
         deadline = start + timeout_seconds
-        while True:
+        while proc.poll() is None:
             reason = token.stop_reason() if token else None
-            if reason is not None or time.perf_counter() >= deadline:
+            flooded = any(r.exceeded.is_set() for r in readers)
+            if reason is not None or flooded or time.perf_counter() >= deadline:
                 # a job timeout counts as a timeout; an explicit cancel is reported separately
-                cancelled = reason == "cancelled"
-                timed_out = not cancelled
+                cancelled = reason == "cancelled" and not flooded
+                timed_out = not cancelled and not flooded
                 if not kill_process_tree(proc):
                     logger.error("could not kill FreeCAD process %s", proc.pid)
-                try:
-                    stdout, stderr = proc.communicate(timeout=10)
-                except subprocess.TimeoutExpired:
-                    stdout, stderr = "", ""
                 break
-            try:
-                stdout, stderr = proc.communicate(timeout=min(0.1, max(0.01, deadline - time.perf_counter())))
-                break
-            except subprocess.TimeoutExpired:
-                continue
+            time.sleep(0.02)
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            pass
+        for reader in readers:
+            reader.join(timeout=5)
+        flooded = flooded or any(r.exceeded.is_set() for r in readers)
+        stopped = timed_out or cancelled or flooded
         return LaunchResult(
-            returncode=None if (timed_out or cancelled) else proc.returncode,
-            stdout=sanitize_output(stdout),
-            stderr=sanitize_output(stderr),
+            returncode=None if stopped else proc.returncode,
+            stdout=sanitize_output(readers[0].text()),
+            stderr=sanitize_output(readers[1].text()),
             timed_out=timed_out,
             duration_seconds=round(time.perf_counter() - start, 3),
             cancelled=cancelled,
+            output_exceeded=flooded,
         )

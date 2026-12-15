@@ -35,6 +35,19 @@ APPEND_PAD_MACRO = (
 
 REQUEST_DIR = PROJECT_ROOT / "output" / "requests"
 
+def _confine(document_path: str | Path) -> Path:
+    """Resolve ``document_path`` (following links) and require it to be inside the output folder (F30-04).
+
+    The legacy routes act on the shared output folder only; a path anywhere else would let a caller open, back up and
+    replace a file that is not ours (CLAUDE.md rule 7).
+    """
+    resolved = Path(document_path).expanduser().resolve()
+    root = OUTPUT_DIR.resolve()
+    if resolved != root and root not in resolved.parents:
+        raise ValueError("The document must be inside the output folder.")
+    return resolved
+
+
 class DocumentManagerError(RuntimeError):
     """Raised when a document-management operation fails."""
 
@@ -89,7 +102,7 @@ class DocumentManager:
     def inspect_document(self, document_path: str | Path) -> dict:
         """Open and inspect an existing FCStd document."""
 
-        source_path = Path(document_path).expanduser().resolve()
+        source_path = _confine(document_path)
 
         if source_path.suffix.lower() != ".fcstd":
             raise ValueError("Only .FCStd documents are supported.")
@@ -177,7 +190,7 @@ class DocumentManager:
     def apply_pocket(self, document_path, operation):
         """Append a Pocket and synchronize FCStd and STEP files."""
 
-        source_path = Path(document_path).expanduser().resolve()
+        source_path = _confine(document_path)
 
         if source_path.suffix.lower() != ".fcstd":
             raise ValueError("Only .FCStd documents are supported.")
@@ -348,7 +361,7 @@ class DocumentManager:
     def apply_pad(self, document_path, operation):
         """Append a Pad and synchronize the FCStd and STEP files."""
 
-        source_path = Path(document_path).expanduser().resolve()
+        source_path = _confine(document_path)
 
         if source_path.suffix.lower() != ".fcstd":
             raise ValueError("Only .FCStd documents are supported.")

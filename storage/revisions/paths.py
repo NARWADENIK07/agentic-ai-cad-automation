@@ -6,10 +6,9 @@ import re
 from pathlib import Path
 
 from common.errors import CADError, ErrorCode
+from common.names import RESERVED_NAMES
 
 NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}")
-# F30-07: names Windows reserves for devices (any case); they cannot be folders or files there and can name a device.
-RESERVED_NAMES = frozenset({"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))})
 
 
 def check_name(value: str, what: str) -> str:

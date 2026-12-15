@@ -23,9 +23,13 @@ from common import bridge_protocol as proto
 from common.cancellation import CancelToken, use_token
 from common.errors import CADError, ErrorCode
 from common.logging import get_logger
+from common.names import RESERVED_NAMES
 from common.results import ResultEnvelope
 
 log = get_logger(__name__)
+# The folder the bridge works in is named after the project id of a signed grant: the C4 prefix is required (or the internal
+# "probe"), and Windows device names are refused (F30-05).
+PROJECT_FOLDER_RE = re.compile(r"^(proj_[A-Za-z0-9_-]{1,59}|probe)$")
 OPERATION_RE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 PRIVATE_KEYS = frozenset({"path", "file", "storage_key", "directory", "working_path", "document_path", "log_file"})
 AdapterFactory = Callable[[str], CADAdapter]  # project id -> a new, unconnected adapter
@@ -143,6 +147,8 @@ class BridgeExecutor:
             return _fail(ErrorCode.INTERNAL_ERROR, "The bridge could not run the command.")
 
     def _dispatch(self, project_id: str, command: str, body: dict[str, Any]) -> Outcome:
+        if not PROJECT_FOLDER_RE.match(project_id) or project_id.lower() in RESERVED_NAMES:  # F30-05
+            return _fail(ErrorCode.INVALID_PARAMETERS, "The project id is not valid.", reason="project_id")
         adapter = self._adapter(project_id)
         try:
             if command == "connect":

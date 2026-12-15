@@ -639,6 +639,13 @@ class PrimitiveExecutor:
         writes_document: bool = True,
     ) -> ResultEnvelope[dict[str, Any]]:
         tail = {"stderr_tail": result.stderr[-1000:], "exit_code": result.returncode}
+        if result.output_exceeded:  # F30-02
+            return ResultEnvelope.fail(
+                ErrorCode.CAD_PROCESS_FAILED,
+                "FreeCAD wrote far more output than expected and was stopped.",
+                details={**tail, "reason": "output_limit"},
+                diagnostics=diagnostics,
+            )
         if result.cancelled:
             return ResultEnvelope.fail(
                 ErrorCode.EXECUTION_FAILED,

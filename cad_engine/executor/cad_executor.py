@@ -7,6 +7,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from cad_engine.executor.process import cad_process_environment
+from common.logging import scrub_text
 from backend.app.core.environment_check import (
     find_freecad_cmd,
     PROJECT_ROOT,
@@ -83,6 +85,7 @@ class CADExecutor:
                 timeout=self.timeout_seconds,
                 check=False,
                 shell=False,
+                env=cad_process_environment(),  # F30-03: no server secrets in the child
             )
 
             duration = round(time.perf_counter() - start, 3)
@@ -152,8 +155,10 @@ class CADExecutor:
 
         log_path = log_dir / f"cad_execution_{timestamp}.json"
 
+        # F30-03: the report keeps the raw output (the caller parses it); the file on disk keeps it scrubbed
+        logged = {k: scrub_text(v) if k in ("stdout", "stderr") and isinstance(v, str) else v for k, v in report.items()}
         log_path.write_text(
-            json.dumps(report, indent=4),
+            json.dumps(logged, indent=4),
             encoding="utf-8",
         )
 
