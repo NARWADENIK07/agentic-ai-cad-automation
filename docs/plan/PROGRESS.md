@@ -51,7 +51,30 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-_None. F23 is closed._
+**F24 CAD-to-drawing** · branch `feature/F24-cad-to-drawing` (branched from F23's last commit `10a9eab`; no branch is merged into `main`) · last code-relevant commit `142a896` (the checkpoint commit follows it).
+
+**Done so far (docs only, no code):**
+- Feature file rewritten as `detailed` (`docs/plan/features/F24_cad-to-drawing.md`); ledger row F24 is `detailed` / IN_PROGRESS.
+- Build step 1 (spike) is DONE: headless TechDraw dimensions confirmed on FreeCAD 1.1.4 (`DistanceX` 120.0, `DistanceY` 80.0, `Diameter` 6.0 mm on a 120 x 80 x 10 plate with four 6 mm holes). ADR D-035 is in `DECISIONS.md` (status: spike part accepted, rest confirmed at close-out).
+- Spike scripts (git-ignored): `output/spike_f24/probe3.py` (working dimension probe; reuse for the runtime handler), `probe2.py`, `probe_td.py`.
+
+**Facts to start from (also in D-035):** `TechDrawGui` cannot load headless, so no TechDraw PDF/SVG export; the app writes SVG and PDF itself. Template: `App.getResourceDir()+"Mod/TechDraw/Templates/Default_Template_A4_Landscape.svg"` (ISO and ASME folders beside it). View coordinates are centered on the view bounding box. **Vertex Y and edge-geometry Y have opposite signs.** `VertexN` names are used only inside the runtime, never in schemas. Snap FreeCAD cannot read `/tmp`, so scripts live under the repo (`output/`). Never run a recursive glob on `/snap` (it hangs). A FreeCAD script must end with `os._exit(0)` or it waits.
+
+**Next steps, in order (spec section 3 of the feature file):**
+2. Pure package `engineering/drawing_engine/`: `models.py`, `plan.py` (dimensions from the C15 inspection: overall X, Y, Z; each hole's diameter and X, Y; skipped items with reasons; up to 16 holes), `verify.py`, `svg.py`, `pdf.py`. Unit tests in `tests/unit/test_drawing_engine.py`. No CAD library import.
+3. `cad_engine/schemas/drawing.py` and the four operations `create_drawing`, `add_view`, `add_dimension`, `export_drawing` (null sheet or scale rejected; never default).
+4. Runtime section "drawings (F24)" in `cad_engine/runtime/freecad_runtime.py` (register like F23: `MODEL_HANDLERS`, `_NEW_DOCUMENT_OPERATIONS`, executor `SUPPORTED_OPERATIONS`).
+5. FreeCAD adapter capability rows (`features.drawing` already probed) and `MockAdapter` drawing simulation; regenerate `docs/CAPABILITY_MATRIX.md` (`python scripts/gen_capability_matrix.py`).
+6. `freecad` tests `tests/adapters/test_drawing_freecad.py`; fixtures `tests/fixtures/drawings/flagship_plate.drawing.json` and SVG.
+7. Close-out: CONTRACTS 1.11, CODEMAP, D-035 final, PROGRESS ledger and open issues, handoff in the feature file, then `/finish-feature`.
+
+**Tests now (before any F24 code):** `python -m pytest -m "not freecad and not integration and not ollama"` gives 965 passed, 1 skipped, 135 deselected (71 s). This equals the F23 non-FreeCAD baseline. FreeCAD tests were not run this session. No failing tests.
+
+**Decisions not yet in DECISIONS.md:** none beyond D-035. Unconfirmed on purpose: PDF page layout and fonts (standard 14 fonts only); whether the `drawings` change-impact analyzer is built (spec says no unless drawings are stored; log as open issue).
+
+**Open questions for the user:** none blocking.
+
+**Resume:** `/start-feature` (picks F24 as the IN_PROGRESS feature), then `git switch feature/F24-cad-to-drawing` if not on it. Tests: `python -m pytest -m "not freecad and not integration and not ollama"` and `python -m pytest -m freecad`; lint `python -m ruff check .`.
 
 ## Environment facts
 
