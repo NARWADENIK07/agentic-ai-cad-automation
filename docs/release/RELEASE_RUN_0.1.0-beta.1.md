@@ -20,7 +20,7 @@ Run on 2026-12-16 on the F31 commit, Linux, Python 3.14.4, FreeCAD 1.1.4 (host, 
 | 14 | `docs/plan/security/KNOWN_LIMITATIONS.md` not changed |
 | 15 | `scripts/clean_install_test.py`: **PASS** on all 13 checks (`CLEAN_INSTALL_REPORT.md`, image `cadstudio-api`, FreeCAD 1.0.0) |
 | 16 | `tests/e2e/test_examples.py`: 9 passed on FreeCAD 1.1.4 (part of item 4) |
-| 17 | `tests/e2e/test_clean_install.py -m integration`: **not run as a pytest test** (the script it wraps was run directly in item 15; collection checked) |
+| 17 | `tests/e2e/test_clean_install.py -m integration`: **1 passed** in 13 s, run through pytest after the release commit (image layers cached from item 15; a cold build takes about 4 minutes) |
 | 18 | FreeCAD in the image is Debian's 1.0.0: assemblies and drawings are refused (`CAPABILITY_UNSUPPORTED`), proven by item 15 |
 | 19 | tag `v0.1.0-beta.1` (annotated) on the F31 release commit |
 

@@ -41,3 +41,14 @@ jobs:
         run: |
           npm ci
           npm audit --audit-level=high
+  clean-install:
+    # F31: builds the image, starts the Compose stack, runs the flagship plate and the examples. Needs Docker (present on
+    # GitHub's ubuntu runners). Written and parsed, never run on a runner.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest tests/e2e/test_clean_install.py -m integration -q
