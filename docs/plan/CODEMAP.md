@@ -57,6 +57,7 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 | Live Ollama test | `python -m pytest -m ollama` (skips when no server) |
 | Lint | `python -m ruff check .` (rules `E4,E7,E9,F` in `pyproject.toml`) |
 | Health check | `python scripts/doctor.py` (`--json` for machine output) |
+| Web app (F15) | `cd apps/web && npm ci && npm run dev` (needs Node 22; API at `CADSTUDIO_API_URL`). `npm test`, `npm run e2e`, `npm run build`; see `apps/web/README.md` |
 | Health check via CLI | `python -m backend.app.main doctor` (older CLI, same environment checks) |
 | FreeCAD smoke test | `python scripts/smoke_test.py` |
 | API app (FastAPI) | `backend/app/api/` → `app` (run: `uvicorn backend.app.api:app`; env `CADSTUDIO_DATABASE_URL`, `CADSTUDIO_API_WORKSPACE`; docs at `/docs`) |
@@ -187,6 +188,14 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `backend/app/repositories/projects.py`, `services/*.py` | (changed) `scope_for(project_id, action)` is the role gate; every service names its `Action`; `ProjectService.scope` audits `permission_denied` | — | F14 | same |
 | `backend/app/database/models.py`, `migrations/versions/0004_auth.py` | (changed) `users.password_hash`; tables `auth_sessions`, `auth_events`; role `member` -> `engineer` | — | F14 | `test_persistence.py` |
 | `backend/app/core/runtime.py` | (changed) `auth_mode` (`required`/`local`), `auth_settings`, `auth()`; env `CADSTUDIO_AUTH_MODE`, `CADSTUDIO_AUTH_SECRET`, `CADSTUDIO_REGISTRATION`; local user created only in local mode | — | F14 | same |
+| `apps/web/` | F15 web app. `package.json`, `vite.config.ts` (proxy `/api`, Vitest), `playwright.config.ts`, `README.md` (run, test, baseline workflow). Node 22; no repo Python imports it | `npm run dev/build/test/e2e/gen:api` | F15 | `npm test` (24), `npm run e2e` (15) |
+| `apps/web/src/styles/` | `tokens.css` = DESIGN_SYSTEM section 2 as CSS variables (colors light and `html[data-theme="dark"]`, spacing `--space-1..8`, radii, `--shadow-raised`, fonts, `--sidebar-width --column-max --panel-min --touch`, motion `--ease-fast/-panel`); `base.css` (reset, focus ring, `.sr-only`, reduced motion); `shell.css`, `auth.css` | tokens only, no raw colors outside `tokens.css` | F15 | e2e axe + screenshots |
+| `apps/web/src/components/ui/` | Primitives, one file each, exported from `index.ts`: `Button`/`IconButton` (aria-label required), `TextArea` (auto-grow, Enter sends), `Chip`/`ChipButton` (tones neutral selected warning success danger), `Card`, `Dialog` (portal, focus trap, Esc), `Menu` (ARIA menu button), `Tooltip`, `ToastProvider`/`useToast` (4 s, live region), `Tabs` (roving tabindex), `Skeleton`, `ResizeHandle` (separator, drag + arrows); `focus.ts` (`useFocusTrap`), `icons.tsx` (inline SVG), `ui.css`. **To add a primitive:** new file, export it, tokens only, add a test in `primitives.test.tsx` for keyboard and ARIA | `import {...} from "components/ui"` | F15 | `primitives.test.tsx` (14) |
+| `apps/web/src/components/shell/` | `Shell` (3 columns; `useBreakpoint` wide >=1200, mid 900-1199 rail + overlay panel 55 %, narrow drawer + full-screen sheet), `Sidebar` (new chat, projects and recents empty states, Settings menu = theme, Account menu = sign out), `ArtifactPanel` (tabs Preview, Feature tree, Checks, Files, History; Esc closes and returns focus; F17/F18 fill the tabs) | `Shell`, `ArtifactPanel`, `Sidebar`, `Wordmark` | F15 | `e2e/shell.spec.ts` |
+| `apps/web/src/stores/` | `theme.ts` (`useTheme`: `mode`, `setMode`, `cycle`, `forUser`; `initTheme()`), `auth.ts` (`useAuth`: `status`, `bootstrap`, `signIn`, `register`, `signOut`; single-flight refresh), `layout.ts` (sidebar and panel open state, panel width) | zustand hooks | F15 | `stores.test.ts` (10) |
+| `apps/web/src/services/` | `api.ts` (`request`, `api.login/register/refresh/logout/me`, `ApiError`, `setTokenSource`), `api-schema.ts` (generated, do not edit) | `api` | F15 | `stores.test.ts` |
+| `apps/web/src/features/` | `auth/AuthPages.tsx` (`LoginPage`, `RegisterPage`), `home/Home.tsx` (serif greeting, composer, suggestion chips; `onSend` prop is wired by F16). Routes in `app/App.tsx`: `/login`, `/register`, `/` (guarded, inside `Shell`) | — | F15 | e2e |
+| `apps/web/e2e/` | `support.ts` (`mockApi`), `shell.spec.ts` (10), `screenshots.spec.ts` (5 tests, 6 baselines in `__screenshots__/`) | — | F15 | — |
 | `tests/unit/test_common_*.py` | Tests for every `common/` module (196 non-FreeCAD tests in total at F01 end) | — | F01 | — |
 
 ## API v1 routes (F12, F14), prefix `/api/v1`. All except the public ones need `Authorization: Bearer`
@@ -254,7 +263,7 @@ State fields (`AgentState`): `request_id` (also the checkpoint thread id) `user_
 | `tests/adapters/` | `test_primitives_freecad.py` (8), `test_modeling_freecad.py` (12), `test_features_freecad.py` (15), `test_revisions_freecad.py` (1), `test_cad_ir_freecad.py` (1), `test_conformance_freecad.py` (13), `test_freecad_adapter_probe.py` (3), `test_conformance_mock.py` (13, no FreeCAD, unmarked) real FreeCAD runs (except the mock file), workspace under `output/test_workspaces/` | `freecad` |
 | `tests/agent/` | `test_golden.py`, `test_clarification.py`, `test_golden_ollama.py` (`ollama`), `agent_test_support.py`, `golden/requests.yaml`; F10: `test_execution.py` (18, mock), `test_cli.py` (6), `exec_support.py`, `test_flagship_freecad.py` (2, `freecad`) | `unit`, one `ollama`, 2 `freecad` |
 | `tests/api/` | F14: `test_auth.py` (24), `Api.sign_in/add_member/anonymous`; F12: `test_flow.py` (10), `test_conventions.py` (17), `test_documents.py` (13 + parametrized), `test_openapi.py` (3), `api_support.py` (`settle`, `post_settled`), `conftest.py`; F13: `test_jobs.py` (14), `test_jobs_freecad.py` (1, `freecad`), `jobs_support.py`; 82 tests total | `unit`, one `freecad` |
-| `tests/e2e/` | not created yet | — |
+| `tests/e2e/` | not created yet (web tests live in `apps/web`: Vitest in `src/**/*.test.ts(x)`, Playwright in `e2e/`) | — |
 
 Existing flat tests are to be moved into the CLAUDE.md folders when their feature touches them (AUDIT.md §5 issue 4).
 

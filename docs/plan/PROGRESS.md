@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress (F14 closed on 2026-12-15; milestone M2 reached)
-- Next up: F15 — Web app shell and Claude-style design system
+- Feature: none in progress (F15 closed on 2026-12-15)
+- Next up: F16 — Chat workspace: clarification, plan approval, tool steps
 
 ## Ledger
 
@@ -28,7 +28,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F12 | [Backend API v1](features/F12_api-v1.md) | 3 Platform | F11 | detailed | DONE | 2026-12-15 | see tag `F12-done` | 643 passed, 2 skipped with FreeCAD (572 passed + 1 skipped non-FreeCAD, ollama and integration excluded; 71 passed + 1 skipped FreeCAD); ruff clean; 43 new in `tests/api` (flow with MockAdapter, envelope over 26 routes, idempotency, traversal, oversized upload); legacy 24 pass; PostgreSQL not run |
 | F13 | [Background jobs and live events](features/F13_jobs-events.md) | 3 Platform | F12 | detailed | DONE | 2026-12-15 | see tag `F13-done` | 663 passed, 2 skipped with FreeCAD (591 passed + 1 skipped non-FreeCAD, ollama and integration excluded; 72 passed + 1 skipped FreeCAD); ruff clean; 19 new (14 jobs API, 4 cancellation unit, 1 FreeCAD job flow) and 5 F12 tests updated for 202; migration 0003 on SQLite only; Ollama and PostgreSQL not run |
 | F14 | [Authentication and authorization (Milestone M2)](features/F14_auth.md) **(M2)** | 3 Platform | F13 | detailed | DONE | 2026-12-15 | see tag `F14-done` | 691 passed, 2 skipped with FreeCAD (619 passed + 1 skipped non-FreeCAD, ollama and integration excluded; 72 passed + 1 skipped FreeCAD); ruff clean; 30 new (24 `tests/api/test_auth.py`, 6 `test_auth_core.py`); 1 F12 test and the legacy `tests/test_api.py` setup changed; migration 0004 on SQLite only; PostgreSQL not run |
-| F15 | [Web app shell and Claude-style design system](features/F15_web-shell.md) | 4 Interface | F14 | detailed | NOT_STARTED | | | |
+| F15 | [Web app shell and Claude-style design system](features/F15_web-shell.md) | 4 Interface | F14 | detailed | DONE | 2026-12-15 | see tag `F15-done` | Vitest 24 passed; Playwright 15 passed (axe light and dark, 6 screenshot baselines); `tsc` strict clean; ruff clean; Python unchanged: 619 passed + 1 skipped, 72 passed + 1 skipped FreeCAD; verified live against the real API; Windows and a 1024 px screenshot not covered |
 | F16 | [Chat workspace: clarification, plan approval, tool steps](features/F16_chat-workspace.md) | 4 Interface | F15, F13 | detailed | NOT_STARTED | | | |
 | F17 | [Artifact panel and 3D viewer](features/F17_artifact-viewer.md) | 4 Interface | F16 | detailed | NOT_STARTED | | | |
 | F18 | [Project, document, revision, job and settings screens (Milestone M3)](features/F18_project-screens.md) **(M3)** | 4 Interface | F17 | outline | NOT_STARTED | | | |
@@ -61,6 +61,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 - FreeCAD executable: `/snap/bin/freecad.cmd` (Snap, Linux). Earlier note for Windows `C:/Program Files/FreeCAD 1.1/bin/freecadcmd.exe` is unverified here.
 - FreeCAD version / bundled Python: FreeCAD **1.1.4** (Revision 44227 +813) / bundled Python **3.12.3**
 - Git: 2.53.0
+- Node.js: v22.24.0 / npm 10.9.9 installed 2026-12-15 from the official tarball (sha256 verified) into `~/.local/node`; add `~/.local/node/bin` to `PATH` to use it (F15).
 - Baseline test result: before F00 changes, 95 passed with FreeCAD; 14 failed and 81 passed with FreeCAD hidden. After F00: 111 passed with FreeCAD; 96 passed and 15 skipped with FreeCAD hidden (see `AUDIT.md` §1, §6).
 - Unit test command: `python -m pytest -m "not freecad and not integration"` (96 tests). FreeCAD tests: `python -m pytest -m freecad` (15). Lint: `python -m ruff check .`. Health check: `python scripts/doctor.py`.
 
@@ -204,6 +205,14 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F14 | Legacy routes are local-mode only (shared output folder, no project scope); they are not migrated to projects | low | remove with F20 |
 | F14 | Migration 0004 and the `member` -> `engineer` rename verified on SQLite only | low | next PostgreSQL run |
 
+| F15 | Refresh token is kept in `localStorage` (readable by page scripts); an httpOnly cookie needs a backend change | medium | F30 |
+| F15 | Composer is visual only: Send disabled, no attach menu, no CAD-system or model chips; sidebar projects/recents are empty states | low | F16 / F18 |
+| F15 | Screenshot baselines are Chromium on Linux only; 1024 px has a behaviour test but no baseline; Windows not run | low | first Windows session / F18 |
+| F15 | No ESLint or Prettier for the web app; `tsc --noEmit` strict is the only static check | low | add with F16 if wanted |
+| F15 | Panel tabs hold empty states only; no 3D viewer; no "Open preview" row in the conversation for narrow screens | low | F16 / F17 |
+| F15 | Sign-in screens have no password reset or invite flow (API has none, F14) | low | F18 |
+| F15 | Node 22 was installed by hand into `~/.local/node`; `doctor.py` does not check for Node | low | F31 / doctor rework |
+
 Full list with context: `docs/plan/AUDIT.md` §5.
 
 ## Milestones
@@ -212,7 +221,7 @@ Full list with context: `docs/plan/AUDIT.md` §5.
 |---|---|---|
 | M1 Vertical slice | reached | 2026-12-15 (flagship: MockAdapter `tests/agent/test_execution.py`, FreeCAD `tests/agent/test_flagship_freecad.py`) |
 | M2 Platform | reached | 2026-12-15 (`tests/api/test_auth.py`: all routes need auth, cross-organization denial on every project route, roles, tokens, local mode) |
-| M3 Web product | not reached | |
+| M3 Web product | not reached (needs F18) | |
 | M4 Hybrid | not reached | |
 | M5 Engineering intelligence | not reached | |
 | M6 Multi-CAD | not reached | |

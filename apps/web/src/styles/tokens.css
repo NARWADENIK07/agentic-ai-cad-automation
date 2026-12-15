@@ -1,0 +1,68 @@
+/* Design tokens, DESIGN_SYSTEM.md section 2. Light is default; html[data-theme="dark"] overrides. */
+:root {
+  --bg: #faf9f5;
+  --bg-sidebar: #f0eee6;
+  --surface: #ffffff;
+  --surface-sunken: #f5f4ed;
+  --text: #141413;
+  --text-muted: #5e5d59;
+  --text-faint: #87867f; /* placeholders and disabled only */
+  --border: rgba(20, 20, 19, 0.12);
+  --accent: #d97757;
+  --accent-strong: #b85a38;
+  --on-accent: #ffffff;
+  --accent-soft: #f7e6de;
+  --success: #3f7a4c;
+  --warning: #9a6a12;
+  --danger: #a8322d;
+  --scrim: rgba(20, 20, 19, 0.4);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --radius-composer: 24px;
+  --radius-card: 16px;
+  --radius-control: 10px;
+  --radius-chip: 999px;
+  --radius-code: 12px;
+
+  --shadow-raised: 0 2px 12px rgba(20, 20, 19, 0.06);
+
+  --font-serif: "Source Serif 4", Georgia, serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --sidebar-width: 280px;
+  --rail-width: 56px;
+  --column-max: 768px;
+  --panel-min: 380px;
+  --ease-fast: 150ms ease-out;
+  --ease-panel: 240ms ease-out;
+  --touch: 40px;
+}
+
+:root[data-theme="dark"] {
+  --bg: #262624;
+  --bg-sidebar: #1f1e1d;
+  --surface: #30302e;
+  --surface-sunken: #2b2b29;
+  --text: #faf9f5;
+  --text-muted: #c2c0b6;
+  --text-faint: #9c9a92;
+  --border: rgba(250, 249, 245, 0.12);
+  --accent: #d97757;
+  --accent-strong: #d97757;
+  --on-accent: #141413;
+  --accent-soft: #41302a;
+  --success: #7fbf8e;
+  --warning: #e0b35a;
+  --danger: #e58b84;
+  --scrim: rgba(0, 0, 0, 0.55);
+  --shadow-raised: 0 2px 12px rgba(0, 0, 0, 0.3);
+}

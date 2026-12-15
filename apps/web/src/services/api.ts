@@ -1,0 +1,92 @@
+/** Small typed client over `/api/v1`. Types come from `api-schema.ts` (generated from docs/openapi.json). */
+import type { components } from "./api-schema";
+
+export type Credentials = components["schemas"]["Credentials"];
+export type Registration = components["schemas"]["Registration"];
+
+export interface TokenPair {
+  token_type: "bearer";
+  access_token: string;
+  refresh_token: string;
+  expires_in: number; // seconds
+  user_id: string;
+}
+
+export interface Profile {
+  id: string;
+  email: string;
+  display_name: string;
+  mode: "required" | "local";
+  organizations: { id: string; role: string }[];
+}
+
+/** C11 error body: `{"error": {code, message, correlation_id, retryable}}`. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    readonly retryable = false,
+    readonly correlationId?: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+const BASE = "/api/v1";
+
+type TokenSource = { access: () => string | null; refresh: () => Promise<string | null> };
+let tokens: TokenSource = { access: () => null, refresh: async () => null };
+
+/** The auth store plugs itself in here, so this module never imports it. */
+export function setTokenSource(source: TokenSource): void {
+  tokens = source;
+}
+
+async function toError(res: Response): Promise<ApiError> {
+  try {
+    const body = (await res.json()) as { error?: { code?: string; message?: string; retryable?: boolean; correlation_id?: string } };
+    const e = body.error;
+    if (e) return new ApiError(res.status, e.code ?? "INTERNAL_ERROR", e.message ?? "The request failed.", e.retryable ?? false, e.correlation_id);
+  } catch {
+    /* not JSON */
+  }
+  return new ApiError(res.status, res.status >= 500 ? "INTERNAL_ERROR" : "INVALID_PARAMETERS", `The server answered ${res.status}. Retry in a moment.`, res.status >= 500);
+}
+
+export async function request<T>(
+  method: "GET" | "POST" | "PUT" | "DELETE",
+  path: string,
+  options: { body?: unknown; auth?: boolean; idempotencyKey?: string } = {},
+): Promise<T> {
+  const { body, auth = true, idempotencyKey } = options;
+  const send = (token: string | null) => {
+    const headers: Record<string, string> = { Accept: "application/json" };
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+    return fetch(`${BASE}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  };
+  let res: Response;
+  try {
+    res = await send(auth ? tokens.access() : null);
+    if (res.status === 401 && auth) {
+      const fresh = await tokens.refresh();
+      if (fresh) res = await send(fresh);
+    }
+  } catch {
+    throw new ApiError(0, "SESSION_UNAVAILABLE", "The server did not respond. Check that the API is running, then retry.", true);
+  }
+  if (!res.ok) throw await toError(res);
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+export const api = {
+  login: (body: Credentials) => request<TokenPair>("POST", "/auth/login", { body, auth: false }),
+  register: (body: Registration) => request<{ user_id: string; organization_id: string; email: string }>("POST", "/auth/register", { body, auth: false }),
+  refresh: (refresh_token: string) => request<TokenPair>("POST", "/auth/refresh", { body: { refresh_token }, auth: false }),
+  logout: () => request<void>("POST", "/auth/logout"),
+  me: () => request<Profile>("GET", "/auth/me"),
+};
