@@ -14,8 +14,15 @@ measurement, never copied from a run.
 
 Run from the repository root with the project's Python environment:
 
+<!-- run: freecad -->
 ```bash
-python examples/bracket/run.py                 # new folder under output/examples/ each time
+python examples/bracket/run.py
+```
+
+Each run uses a new folder under `output/examples/` (documents are never overwritten). The plate example needs a running server:
+
+<!-- no-run: needs a running server -->
+```bash
 python examples/mounting_plate/run.py --base-url http://127.0.0.1:8000
 ```
 

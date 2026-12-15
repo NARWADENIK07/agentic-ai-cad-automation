@@ -1,0 +1,65 @@
+# Troubleshooting
+
+Start with the health check. It names the problem in most cases.
+
+<!-- run: freecad -->
+```bash
+python scripts/doctor.py
+```
+
+Inside the Compose image: `docker compose exec api python scripts/doctor.py` (the `Git` line fails there by design).
+Also available in the app: Settings, environment diagnostics.
+
+## What to send when you ask for help
+
+The `doctor` output, the version (`python -c "from common.version import app_version; print(app_version())"`), the error
+`code` and `correlation_id` from the message, and the last lines of `docker compose logs api`. Do **not** send `.env`,
+tokens, or your documents unless asked. Logs redact known secret shapes, not every possible one: look before you paste.
+
+## doctor checks
+
+| Check | If it fails |
+|---|---|
+| Application Python | Use Python 3.11 or newer (3.14 tested). |
+| Git | Needed only for development. Ignore it in the container. |
+| FreeCAD | Install FreeCAD 1.1+ and set `FREECAD_CMD` to `freecadcmd` (full path). The Snap build cannot read `/tmp`; keep workspaces under your home folder. |
+| Output directory | The `output/` folder is not writable: fix permissions. |
+| Package ... | `pip install -r requirements.txt` in the active environment. |
+| Optional package ... | Only needed for knowledge search, drawing OCR or the vision path; `requirements-knowledge.txt`, `requirements-vision.txt`. |
+| Optional service Ollama / PostgreSQL | Only needed for chat with a local model / a PostgreSQL database. |
+
+## Errors you may see
+
+| Code | Meaning and what to do |
+|---|---|
+| `AUTHENTICATION_REQUIRED` (401) | Sign in again; your session expired. |
+| `PERMISSION_DENIED` (403) | Your role cannot do this. Ask an admin or owner. |
+| `RATE_LIMITED` (429) | Too many sign-in attempts. Wait and retry. |
+| `CLARIFICATION_REQUIRED` (422) | A dimension is missing. Answer the question; the system will not guess. |
+| `PLAN_INVALID` / `CAD_IR_INVALID` (422) | The plan is inconsistent; edit it or ask again with the missing facts. |
+| `APPROVAL_REQUIRED` (409) | Approve the plan first. A changed plan needs a new approval. |
+| `CAPABILITY_UNSUPPORTED` (422) | This CAD adapter cannot do the operation. Read the reason: for assemblies and drawings it usually says FreeCAD is older than 1.1. |
+| `CAD_NOT_INSTALLED` (503) | FreeCAD was not found: set `FREECAD_CMD`, then `doctor`. |
+| `CAD_VERSION_UNSUPPORTED` (503) | Install a supported FreeCAD. |
+| `SESSION_UNAVAILABLE` (503) | The CAD session could not start; check `doctor` and the logs. |
+| `CAD_PROCESS_FAILED` (500) | FreeCAD stopped or printed too much. Retry; if it repeats send the correlation id. |
+| `EXECUTION_TIMEOUT` (504) | The step took too long and was stopped. Try a simpler model or a smaller change. |
+| `GEOMETRY_VALIDATION_FAILED` / `VALIDATION_FAILED` (422) | The result did not match the plan. The report lists each check; nothing was saved as a revision. Common cause: a hole too close to an edge. |
+| `DOCUMENT_NOT_FOUND` / `NOT_FOUND` (404) | Wrong id or no access. |
+| `DOCUMENT_LOCKED` (423) | Another run is using it. Wait or cancel the job. |
+| `CONFLICT` (409) | The name exists (documents are never overwritten) or the account exists. Choose another name. |
+| `IMPORT_FAILED` (422) | The file could not be read as one closed solid. IGES with loose surfaces is not supported. |
+| `EXPORT_FAILED` / `EXPORT_UNSUPPORTED` | The format is not possible for this document. |
+| `LLM_UNAVAILABLE` (503) | The model server is not running or has no model. Start Ollama and pull the model named in `configs/model_providers.yaml`. |
+| `LLM_OUTPUT_INVALID` (502) | The model answered in an unusable form after a repair attempt. Retry or use a larger model. |
+| `INVALID_PARAMETERS` (422) | A value is missing, of the wrong type, or too large (uploads are limited to 50 MiB). |
+| `INTERNAL_ERROR` (500) | A bug. Send the correlation id. |
+
+## Common problems
+
+- **Compose will not start, says a variable is missing:** set `CADSTUDIO_AUTH_SECRET` in `.env`.
+- **Blank page at `http://127.0.0.1:8000`:** the image has no web build, or `CADSTUDIO_WEB_DIST` points at an empty folder. The server prints a message naming the variable at start.
+- **Port in use:** set `CADSTUDIO_PORT` in `.env`.
+- **Upgrade:** back up the `cadstudio_data` volume, then `docker compose up -d --build`. Migrations run at start and only go forward.
+- **Chat says the model is unavailable:** see `LLM_UNAVAILABLE`. Workflows and examples work without a model.
+- **A drawing or assembly is refused:** FreeCAD older than 1.1 (`CAPABILITY_UNSUPPORTED`). Use FreeCAD 1.1 or newer.

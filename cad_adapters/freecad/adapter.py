@@ -7,6 +7,8 @@ detection asks the FreeCAD runtime process to probe itself.
 
 from __future__ import annotations
 
+import re
+
 import shutil
 import time
 import zipfile
@@ -44,6 +46,18 @@ logger = get_logger(__name__)
 Probe = Callable[[], ResultEnvelope[dict[str, Any]]]
 
 
+# F31 (ADR D-042): on FreeCAD 1.0.0 (the Debian package in the container image) the assembly joints were not solved while
+# validation still passed, and TechDraw views came out with no edges. Both work on 1.1.4, where every test ran. A version that
+# parses and is older than this is therefore reported as unsupported for these operations, with the reason.
+MIN_ASSEMBLY_DRAWING_VERSION = (1, 1)
+
+
+def parse_version(text: Any) -> tuple[int, int] | None:
+    """``(major, minor)`` from a FreeCAD version string such as ``1.1.4``; None when it does not parse (then nothing is blocked)."""
+    match = re.match(r"\s*(\d+)\.(\d+)", str(text))
+    return (int(match.group(1)), int(match.group(2))) if match else None
+
+
 def build_capabilities(probe_data: dict[str, Any]) -> CapabilityReport:
     """Turn a runtime probe (``freecad_version``, ``modules``) into a C8 report."""
     modules: dict[str, bool] = probe_data.get("modules", {})
@@ -61,19 +75,29 @@ def build_capabilities(probe_data: dict[str, Any]) -> CapabilityReport:
         operations[name] = "native" if ok else "unsupported"
         if not ok:
             reasons[name] = "FreeCAD Sketcher and PartDesign modules are required."
-    asm_ok = part and bool(modules.get("assembly"))
+    version = parse_version(probe_data.get("freecad_version"))
+    too_old = version is not None and version < MIN_ASSEMBLY_DRAWING_VERSION
+    old_reason = (
+        f"FreeCAD {probe_data.get('freecad_version')} is older than 1.1: its results for this operation were wrong "
+        "when checked (ADR D-042). Use FreeCAD 1.1 or newer."
+    )
+    asm_ok = part and not too_old and bool(modules.get("assembly"))
     for name in ASSEMBLY_OPERATIONS:
         operations[name] = "native" if asm_ok else "unsupported"
         if not asm_ok:
             reasons[name] = (
-                "The FreeCAD Assembly workbench and the Part module are required."
+                old_reason
+                if too_old
+                else "The FreeCAD Assembly workbench and the Part module are required."
             )
-    draw_ok = part and bool(modules.get("techdraw"))
+    draw_ok = part and not too_old and bool(modules.get("techdraw"))
     for name in DRAWING_OPERATIONS:
         operations[name] = "native" if draw_ok else "unsupported"
         if not draw_ok:
             reasons[name] = (
-                "The FreeCAD TechDraw workbench and the Part module are required."
+                old_reason
+                if too_old
+                else "The FreeCAD TechDraw workbench and the Part module are required."
             )
     operations["validate_document"] = (
         "translated"
@@ -101,11 +125,11 @@ def build_capabilities(probe_data: dict[str, Any]) -> CapabilityReport:
         operations=operations,
         features={
             "sketch_constraints": bool(modules.get("sketcher")),
-            "assembly": bool(modules.get("assembly")),
+            "assembly": bool(modules.get("assembly")) and not too_old,
             "assembly_joints": list(JOINT_TYPES)
             if asm_ok
             else [],  # F23: fixed, revolute, slider on planar faces
-            "drawing": bool(modules.get("techdraw")),
+            "drawing": bool(modules.get("techdraw")) and not too_old,
             "preview_mesh": bool(
                 part
             ),  # F17: export_document(target_format="GLB"), a derived display mesh

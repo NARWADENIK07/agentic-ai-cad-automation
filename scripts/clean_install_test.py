@@ -212,6 +212,28 @@ def run(keep: bool = False) -> Outcome:
                 tokens.stdout.strip() == version,
                 tokens.stdout.strip() or tokens.stderr[-200:],
             )
+            version = sh(
+                [
+                    *compose,
+                    "exec",
+                    "-T",
+                    "api",
+                    "python",
+                    "-c",
+                    "from scripts.doctor import check_freecad; print(check_freecad().get('version', ''))",
+                ],
+                out,
+            ).stdout.strip()
+            out.facts["FreeCAD reported by the running container"] = (
+                version or "unknown"
+            )
+            parts = version.split(".")
+            old = (
+                len(parts) >= 2
+                and parts[0].isdigit()
+                and parts[1].isdigit()
+                and (int(parts[0]), int(parts[1])) < (1, 1)
+            )
             for name in ("bracket", "two_part_assembly", "drawing_roundtrip"):
                 done = sh(
                     [
@@ -227,11 +249,20 @@ def run(keep: bool = False) -> Outcome:
                     out,
                     timeout=600,
                 )
-                out.add(
-                    f"example {name} passes on the image's FreeCAD",
-                    done.returncode == 0,
-                    (done.stdout + done.stderr)[-300:],
-                )
+                text = done.stdout + done.stderr
+                if old and name != "bracket":
+                    # FreeCAD older than 1.1: the adapter must refuse these operations (ADR D-040), not return wrong results.
+                    out.add(
+                        f"example {name} is refused cleanly on FreeCAD {version} (CAPABILITY_UNSUPPORTED)",
+                        done.returncode != 0 and "CAPABILITY_UNSUPPORTED" in text,
+                        text[-300:],
+                    )
+                else:
+                    out.add(
+                        f"example {name} passes on the image's FreeCAD {version}",
+                        done.returncode == 0,
+                        text[-300:],
+                    )
         finally:
             if not keep:
                 sh([*compose, "down", "-v", "--remove-orphans"], out)
