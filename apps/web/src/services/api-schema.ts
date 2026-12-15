@@ -418,6 +418,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Batches */
+        get: operations["list_batches_api_v1_projects__project_id__batches_get"];
+        put?: never;
+        /**
+         * Create Batch
+         * @description Expand the items into plans and store the batch `awaiting_confirmation`. Any invalid item refuses the whole batch
+         *     (`details.item_index` names it) and nothing is stored. Nothing runs yet.
+         */
+        post: operations["create_batch_api_v1_projects__project_id__batches_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/batches/{batch_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Batch
+         * @description The batch with the status of every item (`queued running completed failed cancelled skipped`).
+         */
+        get: operations["get_batch_api_v1_projects__project_id__batches__batch_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/batches/{batch_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Batch
+         * @description Stop the batch. The running item's CAD process is killed, finished items keep their revisions, the rest are `cancelled`.
+         */
+        post: operations["cancel_batch_api_v1_projects__project_id__batches__batch_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/batches/{batch_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Batch
+         * @description Confirm with the `batch_hash` and the exact item count. A different hash is `APPROVAL_REQUIRED`, a different
+         *     count `INVALID_PARAMETERS`; either way nothing runs. Engineers cannot confirm; reviewers, admins and owners can.
+         */
+        post: operations["confirm_batch_api_v1_projects__project_id__batches__batch_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/changes": {
         parameters: {
             query?: never;
@@ -1174,6 +1257,210 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/workflow-runs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Run
+         * @description The job of one run, with the plan to approve (`approval`) while it waits.
+         */
+        get: operations["get_run_api_v1_projects__project_id__workflow_runs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/workflow-runs/{job_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Run
+         * @description Approve the plan with the hash you saw. A different hash is `APPROVAL_REQUIRED` and nothing runs.
+         */
+        post: operations["approve_run_api_v1_projects__project_id__workflow_runs__job_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/workflow-runs/{job_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject Run */
+        post: operations["reject_run_api_v1_projects__project_id__workflow_runs__job_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/workflows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Workflows */
+        get: operations["list_workflows_api_v1_projects__project_id__workflows_get"];
+        put?: never;
+        /**
+         * Create Workflow
+         * @description Save a workflow from a definition, or from a finished request (`from_request_id` with the parameters and
+         *     replacements you choose). It is saved only if it validates and, when made from a request, reproduces that run.
+         */
+        post: operations["create_workflow_api_v1_projects__project_id__workflows_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/workflows/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Workflow
+         * @description Import an exported workflow file (raw JSON body, up to 256 KiB). The file is checked as untrusted data: schema,
+         *     registered operations, references, bounds and its content hash. Nothing is stored when any check fails.
+         */
+        post: operations["import_workflow_api_v1_projects__project_id__workflows_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/workflows/{workflow_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Workflow */
+        get: operations["get_workflow_api_v1_projects__project_id__workflows__workflow_id__get"];
+        /**
+         * Update Workflow
+         * @description Save a new version. `If-Match` must be the `content_hash` of the version you edited, else `CONFLICT`.
+         */
+        put: operations["update_workflow_api_v1_projects__project_id__workflows__workflow_id__put"];
+        post?: never;
+        /** Delete Workflow */
+        delete: operations["delete_workflow_api_v1_projects__project_id__workflows__workflow_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/workflows/{workflow_id}/dry-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dry Run
+         * @description Build the plan for these values, check what the adapter supports and say whether approval is needed. Writes nothing.
+         */
+        post: operations["dry_run_api_v1_projects__project_id__workflows__workflow_id__dry_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/workflows/{workflow_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export Workflow
+         * @description The workflow as a JSON file with its content hash. It carries no project, user or request ids.
+         */
+        post: operations["export_workflow_api_v1_projects__project_id__workflows__workflow_id__export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/workflows/{workflow_id}/macro": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Macro
+         * @description A standalone FreeCAD macro for these values, as a download. The app never runs it and keeps no copy to run.
+         */
+        post: operations["macro_api_v1_projects__project_id__workflows__workflow_id__macro_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/workflows/{workflow_id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Run
+         * @description Queue a run (HTTP 202). The plan is built from the stored workflow and these values; the job pauses with
+         *     `approval_required` unless the policy allows it to go on, and nothing is executed before the plan is approved.
+         *     `run_at` defers the start. Follow it with `GET /workflow-runs/{job_id}` or the job events.
+         */
+        post: operations["start_run_api_v1_projects__project_id__workflows__workflow_id__runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/document-actions": {
         parameters: {
             query?: never;
@@ -1357,6 +1644,59 @@ export interface components {
              * @description Hash of the plan the user saw; a mismatch is refused.
              */
             plan_hash?: string | null;
+        };
+        /** BatchConfirm */
+        BatchConfirm: {
+            /**
+             * Batch Hash
+             * @description `batch_hash` of the batch you reviewed.
+             */
+            batch_hash: string;
+            /**
+             * Confirm Item Count
+             * @description The number of items you are confirming; it must equal the real count.
+             */
+            confirm_item_count: number;
+        };
+        /** BatchCreate */
+        BatchCreate: {
+            /** Adapter Id */
+            adapter_id?: string | null;
+            /**
+             * Document Prefix
+             * @description Documents are named `<prefix>_001`, `_002`, ... unless an item names its own.
+             */
+            document_prefix?: string | null;
+            /**
+             * Items
+             * @description 1 to 200 parameter sets. Every item creates a new document.
+             */
+            items: components["schemas"]["BatchItemBody"][];
+            /**
+             * Run At
+             * @description Deferred start, at most 30 days ahead; the batch still needs confirmation first.
+             */
+            run_at?: string | null;
+            /**
+             * Stop On First Failure
+             * @default false
+             */
+            stop_on_first_failure: boolean;
+            /** Timeout Seconds */
+            timeout_seconds?: number | null;
+            /** Version */
+            version?: number | null;
+            /** Workflow Id */
+            workflow_id: string;
+        };
+        /** BatchItemBody */
+        BatchItemBody: {
+            /** Document Name */
+            document_name?: string | null;
+            /** Values */
+            values?: {
+                [key: string]: number;
+            };
         };
         /**
          * BoxParameters
@@ -1936,6 +2276,112 @@ export interface components {
              * @enum {string}
              */
             type: "vertical";
+        };
+        /** WorkflowCreate */
+        WorkflowCreate: {
+            /**
+             * Definition
+             * @description A complete workflow definition (CONTRACTS C21).
+             */
+            definition?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * From Request Id
+             * @description A finished request whose plan becomes the workflow.
+             */
+            from_request_id?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Original Values
+             * @description With `from_request_id`: the values the finished run used; the workflow must reproduce it.
+             */
+            original_values?: {
+                [key: string]: number;
+            };
+            /**
+             * Parameters
+             * @description With `from_request_id`: the parameters to declare (id, label, kind, unit, default, min, max).
+             */
+            parameters?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Replacements
+             * @description With `from_request_id`: `{pointer, ref}` pairs naming where each parameter goes.
+             */
+            replacements?: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** WorkflowDecision */
+        WorkflowDecision: {
+            /**
+             * Plan Hash
+             * @description `plan_hash` of the plan you reviewed (required to approve).
+             */
+            plan_hash?: string | null;
+        };
+        /** WorkflowRunBody */
+        WorkflowRunBody: {
+            /** Adapter Id */
+            adapter_id?: string | null;
+            /**
+             * Document Name
+             * @description Name of the new document; generated when omitted.
+             */
+            document_name?: string | null;
+            /**
+             * Run At
+             * @description Deferred start: an ISO-8601 time with a zone, at most 30 days ahead. Approval is still asked for when it starts.
+             */
+            run_at?: string | null;
+            /**
+             * Timeout Seconds
+             * @description Time limit for each segment of the job (1 s to 24 h).
+             */
+            timeout_seconds?: number | null;
+            /**
+             * Values
+             * @description Parameter id to number. A parameter without a default must be given.
+             */
+            values?: {
+                [key: string]: number;
+            };
+            /** Version */
+            version?: number | null;
+        };
+        /** WorkflowUpdate */
+        WorkflowUpdate: {
+            /** Definition */
+            definition: {
+                [key: string]: unknown;
+            };
+        };
+        /** WorkflowValues */
+        WorkflowValues: {
+            /** Adapter Id */
+            adapter_id?: string | null;
+            /**
+             * Document Name
+             * @description Name of the new document; generated when omitted.
+             */
+            document_name?: string | null;
+            /**
+             * Values
+             * @description Parameter id to number. A parameter without a default must be given.
+             */
+            values?: {
+                [key: string]: number;
+            };
+            /** Version */
+            version?: number | null;
         };
     };
     responses: never;
@@ -2565,6 +3011,190 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_batches_api_v1_projects__project_id__batches_get: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: number;
+                /** @description `next_cursor` of the previous page. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_batch_api_v1_projects__project_id__batches_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes a repeated POST return the same resource. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_batch_api_v1_projects__project_id__batches__batch_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_batch_api_v1_projects__project_id__batches__batch_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_batch_api_v1_projects__project_id__batches__batch_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchConfirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4167,6 +4797,485 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_api_v1_projects__project_id__workflow_runs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_run_api_v1_projects__project_id__workflow_runs__job_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_run_api_v1_projects__project_id__workflow_runs__job_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_workflows_api_v1_projects__project_id__workflows_get: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: number;
+                /** @description `next_cursor` of the previous page. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_workflow_api_v1_projects__project_id__workflows_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes a repeated POST return the same resource. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_workflow_api_v1_projects__project_id__workflows_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_workflow_api_v1_projects__project_id__workflows__workflow_id__get: {
+        parameters: {
+            query?: {
+                /** @description A specific version; the newest when omitted. */
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                workflow_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_workflow_api_v1_projects__project_id__workflows__workflow_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `content_hash` you read. */
+                "If-Match"?: string | null;
+            };
+            path: {
+                project_id: string;
+                workflow_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_workflow_api_v1_projects__project_id__workflows__workflow_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                workflow_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dry_run_api_v1_projects__project_id__workflows__workflow_id__dry_run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                workflow_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowValues"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_workflow_api_v1_projects__project_id__workflows__workflow_id__export_post: {
+        parameters: {
+            query?: {
+                /** @description A specific version; the newest when omitted. */
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                workflow_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    macro_api_v1_projects__project_id__workflows__workflow_id__macro_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                workflow_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowValues"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_run_api_v1_projects__project_id__workflows__workflow_id__runs_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes a repeated POST return the same resource. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                project_id: string;
+                workflow_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowRunBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

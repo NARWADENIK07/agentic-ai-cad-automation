@@ -4,6 +4,8 @@ import { Shell } from "../components/shell/Shell";
 import { Skeleton } from "../components/ui/Skeleton";
 import { ToastProvider } from "../components/ui/Toast";
 import { LoginPage, RegisterPage } from "../features/auth/AuthPages";
+import { BatchPage, BatchesPage, NewBatchPage } from "../features/automation/Batches";
+import { WorkflowPage, WorkflowRunPage, WorkflowsPage } from "../features/automation/Workflows";
 import { ChatPage } from "../features/chat/ChatPage";
 import { AuditPage } from "../features/workspace/Audit";
 import { Dashboard } from "../features/workspace/Dashboard";
@@ -46,6 +48,12 @@ export function App() {
               <Route path="projects/:projectId/documents/:name" element={<DocumentPage />} />
               <Route path="projects/:projectId/jobs" element={<JobsPage />} />
               <Route path="projects/:projectId/jobs/:jobId" element={<JobPage />} />
+              <Route path="projects/:projectId/workflows" element={<WorkflowsPage />} />
+              <Route path="projects/:projectId/workflows/:workflowId" element={<WorkflowPage />} />
+              <Route path="projects/:projectId/workflow-runs/:jobId" element={<WorkflowRunPage />} />
+              <Route path="projects/:projectId/batches" element={<BatchesPage />} />
+              <Route path="projects/:projectId/batches/new" element={<NewBatchPage />} />
+              <Route path="projects/:projectId/batches/:batchId" element={<BatchPage />} />
               <Route path="projects/:projectId/audit" element={<AuditPage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>

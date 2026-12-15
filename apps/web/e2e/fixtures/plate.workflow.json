@@ -1,0 +1,302 @@
+{
+ "schema_version": "1",
+ "name": "Mounting plate",
+ "description": "Rectangular plate, four corner holes.",
+ "parameters": [
+  {
+   "id": "plate_length",
+   "label": "Plate length",
+   "kind": "length",
+   "unit": "mm",
+   "default": 120.0,
+   "min": 20.0,
+   "max": 1000.0
+  },
+  {
+   "id": "plate_width",
+   "label": "Plate width",
+   "kind": "length",
+   "unit": "mm",
+   "default": 80.0,
+   "min": 20.0,
+   "max": 1000.0
+  },
+  {
+   "id": "plate_thickness",
+   "label": "Plate thickness",
+   "kind": "length",
+   "unit": "mm",
+   "default": 10.0,
+   "min": 1.0,
+   "max": 100.0
+  },
+  {
+   "id": "hole_diameter",
+   "label": "Hole diameter",
+   "kind": "length",
+   "unit": "mm",
+   "default": 8.0,
+   "min": 1.0,
+   "max": 50.0
+  },
+  {
+   "id": "edge_offset",
+   "label": "Hole edge offset",
+   "kind": "length",
+   "unit": "mm",
+   "default": 10.0,
+   "min": 2.0,
+   "max": 100.0
+  }
+ ],
+ "steps": [
+  {
+   "id": "base_sketch",
+   "operation": "create_sketch",
+   "params": {
+    "sketch_id": "base_sketch",
+    "plane": "XY",
+    "plane_offset": {
+     "value": 0.0,
+     "unit": "mm"
+    },
+    "geometry": [
+     {
+      "type": "rectangle",
+      "origin": {
+       "x": {
+        "value": 0,
+        "unit": "mm"
+       },
+       "y": {
+        "value": 0,
+        "unit": "mm"
+       }
+      },
+      "width": {
+       "value": {
+        "param": "plate_length"
+       },
+       "unit": "mm"
+      },
+      "height": {
+       "value": {
+        "param": "plate_width"
+       },
+       "unit": "mm"
+      }
+     }
+    ],
+    "constraints": [
+     {
+      "type": "fix",
+      "a": {
+       "geometry": 0,
+       "part": "sw"
+      }
+     },
+     {
+      "type": "distance",
+      "name": "plate_length",
+      "value": {
+       "value": {
+        "param": "plate_length"
+       },
+       "unit": "mm"
+      },
+      "a": {
+       "geometry": 0,
+       "part": "bottom"
+      }
+     },
+     {
+      "type": "distance",
+      "name": "plate_width",
+      "value": {
+       "value": {
+        "param": "plate_width"
+       },
+       "unit": "mm"
+      },
+      "a": {
+       "geometry": 0,
+       "part": "left"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "base_pad",
+   "operation": "add_pad",
+   "params": {
+    "feature_id": "base_pad",
+    "sketch_id": "base_sketch",
+    "length": {
+     "value": {
+      "param": "plate_thickness"
+     },
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "mount_holes",
+   "operation": "add_hole",
+   "params": {
+    "feature_id": "mount_holes",
+    "placement": {
+     "face": "top"
+    },
+    "diameter": {
+     "value": {
+      "param": "hole_diameter"
+     },
+     "unit": "mm"
+    },
+    "positions": [
+     {
+      "x": {
+       "value": {
+        "param": "edge_offset"
+       },
+       "unit": "mm"
+      },
+      "y": {
+       "value": {
+        "param": "edge_offset"
+       },
+       "unit": "mm"
+      }
+     },
+     {
+      "x": {
+       "value": {
+        "terms": [
+         {
+          "param": "plate_length"
+         },
+         {
+          "param": "edge_offset",
+          "scale": -1
+         }
+        ]
+       },
+       "unit": "mm"
+      },
+      "y": {
+       "value": {
+        "param": "edge_offset"
+       },
+       "unit": "mm"
+      }
+     },
+     {
+      "x": {
+       "value": {
+        "param": "edge_offset"
+       },
+       "unit": "mm"
+      },
+      "y": {
+       "value": {
+        "terms": [
+         {
+          "param": "plate_width"
+         },
+         {
+          "param": "edge_offset",
+          "scale": -1
+         }
+        ]
+       },
+       "unit": "mm"
+      }
+     },
+     {
+      "x": {
+       "value": {
+        "terms": [
+         {
+          "param": "plate_length"
+         },
+         {
+          "param": "edge_offset",
+          "scale": -1
+         }
+        ]
+       },
+       "unit": "mm"
+      },
+      "y": {
+       "value": {
+        "terms": [
+         {
+          "param": "plate_width"
+         },
+         {
+          "param": "edge_offset",
+          "scale": -1
+         }
+        ]
+       },
+       "unit": "mm"
+      }
+     }
+    ],
+    "through_all": true
+   }
+  }
+ ],
+ "expectations": [
+  {
+   "id": "size_x",
+   "type": "bbox_x",
+   "expected": {
+    "param": "plate_length"
+   },
+   "unit": "mm",
+   "tolerance": 0.01,
+   "feature_id": null,
+   "index": null
+  },
+  {
+   "id": "size_y",
+   "type": "bbox_y",
+   "expected": {
+    "param": "plate_width"
+   },
+   "unit": "mm",
+   "tolerance": 0.01,
+   "feature_id": null,
+   "index": null
+  },
+  {
+   "id": "size_z",
+   "type": "bbox_z",
+   "expected": {
+    "param": "plate_thickness"
+   },
+   "unit": "mm",
+   "tolerance": 0.01,
+   "feature_id": null,
+   "index": null
+  },
+  {
+   "id": "holes",
+   "type": "hole_count",
+   "expected": 4.0,
+   "unit": null,
+   "tolerance": 0.0,
+   "feature_id": null,
+   "index": null
+  }
+ ],
+ "limitations": [
+  "Values that were not turned into parameters keep the numbers of the original run."
+ ],
+ "source": {
+  "request_id": "req_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "plan_hash": null
+ }
+}

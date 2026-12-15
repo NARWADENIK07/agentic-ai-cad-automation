@@ -22,6 +22,8 @@ export function ProjectNav({ projectId, role }: { projectId: string; role: strin
     <nav className="subnav" aria-label="Project sections">
       <Link to={base}>Documents</Link>
       <Link to={`${base}/jobs`}>Jobs</Link>
+      <Link to={`${base}/workflows`}>Workflows</Link>
+      <Link to={`${base}/batches`}>Batches</Link>
       {can(role, "read_audit") && <Link to={`${base}/audit`}>Activity</Link>}
     </nav>
   );

@@ -104,6 +104,28 @@ export async function requestBytes(url: string): Promise<{ bytes: ArrayBuffer; h
   return { bytes: await res.arrayBuffer(), headers: res.headers };
 }
 
+/** An authenticated request whose answer is text (a workflow export or a macro). Returns the text and the response headers. */
+export async function requestText(method: "GET" | "POST", path: string, body?: unknown): Promise<{ text: string; headers: Headers }> {
+  const send = (token: string | null) =>
+    fetch(`${BASE}${path}`, {
+      method,
+      headers: { ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  let res: Response;
+  try {
+    res = await send(tokens.access());
+    if (res.status === 401) {
+      const fresh = await tokens.refresh();
+      if (fresh) res = await send(fresh);
+    }
+  } catch {
+    throw new ApiError(0, "SESSION_UNAVAILABLE", "The server did not respond. Check that the API is running, then retry.", true);
+  }
+  if (!res.ok) throw await toError(res);
+  return { text: await res.text(), headers: res.headers };
+}
+
 export const api = {
   login: (body: Credentials) => request<TokenPair>("POST", "/auth/login", { body, auth: false }),
   register: (body: Registration) => request<{ user_id: string; organization_id: string; email: string }>("POST", "/auth/register", { body, auth: false }),
