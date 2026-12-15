@@ -52,7 +52,27 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-None. F26 is closed.
+**F27 Automation studio**, branch `feature/F27-automation-studio`, last commit `a23ff1d` (checkpoint commit follows). Spec: `features/F27_automation-studio.md` (detailed, approved; decisions D-1 to D-5 in ADR D-038 and approved by the user; UI scope approved: list, run and batch views now, definition editor deferred, UI is the first thing to cut).
+
+Done (steps 1 to 7 of 9, all committed):
+- ADR D-038, contract C21 (1.14), prefixes `wf_` `bat_`, contracts log row in PROGRESS.
+- `automation_engine/` (workflows, macro export, batch rules), `validate_params` extracted in the executor.
+- Migration 0008, repositories, `WorkflowService`, `WorkflowRunService`, `BatchService`, routes, actions (`batch.confirm` not held by engineers), job kinds `workflow_run` and `batch_run`, deferred start (`run_at`) in `InProcessJobQueue`, restart reconciliation for batches. CODEMAP updated.
+- Real FreeCAD: flagship saved as a workflow, rerun with 150 x 90 x 12 and edge offset 12, measured by the independent inspection, same-values run equals the flagship volume, macro run by FreeCAD equals the workflow volume.
+
+Test results at checkpoint: `python -m pytest -m "not freecad and not integration and not ollama"` gave 1316 passed, 4 skipped, 146 deselected (one earlier full run included, none failing); `python -m pytest tests/api/test_workflows_freecad.py` 1 passed; ruff clean. New tests: 42 + 15 + 9 unit, 16 + 15 + 13 API, 1 FreeCAD. No failing tests. The F13 timing-flake family was not seen in 3 full `tests/api` runs; the 5-full-run check required by the spec is not yet done.
+
+Next steps, in order:
+1. Web UI (step 8), pattern from `apps/web/src/features/workspace/Jobs.tsx`, `ui.tsx`, `model.ts`, `services/admin-api.ts`, `app/App.tsx`, `ProjectNav` in `Projects.tsx`; read `docs/plan/DESIGN_SYSTEM.md` first. Put Node on PATH (`~/.local/node/bin`). Regenerate `src/services/api-schema.ts` with `npm run gen:api` after `python scripts/export_openapi.py`. Build: Workflows list page, workflow page (parameters form, dry run result, Run, approval of the plan hash, export, macro download, import), Batches page (parameter-set table, create, confirmation dialog that requires typing the item count, per-item status with live progress through `followJob`, cancel). Pure logic in `features/automation/model.ts` with Vitest; Playwright flow on the real API (`tests/e2e/web_backend.py` uses `GeometryStubAdapter`; may need a seeded workflow route or create through the API in the test); axe light and dark; baselines. If cut, log in Open issues like F24/F25 web cards.
+2. Run the full suites: `python -m pytest -m "not integration and not ollama"`, `python -m pytest tests/api` five times (flake check), `python scripts/export_openapi.py --check`, `python scripts/gen_capability_matrix.py --check`, web `npm test`, `npm run e2e`, `npx tsc --noEmit`, ruff.
+3. PostgreSQL migration 0008 check if Docker is available (`-m integration`), else record not run.
+4. `/finish-feature`: milestone M5 row and demo script in PROGRESS (save the flagship as a workflow, run it with new dimensions, 5-item batch with one bad item, export the macro), Handoff section of the feature file (workflow schema and example, batch result format), Open issues (below), update test counts in CODEMAP.
+
+Open issues to log at finish: self-confirmation by admin or owner is allowed and audited; a restart fails a running batch (finished items kept); batch items run sequentially and each is one FreeCAD process; scratch documents `<tag>_s<N>` are still never purged; macro and parameter editing UI deferred; no agent intent for workflows; workflows cannot touch existing documents (F21 covers that); `UNKNOWN_OPERATION` answers HTTP 404; batch create connects the adapter synchronously (capability check) inside the request; deferred jobs use a 5 s timer in one process.
+
+No open questions for the user. Decisions not yet in DECISIONS.md: none (all written into D-038).
+
+Resume commands: `git checkout feature/F27-automation-studio`; `python -m pytest tests/unit/test_workflows.py tests/unit/test_macro_export.py tests/unit/test_batches.py tests/api/test_workflows_api.py tests/api/test_workflow_runs.py tests/api/test_batches_api.py -q`; `python -m pytest -m freecad tests/api/test_workflows_freecad.py`.
 
 ## Environment facts
 
