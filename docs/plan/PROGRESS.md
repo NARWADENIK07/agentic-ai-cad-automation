@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress. F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
-- Next up: F30 Security review and hardening (Spec depth `outline`: `/start-feature` rewrites it and waits for a go-ahead; depends on F27 and F20, both done). F31 needs the approved `ruff format` chore first (Open issues).
+- Feature: F30 IN_PROGRESS (branch `feature/F30-security-hardening`, started 2026-12-16). F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
+- Next up after F30: F31 needs the approved `ruff format` chore first (Open issues). F31 needs the approved `ruff format` chore first (Open issues).
 - **Gate before F27: cleared 2026-12-15** by the timing chore on branch `chore/flaky-api-timing` (see the row at the end of Open issues for the cause and the evidence). F27 may start.
 - Previous: F27 closed on 2026-12-15 (Milestone M5 reached); F26 closed on 2026-12-15; F25 closed on 2026-12-15; F24 closed on 2026-12-15; F23 closed on 2026-12-15; F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
 
@@ -45,14 +45,14 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F27 | [Automation studio and background batches (Milestone M5)](features/F27_automation-studio.md) **(M5)** | 5 Engineering intelligence | F13, F10 | detailed | DONE | 2026-12-15 | see tag `F27-done` | Python 1460 passed + 5 skipped in one full run (`not integration and not ollama`, includes FreeCAD); PostgreSQL integration 1 passed (migration 0008 on postgres:16); `tests/api` 5 full runs without a flake (232 passed in each of the last two); Vitest 89 passed; Playwright 99 passed (axe light and dark); `tsc --noEmit` clean; ruff clean; new: 68 unit (`test_workflows` 42, `test_macro_export` 15, `test_batches` 11), 45 API (`test_workflows_api` 16, `test_workflow_runs` 15, `test_batches_api` 14), 3 FreeCAD (`test_workflows_freecad`, `test_batches_freecad` 2), Vitest 10, Playwright 4 |
 | F28 | [Onshape adapter](features/F28_onshape-adapter.md) | 6 Multi-CAD | F07, F10 | detailed | DONE | 2026-12-16 | see tag `F28-done` | Python 1502 passed + 5 skipped in one full run (`not integration and not ollama and not onshape`, includes FreeCAD; baseline was 1460, so +42 and nothing lost); new: 13 conformance (`test_conformance_onshape`, no skips) and 29 adapter tests against a **synthetic** server, 5 in `test_edit_guards`; ruff clean; capability matrix current. **Not run: any live Onshape call** (`-m onshape` test written, no account). Operations narrower than the outline: only `add_pad` is native; holes, fillets, chamfers, sphere, cone unsupported (not in the public docs); parity report in fixture mode only |
 | F29 | [SOLIDWORKS adapter prototype (Milestone M6)](features/F29_solidworks-adapter.md) **(M6)** | 6 Multi-CAD | F07, F28 | outline | SKIPPED | 2026-12-16 | none | no code written. Reason: the feature file requires a licensed SOLIDWORKS install and says to skip without one; this machine is Linux (no Windows, no Wine, no SOLIDWORKS variables) |
-| F30 | [Security review and hardening](features/F30_security-hardening.md) | 7 Release | F27, F20 | outline | NOT_STARTED | | | |
+| F30 | [Security review and hardening](features/F30_security-hardening.md) | 7 Release | F27, F20 | detailed | IN_PROGRESS | | | |
 | F31 | [Packaging, documentation and beta (Milestone M7)](features/F31_beta-release.md) **(M7)** | 7 Release | F30 | outline | NOT_STARTED | | | |
 
 ## Work in progress
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-None. F28 is done; the last feature closed here was F28 on 2026-12-16.
+F30 started 2026-12-16. Spec rewritten (detailed) and approved. Branch stack: `feature/F28-onshape-adapter` (not merged to main) -> `feature/F29-solidworks-adapter` (skip commit only, closed) -> `feature/F30-security-hardening`. Build order is section 3 of the F30 file; done so far: nothing built yet.
 
 ## Environment facts
 
