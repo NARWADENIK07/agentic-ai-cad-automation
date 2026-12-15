@@ -1,0 +1,144 @@
+"""Drawing model shared by the planner, the verifier and the SVG and PDF writers (F24, ADR D-035).
+
+Pure Python: no CAD library, no database, no FreeCAD process. Units: lengths in mm, scale as a
+ratio (0.5 means 1:2, 2.0 means 2:1), angles in degrees. The CAD runtime hands the app a plain
+dict of this shape (``DrawingModel.model_validate``); the app renders and verifies it itself.
+
+Coordinates: a view holds its edges in **view units** (model mm, unscaled, Y up, centered on the
+view's bounding box). The sheet position of a view (``center_mm``) is in sheet mm, origin at the
+lower-left corner of the sheet, Y up. A drawn length is ``model length * scale``.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+_STRICT = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+SheetName = Literal["A4", "A3", "A2", "A1", "A0"]
+Standard = Literal["ISO", "ASME"]
+ViewDirection = Literal["front", "top", "right", "isometric"]
+DimensionKind = Literal["length", "diameter", "position"]
+DimensionSource = Literal["feature_parameter", "measured", "derived"]
+
+# Landscape sheet sizes in mm (width, height).
+SHEET_SIZES_MM: dict[str, tuple[float, float]] = {
+    "A4": (297.0, 210.0),
+    "A3": (420.0, 297.0),
+    "A2": (594.0, 420.0),
+    "A1": (841.0, 594.0),
+    "A0": (1189.0, 841.0),
+}
+FRAME_MARGIN_MM = 10.0  # border between the sheet edge and the drawing frame
+TITLE_BLOCK_HEIGHT_MM = 20.0  # reserved strip inside the frame, bottom
+# Standard drawing scales (ISO 5455), largest first. Only these are ever chosen automatically.
+STANDARD_SCALES: tuple[float, ...] = (
+    10.0, 5.0, 2.0, 1.0, 1 / 2, 1 / 5, 1 / 10, 1 / 20, 1 / 50, 1 / 100, 1 / 200,
+)
+MAX_HOLES_DIMENSIONED = 16
+SCALE_TOLERANCE = 1e-6
+
+
+def scale_label(scale: float) -> str:
+    """``0.5`` -> ``"1:2"``, ``2.0`` -> ``"2:1"``, ``1.0`` -> ``"1:1"``."""
+    if scale >= 1:
+        return f"{scale:g}:1"
+    return f"1:{1 / scale:g}"
+
+
+def frame_rect(sheet: str) -> tuple[float, float, float, float]:
+    """Drawing frame ``(x0, y0, x1, y1)`` in sheet mm."""
+    w, h = SHEET_SIZES_MM[sheet]
+    return (FRAME_MARGIN_MM, FRAME_MARGIN_MM, w - FRAME_MARGIN_MM, h - FRAME_MARGIN_MM)
+
+
+def usable_rect(sheet: str) -> tuple[float, float, float, float]:
+    """Area inside the frame and above the title block, ``(x0, y0, x1, y1)`` in sheet mm."""
+    x0, y0, x1, y1 = frame_rect(sheet)
+    return (x0, y0 + TITLE_BLOCK_HEIGHT_MM, x1, y1)
+
+
+class Box2D(BaseModel):
+    model_config = _STRICT
+    min: tuple[float, float]
+    max: tuple[float, float]
+
+    @property
+    def width(self) -> float:
+        return self.max[0] - self.min[0]
+
+    @property
+    def height(self) -> float:
+        return self.max[1] - self.min[1]
+
+
+class ViewModel(BaseModel):
+    """One projected view. ``edges`` are polylines of visible edges (view units, discretized)."""
+
+    model_config = _STRICT
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")
+    direction: ViewDirection
+    scale: float = Field(gt=0)
+    center_mm: tuple[float, float]
+    bounds: Box2D
+    edges: list[list[tuple[float, float]]] = Field(default_factory=list)
+
+    def sheet_bounds(self) -> Box2D:
+        """Bounding box of the drawn view in sheet mm (scaled, at its sheet position)."""
+        w, h = self.bounds.width * self.scale, self.bounds.height * self.scale
+        cx, cy = self.center_mm
+        return Box2D(min=(cx - w / 2, cy - h / 2), max=(cx + w / 2, cy + h / 2))
+
+
+class DimensionModel(BaseModel):
+    """One dimension. ``value_mm`` is what the drawing shows; the app compares it with the model.
+
+    ``p1``/``p2`` are the measured points in view units: the two ends of a ``length`` or
+    ``position`` dimension, and for a ``diameter`` the circle center (``p1``) and a rim point (``p2``).
+    ``axis`` is ``x`` or ``y`` in the view for length and position dimensions.
+    """
+
+    model_config = _STRICT
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")
+    view: str
+    kind: DimensionKind
+    axis: Literal["x", "y"] | None = None
+    value_mm: float
+    source: DimensionSource
+    p1: tuple[float, float]
+    p2: tuple[float, float]
+
+    @model_validator(mode="after")
+    def _axis_rule(self) -> DimensionModel:
+        if self.kind != "diameter" and self.axis is None:
+            raise ValueError("a length or position dimension needs an axis")
+        return self
+
+    @property
+    def text(self) -> str:
+        """The text drawn on the sheet: ``120.00``, or ``Ø6.00`` for a diameter."""
+        return f"Ø{self.value_mm:.2f}" if self.kind == "diameter" else f"{self.value_mm:.2f}"
+
+
+class SkippedItem(BaseModel):
+    """A dimension that was not made, with the reason. Never silent."""
+
+    model_config = _STRICT
+    id: str
+    reason: str
+
+
+class DrawingModel(BaseModel):
+    model_config = _STRICT
+    title: str = Field(max_length=120)
+    source_document: str
+    source_sha256: str
+    sheet: SheetName
+    standard: Standard
+    scale: float = Field(gt=0)
+    units: Literal["mm"] = "mm"
+    views: list[ViewModel] = Field(default_factory=list)
+    dimensions: list[DimensionModel] = Field(default_factory=list)
+    skipped: list[SkippedItem] = Field(default_factory=list)
