@@ -53,7 +53,7 @@ def test_confirmed_extracted_requirements_build_and_every_parameter_is_confirmed
     assert ir.approval_blockers() == []
 
 
-def test_the_derived_cylinder_radius_follows_its_diameter_confirmation:
+def test_the_derived_cylinder_radius_follows_its_diameter_confirmation():
     reqs = {"diameter": R("diameter", 20, provenance="extracted", confirmed=True), "height": R("height", 5)}
     ir = build_cad_ir("create_cylinder", reqs)
     assert all(p.confirmed for p in ir.parameters)

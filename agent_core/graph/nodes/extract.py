@@ -10,9 +10,10 @@ from typing import Any
 
 from agent_core.graph.deps import AgentDeps
 from agent_core.graph.nodes._util import audit_with, dump_items, dump_requirements, envelope_error, failure_update
+from agent_core.graph.nodes.drawing import merge_drawing_requirements
 from agent_core.graph.state import AgentState
 from agent_core.prompts import load_prompt, wrap_request, wrap_untrusted
-from agent_core.requirements import FIELDS, INTENTS, ExtractionResult, build_requirements
+from agent_core.requirements import FIELDS, INTENTS, ExtractionResult, Requirement, build_requirements
 from llm_gateway import Message
 
 
@@ -42,6 +43,9 @@ def make_extract_requirements(deps: AgentDeps):
         requirements, issues = build_requirements(
             intent, res.data.value, request=state["user_request"], attachments=attachments
         )
+        if "drawing_requirements" in state:  # F25: confirmed drawing values, merged by code
+            drawn = {k: Requirement.model_validate(v) for k, v in (state["drawing_requirements"] or {}).items()}
+            requirements, issues = merge_drawing_requirements(requirements, issues, drawn)
         return {
             "requirements": dump_requirements(requirements),
             "extraction_issues": dump_items(issues),

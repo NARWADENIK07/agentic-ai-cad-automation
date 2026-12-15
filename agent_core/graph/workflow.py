@@ -46,6 +46,7 @@ from agent_core.graph.nodes import (
     make_change_approval,
     make_clarify,
     make_classify_intent,
+    make_confirm_drawing,
     make_execute,
     make_extract_requirements,
     make_inspect,
@@ -61,8 +62,17 @@ from agent_core.graph.state import AgentState
 from common.ids import IdPrefix, new_id
 
 
-def _after_classify(state: AgentState) -> Literal["extract_requirements", "__end__"]:
-    return "extract_requirements" if state.get("status") == "classified" and not state.get("error") else END
+def _after_classify(state: AgentState) -> Literal["extract_requirements", "confirm_drawing", "__end__"]:
+    if state.get("status") != "classified" or state.get("error"):
+        return END
+    return "confirm_drawing" if state.get("drawing_interpretation") else "extract_requirements"
+
+
+def _after_confirm_drawing(state: AgentState) -> Literal["confirm_drawing", "extract_requirements", "__end__"]:
+    """F25: loop until every critical or uncertain item is confirmed; only then are requirements extracted."""
+    if state.get("error") or state.get("status") in ("cancelled", "failed"):
+        return END
+    return "extract_requirements" if "drawing_requirements" in state else "confirm_drawing"
 
 
 def _after_extract(state: AgentState) -> Literal["validate_requirements", "__end__"]:
@@ -140,6 +150,8 @@ def build_graph(deps: AgentDeps, checkpointer: Any = None):
     g.add_node("extract_requirements", make_extract_requirements(deps))
     g.add_node("validate_requirements", make_validate_requirements(deps))
     g.add_node("clarify", make_clarify(deps))
+    g.add_node("confirm_drawing", make_confirm_drawing(deps))
+    g.add_conditional_edges("confirm_drawing", _after_confirm_drawing)
     g.add_edge(START, "classify_intent")
     g.add_conditional_edges("classify_intent", _after_classify)
     g.add_conditional_edges("extract_requirements", _after_extract)
@@ -200,6 +212,7 @@ class AgentResult(BaseModel):
     requirements: dict[str, dict[str, Any]] = Field(default_factory=dict)
     missing_information: list[dict[str, Any]] = Field(default_factory=list)
     questions: list[dict[str, Any]] = Field(default_factory=list)
+    drawing_confirmation: dict[str, Any] | None = None  # F25: pending drawing confirmation payload
     approval: dict[str, Any] | None = None  # pending approval: plan, plan_hash, policy
     plan: dict[str, Any] | None = None
     report: dict[str, Any] | None = None
@@ -210,7 +223,7 @@ class AgentResult(BaseModel):
 
     @property
     def paused(self) -> bool:
-        return bool(self.questions) or self.approval is not None
+        return bool(self.questions) or self.approval is not None or self.drawing_confirmation is not None
 
 
 def _config(thread_id: str) -> dict[str, Any]:
@@ -239,11 +252,14 @@ def read_result(graph: Any, thread_id: str) -> AgentResult:
     values = snap.values
     questions: list[dict[str, Any]] = []
     approval: dict[str, Any] | None = None
+    drawing_confirmation: dict[str, Any] | None = None
     for task in snap.tasks:
         for pending in task.interrupts:
             payload = pending.value or {}
             if payload.get("type") == "approval":
                 approval = payload
+            if payload.get("type") == "drawing_confirmation":
+                drawing_confirmation = payload
             questions.extend(payload.get("questions", []))
     return AgentResult(
         request_id=values.get("request_id", thread_id),
@@ -252,6 +268,7 @@ def read_result(graph: Any, thread_id: str) -> AgentResult:
         requirements=values.get("requirements") or {},
         missing_information=values.get("missing_information") or [],
         questions=questions,
+        drawing_confirmation=drawing_confirmation,
         approval=approval,
         plan=values.get("execution_plan"),
         report=values.get("report"),
@@ -270,10 +287,14 @@ def start_request(
     project_id: str,
     conversation_id: str,
     attachments: list[dict[str, str]] | None = None,
+    drawing: dict[str, Any] | None = None,
     request_id: str | None = None,
     observer: NodeObserver | None = None,
 ) -> AgentResult:
     """Run a new request until it completes, fails or asks for clarification.
+
+    ``drawing`` (F25) is a ``DrawingInterpretation`` dump made by code from the uploaded file; with it the run
+    pauses for confirmation before anything is extracted or planned.
 
     The ``request_id`` doubles as the checkpoint thread id.
     """
@@ -285,6 +306,8 @@ def start_request(
         "conversation_id": conversation_id,
         "user_request": user_request,
         "attachments": attachments or [],
+        "drawing_interpretation": drawing,
+        "drawing_round": 0,
         "status": "received",
         "clarification_round": 0,
         "retry_count": 0,
@@ -301,10 +324,19 @@ def start_request(
 
 
 def resume_request(
-    graph: Any, request_id: str, answers: dict[str, str] | None, observer: NodeObserver | None = None
+    graph: Any,
+    request_id: str,
+    answers: dict[str, str] | None,
+    observer: NodeObserver | None = None,
+    confirmations: list[dict[str, Any]] | None = None,
 ) -> AgentResult:
-    """Answer the pending questions of ``request_id`` (``None`` cancels the request)."""
-    reply: dict[str, Any] = {"cancel": True} if answers is None else {"answers": answers}
+    """Answer the pending questions of ``request_id`` (``None`` cancels the request).
+
+    ``confirmations`` (F25) answers a pending drawing confirmation instead of questions.
+    """
+    reply: dict[str, Any] = {"cancel": True} if answers is None and confirmations is None else {"answers": answers or {}}
+    if confirmations is not None:
+        reply = {"confirmations": confirmations}
     _run(graph, Command(resume=reply), request_id, observer)
     return read_result(graph, request_id)
 

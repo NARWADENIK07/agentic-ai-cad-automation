@@ -57,6 +57,11 @@ class AgentState(TypedDict, total=False):
     artifact_notes: list[str]  # limitations found while exporting
     report: dict[str, Any]  # final report
     change: dict[str, Any] | None  # F21: the change request of a modify_parameter run (id, status, report, report_hash)
+    # F25 drawing intake (ADR D-036): read by code before the graph, never shown to a prompt
+    drawing_interpretation: dict[str, Any] | None  # DrawingInterpretation dump (roles assigned)
+    drawing_requirements: dict[str, dict[str, Any]]  # set only when every item is confirmed
+    drawing_round: int
+    drawing_notice: str | None  # why the last confirmation reply was refused
     # failure and audit
     error: dict[str, Any] | None  # C1 error shape
     audit_context: dict[str, Any]  # prompt versions, model id, token counts. No content.
