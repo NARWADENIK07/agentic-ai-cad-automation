@@ -99,6 +99,6 @@ def test_a_saved_flagship_reproduces_the_plate_with_new_dimensions_and_its_macro
     finally:
         api.runtime.close()
         shutil.rmtree(root, ignore_errors=True)
-        for path in (macro_file, saved):
+        for path in (macro_file, saved, *(Path.home() / "__pycache__").glob("wfmacro_*.pyc")):  # FreeCAD leaves a .pyc behind
             if path is not None:
                 path.unlink(missing_ok=True)
