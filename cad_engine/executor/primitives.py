@@ -132,6 +132,53 @@ def _warnings(response: RuntimeResponse) -> list[Warning]:
     ]
 
 
+def _invalid_params(exc: ValidationError, depth: int) -> CADError:
+    """Convert a pydantic error into a safe CADError listing parameter paths."""
+    problems = [
+        {"parameter": ".".join(str(p) for p in e["loc"][depth:]), "reason": e["type"]}
+        for e in exc.errors()
+    ]
+    code = (
+        ErrorCode.MISSING_REQUIRED_PARAMETER
+        if any(e["type"] == "missing" for e in exc.errors())
+        else ErrorCode.INVALID_PARAMETERS
+    )
+    return CADError(code, "Parameters failed validation.", details={"problems": problems})
+
+
+def validate_params(operation: str, params: dict[str, Any]) -> dict[str, Any]:
+    """Validate the parameters of one registered operation; return them in mm (degrees).
+
+    The same check ``PrimitiveExecutor`` runs before it starts any process (F27 reuses it to
+    validate workflow steps without a CAD process).
+    """
+    if operation not in SUPPORTED_OPERATIONS:
+        raise CADError(ErrorCode.UNKNOWN_OPERATION, "Operation is not registered.")
+    if not isinstance(params, dict):
+        raise CADError(ErrorCode.INVALID_PARAMETERS, "Parameters must be an object.")
+    if operation in ASSEMBLY_OPERATIONS:
+        try:
+            return normalize_assembly_params(operation, params)
+        except ValidationError as exc:
+            raise _invalid_params(exc, depth=0) from exc
+    if operation in DRAWING_OPERATIONS:
+        try:
+            return normalize_drawing_params(operation, params)
+        except ValidationError as exc:
+            raise _invalid_params(exc, depth=0) from exc
+    if operation in MODELING_OPERATIONS:
+        try:
+            return normalize_params(operation, params)
+        except ValidationError as exc:
+            raise _invalid_params(exc, depth=0) from exc
+    in_mm = {name: parse_quantity(raw, name=name).to_mm(allow_negative=False) for name, raw in params.items()}
+    try:
+        validate_operation({"operation": operation, "parameters": in_mm})
+    except ValidationError as exc:
+        raise _invalid_params(exc, depth=2) from exc
+    return in_mm
+
+
 class PrimitiveExecutor:
     """Runs primitive-creation operations through the C13 protocol.
 
@@ -480,48 +527,11 @@ class PrimitiveExecutor:
     # ----------------------------------------------------------- helpers
     def _validate(self, operation: str, params: dict[str, Any]) -> dict[str, Any]:
         """Validate before any process starts. Returns parameters in mm (degrees)."""
-        if operation not in SUPPORTED_OPERATIONS:
-            raise CADError(ErrorCode.UNKNOWN_OPERATION, "Operation is not registered.")
-        if not isinstance(params, dict):
-            raise CADError(ErrorCode.INVALID_PARAMETERS, "Parameters must be an object.")
-        if operation in ASSEMBLY_OPERATIONS:
-            try:
-                return normalize_assembly_params(operation, params)
-            except ValidationError as exc:
-                raise self._invalid(exc, depth=0) from exc
-        if operation in DRAWING_OPERATIONS:
-            try:
-                return normalize_drawing_params(operation, params)
-            except ValidationError as exc:
-                raise self._invalid(exc, depth=0) from exc
-        if operation in MODELING_OPERATIONS:
-            try:
-                return normalize_params(operation, params)
-            except ValidationError as exc:
-                raise self._invalid(exc, depth=0) from exc
-        in_mm = {
-            name: parse_quantity(raw, name=name).to_mm(allow_negative=False)
-            for name, raw in params.items()
-        }
-        try:
-            validate_operation({"operation": operation, "parameters": in_mm})
-        except ValidationError as exc:
-            raise self._invalid(exc, depth=2) from exc
-        return in_mm
+        return validate_params(operation, params)
 
     @staticmethod
     def _invalid(exc: ValidationError, depth: int) -> CADError:
-        """Convert a pydantic error into a safe CADError listing parameter paths."""
-        problems = [
-            {"parameter": ".".join(str(p) for p in e["loc"][depth:]), "reason": e["type"]}
-            for e in exc.errors()
-        ]
-        code = (
-            ErrorCode.MISSING_REQUIRED_PARAMETER
-            if any(e["type"] == "missing" for e in exc.errors())
-            else ErrorCode.INVALID_PARAMETERS
-        )
-        return CADError(code, "Parameters failed validation.", details={"problems": problems})
+        return _invalid_params(exc, depth)
 
     def _source_path(self, operation: str, source_document: str | None) -> Path | None:
         """Resolve the source document of a modeling operation (must already exist)."""
