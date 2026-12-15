@@ -21,7 +21,7 @@ export function ValidationCard({ item }: { item: Item }) {
     <Card className="card card--validation" role="region" aria-label="Validation">
       <h3 className="card__title">Validation</h3>
       <p className="muted" data-testid="validation-summary">{summary}</p>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Check results">
         <table className="checks">
           <thead>
             <tr><th scope="col">Check</th><th scope="col">Expected</th><th scope="col">Measured</th><th scope="col">Tolerance</th><th scope="col">Result</th></tr>

@@ -23,7 +23,7 @@ reports at runtime (CONTRACTS C8). Do not edit by hand. `—` means unsupported.
 
 ## freecad
 
-Features: assembly=True, drawing=True, sketch_constraints=True
+Features: assembly=True, drawing=True, preview_mesh=True, sketch_constraints=True
 Export formats: FCStd, STEP. Import formats: none.
 
 | Operation | Level | Why |

@@ -8,6 +8,7 @@ import { create } from "zustand";
 import { ApiError } from "../services/api";
 import { chatApi, type Diagnostics, type JobEvent, type PublicError, type RequestView } from "../services/chat-api";
 import { followJob, type JobStream } from "../services/job-stream";
+import { hasResult, useArtifacts } from "./artifacts";
 import { buildOperations, COPY, NODE_LABEL, tolerancesOf, type ChatItem } from "../features/chat/model";
 
 const PROJECT_KEY = "cadstudio.project";
@@ -86,7 +87,9 @@ export const useChat = create<ChatState>((set, get) => {
     const { projectId, requestId } = get();
     if (!projectId || !requestId) return null;
     try {
-      return await chatApi.get(projectId, requestId);
+      const view = await chatApi.get(projectId, requestId);
+      useArtifacts.getState().show(projectId, view); // a finished result opens the artifact panel once (F17)
+      return view;
     } catch {
       return null;
     }
@@ -379,12 +382,15 @@ export const useChat = create<ChatState>((set, get) => {
       streamHandle?.close();
       chain = Promise.resolve();
       set({ ...initial, loading: true, conversationId, projectId: get().projectId, recents: get().recents });
+      useArtifacts.getState().clear();
       try {
         const projectId = await ensureProject();
         const requests = (await chatApi.list(projectId)).filter((r) => r.conversation_id === conversationId).sort((a, b) => a.created_at.localeCompare(b.created_at));
         const views: RequestView[] = [];
         for (const r of requests) views.push(await chatApi.get(projectId, r.id));
         const last = views[views.length - 1];
+        const latest = [...views].reverse().find(hasResult);
+        if (latest) useArtifacts.getState().show(projectId, latest, { open: false }); // history: show, do not pop the panel open
         if (!last) {
           set({ loading: false });
           return;
@@ -410,6 +416,7 @@ export const useChat = create<ChatState>((set, get) => {
       streamHandle?.close();
       streamHandle = null;
       chain = Promise.resolve();
+      useArtifacts.getState().clear();
       set({ ...initial, projectId: get().projectId });
     },
   };

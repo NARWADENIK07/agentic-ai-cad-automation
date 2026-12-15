@@ -83,6 +83,27 @@ export async function request<T>(
   return (await res.json()) as T;
 }
 
+/**
+ * An authenticated GET of a binary body (artifact download, preview mesh). `url` is the `/api/v1/...` address
+ * the API itself put in an artifact view. Returns the bytes and the response headers.
+ */
+export async function requestBytes(url: string): Promise<{ bytes: ArrayBuffer; headers: Headers }> {
+  if (!url.startsWith(`${BASE}/`)) throw new ApiError(0, "INVALID_PARAMETERS", "That address is not an API address.");
+  const send = (token: string | null) => fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  let res: Response;
+  try {
+    res = await send(tokens.access());
+    if (res.status === 401) {
+      const fresh = await tokens.refresh();
+      if (fresh) res = await send(fresh);
+    }
+  } catch {
+    throw new ApiError(0, "SESSION_UNAVAILABLE", "The server did not respond. Check that the API is running, then retry.", true);
+  }
+  if (!res.ok) throw await toError(res);
+  return { bytes: await res.arrayBuffer(), headers: res.headers };
+}
+
 export const api = {
   login: (body: Credentials) => request<TokenPair>("POST", "/auth/login", { body, auth: false }),
   register: (body: Registration) => request<{ user_id: string; organization_id: string; email: string }>("POST", "/auth/register", { body, auth: false }),

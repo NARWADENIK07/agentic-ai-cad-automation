@@ -75,6 +75,50 @@ export interface Validation {
   checks: Check[];
 }
 
+/** An artifact of a finished request (F12, F17). `preview_url` is set on a preview mesh and on the file it was made from. */
+export interface ArtifactView {
+  id: string;
+  kind: "native_revision" | "step" | "preview_mesh" | string;
+  format: string | null;
+  sha256: string;
+  size_bytes: number;
+  revision_id: string | null;
+  download_url: string;
+  preview_url: string | null;
+  source_artifact_id: string | null;
+  triangle_count: number | null;
+  bounds_mm: { min: number[]; max: number[] } | null;
+  units: string | null;
+  up_axis: string | null;
+}
+
+export interface InspectedFeature {
+  id: string;
+  type: string;
+  state: string;
+  message?: string;
+  upstream?: string[];
+  parameters?: Record<string, unknown>;
+}
+
+/** C15 facts of the final re-inspection that the report carries (F17). */
+export interface Inspection {
+  body?: { id?: string; tip?: string; solid_count?: number; volume_mm3?: number; bounding_box_mm?: { min: number[]; max: number[]; size: number[] } | null; holes?: { diameter_mm: number; center_mm: number[]; depth_mm: number }[] };
+  features?: InspectedFeature[];
+}
+
+export interface RevisionView {
+  id: string;
+  number: number;
+  parent_revision_id: string | null;
+  sha256: string;
+  size_bytes: number;
+  kind: string;
+  validation_status: string | null;
+  actor: string;
+  created_at: string;
+}
+
 export interface Report {
   outcome: string;
   status: string;
@@ -87,6 +131,7 @@ export interface Report {
   limitations: string[];
   error: { code: string; message: string } | null;
   disclaimer: string;
+  inspection?: Inspection | null;
 }
 
 export interface PublicError {
@@ -108,6 +153,7 @@ export interface RequestView {
   approval: Approval | null;
   plan: Plan | null;
   report: Report | null;
+  artifacts?: ArtifactView[];
   error: PublicError | null;
   job_id: string | null;
   job_status: JobStatus | null;
@@ -151,6 +197,8 @@ export interface Diagnostics {
 const P = (id: string) => `/projects/${id}`;
 
 export const chatApi = {
+  revisions: (project: string, document: string) =>
+    request<{ items: RevisionView[] }>("GET", `${P(project)}/documents/${encodeURIComponent(document)}/revisions?limit=200`).then((r) => r.items),
   projects: () => request<{ items: Project[] }>("GET", "/projects?limit=200").then((r) => r.items),
   createProject: (name: string) => request<Project>("POST", "/projects", { body: { name } }),
   diagnostics: () => request<Diagnostics>("GET", "/diagnostics"),

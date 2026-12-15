@@ -34,6 +34,11 @@ def test_flagship_job_runs_in_a_worker_on_freecad_and_saves_a_revision():
         kinds = [e["type"] for e in events if e["type"] != "progress"]
         assert kinds == ["queued", "started", "approval_required", "validation_started", "completed"]
         assert events[-1]["payload"]["revision_id"] and events[-1]["payload"]["validation_status"] in ("pass", "warn")
+        preview = next(a for a in done["artifacts"] if a["kind"] == "preview_mesh")
+        served = api.client.get(preview["preview_url"])  # F17: the real mesh over the API
+        assert served.status_code == 200 and served.content[:4] == b"glTF"
+        step = next(a for a in done["artifacts"] if a["kind"] == "step")
+        assert api.client.get(step["download_url"]).content.lstrip().startswith(b"ISO-10303-21")
         with api.runtime.session_factory() as session:
             assert len(list(session.scalars(select(CadRevision)))) == 1
     finally:

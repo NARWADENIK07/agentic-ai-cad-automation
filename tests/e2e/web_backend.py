@@ -4,6 +4,7 @@ Run: ``python tests/e2e/web_backend.py --port 8765`` (Playwright starts it, see 
 
 - Database and workspace are a fresh temporary folder; nothing is written outside it.
 - Authentication is the real one (mode ``required``, open registration): the tests register a user.
+- The adapter is a ``MockAdapter`` that writes small real files (a block mesh, a STEP header, a zipped FCStd) so previews and downloads work.
 - The model is a ``FakeProvider`` that answers the flagship request, exactly as in ``tests/api``. A fresh provider is
   built for every graph run, so any number of requests work. Every request is read as the flagship plate.
 """
@@ -11,7 +12,10 @@ Run: ``python tests/e2e/web_backend.py --port 8765`` (Playwright starts it, see 
 from __future__ import annotations
 
 import argparse
+import importlib.util
+import io
 import sys
+import zipfile
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -28,7 +32,72 @@ from backend.app.database import make_engine, make_session_factory  # noqa: E402
 from backend.app.database.migrate import upgrade  # noqa: E402
 from cad_adapters.base import AdapterRegistry  # noqa: E402
 from cad_adapters.mock import MockAdapter  # noqa: E402
+from common.results import ResultEnvelope  # noqa: E402
 from llm_gateway import FakeProvider, LLMGateway  # noqa: E402
+
+PLATE = (120.0, 80.0, 10.0)
+
+
+def _plate_glb() -> bytes:
+    """A 120 x 80 x 10 mm block as a real GLB, written by the runtime's own writer (no geometry kernel involved)."""
+    spec = importlib.util.spec_from_file_location("rt", ROOT / "cad_engine" / "runtime" / "freecad_runtime.py")
+    assert spec and spec.loader
+    runtime = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runtime)
+    x, y, z = PLATE
+    p = {(i, j, k): (i * x, j * y, k * z) for i in (0, 1) for j in (0, 1) for k in (0, 1)}
+    quads = [
+        ((0, 0, 0), (0, 1, 0), (1, 1, 0), (1, 0, 0)), ((0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)),
+        ((0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1)), ((0, 1, 0), (0, 1, 1), (1, 1, 1), (1, 1, 0)),
+        ((0, 0, 0), (0, 0, 1), (0, 1, 1), (0, 1, 0)), ((1, 0, 0), (1, 1, 0), (1, 1, 1), (1, 0, 1)),
+    ]
+    triangles = [t for a, b, c, d in quads for t in ((p[a], p[b], p[c]), (p[a], p[c], p[d]))]
+    return runtime._glb_bytes(triangles, [0, 0, 0], list(PLATE))
+
+
+class GeometryStubAdapter(MockAdapter):
+    """MockAdapter that also writes small real files, so the UI can show a preview, download a STEP and list history.
+
+    The geometry is a plain 120 x 80 x 10 block: it stands in for the plate, nothing is built. A test of the real mesh
+    uses FreeCAD (``tests/agent/test_preview_freecad.py``).
+    """
+
+    def __init__(self, folder: Path) -> None:
+        super().__init__(export_formats=["FCStd", "STEP", "GLB"])
+        self.folder = folder
+
+    def get_capabilities(self):  # noqa: ANN201
+        result = super().get_capabilities()
+        if result.data is not None:
+            result.data.features["preview_mesh"] = True
+        return result
+
+    def _inspection(self, name: str) -> dict[str, Any]:
+        data = super()._inspection(name)
+        data["body"] = {"id": "Body", "solid_count": 1, "volume_mm3": 120 * 80 * 10.0,
+                        "bounding_box_mm": {"min": [0, 0, 0], "max": list(PLATE), "size": list(PLATE)}}
+        return data
+
+    def export_document(self, request) -> ResultEnvelope[dict[str, Any]]:  # noqa: ANN001
+        if request.document.name not in self.documents or request.target_format not in ("FCStd", "STEP", "GLB"):
+            return super().export_document(request)
+        self.folder.mkdir(parents=True, exist_ok=True)
+        stem = request.document.name
+        if request.target_format == "GLB":
+            path = self.folder / f"{stem}.glb"
+            path.write_bytes(_plate_glb())
+            return ResultEnvelope.ok_result({"format": "GLB", "file": path.as_posix(), "triangle_count": 12,
+                                             "bounds_mm": {"min": [0, 0, 0], "max": list(PLATE)}})
+        if request.target_format == "STEP":
+            path = self.folder / f"{stem}.step"
+            path.write_text("ISO-10303-21;\nHEADER;\nENDSEC;\nEND-ISO-10303-21;\n", encoding="utf-8")
+        else:
+            path = self.folder / f"{stem}.FCStd"
+            buffer = io.BytesIO()
+            with zipfile.ZipFile(buffer, "w") as archive:
+                archive.writestr("Document.xml", "<Document/>")
+            path.write_bytes(buffer.getvalue())
+        return ResultEnvelope.ok_result({"format": request.target_format, "file": path.as_posix(), "size_bytes": path.stat().st_size})
 
 
 def _field(field: str, value: Any, unit: str | None, span: str) -> dict[str, Any]:
@@ -50,7 +119,7 @@ def build_runtime(folder: Path) -> ApiRuntime:
     url = f"sqlite:///{(folder / 'e2e.sqlite3').as_posix()}"
     upgrade(url)
     registry = AdapterRegistry()
-    registry.register_instance(MockAdapter())
+    registry.register_instance(GeometryStubAdapter(folder / 'stub_exports'))
     return ApiRuntime(
         session_factory=make_session_factory(make_engine(url)), workspace=folder / "ws", adapters=registry,
         gateway_factory=lambda: LLMGateway(FakeProvider(flagship_script())),

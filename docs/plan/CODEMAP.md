@@ -51,13 +51,13 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 
 | What | Command or path |
 |---|---|
-| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (620 passed, 1 skipped; add `and not ollama` when a model server is running) |
-| FreeCAD tests | `python -m pytest -m freecad` (72 passed, 1 skipped) |
-| All tests | `python -m pytest` (692 passed, 2 skipped; plus 2 ollama) |
+| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (626 passed, 1 skipped; add `and not ollama` when a model server is running) |
+| FreeCAD tests | `python -m pytest -m freecad` (74 passed, 1 skipped) |
+| All tests | `python -m pytest` (700 passed, 2 skipped; plus 3 deselected ollama/integration) |
 | Live Ollama test | `python -m pytest -m ollama` (skips when no server) |
 | Lint | `python -m ruff check .` (rules `E4,E7,E9,F` in `pyproject.toml`) |
 | Health check | `python scripts/doctor.py` (`--json` for machine output) |
-| Web app (F15) | `cd apps/web && npm ci && npm run dev` (needs Node 22; API at `CADSTUDIO_API_URL`). `npm test` (35), `npm run e2e` (38: starts the API from `tests/e2e/web_backend.py` too), `npm run build`; see `apps/web/README.md` |
+| Web app (F15) | `cd apps/web && npm ci && npm run dev` (needs Node 22; API at `CADSTUDIO_API_URL`). `npm test` (45), `npm run e2e` (57: starts the API from `tests/e2e/web_backend.py` too), `npm run build`; see `apps/web/README.md` |
 | Health check via CLI | `python -m backend.app.main doctor` (older CLI, same environment checks) |
 | FreeCAD smoke test | `python scripts/smoke_test.py` |
 | API app (FastAPI) | `backend/app/api/` → `app` (run: `uvicorn backend.app.api:app`; env `CADSTUDIO_DATABASE_URL`, `CADSTUDIO_API_WORKSPACE`; docs at `/docs`) |
@@ -202,6 +202,13 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `apps/web/e2e/chat.spec.ts`, `chat-cards.spec.ts`, `chat-fixtures.ts`, `support.ts` | F16: flagship, assumed-parameter gate, reconnect, keyboard-only, Stop, axe (6 tests, real API); 15 card/dialog baselines light and dark, axe per card, layout at 1024 and 390 (17 tests, mocks). `mockConversations(page, requests, onPost)` serves list, view, events | — | F16 | `npm run e2e` (38 in all) |
 | `tests/e2e/web_backend.py` | Real API + MockAdapter + scripted model for the web e2e (`--port`); fresh temp database; real auth | — | F16 | started by `playwright.config.ts` |
 | `backend/app/api/v1/system.py`, `services/agent_requests.py` | (changed) `diagnostics.model`; `conversation_id` in create answers and views; `text` and `title` in views and list | — | F16 | `tests/api/test_flow.py` (11) |
+| `cad_engine/runtime/freecad_runtime.py`, `cad_engine/executor/primitives.py`, `cad_adapters/freecad/adapter.py` | F17: runtime op `export_preview` (`_export_preview`, `_glb_bytes`: tessellate, flat normals, GLB in mm / Z up, triangle limit), `PrimitiveExecutor.export_preview(source, name, max_triangles=200000)`, capability `features.preview_mesh`, `export_document(target_format="GLB")` | `export_preview()` | F17 | `tests/unit/test_preview_glb.py` (2), `tests/agent/test_preview_freecad.py` (2, `freecad`) |
+| `agent_core/execution/artifacts.py`, `report.py` | F17: artifact kind `preview_mesh` (sha256, `source_artifact_id`, `bounds_mm`, `triangle_count`); a failed or missing preview adds a limitation, never fails the run; report gains `inspection` (body + features) | `create_artifacts()` | F17 | `tests/api/test_preview.py` (4) |
+| `backend/app/services/agent_requests.py`, `api/v1/requests.py` | F17: `preview_file()`, route `.../artifacts/{aid}/preview`; artifact views gain `preview_url` and mesh fields | — | F17 | same |
+| `apps/web/src/features/artifacts/` | F17: `Viewer.tsx` (three.js, lazy; orbit pan zoom, fit, wireframe, perspective/orthographic, dimension overlay, keyboard; props `url`, `sha256`, `onMeasured`; data attributes `data-state/camera/wireframe/dimensions/triangles/azimuth` for tests), `Tabs.tsx` (`PreviewTab`, `TreeTab`, `ChecksTab`, `FilesTab` with `downloadArtifact`, `HistoryTab`), `model.ts` (pure: `modelSize`, `textAlternative`, `treeRows`, `fileName`, ...), `viewer-label.ts`, `viewer.css`, `artifacts.css` | — | F17 | `artifacts.test.ts` (10), `e2e/artifacts.spec.ts` (19) |
+| `apps/web/src/stores/artifacts.ts` | `useArtifacts`: `shown` (project, request, document name, report, plan, artifacts), `tab`, `show(projectId, view, {open})` (opens the panel once per request), `clear()`; `hasResult()`, `previewOf()`. `chat.ts` calls `show` from `fetchView` and `open` | `useArtifacts` | F17 | same |
+| `apps/web/src/services/api.ts` | (changed) `requestBytes(url)`: authenticated binary GET for downloads and the mesh | — | F17 | e2e |
+| `tests/e2e/web_backend.py` | (changed) adapter is `GeometryStubAdapter`: MockAdapter that writes a block GLB, a STEP header file and a zipped FCStd, so preview, download and history work through the real API | — | F17 | `e2e/artifacts.spec.ts` |
 | `tests/unit/test_common_*.py` | Tests for every `common/` module (196 non-FreeCAD tests in total at F01 end) | — | F01 | — |
 
 ## API v1 routes (F12, F14), prefix `/api/v1`. All except the public ones need `Authorization: Bearer`

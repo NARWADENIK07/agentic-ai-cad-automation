@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress (F16 closed on 2026-12-15)
-- Next up: F17 — Artifact panel and 3D viewer
+- Feature: none in progress (F17 closed on 2026-12-15)
+- Next up: F18 — Project, document, revision, job and settings screens
 
 ## Ledger
 
@@ -30,7 +30,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F14 | [Authentication and authorization (Milestone M2)](features/F14_auth.md) **(M2)** | 3 Platform | F13 | detailed | DONE | 2026-12-15 | see tag `F14-done` | 691 passed, 2 skipped with FreeCAD (619 passed + 1 skipped non-FreeCAD, ollama and integration excluded; 72 passed + 1 skipped FreeCAD); ruff clean; 30 new (24 `tests/api/test_auth.py`, 6 `test_auth_core.py`); 1 F12 test and the legacy `tests/test_api.py` setup changed; migration 0004 on SQLite only; PostgreSQL not run |
 | F15 | [Web app shell and Claude-style design system](features/F15_web-shell.md) | 4 Interface | F14 | detailed | DONE | 2026-12-15 | see tag `F15-done` | Vitest 24 passed; Playwright 15 passed (axe light and dark, 6 screenshot baselines); `tsc` strict clean; ruff clean; Python unchanged: 619 passed + 1 skipped, 72 passed + 1 skipped FreeCAD; verified live against the real API; Windows and a 1024 px screenshot not covered |
 | F16 | [Chat workspace: clarification, plan approval, tool steps](features/F16_chat-workspace.md) | 4 Interface | F15, F13 | detailed | DONE | 2026-12-15 | see tag `F16-done` | Vitest 35 passed; Playwright 38 passed (flagship on the real API with MockAdapter, assumed-parameter gate, reconnect, keyboard-only, Stop, axe light and dark, 15 new baselines); `tsc` strict clean; ruff clean; Python 620 passed + 1 skipped, FreeCAD API test passed; Windows, live Ollama and a FreeCAD-backed UI run not covered |
-| F17 | [Artifact panel and 3D viewer](features/F17_artifact-viewer.md) | 4 Interface | F16 | detailed | NOT_STARTED | | | |
+| F17 | [Artifact panel and 3D viewer](features/F17_artifact-viewer.md) | 4 Interface | F16 | detailed | DONE | 2026-12-15 | see tag `F17-done` | Vitest 45 passed; Playwright 57 passed (viewer draws and responds, tabs by keyboard, STEP download, flagship on the real API, integrity error, axe light and dark, 10 new panel baselines); Python 626 passed + 1 skipped, FreeCAD 74 passed + 1 skipped (flagship preview bounds match 120 x 80 x 10 mm within 0.01 mm; size guard); `tsc` strict clean; ruff clean; Windows, a FreeCAD-backed browser run and non-Chromium browsers not covered |
 | F18 | [Project, document, revision, job and settings screens (Milestone M3)](features/F18_project-screens.md) **(M3)** | 4 Interface | F17 | outline | NOT_STARTED | | | |
 | F19 | [Local CAD bridge](features/F19_local-bridge.md) | 4 Interface | F14, F13 | outline | NOT_STARTED | | | |
 | F20 | [Desktop shell (Milestone M4)](features/F20_desktop-shell.md) **(M4)** | 4 Interface | F19, F18 | outline | NOT_STARTED | | | |
@@ -69,6 +69,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 
 | Date | Contract | Change | ADR | Features affected |
 |---|---|---|---|---|
+| 2026-12-15 | C8, C11, C13 | Preview artifact: `features.preview_mesh`, preview route and artifact fields, runtime op `export_preview`. Contracts version 1.4. No shape broken. | D-028 | F17 |
 | 2026-12-15 | C2, C11 | Implementation notes only (401/403/404 semantics, `RATE_LIMITED` on auth, every route authenticated, auth routes). Contracts version 1.3. No shape change. | D-025 | F14 |
 | 2026-12-15 | C10 | Implementation notes only (statuses, payloads, stream URL). Contracts version 1.2. No shape change. | D-024 | F13 |
 | 2026-12-15 | C11 | Implementation notes only (envelope keys, pagination limits, idempotency, correlation id). Contracts version 1.1. No shape change. | D-023 | F12 |
@@ -223,6 +224,15 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F15 | Panel tabs hold empty states only; no 3D viewer; no "Open preview" row in the conversation for narrow screens | low | F16 / F17 |
 | F15 | Sign-in screens have no password reset or invite flow (API has none, F14) | low | F18 |
 | F15 | Node 22 was installed by hand into `~/.local/node`; `doctor.py` does not check for Node | low | F31 / doctor rework |
+
+| F17 | Preview detail is fixed (deflection `max(0.2 % of bbox diagonal, 0.01 mm)`); a smooth curved model may look faceted and a very detailed one above 200000 triangles gets no preview (clear error, native file unaffected) | low | tune or add a level-of-detail setting if users hit it |
+| F17 | The viewer is one mesh with one color: no per-feature highlight, no selection, no section view; the feature tree is not linked to the model | low | F21 (change impact) |
+| F17 | The real-API browser test uses a stub adapter that writes a block mesh, not FreeCAD; the real mesh is tested only server side. No browser run shows a FreeCAD-made preview | medium | first FreeCAD UI session |
+| F17 | WebGL screenshots are software-rendered Chromium on Linux (tolerance 3 % of pixels); GPU or other OS may need baseline review. Viewer keyboard (arrows pan, Shift+arrows orbit) not tested on touch | low | first Windows session |
+| F17 | History tab lists revisions of the document named in the plan; it has no restore or compare action, and the Files tab lists only this request's artifacts, not older revisions | medium | F18 |
+| F17 | Model-less results (primitives that cannot be re-inspected, F10) have no feature tree; the tab says so | low | F22 or inspect for primitives |
+| F17 | Every `GET` of a request view re-reads the checkpoint; the panel does not refresh itself if the user's data changes elsewhere | low | F18 |
+| F16 | ~~The "Open preview" row for narrow screens is missing~~ added in F17; panel tabs are filled | — | done |
 
 Full list with context: `docs/plan/AUDIT.md` §5.
 

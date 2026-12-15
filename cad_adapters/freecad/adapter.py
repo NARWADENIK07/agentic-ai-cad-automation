@@ -72,6 +72,7 @@ def build_capabilities(probe_data: dict[str, Any]) -> CapabilityReport:
             "sketch_constraints": bool(modules.get("sketcher")),
             "assembly": bool(modules.get("assembly")),
             "drawing": bool(modules.get("techdraw")),
+            "preview_mesh": bool(part),  # F17: export_document(target_format="GLB"), a derived display mesh
         },
         formats={"export": ["FCStd", "STEP"] if part else ["FCStd"], "import": []},
         reasons=reasons,
@@ -198,6 +199,13 @@ class FreeCADAdapter:
         start = time.perf_counter()
         if self._capabilities is None or self._executor is None:
             return self._not_connected(start)
+        if request.target_format.lower() == "glb":
+            if not self._capabilities.features.get("preview_mesh"):
+                return ResultEnvelope.fail(
+                    ErrorCode.EXPORT_UNSUPPORTED, "Preview meshes need the FreeCAD Part module.",
+                    details={"supported": self._capabilities.formats["export"]}, diagnostics=self._diag(start),
+                )
+            return self._executor.export_preview(request.document.name, request.document.name)
         if request.target_format.lower() == "step":
             if "STEP" not in self._capabilities.formats["export"]:
                 return ResultEnvelope.fail(

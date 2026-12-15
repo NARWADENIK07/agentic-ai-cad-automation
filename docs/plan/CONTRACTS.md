@@ -1,6 +1,6 @@
 # CONTRACTS — shared interfaces
 
-**Version:** 1.3 (frozen at 1.0 at the end of F10, ADR D-021; 1.1 adds C11 implementation notes, ADR D-023; 1.2 adds C10 implementation notes, ADR D-024; 1.3 adds C2/C11 authentication notes, ADR D-025). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
+**Version:** 1.4 (frozen at 1.0 at the end of F10, ADR D-021; 1.1 adds C11 implementation notes, ADR D-023; 1.2 adds C10 implementation notes, ADR D-024; 1.3 adds C2/C11 authentication notes, ADR D-025; 1.4 adds the preview artifact: C8, C11, C13 notes, ADR D-028). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
 **Change rule:** edit only with an ADR in `DECISIONS.md`, a version bump here, updated tests, and a line in PROGRESS.md → Contract changes log. Where an older document uses a different name, this file wins. F00 may map existing code names onto these; existing code names win for operations that already exist, and the mapping is recorded under C5.
 
 ---
@@ -132,6 +132,8 @@ Detected at runtime, never hard-coded as universal support.
 
 F10 (D-021): the FreeCAD report lists export formats `FCStd` and `STEP` (STEP only with the Part module); `export_document` stays `limited` (no IGES, no import).
 
+F17 (D-028): the report's `features` gains `preview_mesh` (bool). A true value means `export_document(target_format="GLB")` writes a display mesh (not an interchange format, so `formats.export` is unchanged).
+
 Details fixed in F07 (D-018): `CapabilityReport` adds `reasons` (operation -> why it is not native; required for every `limited` or `unsupported` operation). Levels are `native | translated | limited | unsupported`. FreeCAD fills the report from the runtime probe, never from constants.
 
 ## C9 Agent request lifecycle
@@ -151,6 +153,8 @@ Implemented in F13 (ADR D-024), `backend/app/jobs/`: job statuses are `queued st
 Base `/api/v1`. JSON only. Errors: `{"error": {"code", "message", "correlation_id", "retryable"}}`. Pagination: `?limit=&cursor=` → `{"items": [], "next_cursor": null}`. `Idempotency-Key` header on job and request creation. All resources are project-scoped and authorized server-side.
 
 Implemented in F12 (ADR D-023), `backend/app/api/` and `backend/app/services/`: the envelope has exactly those four keys (no `details`) and applies to `/api/v1` only; legacy routes keep `{"detail": ...}`. `limit` is 1-200 (default 50); the cursor is the last returned key. `Idempotency-Key` is 1-128 characters of `A-Za-z0-9._:-`, scoped per project; a replay answers 200 with `Idempotent-Replay: true`, the same key with another body is `CONFLICT`. The correlation id is taken from `X-Correlation-ID` when it matches `[A-Za-z0-9._-]{8,64}`, else generated, and is always returned in the same header. Route list: CODEMAP, schema: `docs/openapi.json`.
+
+F17 (D-028): `GET /projects/{pid}/requests/{rid}/artifacts/{aid}/preview` serves the preview mesh (`model/gltf-binary`, header `X-Preview-Sha256`). Artifact views carry `preview_url`, `source_artifact_id`, `triangle_count`, `bounds_mm`, `units`, `up_axis`; artifact kinds are `native_revision`, `step`, `preview_mesh`.
 
 F14 (D-025): every `/api/v1` route needs `Authorization: Bearer <access token>` except `GET /health`, `POST /auth/register`, `/auth/login` and `/auth/refresh`; routes are `/auth/{register,login,refresh,logout,me}`. In local mode (`CADSTUDIO_AUTH_MODE=local`) loopback clients need no token. Actions per role: `backend/app/auth/permissions.py`.
 
@@ -178,7 +182,7 @@ The app writes `request.json`, launches the FreeCAD runtime script with a timeou
 
 A missing, unparsable or schema-invalid `response.json` is `CAD_PROCESS_FAILED`, even when the exit code is 0.
 
-Details fixed in F02 (ADR D-013): the request path is passed in the environment variable `CADSTUDIO_REQUEST_FILE` (FreeCAD opens argv entries as documents); `request.json` has an optional `tolerances` object; the runtime script is `cad_engine/runtime/freecad_runtime.py`; app side is `cad_engine/executor/primitives.py` (`PrimitiveExecutor`), `protocol.py`, `process.py`. F03 (D-014) adds optional `source_document_path` (existing document in the workspace, opened but never saved) for modeling operations, which write a new document at `document_path`; `inspect_document` ignores `document_path`, writes nothing. F07 (D-018) adds the read-only operation `probe_runtime` (no document; `data` = `freecad_version`, `modules` {part, sketcher, partdesign, techdraw, assembly}); it is reachable only through `PrimitiveExecutor.probe_runtime()`. F10 (D-021) adds the read-only operation `export_step` (source document in the workspace -> `<workspace>/exports/<name>.step`; the runtime re-reads the file and compares volume; `EXPORT_FAILED` otherwise); it is reachable only through `PrimitiveExecutor.export_step`. A run with exit code 0 and `ok: true` is still a failure unless the C14 report passes and the document file exists.
+Details fixed in F02 (ADR D-013): the request path is passed in the environment variable `CADSTUDIO_REQUEST_FILE` (FreeCAD opens argv entries as documents); `request.json` has an optional `tolerances` object; the runtime script is `cad_engine/runtime/freecad_runtime.py`; app side is `cad_engine/executor/primitives.py` (`PrimitiveExecutor`), `protocol.py`, `process.py`. F03 (D-014) adds optional `source_document_path` (existing document in the workspace, opened but never saved) for modeling operations, which write a new document at `document_path`; `inspect_document` ignores `document_path`, writes nothing. F07 (D-018) adds the read-only operation `probe_runtime` (no document; `data` = `freecad_version`, `modules` {part, sketcher, partdesign, techdraw, assembly}); it is reachable only through `PrimitiveExecutor.probe_runtime()`. F10 (D-021) adds the read-only operation `export_step` (source document in the workspace -> `<workspace>/exports/<name>.step`; the runtime re-reads the file and compares volume; `EXPORT_FAILED` otherwise); it is reachable only through `PrimitiveExecutor.export_step`. F17 (D-028) adds the read-only operation `export_preview` (source document in the workspace -> `<workspace>/previews/<name>.glb`, mm, Z up; `params.max_triangles`, default 200000; over the limit: `EXPORT_FAILED`, `details.reason=preview_too_large`); reachable only through `PrimitiveExecutor.export_preview`. A run with exit code 0 and `ok: true` is still a failure unless the C14 report passes and the document file exists.
 
 ## C14 Validation report
 

@@ -2,7 +2,10 @@ import { useEffect, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { useToast } from "../../components/ui/Toast";
+import { Button } from "../../components/ui/Button";
+import { useArtifacts } from "../../stores/artifacts";
 import { useChat } from "../../stores/chat";
+import { useLayout } from "../../stores/layout";
 import { Home } from "../home/Home";
 import { ClarificationCard } from "./ClarificationCard";
 import { Composer } from "./Composer";
@@ -43,6 +46,8 @@ export function ChatPage() {
     end.current?.scrollIntoView?.({ block: "end" });
   }, [chat.items]);
 
+  const shown = useArtifacts((a) => a.shown);
+  const panelOpen = useLayout((l) => l.panelOpen);
   const empty = chat.items.length === 0 && !chat.loading && !routeId;
   return (
     <>
@@ -64,6 +69,12 @@ export function ChatPage() {
                 case "error": return <ErrorCard key={item.id} item={item} onRetry={() => void chat.retry()} />;
               }
             })}
+            {shown && !panelOpen && (
+              <div className="open-preview" data-testid="open-preview">
+                <p>{shown.artifacts.length > 0 ? `Result ready · ${shown.artifacts.length} file${shown.artifacts.length === 1 ? "" : "s"}` : "Result ready"}</p>
+                <Button onClick={() => useLayout.getState().openPanel()}>Open preview</Button>
+              </div>
+            )}
             <div ref={end} />
           </div>
           <div className="thread__dock">

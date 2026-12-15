@@ -48,10 +48,10 @@ Test markers: use `freecad` for tests that need FreeCAD, `integration` for servi
 
 ## 7. Definition of done
 
-- [ ] DESIGN_SYSTEM §12 checklist completed
-- [ ] Viewer works offline (no CDN)
-- [ ] Preview artifacts recorded with checksums
-- [ ] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
+- [x] DESIGN_SYSTEM §12 checklist completed (light and dark baselines for all five tabs, contrast via axe, keyboard-only tab/viewer/Files/Esc run, 1280/1024/390 px, empty/loading/error states, copy and provenance language)
+- [x] Viewer works offline (no CDN): three.js is bundled in a lazy chunk; `dist` holds no CDN address
+- [x] Preview artifacts recorded with checksums (sha256 and size in the artifact record, checked on every serve)
+- [x] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
 
 ## 8. Handoff
 
@@ -61,4 +61,8 @@ Written by `/finish-feature`, read by later features. Facts only: paths, names, 
 - Viewer component API
 - Known mesh-size limits
 
-_Not yet written._
+- **Preview generation:** runtime op `export_preview` (`cad_engine/runtime/freecad_runtime.py`: `_export_preview`, `_glb_bytes`) <- `PrimitiveExecutor.export_preview(source, name, max_triangles=200000)` <- `FreeCADAdapter.export_document(target_format="GLB")`, called by `create_artifacts` when `capabilities.features["preview_mesh"]`. Output `<adapter workspace>/previews/<name>.glb`, copied to `<artifacts_dir>/<project>/<document>/<document>.glb`. Format: binary glTF 2.0, one mesh, flat normals, **mm and Z up** (`asset.extras`). Artifact kind `preview_mesh` with `source_artifact_id`, `bounds_mm`, `triangle_count`, sha256.
+- **API:** `GET /projects/{pid}/requests/{rid}/artifacts/{aid}/preview` (`aid` = preview or its source file); artifact views carry `preview_url`; report carries `inspection` {body, features}. ADR D-028, contracts 1.4.
+- **Viewer component:** `<Viewer url sha256 onMeasured />` in `apps/web/src/features/artifacts/Viewer.tsx`, default export, load with `React.lazy`. It fetches with the bearer token (`requestBytes`), checks the SHA-256, and exposes `data-state` (`loading|ready|error|unsupported`), `data-camera`, `data-wireframe`, `data-dimensions`, `data-azimuth` on `[data-testid=viewer]`; canvas is `canvas.viewer__canvas` (`preserveDrawingBuffer`, transparent background, so painted pixels = model). Keys on the focused stage: arrows pan, Shift+arrows orbit, `+`/`-` zoom, `F` fit, `W` wireframe. Panel state: `useArtifacts` (`stores/artifacts.ts`).
+- **Known mesh-size limits:** 200000 triangles (`PREVIEW_MAX_TRIANGLES` in the runtime); over it the preview fails with `EXPORT_FAILED` / `details.reason=preview_too_large` and the run still completes with the note "No 3D preview: ...". Flagship plate: a few hundred triangles, about 25 kB. Linear deflection `max(0.002 x bbox diagonal, 0.01 mm)`.
+- **Gotchas:** FreeCAD Snap cannot read `/tmp`, tests use `output/test_workspaces`. `MockAdapter` has no geometry: no preview, the panel says why. `tests/e2e/web_backend.py` uses `GeometryStubAdapter` (block mesh, not FreeCAD). Adding a new `.table-wrap` needs `tabIndex={0}` and a label, or axe fails when the panel narrows the column. Panel screenshot baselines use `maxDiffPixelRatio: 0.03`.

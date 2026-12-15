@@ -72,6 +72,13 @@ def list_artifacts(project_id: str, request_id: str, requests: AgentRequests) ->
     return requests.artifacts(project_id, request_id)
 
 
+@router.get("/{request_id}/artifacts/{artifact_id}/preview")
+def preview_artifact(project_id: str, request_id: str, artifact_id: str, requests: AgentRequests) -> FileResponse:
+    """The preview mesh (GLB, mm, Z up) of an artifact. A display copy; the native file stays the source of truth."""
+    path, info = requests.preview_file(project_id, request_id, artifact_id)
+    return FileResponse(path, media_type="model/gltf-binary", headers={"X-Preview-Sha256": info["sha256"], "Cache-Control": "private, max-age=3600"})
+
+
 @router.get("/{request_id}/artifacts/{artifact_id}/download")
 def download_artifact(project_id: str, request_id: str, artifact_id: str, requests: AgentRequests) -> FileResponse:
     """Authorized download: the request must belong to the project; the file is checked inside the workspace and by checksum."""

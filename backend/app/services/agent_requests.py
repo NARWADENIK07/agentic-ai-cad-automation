@@ -28,6 +28,7 @@ from storage.revisions.paths import ensure_inside
 from storage.revisions.store import sha256_of
 
 MAX_TEXT_CHARS = 20000
+PREVIEW_KIND = "preview_mesh"
 DECISION_ACTIONS = {"approve": Action.REQUEST_APPROVE, "reject": Action.REQUEST_REJECT, "edit": Action.REQUEST_EDIT}
 __all__ = ["PRIVATE_KEYS", "AgentRequestService", "public_error", "scrub"]
 
@@ -53,10 +54,16 @@ class AgentRequestService:
         return {"job_id": job.id if job else None, "job_status": job.status if job else None}
 
     def _view(self, result: AgentResult, project_id: str) -> dict[str, Any]:
+        base = f"/api/v1/projects/{project_id}/requests/{result.request_id}/artifacts"
+        previews = {a["artifact_id"] for a in result.artifacts if a["kind"] == PREVIEW_KIND}
+        previews |= {a.get("source_artifact_id") for a in result.artifacts if a["kind"] == PREVIEW_KIND}
         artifacts = [
             {"id": a["artifact_id"], "kind": a["kind"], "format": a.get("format"), "sha256": a["sha256"],
              "size_bytes": a["size_bytes"], "revision_id": a.get("revision_id"),
-             "download_url": f"/api/v1/projects/{project_id}/requests/{result.request_id}/artifacts/{a['artifact_id']}/download"}
+             "download_url": f"{base}/{a['artifact_id']}/download",
+             "preview_url": f"{base}/{a['artifact_id']}/preview" if a["artifact_id"] in previews else None,
+             "source_artifact_id": a.get("source_artifact_id"), "triangle_count": a.get("triangle_count"),
+             "bounds_mm": a.get("bounds_mm"), "units": a.get("units"), "up_axis": a.get("up_axis")}
             for a in result.artifacts
         ]
         data = result.model_dump(mode="json", exclude={"audit_context", "artifacts", "error", "report", "revision", "approval"})
@@ -165,6 +172,21 @@ class AgentRequestService:
 
     def artifacts(self, project_id: str, request_id: str) -> dict[str, Any]:
         return {"items": self.get(project_id, request_id)["artifacts"], "next_cursor": None}
+
+    def preview_file(self, project_id: str, request_id: str, artifact_id: str) -> tuple[Path, dict[str, Any]]:
+        """Verified preview mesh of an artifact (the artifact itself, or the mesh derived from it) (F17)."""
+        scope = self.projects.scope(project_id, Action.ARTIFACT_DOWNLOAD)
+        row = self._row(scope, request_id)
+        result = read_result(self._graph(scope, row.adapter_id), request_id)
+        wanted = next((a for a in result.artifacts if a.get("artifact_id") == artifact_id), None)
+        if wanted is None:
+            raise not_found("artifact", id=artifact_id)
+        mesh = wanted if wanted["kind"] == PREVIEW_KIND else next(
+            (a for a in result.artifacts if a["kind"] == PREVIEW_KIND and a.get("source_artifact_id") == artifact_id), None
+        )
+        if mesh is None:
+            raise not_found("preview", id=artifact_id)
+        return self.artifact_file(project_id, request_id, mesh["artifact_id"])
 
     def artifact_file(self, project_id: str, request_id: str, artifact_id: str) -> tuple[Path, dict[str, Any]]:
         """Verified file of an artifact of this request: inside the workspace, checksum equal."""

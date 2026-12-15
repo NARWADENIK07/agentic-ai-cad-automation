@@ -87,6 +87,27 @@ def create_artifacts(
                                        revision_id=revision["revision_id"] if revision else None))
     else:
         notes.append("STEP was not exported: this adapter does not report STEP export.")
+
+    if capabilities.features.get("preview_mesh"):
+        preview = deps.adapter.export_document(ExportRequest(document=document, target_format="GLB"))
+        preview_file = _file_of(preview.data) if preview.ok else None
+        if preview_file is None:
+            reason = preview.error.message if preview.error else "no file was written."
+            notes.append(f"No 3D preview: {reason}")
+        else:
+            target = deps.artifacts_dir / project / plan.document_name / f"{plan.document_name}.glb"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(preview_file, target)
+            source = next((a for a in artifacts if a["kind"] == "native_revision"), None)
+            data = preview.data or {}
+            artifacts.append(_artifact(
+                "preview_mesh", target, format="GLB", units="mm", up_axis="Z",
+                revision_id=revision["revision_id"] if revision else None,
+                source_artifact_id=source["artifact_id"] if source else None,
+                triangle_count=data.get("triangle_count"), bounds_mm=data.get("bounds_mm"),
+            ))
+    else:
+        notes.append("No 3D preview: this adapter does not report preview meshes.")
     return artifacts, revision, notes, None
 
 

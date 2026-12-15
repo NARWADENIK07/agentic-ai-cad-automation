@@ -2,25 +2,21 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { IconButton } from "../ui/Button";
 import { CloseIcon } from "../ui/icons";
 import { Tabs } from "../ui/Tabs";
+import { ChecksTab, FilesTab, HistoryTab, PreviewTab, TreeTab } from "../../features/artifacts/Tabs";
+import { useArtifacts, type ArtifactTab } from "../../stores/artifacts";
 
-const EMPTY: Record<string, string> = {
-  preview: "Nothing to preview yet. Describe a part to create the first one.",
-  tree: "No features yet. The feature tree appears after the first model is built.",
-  checks: "No checks yet. Validation results appear after a model is built.",
-  files: "No files yet. Exports and revisions appear here.",
-  history: "No history yet. Approved changes appear here.",
-};
 const TABS = [
   { id: "preview", label: "Preview" },
   { id: "tree", label: "Feature tree" },
   { id: "checks", label: "Checks" },
   { id: "files", label: "Files" },
   { id: "history", label: "History" },
-];
+] as const;
 
-/** Right panel with the five tabs of DESIGN_SYSTEM section 5. Content arrives in F17/F18; each tab has an empty state now. */
+/** Right panel with the five tabs of DESIGN_SYSTEM section 5, showing the result of the last finished request (F17). */
 export function ArtifactPanel({ onClose, handle }: { onClose: () => void; handle?: ReactNode }) {
   const root = useRef<HTMLElement>(null);
+  const { shown, tab, setTab } = useArtifacts();
 
   // Esc closes the panel (unless a dialog or menu inside already took it); focus returns to what opened it.
   useEffect(() => {
@@ -45,7 +41,15 @@ export function ArtifactPanel({ onClose, handle }: { onClose: () => void; handle
           <CloseIcon />
         </IconButton>
       </div>
-      <Tabs label="Artifact views" tabs={TABS.map((t) => ({ ...t, content: <p className="muted">{EMPTY[t.id]}</p> }))} />
+      <Tabs
+        label="Artifact views"
+        value={tab}
+        onChange={(id) => setTab(id as ArtifactTab)}
+        tabs={TABS.map((t) => ({
+          ...t,
+          content: { preview: <PreviewTab shown={shown} />, tree: <TreeTab shown={shown} />, checks: <ChecksTab shown={shown} />, files: <FilesTab shown={shown} />, history: <HistoryTab shown={shown} /> }[t.id],
+        }))}
+      />
     </aside>
   );
 }

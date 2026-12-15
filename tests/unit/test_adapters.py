@@ -69,7 +69,7 @@ def test_capabilities_come_from_the_probe_not_from_constants():
     full = connected_freecad(FULL, "1.2.3").get_capabilities().data
     assert full.cad_version == "1.2.3"
     assert full.operations["add_pad"] == "native" and full.operations["create_box"] == "native"
-    assert full.features == {"sketch_constraints": True, "assembly": False, "drawing": False}
+    assert full.features == {"sketch_constraints": True, "assembly": False, "drawing": False, "preview_mesh": True}
 
     no_body = connected_freecad({**FULL, "partdesign": False}).get_capabilities().data
     assert no_body.operations["create_box"] == "native"

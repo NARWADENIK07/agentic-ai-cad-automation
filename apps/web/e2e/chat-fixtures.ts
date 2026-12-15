@@ -80,3 +80,38 @@ export const HIGH: MockRequest = {
     approval: { plan: HIGH_PLAN, plan_hash: "hash_h", policy: { risk: "high", approval_required: true, explicit_confirmation: true, reasons: ["The plan overwrites an existing document."] } },
   },
 };
+
+// F17: a finished request with a preview mesh, a native revision, a STEP file and the re-inspected feature tree.
+const base = "/api/v1/projects/proj_1/requests/req_art/artifacts";
+const art = (id: string, kind: string, format: string, extra: Record<string, unknown> = {}) => ({
+  id, kind, format, sha256: `${id}0123456789abcdef`.padEnd(64, "0"), size_bytes: 2048, revision_id: "rev_3", download_url: `${base}/${id}/download`,
+  preview_url: null, source_artifact_id: null, triangle_count: null, bounds_mm: null, units: null, up_axis: null, ...extra,
+});
+export const withPreview = (sha: string) => [
+  art("art_native", "native_revision", "FCStd", { preview_url: `${base}/art_native/preview` }),
+  art("art_step", "step", "STEP"),
+  art("art_mesh", "preview_mesh", "GLB", { sha256: sha, size_bytes: 1516, preview_url: `${base}/art_mesh/preview`, source_artifact_id: "art_native", triangle_count: 12, bounds_mm: { min: [0, 0, 0], max: [120, 80, 10] }, units: "mm", up_axis: "Z" }),
+];
+export const ARTIFACTS: MockRequest = {
+  id: "req_art", conversation_id: "conv_art", text: T, created_at: at(7),
+  view: {
+    ...DONE.view,
+    report: {
+      ...(DONE.view.report as Record<string, unknown>),
+      validated: [{ source: "plan_expectations", status: "pass", checks: [
+        { id: "exp_bbox_x", expected: 120, measured: 120, status: "pass" }, { id: "exp_bbox_y", expected: 80, measured: 80.004, status: "pass" },
+        { id: "exp_bbox_z", expected: 10, measured: 10, status: "pass" }, { id: "exp_hole_count", expected: 4, measured: 4, status: "pass" },
+      ] }],
+      revision: { revision_id: "rev_3", number: 3 }, limitations: [],
+      inspection: {
+        body: { id: "Body", tip: "mount_holes", solid_count: 1, volume_mm3: 95000, bounding_box_mm: { min: [0, 0, 0], max: [120, 80, 10], size: [120, 80, 10] }, holes: [{ diameter_mm: 8, center_mm: [10, 10, 0], depth_mm: 10 }, { diameter_mm: 8, center_mm: [110, 10, 0], depth_mm: 10 }, { diameter_mm: 8, center_mm: [10, 70, 0], depth_mm: 10 }, { diameter_mm: 8, center_mm: [110, 70, 0], depth_mm: 10 }] },
+        features: [
+          { id: "base_sketch", type: "sketch", state: "valid", upstream: [], parameters: { plane: "XY" } },
+          { id: "base_pad", type: "pad", state: "valid", upstream: ["base_sketch"], parameters: { length_mm: 10 } },
+          { id: "mount_holes", type: "pocket", state: "valid", upstream: ["mount_holes_sketch", "base_pad"], parameters: { depth_mm: 10 } },
+        ],
+      },
+    },
+    artifacts: [],
+  },
+};

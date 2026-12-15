@@ -1250,6 +1250,116 @@ def _export_step(App, request, response_path):
             pass
 
 
+PREVIEW_MAX_TRIANGLES = 200000
+
+
+def _glb_bytes(triangles, bounds_min, bounds_max):
+    """Binary glTF 2.0 for one triangle soup: flat normals, millimetres, Z up (F17).
+
+    glTF itself defines Y up and metres; the asset says otherwise in ``extras`` and the
+    viewer follows it, so vertex values equal the CAD bounding box exactly.
+    """
+    import struct
+
+    positions = bytearray()
+    normals = bytearray()
+    for a, b, c in triangles:
+        ux, uy, uz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+        vx, vy, vz = c[0] - a[0], c[1] - a[1], c[2] - a[2]
+        nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+        length = math.sqrt(nx * nx + ny * ny + nz * nz) or 1.0
+        n = struct.pack("<3f", nx / length, ny / length, nz / length)
+        for point in (a, b, c):
+            positions += struct.pack("<3f", point[0], point[1], point[2])
+            normals += n
+    count = len(triangles) * 3
+    document = {
+        "asset": {"version": "2.0", "generator": "cadstudio-preview",
+                  "extras": {"units": "mm", "up": "Z", "purpose": "preview mesh, not the editable model"}},
+        "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1}, "mode": 4}]}],
+        "accessors": [
+            {"bufferView": 0, "componentType": 5126, "count": count, "type": "VEC3",
+             "min": list(bounds_min), "max": list(bounds_max)},
+            {"bufferView": 1, "componentType": 5126, "count": count, "type": "VEC3"},
+        ],
+        "bufferViews": [
+            {"buffer": 0, "byteOffset": 0, "byteLength": len(positions), "target": 34962},
+            {"buffer": 0, "byteOffset": len(positions), "byteLength": len(normals), "target": 34962},
+        ],
+        "buffers": [{"byteLength": len(positions) + len(normals)}],
+    }
+    text = json.dumps(document, separators=(",", ":")).encode("utf-8")
+    text += b" " * (-len(text) % 4)
+    binary = bytes(positions) + bytes(normals)  # both parts are multiples of 4 bytes
+    total = 12 + 8 + len(text) + 8 + len(binary)
+    return (struct.pack("<4sII", b"glTF", 2, total) + struct.pack("<I4s", len(text), b"JSON") + text
+            + struct.pack("<I4s", len(binary), b"BIN\0") + binary)
+
+
+def _export_preview(App, request, response_path):
+    """Tessellate the model of the source document into a GLB preview mesh (F17).
+
+    The source is opened and never saved. The mesh is a derived view for display; the
+    document stays the source of truth. A model above ``max_triangles`` is refused with
+    ``EXPORT_FAILED`` and ``details.reason == "preview_too_large"`` (nothing is written).
+    """
+    source = request.get("source_document_path")
+    target = request["document_path"]
+    workspace = request["workspace_root"]
+    params = request.get("params") or {}
+    limit = int(params.get("max_triangles", PREVIEW_MAX_TRIANGLES))
+    if source is None or not (_within(workspace, source) and os.path.isfile(source)):
+        raise _Failure("DOCUMENT_NOT_FOUND", "The source document does not exist in the workspace.")
+    if not _within(workspace, target) or not target.lower().endswith(".glb"):
+        raise _Failure("INVALID_PARAMETERS", "Export path is outside the workspace.")
+    if os.path.exists(target):
+        raise _Failure("CONFLICT", "Export file already exists; it is never overwritten.")
+    doc = App.openDocument(source)
+    try:
+        body = doc.getObject(BODY_NAME)
+        if body is not None:
+            shape = body.Shape
+        else:
+            shaped = [o for o in doc.Objects if hasattr(o, "Shape") and not o.Shape.isNull() and o.Shape.Solids]
+            shape = shaped[-1].Shape if shaped else None
+        if shape is None or shape.isNull() or not shape.Solids:
+            raise _Failure("EXPORT_FAILED", "The document holds no solid to preview.")
+        box = shape.BoundBox
+        deflection = max(box.DiagonalLength * 0.002, 0.01)
+        points, facets = shape.tessellate(deflection)
+        if len(facets) > limit:
+            raise _Failure(
+                "EXPORT_FAILED", "The model is too detailed for a preview mesh.",
+                {"reason": "preview_too_large", "triangles": len(facets), "limit": limit},
+            )
+        if not facets:
+            raise _Failure("EXPORT_FAILED", "Tessellation produced no triangles.")
+        xyz = [(p.x, p.y, p.z) for p in points]
+        triangles = [(xyz[i], xyz[j], xyz[k]) for i, j, k in facets]
+        lows = [min(p[axis] for p in xyz) for axis in range(3)]
+        highs = [max(p[axis] for p in xyz) for axis in range(3)]
+        blob = _glb_bytes(triangles, lows, highs)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, "wb") as handle:
+            handle.write(blob)
+        data = {
+            "operation": "export_preview", "file": target, "size_bytes": len(blob), "triangle_count": len(facets),
+            "deflection_mm": deflection,
+            "bounds_mm": {"min": lows, "max": highs},
+            "bounding_box_mm": {"min": [box.XMin, box.YMin, box.ZMin], "max": [box.XMax, box.YMax, box.ZMax]},
+        }
+        _write_response(response_path, {
+            "protocol_version": PROTOCOL_VERSION, "ok": True, "data": data, "error": None, "warnings": [],
+            "diagnostics": {"freecad_version": ".".join(App.Version()[:3])},
+        })
+    finally:
+        try:
+            App.closeDocument(doc.Name)
+        except Exception:
+            pass
+
+
 def run(request_path):
     response_path = os.path.join(os.path.dirname(request_path), "response.json")
     doc = None
@@ -1266,6 +1376,9 @@ def run(request_path):
             return
         if request.get("operation") == "export_step":
             _export_step(App, request, response_path)
+            return
+        if request.get("operation") == "export_preview":
+            _export_preview(App, request, response_path)
             return
         if request.get("operation") in MODEL_HANDLERS:
             _run_modeling(App, request, response_path)

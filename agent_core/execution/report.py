@@ -26,6 +26,13 @@ def _requirement_line(req: dict[str, Any]) -> str:
     return f"{req['field']} = {value}{unit} ({req['provenance']}: \"{req['span']}\")"
 
 
+def _inspection_summary(inspection: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The body facts and feature order of the final re-inspection (C15), for the feature tree (F17)."""
+    if not isinstance(inspection, dict):
+        return None
+    return {key: inspection[key] for key in ("body", "features") if inspection.get(key) is not None} or None
+
+
 def build_report(state: dict[str, Any], extra_limitations: list[str] | None = None) -> dict[str, Any]:
     """A JSON-safe report dict from the agent state."""
     plan = state.get("execution_plan") or {}
@@ -64,6 +71,7 @@ def build_report(state: dict[str, Any], extra_limitations: list[str] | None = No
             for v in validations
         ],
         "artifacts": [{k: a[k] for k in ("kind", "path", "sha256")} for a in state.get("artifacts") or []],
+        "inspection": _inspection_summary(state.get("inspection")),
         "revision": state.get("revision"),
         "limitations": limitations,
         "error": None if not error else {"code": error.get("code"), "message": error.get("message")},

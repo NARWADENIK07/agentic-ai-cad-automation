@@ -2808,6 +2808,65 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/requests/{request_id}/artifacts/{artifact_id}/preview": {
+      "get": {
+        "description": "The preview mesh (GLB, mm, Z up) of an artifact. A display copy; the native file stays the source of truth.",
+        "operationId": "preview_artifact_api_v1_projects__project_id__requests__request_id__artifacts__artifact_id__preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "artifact_id",
+            "required": true,
+            "schema": {
+              "title": "Artifact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Artifact",
+        "tags": [
+          "Agent requests"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/requests/{request_id}/clarifications": {
       "post": {
         "description": "Answer the pending questions (keys = question `field`). `answers: null` cancels the request.",
