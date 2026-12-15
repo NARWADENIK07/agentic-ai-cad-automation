@@ -68,6 +68,7 @@ Guards found so far: `storage/revisions/paths.py::ensure_inside` (resolves links
 | F30-02 | low | `communicate()` buffers all output in memory until the process ends or times out; a runaway child can fill memory before the timeout | read with a byte cap and kill past it; or redirect to a capped file |
 | F30-03 | low | legacy `run_macro` inherits the environment and keeps unbounded output in its report | same allowlist and a cap, or register as legacy-only |
 | F30-04 | low (local mode only) | legacy document manager accepts any path | confine or register |
+| F30-06 | medium, **fixed 2026-12-16** | log text, exception text, free-text values and CAD process output were redacted by key name only; a bearer token, key, device secret, JWT or URL password inside text was written as is | `scrub_text` (value patterns) in `common/logging.py`, applied in `redact`, the JSON formatter and `sanitize_output`; tests in `tests/security/test_redaction.py` |
 | F30-05 | low | bridge executor builds `workspace / project_id` from a grant field with no format check | require the `proj_` id format (reuse `parse_id`) and fail the command otherwise |
 
 ## Not covered (see the register when it exists)

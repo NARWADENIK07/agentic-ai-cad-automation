@@ -45,6 +45,20 @@ _SENSITIVE_KEY_PARTS: Final[tuple[str, ...]] = (
 )
 _NON_ALNUM_RE: Final = re.compile(r"[^a-z0-9]")
 
+# F30-06: secrets that travel inside text have no key name. Order matters: URL credentials and bearer tokens first, so the
+# generic ``name=value`` rule does not eat the word "Bearer" and leave the token behind.
+_TEXT_RULES: Final[tuple[tuple[re.Pattern[str], str], ...]] = (
+    (re.compile(r"(?i)\b(Bearer)\s+[A-Za-z0-9._~+/=\-]{4,}"), r"\1 [REDACTED]"),
+    (re.compile(r"(?i)\b([a-z][a-z0-9+.\-]*://[^\s:/@]+):[^\s@/]+@"), r"\1:[REDACTED]@"),
+    (re.compile(r"\beyJ[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]*"), "[REDACTED]"),
+    (re.compile(r"\bsk-[A-Za-z0-9_\-]{8,}"), "[REDACTED]"),
+    (re.compile(r"\bcbs_[A-Za-z0-9_\-]{16,}"), "[REDACTED]"),
+    (re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}"), "[REDACTED]"),
+    (re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"), "[REDACTED]"),
+    (re.compile(r"(?i)\b(api[_-]?key|token|secret|password|passwd|authorization)\b(\s*[=:]\s*)(?!\[REDACTED\])[^\s,;]+"),
+     r"\1\2[REDACTED]"),
+)
+
 _correlation_id: ContextVar[str | None] = ContextVar("correlation_id", default=None)
 _operation_id: ContextVar[str | None] = ContextVar("operation_id", default=None)
 
@@ -57,6 +71,13 @@ def is_sensitive_key(key: object) -> bool:
     return any(part in normalized for part in _SENSITIVE_KEY_PARTS)
 
 
+def scrub_text(text: str) -> str:
+    """Mask secret-shaped substrings (bearer tokens, JWTs, provider keys, device secrets, URL passwords, ``key=value``)."""
+    for pattern, replacement in _TEXT_RULES:
+        text = pattern.sub(replacement, text)
+    return text
+
+
 def redact(value: Any) -> Any:
     """Return a copy of ``value`` with secret-looking entries replaced.
 
@@ -67,6 +88,8 @@ def redact(value: Any) -> Any:
             key: (REDACTED if is_sensitive_key(key) else redact(item))
             for key, item in value.items()
         }
+    if isinstance(value, str):
+        return scrub_text(value)
     if isinstance(value, list):
         return [redact(item) for item in value]
     if isinstance(value, tuple):
@@ -133,7 +156,7 @@ class JsonFormatter(logging.Formatter):
             ),
             "level": record.levelname,
             "logger": record.name,
-            "message": record.getMessage(),
+            "message": scrub_text(record.getMessage()),
             "correlation_id": getattr(record, "correlation_id", None),
             "operation_id": getattr(record, "operation_id", None),
         }
@@ -142,7 +165,7 @@ class JsonFormatter(logging.Formatter):
             payload["fields"] = fields
         if record.exc_info:
             # Tracebacks belong in protected logs only; never in user-facing text.
-            payload["exception"] = self.formatException(record.exc_info)
+            payload["exception"] = scrub_text(self.formatException(record.exc_info))
         return json.dumps(payload, default=str, ensure_ascii=False)
 
 

@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Protocol
 
 from common.cancellation import current_token
-from common.logging import get_logger
+from common.logging import get_logger, scrub_text
 
 logger = get_logger(__name__)
 
@@ -76,6 +76,7 @@ def sanitize_output(text: str | bytes | None) -> str:
         return ""
     if isinstance(text, bytes):
         text = text.decode("utf-8", errors="replace")
+    text = scrub_text(text)  # F30-06: by value first, so "Authorization: Bearer x" keeps no token
     text = _SECRET_RE.sub(lambda m: f"{m.group(1)}{m.group(2)}[REDACTED]", text)
     if len(text) > MAX_CAPTURE_CHARS:
         text = "[truncated]..." + text[-MAX_CAPTURE_CHARS:]
