@@ -128,12 +128,36 @@ def build_runtime(folder: Path) -> ApiRuntime:
     )
 
 
+def add_test_routes(app: Any, runtime: ApiRuntime) -> None:
+    """Test-only door (F18): make a second revision of a document, optionally with a validation report.
+
+    Real use creates revisions only through approved requests, which the stub adapter cannot repeat for one document.
+    The route is outside ``/api/v1`` and exists only in this harness.
+    """
+    from fastapi import Body
+
+    from backend.app.database.models import CadRevision
+    from backend.app.repositories.revision_store import DbRevisionStore
+
+    @app.post("/__test/revise")
+    def revise(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:  # noqa: B008
+        store = DbRevisionStore(runtime.session_factory, runtime.workspace / "store", "usr_harness")
+        manifest = store.get_manifest(payload["project"], payload["document"])
+        record = store.rollback_to(payload["project"], payload["document"], manifest.head_revision_id, actor="usr_harness")
+        if payload.get("report") is not None:
+            with runtime.session_factory.begin() as session:
+                session.get(CadRevision, record.revision_id).validation_report = payload["report"]
+        return {"revision_id": record.revision_id, "number": record.number}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
     folder = Path(tempfile.mkdtemp(prefix="cadstudio_e2e_"))
-    app = create_app(build_runtime(folder))
+    runtime = build_runtime(folder)
+    app = create_app(runtime)
+    add_test_routes(app, runtime)
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
 
 

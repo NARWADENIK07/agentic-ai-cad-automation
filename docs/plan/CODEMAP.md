@@ -51,18 +51,18 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 
 | What | Command or path |
 |---|---|
-| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (626 passed, 1 skipped; add `and not ollama` when a model server is running) |
+| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (642 passed, 1 skipped; add `and not ollama` when a model server is running) |
 | FreeCAD tests | `python -m pytest -m freecad` (74 passed, 1 skipped) |
-| All tests | `python -m pytest` (700 passed, 2 skipped; plus 3 deselected ollama/integration) |
+| All tests | `python -m pytest` (716 passed, 2 skipped; plus 3 deselected ollama/integration) |
 | Live Ollama test | `python -m pytest -m ollama` (skips when no server) |
 | Lint | `python -m ruff check .` (rules `E4,E7,E9,F` in `pyproject.toml`) |
 | Health check | `python scripts/doctor.py` (`--json` for machine output) |
-| Web app (F15) | `cd apps/web && npm ci && npm run dev` (needs Node 22; API at `CADSTUDIO_API_URL`). `npm test` (45), `npm run e2e` (57: starts the API from `tests/e2e/web_backend.py` too), `npm run build`; see `apps/web/README.md` |
+| Web app (F15) | `cd apps/web && npm ci && npm run dev` (needs Node 22; API at `CADSTUDIO_API_URL`). `npm test` (54), `npm run e2e` (83: starts the API from `tests/e2e/web_backend.py` too), `npm run build`; see `apps/web/README.md` |
 | Health check via CLI | `python -m backend.app.main doctor` (older CLI, same environment checks) |
 | FreeCAD smoke test | `python scripts/smoke_test.py` |
 | API app (FastAPI) | `backend/app/api/` → `app` (run: `uvicorn backend.app.api:app`; env `CADSTUDIO_DATABASE_URL`, `CADSTUDIO_API_WORKSPACE`; docs at `/docs`) |
 | OpenAPI file | `python scripts/export_openapi.py` (`--check` exits 1 if `docs/openapi.json` is stale) |
-| API tests | `python -m pytest tests/api` (57 + 1 `freecad`, MockAdapter, no external service) |
+| API tests | `python -m pytest tests/api` (100 + 1 `freecad`, MockAdapter, no external service) |
 | Start API and worker together | `uvicorn backend.app.api:app`: the in-process job queue starts on first use (and recovers jobs of a previous run); stopping the server stops it. No separate worker command (ADR D-024) |
 | Agent CLI | `python -m agent_core.cli --adapter freecad\|mock --workspace output/agent --project proj_demo` (usage in README and `agent_core/cli.py`) |
 | Run migrations (SQLite default or `CADSTUDIO_DATABASE_URL`) | `python -m backend.app.database.migrate [url]`; new migration: `alembic -x url=<url> revision --autogenerate -m msg` (a test fails if models and migrations differ) |
@@ -209,6 +209,14 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `apps/web/src/stores/artifacts.ts` | `useArtifacts`: `shown` (project, request, document name, report, plan, artifacts), `tab`, `show(projectId, view, {open})` (opens the panel once per request), `clear()`; `hasResult()`, `previewOf()`. `chat.ts` calls `show` from `fetchView` and `open` | `useArtifacts` | F17 | same |
 | `apps/web/src/services/api.ts` | (changed) `requestBytes(url)`: authenticated binary GET for downloads and the mesh | — | F17 | e2e |
 | `tests/e2e/web_backend.py` | (changed) adapter is `GeometryStubAdapter`: MockAdapter that writes a block GLB, a STEP header file and a zipped FCStd, so preview, download and history work through the real API | — | F17 | `e2e/artifacts.spec.ts` |
+| `backend/app/services/documents.py`, `api/v1/documents.py` | F18: `diff()` (stored metadata and reports only, `parameters: "not_recorded"`), `rollback()` (name confirmation, new revision, audit row, `run_once`); document views carry `role` | `DocumentService.diff/rollback` | F18 | `tests/api/test_project_screens_api.py` (16) |
+| `backend/app/services/audit.py`, `api/v1/audit.py`, `AuditRepository.search` | F18: filtered, redacted, newest-first audit read with cursor `timestamp|id` | `AuditService.list` | F18 | same |
+| `backend/app/services/organization.py`, `api/v1/organization.py` | F18: organization view, add member by e-mail, change role; owner rules; `require_admin()` | `OrganizationService` | F18 | same |
+| `backend/app/api/v1/system.py` | (changed) `GET /diagnostics/environment` wraps `scripts/doctor.py` `build_report()` for admins | `_doctor_report()` | F18 | same |
+| `backend/app/auth/permissions.py`, `services/projects.py` | (changed) actions `document.rollback audit.read member.read member.manage`; `project_view(row, role)` | — | F18 | `test_auth.py` fixtures gained bodies for the new POSTs |
+| `apps/web/src/features/workspace/` | F18 screens: `Dashboard`, `Projects` (`ProjectsPage`, `ProjectPage`, import dialog, `ProjectNav`), `DocumentPage` (revisions, `DiffView`, `RollbackDialog`), `Jobs` (`JobsPage`, `JobPage`, cancel dialog), `Audit`, `Settings` (5 tabs), `ui.tsx` (`useLoad`, `Page`, `Async`, `Empty`, `ErrorNote`), `model.ts` (pure: `can(role, capability)`, labels, `summarizeDiff`, `auditQuery`), `workspace.css`. **To add a screen:** a component using `Page` and `Async`, a route in `app/App.tsx`, a case in `screens-visual.spec.ts` | `can()` | F18 | `workspace.test.ts` (9), `e2e/screens.spec.ts` (7), `e2e/screens-visual.spec.ts` (19) |
+| `apps/web/src/services/admin-api.ts`, `stores/projects.ts`, `services/api.ts` | F18: typed calls (`adminApi.*`), project list and current project (`useProjects`, selecting also points the chat at it), `requestUpload`, `PATCH` | `adminApi`, `useProjects` | F18 | same |
+| `tests/e2e/web_backend.py` | (changed) harness-only `POST /__test/revise` (second revision, optional report) | — | F18 | `e2e/screens.spec.ts` |
 | `tests/unit/test_common_*.py` | Tests for every `common/` module (196 non-FreeCAD tests in total at F01 end) | — | F01 | — |
 
 ## API v1 routes (F12, F14), prefix `/api/v1`. All except the public ones need `Authorization: Bearer`
@@ -229,6 +237,10 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `GET .../{rid}/artifacts`, `GET .../{rid}/artifacts/{aid}/download` | artifact list; authorized download |
 | `POST/GET /projects/{pid}/jobs`, `GET .../{job}`, `.../{job}/events?after=`, `POST .../{job}/cancel` | F13: `POST` creates a request and its job (same body as `POST /requests`, `Idempotency-Key`, 202); C10 events; cancel |
 | `WS /ws/jobs/{job_id}?after=` | live C10 events; closes after a terminal event |
+| `GET .../documents/{name}/revisions/diff?from=&to=`, `POST .../revisions/{rev}/rollback` | F18: compare two revisions (stored data); roll back by creating a new revision (`confirm_name`, `Idempotency-Key`) |
+| `GET /projects/{pid}/audit` | F18: `kind actor request_id since until`, newest first |
+| `GET /organization`, `POST /organization/members`, `PATCH /organization/members/{user_id}` | F18: members and roles (admin and owner change) |
+| `GET /diagnostics/environment` | F18: doctor checks, admin and owner only |
 
 ## Agent graph (F09 + F10)
 
@@ -275,7 +287,7 @@ State fields (`AgentState`): `request_id` (also the checkpoint thread id) `user_
 | `tests/unit/` | `test_auth_core.py` (6), `test_persistence.py` (17 + 1 `integration`), `test_doctor.py`, `test_contract_c5_names.py`, `test_common_{errors,results,units,ids,logging,config,isolation}.py`, `test_revisions_store.py` (26), `test_cad_ir.py` (31), `test_adapters.py` (23), `test_llm_gateway.py` (29), `test_llm_ollama_live.py` (1, `ollama`) | `unit`, one `freecad` |
 | `tests/adapters/` | `test_primitives_freecad.py` (8), `test_modeling_freecad.py` (12), `test_features_freecad.py` (15), `test_revisions_freecad.py` (1), `test_cad_ir_freecad.py` (1), `test_conformance_freecad.py` (13), `test_freecad_adapter_probe.py` (3), `test_conformance_mock.py` (13, no FreeCAD, unmarked) real FreeCAD runs (except the mock file), workspace under `output/test_workspaces/` | `freecad` |
 | `tests/agent/` | `test_golden.py`, `test_clarification.py`, `test_golden_ollama.py` (`ollama`), `agent_test_support.py`, `golden/requests.yaml`; F10: `test_execution.py` (18, mock), `test_cli.py` (6), `exec_support.py`, `test_flagship_freecad.py` (2, `freecad`) | `unit`, one `ollama`, 2 `freecad` |
-| `tests/api/` | (81 tests at F16) F14: `test_auth.py` (24), `Api.sign_in/add_member/anonymous`; F12: `test_flow.py` (10), `test_conventions.py` (17), `test_documents.py` (13 + parametrized), `test_openapi.py` (3), `api_support.py` (`settle`, `post_settled`), `conftest.py`; F13: `test_jobs.py` (14), `test_jobs_freecad.py` (1, `freecad`), `jobs_support.py`; 82 tests total | `unit`, one `freecad` |
+| `tests/api/` | (101 tests at F18; F18: `test_project_screens_api.py` (16)) (81 tests at F16) F14: `test_auth.py` (24), `Api.sign_in/add_member/anonymous`; F12: `test_flow.py` (10), `test_conventions.py` (17), `test_documents.py` (13 + parametrized), `test_openapi.py` (3), `api_support.py` (`settle`, `post_settled`), `conftest.py`; F13: `test_jobs.py` (14), `test_jobs_freecad.py` (1, `freecad`), `jobs_support.py`; 82 tests total | `unit`, one `freecad` |
 | `tests/e2e/` | not created yet (web tests live in `apps/web`: Vitest in `src/**/*.test.ts(x)`, Playwright in `e2e/`) | — |
 
 Existing flat tests are to be moved into the CLAUDE.md folders when their feature touches them (AUDIT.md §5 issue 4).

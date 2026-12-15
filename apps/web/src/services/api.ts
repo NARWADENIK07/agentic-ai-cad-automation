@@ -56,7 +56,7 @@ async function toError(res: Response): Promise<ApiError> {
 }
 
 export async function request<T>(
-  method: "GET" | "POST" | "PUT" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   options: { body?: unknown; auth?: boolean; idempotencyKey?: string } = {},
 ): Promise<T> {
@@ -111,3 +111,21 @@ export const api = {
   logout: () => request<void>("POST", "/auth/logout"),
   me: () => request<Profile>("GET", "/auth/me"),
 };
+
+/** Raw-body POST for a document import (`Content-Type: application/octet-stream`). */
+export async function requestUpload<T>(path: string, file: Blob): Promise<T> {
+  const send = (token: string | null) =>
+    fetch(`${BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/octet-stream", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: file });
+  let res: Response;
+  try {
+    res = await send(tokens.access());
+    if (res.status === 401) {
+      const fresh = await tokens.refresh();
+      if (fresh) res = await send(fresh);
+    }
+  } catch {
+    throw new ApiError(0, "SESSION_UNAVAILABLE", "The server did not respond. Check that the API is running, then retry.", true);
+  }
+  if (!res.ok) throw await toError(res);
+  return (await res.json()) as T;
+}

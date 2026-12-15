@@ -5,6 +5,12 @@ import { Skeleton } from "../components/ui/Skeleton";
 import { ToastProvider } from "../components/ui/Toast";
 import { LoginPage, RegisterPage } from "../features/auth/AuthPages";
 import { ChatPage } from "../features/chat/ChatPage";
+import { AuditPage } from "../features/workspace/Audit";
+import { Dashboard } from "../features/workspace/Dashboard";
+import { DocumentPage } from "../features/workspace/DocumentPage";
+import { JobPage, JobsPage } from "../features/workspace/Jobs";
+import { ProjectPage, ProjectsPage } from "../features/workspace/Projects";
+import { SettingsPage } from "../features/workspace/Settings";
 import { useAuth } from "../stores/auth";
 
 function RequireAuth() {
@@ -34,6 +40,14 @@ export function App() {
             <Route element={<Shell />}>
               <Route index element={<ChatPage />} />
               <Route path="c/:conversationId" element={<ChatPage />} />
+              <Route path="dashboard" element={<Dashboard />} />
+              <Route path="projects" element={<ProjectsPage />} />
+              <Route path="projects/:projectId" element={<ProjectPage />} />
+              <Route path="projects/:projectId/documents/:name" element={<DocumentPage />} />
+              <Route path="projects/:projectId/jobs" element={<JobsPage />} />
+              <Route path="projects/:projectId/jobs/:jobId" element={<JobPage />} />
+              <Route path="projects/:projectId/audit" element={<AuditPage />} />
+              <Route path="settings" element={<SettingsPage />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

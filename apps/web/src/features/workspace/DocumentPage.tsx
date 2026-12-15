@@ -1,0 +1,189 @@
+import { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+import { Button } from "../../components/ui/Button";
+import { Chip } from "../../components/ui/Chip";
+import { Dialog } from "../../components/ui/Dialog";
+import { useToast } from "../../components/ui/Toast";
+import { CheckIcon, CrossIcon, DashIcon, WarnIcon } from "../../components/ui/icons";
+import { ApiError, requestBytes } from "../../services/api";
+import { adminApi, type Diff, type Rev } from "../../services/admin-api";
+import { formatSize, revisionTag } from "../artifacts/model";
+import { KIND_LABEL, can, formatWhen, showValue, summarizeDiff } from "./model";
+import { useProject } from "./Projects";
+import { Async, Empty, ErrorNote, Page, useLoad } from "./ui";
+
+const STATUS = {
+  pass: ["Pass", <CheckIcon key="p" />],
+  fail: ["Fail", <CrossIcon key="f" />],
+  warn: ["Warning", <WarnIcon key="w" />],
+  unmeasured: ["Not measured", <DashIcon key="u" />],
+} as const;
+
+function Status({ value }: { value: string | null | undefined }) {
+  const hit = value ? STATUS[value as keyof typeof STATUS] : undefined;
+  return hit ? <span className="status">{hit[1]}{hit[0]}</span> : <span className="muted">{value && value !== "none" ? value : "Not validated"}</span>;
+}
+
+async function save(url: string, name: string) {
+  const { bytes } = await requestBytes(url);
+  const href = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 1000);
+}
+
+function RollbackDialog({ projectId, doc, target, onClose, onDone }: { projectId: string; doc: string; target: Rev | null; onClose: () => void; onDone: () => void }) {
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
+  useEffect(() => { setTyped(""); setError(null); }, [target?.id]);
+  if (!target) return null;
+  const go = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await adminApi.rollback(projectId, doc, target.id, typed, crypto.randomUUID());
+      toast.show(`Rolled back to ${revisionTag(target.number)}`);
+      onClose();
+      onDone();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "The rollback failed. Retry in a moment.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open onClose={onClose} title={`Roll back to ${revisionTag(target.number)}`}
+      description={`This creates a new revision with the content of ${revisionTag(target.number)}. Older revisions stay in the history. Type the document name to confirm.`}>
+      <label className="field">
+        <span>Document name</span>
+        <input className="input mono" value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus autoComplete="off" placeholder={doc} />
+      </label>
+      {error && <p role="alert" className="note note--danger">{error}</p>}
+      <div className="ui-dialog__actions">
+        <Button variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button variant="danger" disabled={busy || typed !== doc} onClick={() => void go()}>Roll back</Button>
+      </div>
+    </Dialog>
+  );
+}
+
+export function DiffView({ diff }: { diff: Diff }) {
+  const s = summarizeDiff(diff);
+  return (
+    <section aria-label="Comparison" className="diff" data-testid="diff">
+      <p><strong>{revisionTag(diff.from.number)}</strong> → <strong>{revisionTag(diff.to.number)}</strong>. {s.line}</p>
+      <ul className="facts">
+        <li>File size {formatSize(diff.metadata.size_bytes.from)} → {formatSize(diff.metadata.size_bytes.to)}</li>
+        <li>Validation: <Status value={diff.metadata.validation_status.from} /> → <Status value={diff.metadata.validation_status.to} /></li>
+        {diff.metadata.operations_added.length > 0 && <li>Operations added: <span className="mono">{diff.metadata.operations_added.join(", ")}</span></li>}
+        {diff.metadata.operations_removed.length > 0 && <li>Operations removed: <span className="mono">{diff.metadata.operations_removed.join(", ")}</span></li>}
+      </ul>
+      {diff.parameters === "not_recorded" && <p className="muted">Parameter values are not recorded per revision, so this comparison covers validation checks and file facts only.</p>}
+      {diff.checks.length === 0 ? (
+        <p className="muted">Neither revision has a stored validation report.</p>
+      ) : (
+        <table className="table" aria-label="Check differences">
+          <thead><tr><th scope="col">Check</th><th scope="col">{revisionTag(diff.from.number)}</th><th scope="col">{revisionTag(diff.to.number)}</th><th scope="col">Changed</th></tr></thead>
+          <tbody>
+            {diff.checks.map((c) => (
+              <tr key={c.id} data-changed={c.changed}>
+                <th scope="row" className="mono">{c.id}</th>
+                <td className="mono">{c.from ? `${showValue(c.from.measured, c.unit)} · ${c.from.status ?? "—"}` : "absent"}</td>
+                <td className="mono">{c.to ? `${showValue(c.to.measured, c.unit)} · ${c.to.status ?? "—"}` : "absent"}</td>
+                <td>{c.changed ? <Chip tone="warning">Changed</Chip> : <span className="muted">Same</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
+export function DocumentPage() {
+  const { projectId = "", name = "" } = useParams();
+  const project = useProject(projectId);
+  const doc = useLoad(() => adminApi.document(projectId, name), `doc:${projectId}:${name}`);
+  const revs = useLoad(() => adminApi.revisions(projectId, name), `revs:${projectId}:${name}`);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [rollback, setRollback] = useState<Rev | null>(null);
+  const toast = useToast();
+  const role = project.data?.role ?? null;
+  const head = doc.data?.head_revision_id ?? null;
+  const rows = revs.data ? [...revs.data].sort((a, b) => b.number - a.number) : [];
+
+  // Compare the previous revision with the head by default.
+  useEffect(() => {
+    if (rows.length >= 2 && !from && !to) {
+      setFrom(rows[1]!.id);
+      setTo(rows[0]!.id);
+    }
+  }, [rows.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const diff = useLoad(() => (from && to ? adminApi.diff(projectId, name, from, to) : Promise.resolve(null)), `diff:${from}:${to}`);
+
+  const download = async (r: Rev) => {
+    const file = `${name}_${revisionTag(r.number)}.FCStd`;
+    try {
+      await save(adminApi.downloadUrl(projectId, name, r.id), file);
+      toast.show(`Downloaded ${file}`);
+    } catch (e) {
+      toast.show(e instanceof ApiError ? e.message : "The download failed. Retry in a moment.");
+    }
+  };
+  const refresh = () => { doc.reload(); revs.reload(); };
+  const option = (r: Rev) => <option key={r.id} value={r.id}>{revisionTag(r.number)}{r.id === head ? " (current)" : ""}</option>;
+
+  return (
+    <Page title={name} back={{ to: `/projects/${projectId}`, label: project.data?.name ?? "Project" }} wide>
+      <Async state={revs}>
+        {() =>
+          rows.length === 0 ? (
+            <Empty>This document has no revisions yet.</Empty>
+          ) : (
+            <>
+              <p className="muted">Revisions are read-only. The current revision is the latest saved state; promotion to a new revision happens when you approve a change in a chat.</p>
+              <table className="table" aria-label="Revisions">
+                <thead><tr><th scope="col">Revision</th><th scope="col">How it was made</th><th scope="col">Validation</th><th scope="col">Size</th><th scope="col">By</th><th scope="col">When</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.id} data-testid={`rev-${r.number}`}>
+                      <th scope="row"><Chip className="mono" tone={r.id === head ? "selected" : "neutral"}>{revisionTag(r.number)}</Chip> {r.id === head && <span className="muted">Current</span>}</th>
+                      <td>{KIND_LABEL[r.kind] ?? r.kind}</td>
+                      <td><Status value={r.validation_status} /></td>
+                      <td>{formatSize(r.size_bytes)}</td>
+                      <td className="mono">{r.actor}</td>
+                      <td>{formatWhen(r.created_at)}</td>
+                      <td className="actions">
+                        <Button variant="ghost" onClick={() => void download(r)} aria-label={`Download ${revisionTag(r.number)}`}>Download</Button>
+                        {can(role, "rollback") && r.id !== head && <Button variant="ghost" onClick={() => setRollback(r)} aria-label={`Roll back to ${revisionTag(r.number)}`}>Roll back</Button>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <h2 className="section">Compare revisions</h2>
+              {rows.length < 2 ? (
+                <p className="muted">A second revision is needed to compare.</p>
+              ) : (
+                <div className="compare">
+                  <label className="field field--inline"><span>From</span><select className="input" value={from} onChange={(e) => setFrom(e.target.value)}>{rows.map(option)}</select></label>
+                  <label className="field field--inline"><span>To</span><select className="input" value={to} onChange={(e) => setTo(e.target.value)}>{rows.map(option)}</select></label>
+                </div>
+              )}
+              {diff.error ? <ErrorNote error={diff.error} onRetry={diff.reload} /> : diff.data ? <DiffView diff={diff.data} /> : null}
+            </>
+          )
+        }
+      </Async>
+      <RollbackDialog projectId={projectId} doc={name} target={rollback} onClose={() => setRollback(null)} onDone={refresh} />
+    </Page>
+  );
+}

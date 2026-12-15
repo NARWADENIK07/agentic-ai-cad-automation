@@ -1,0 +1,176 @@
+/** Calls for the project, document, revision, job, audit, settings and organization screens (F18). Shapes: docs/openapi.json. */
+import { request, requestUpload } from "./api";
+import type { JobEvent } from "./chat-api";
+
+export type Role = "owner" | "admin" | "engineer" | "reviewer" | "viewer";
+
+export interface ProjectRow {
+  id: string;
+  name: string;
+  description: string;
+  created_at: string;
+  role: Role | null;
+}
+
+export interface DocumentRow {
+  id: string;
+  name: string;
+  adapter_id: string | null;
+  head_revision_id: string | null;
+  revision_count: number;
+  created_at: string;
+  role?: Role;
+}
+
+export interface Rev {
+  id: string;
+  number: number;
+  parent_revision_id: string | null;
+  sha256: string;
+  size_bytes: number;
+  kind: "initial" | "promote" | "rollback" | "overwrite";
+  adapter_id: string | null;
+  operation_ids: string[];
+  validation_status: string;
+  actor: string;
+  created_at: string;
+}
+
+export interface CheckSide {
+  expected: unknown;
+  measured: unknown;
+  status: string | null;
+}
+
+export interface Diff {
+  document: string;
+  from: Rev;
+  to: Rev;
+  metadata: {
+    size_bytes: { from: number; to: number };
+    validation_status: { from: string; to: string };
+    operations_added: string[];
+    operations_removed: string[];
+  };
+  checks: { id: string; unit: string | null; changed: boolean; from: CheckSide | null; to: CheckSide | null }[];
+  parameters: "not_recorded" | Record<string, unknown>;
+}
+
+export type JobState = "queued" | "started" | "approval_required" | "needs_clarification" | "completed" | "failed" | "cancelled";
+
+export interface JobRow {
+  id: string;
+  request_id: string;
+  kind: string;
+  status: JobState;
+  cancel_requested: boolean;
+  error: { code: string; message: string; retryable: boolean } | null;
+  created_at: string;
+  updated_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface AuditRow {
+  id: string;
+  timestamp: string;
+  kind: string;
+  actor: string;
+  request_id: string | null;
+  data: Record<string, unknown>;
+}
+
+export interface Member {
+  user_id: string;
+  email: string;
+  display_name: string;
+  role: Role;
+  joined_at: string;
+}
+
+export interface OrgView {
+  id: string;
+  name: string;
+  role: Role;
+  roles: Role[];
+  members: Member[];
+}
+
+export interface EnvCheck {
+  id: string;
+  name: string;
+  status: "PASS" | "WARN" | "FAIL" | string;
+  required?: boolean;
+  version?: string;
+  executable?: string;
+  message?: string;
+}
+
+export interface EnvReport {
+  status: string;
+  failed_checks: number;
+  warning_checks: number;
+  checks: EnvCheck[];
+}
+
+export interface Capabilities {
+  adapter_id: string;
+  adapter_version: string;
+  cad_version: string;
+  operations: Record<string, string>;
+  features: Record<string, unknown>;
+  formats: { export: string[]; import: string[] };
+  reasons: Record<string, string>;
+}
+
+export interface AdapterRow {
+  id: string;
+  default: boolean;
+  known: boolean;
+}
+
+export interface Health {
+  status: string;
+  database?: string;
+  adapters: string[];
+  default_adapter: string | null;
+  model: { id: string; is_local: boolean } | null;
+}
+
+const P = (id: string) => `/projects/${encodeURIComponent(id)}`;
+const D = (id: string, name: string) => `${P(id)}/documents/${encodeURIComponent(name)}`;
+const items = <T,>(p: Promise<{ items: T[]; next_cursor?: string | null }>) => p.then((r) => r.items);
+
+export const adminApi = {
+  projects: () => items(request<{ items: ProjectRow[] }>("GET", "/projects?limit=200")),
+  createProject: (name: string, description = "") => request<ProjectRow>("POST", "/projects", { body: { name, description } }),
+  project: (id: string) => request<ProjectRow>("GET", P(id)),
+  documents: (id: string) => items(request<{ items: DocumentRow[] }>("GET", `${P(id)}/documents?limit=200`)),
+  document: (id: string, name: string) => request<DocumentRow>("GET", D(id, name)),
+  importDocument: (id: string, name: string, file: Blob) => requestUpload<{ document: string }>(`${D(id, name)}/import`, file),
+  revisions: (id: string, name: string) => items(request<{ items: Rev[] }>("GET", `${D(id, name)}/revisions?limit=200`)),
+  diff: (id: string, name: string, from: string, to: string) =>
+    request<Diff>("GET", `${D(id, name)}/revisions/diff?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+  rollback: (id: string, name: string, revision: string, confirmName: string, key: string) =>
+    request<{ document: string; revision: { revision_id: string; number: number } }>("POST", `${D(id, name)}/revisions/${revision}/rollback`, {
+      body: { confirm_name: confirmName },
+      idempotencyKey: key,
+    }),
+  downloadUrl: (id: string, name: string, revision: string) => `/api/v1${D(id, name)}/revisions/${revision}/download`,
+  jobs: (id: string) => items(request<{ items: JobRow[] }>("GET", `${P(id)}/jobs?limit=200`)),
+  job: (id: string, job: string) => request<JobRow>("GET", `${P(id)}/jobs/${job}`),
+  jobEvents: (id: string, job: string, after = 0) => items(request<{ items: JobEvent[] }>("GET", `${P(id)}/jobs/${job}/events?after=${after}`)),
+  cancelJob: (id: string, job: string) => request<JobRow>("POST", `${P(id)}/jobs/${job}/cancel`, { body: {} }),
+  audit: (id: string, query: Record<string, string>, cursor?: string | null) => {
+    const q = new URLSearchParams({ limit: "50", ...Object.fromEntries(Object.entries(query).filter(([, v]) => v)) });
+    if (cursor) q.set("cursor", cursor);
+    return request<{ items: AuditRow[]; next_cursor: string | null }>("GET", `${P(id)}/audit?${q}`);
+  },
+  organization: () => request<OrgView>("GET", "/organization"),
+  addMember: (email: string, role: Role) => request<OrgView>("POST", "/organization/members", { body: { email, role } }),
+  setRole: (userId: string, role: Role) => request<OrgView>("PATCH", `/organization/members/${encodeURIComponent(userId)}`, { body: { role } }),
+  health: () => request<Health>("GET", "/diagnostics"),
+  environment: () => request<EnvReport>("GET", "/diagnostics/environment"),
+  adapters: () => items(request<{ items: AdapterRow[] }>("GET", "/adapters")),
+  capabilities: (id: string) => request<Capabilities>("GET", `/adapters/${encodeURIComponent(id)}/capabilities`),
+};

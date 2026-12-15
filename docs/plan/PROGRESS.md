@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress (F17 closed on 2026-12-15)
-- Next up: F18 — Project, document, revision, job and settings screens
+- Feature: none in progress (F18 closed on 2026-12-15; **Milestone M3 reached**)
+- Next up: F19 — Local CAD bridge
 
 ## Ledger
 
@@ -31,7 +31,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F15 | [Web app shell and Claude-style design system](features/F15_web-shell.md) | 4 Interface | F14 | detailed | DONE | 2026-12-15 | see tag `F15-done` | Vitest 24 passed; Playwright 15 passed (axe light and dark, 6 screenshot baselines); `tsc` strict clean; ruff clean; Python unchanged: 619 passed + 1 skipped, 72 passed + 1 skipped FreeCAD; verified live against the real API; Windows and a 1024 px screenshot not covered |
 | F16 | [Chat workspace: clarification, plan approval, tool steps](features/F16_chat-workspace.md) | 4 Interface | F15, F13 | detailed | DONE | 2026-12-15 | see tag `F16-done` | Vitest 35 passed; Playwright 38 passed (flagship on the real API with MockAdapter, assumed-parameter gate, reconnect, keyboard-only, Stop, axe light and dark, 15 new baselines); `tsc` strict clean; ruff clean; Python 620 passed + 1 skipped, FreeCAD API test passed; Windows, live Ollama and a FreeCAD-backed UI run not covered |
 | F17 | [Artifact panel and 3D viewer](features/F17_artifact-viewer.md) | 4 Interface | F16 | detailed | DONE | 2026-12-15 | see tag `F17-done` | Vitest 45 passed; Playwright 57 passed (viewer draws and responds, tabs by keyboard, STEP download, flagship on the real API, integrity error, axe light and dark, 10 new panel baselines); Python 626 passed + 1 skipped, FreeCAD 74 passed + 1 skipped (flagship preview bounds match 120 x 80 x 10 mm within 0.01 mm; size guard); `tsc` strict clean; ruff clean; Windows, a FreeCAD-backed browser run and non-Chromium browsers not covered |
-| F18 | [Project, document, revision, job and settings screens (Milestone M3)](features/F18_project-screens.md) **(M3)** | 4 Interface | F17 | outline | NOT_STARTED | | | |
+| F18 | [Project, document, revision, job and settings screens (Milestone M3)](features/F18_project-screens.md) **(M3)** | 4 Interface | F17 | detailed | DONE | 2026-12-15 | see tag `F18-done` | Vitest 54 passed; Playwright 83 passed (7 behaviour flows on the real API incl. viewer role, 19 screen axe and baseline checks, 1024 and 390 px layouts; 10 + 17 new baselines); Python 642 passed + 1 skipped (16 new, `test_project_screens_api.py`), FreeCAD 74 passed + 1 skipped; `tsc` strict clean; ruff clean; openapi current; Windows, non-Chromium browsers, PostgreSQL and a FreeCAD-backed browser run not covered |
 | F19 | [Local CAD bridge](features/F19_local-bridge.md) | 4 Interface | F14, F13 | outline | NOT_STARTED | | | |
 | F20 | [Desktop shell (Milestone M4)](features/F20_desktop-shell.md) **(M4)** | 4 Interface | F19, F18 | outline | NOT_STARTED | | | |
 | F21 | [Parameter change and impact analysis](features/F21_change-impact.md) | 5 Engineering intelligence | F04, F11, F13 | outline | NOT_STARTED | | | |
@@ -69,6 +69,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 
 | Date | Contract | Change | ADR | Features affected |
 |---|---|---|---|---|
+| 2026-12-15 | C11 | Project-screen routes and actions (diff, rollback, audit, organization, environment diagnostics, `role` in views). Contracts version 1.5. No shape broken. | D-029 | F18 |
 | 2026-12-15 | C8, C11, C13 | Preview artifact: `features.preview_mesh`, preview route and artifact fields, runtime op `export_preview`. Contracts version 1.4. No shape broken. | D-028 | F17 |
 | 2026-12-15 | C2, C11 | Implementation notes only (401/403/404 semantics, `RATE_LIMITED` on auth, every route authenticated, auth routes). Contracts version 1.3. No shape change. | D-025 | F14 |
 | 2026-12-15 | C10 | Implementation notes only (statuses, payloads, stream URL). Contracts version 1.2. No shape change. | D-024 | F13 |
@@ -234,6 +235,16 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F17 | Every `GET` of a request view re-reads the checkpoint; the panel does not refresh itself if the user's data changes elsewhere | low | F18 |
 | F16 | ~~The "Open preview" row for narrow screens is missing~~ added in F17; panel tabs are filled | — | done |
 
+| F18 | Rollback and revision list exist, but no standalone promote or staging API; promotion happens only by approving a request | low | F21 if change requests need it |
+| F18 | Diff shows validation checks and file facts only; parameter values are not stored per revision | medium | F21 |
+| F18 | `GET /organization` uses the caller's first membership: a person who belongs to several organizations cannot pick one; no invites, member removal, password reset or e-mail | medium | F30 / when sharing grows |
+| F18 | Dashboard reads documents and jobs of the 5 newest projects with one request each (client side); the job list polls every 3 s, no push for the list | low | add a summary endpoint if projects grow |
+| F18 | Job page has no link to its conversation (the job view has `request_id`, the request list has `conversation_id`; no lookup route) | low | F21 |
+| F18 | Screen baselines use fixed mocks and the real-API tests use a stub adapter; no browser run on FreeCAD, Windows or other browsers. Older shell baselines were not regenerated: they stayed within the 1 % tolerance after the sidebar gained project links | low | first FreeCAD UI / Windows session |
+| F18 | `GET /diagnostics/environment` runs the whole doctor (FreeCAD probe, about 1 to 3 s) on every call, no caching | low | F30 |
+| F18 | Audit viewer shows data as `key: value` text, no per-kind formatting; filters are exact match on kind and actor | low | as needed |
+| F15 | ~~Sidebar projects list stays empty until F18; sign-in has no password reset~~ project list and switcher added in F18; password reset still missing | — | F30 |
+
 Full list with context: `docs/plan/AUDIT.md` §5.
 
 ## Milestones
@@ -242,7 +253,7 @@ Full list with context: `docs/plan/AUDIT.md` §5.
 |---|---|---|
 | M1 Vertical slice | reached | 2026-12-15 (flagship: MockAdapter `tests/agent/test_execution.py`, FreeCAD `tests/agent/test_flagship_freecad.py`) |
 | M2 Platform | reached | 2026-12-15 (`tests/api/test_auth.py`: all routes need auth, cross-organization denial on every project route, roles, tokens, local mode) |
-| M3 Web product | not reached (needs F18) | |
+| M3 Web product | reached | 2026-12-15 (`apps/web/e2e/screens.spec.ts`: dashboard, projects, revisions with diff and rollback, jobs with cancel, audit, settings and viewer role against the real API; flagship chat from F16) |
 | M4 Hybrid | not reached | |
 | M5 Engineering intelligence | not reached | |
 | M6 Multi-CAD | not reached | |

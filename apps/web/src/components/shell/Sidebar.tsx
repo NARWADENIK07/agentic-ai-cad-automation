@@ -1,6 +1,8 @@
-import { Link } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../stores/auth";
 import { useChat } from "../../stores/chat";
+import { useProjects } from "../../stores/projects";
 import { useTheme, type ThemeMode } from "../../stores/theme";
 import { IconButton } from "../ui/Button";
 import { Menu } from "../ui/Menu";
@@ -20,6 +22,9 @@ export function Sidebar({ rail, onToggle, onNavigate }: { rail: boolean; onToggl
   const signOut = useAuth((s) => s.signOut);
   const { mode, setMode } = useTheme();
   const recents = useChat((c) => c.recents);
+  const { items: projects, loaded, currentId, load, select } = useProjects();
+  const navigate = useNavigate();
+  useEffect(() => void load(), [load]);
 
   return (
     <nav className={`sidebar ${rail ? "sidebar--rail" : ""}`} aria-label="Main">
@@ -38,10 +43,29 @@ export function Sidebar({ rail, onToggle, onNavigate }: { rail: boolean; onToggl
       </Link>
 
       {!rail && (
+        <div className="sidebar__links">
+          <NavLink to="/dashboard" className="sidebar__row sidebar__section-link" onClick={onNavigate}>Dashboard</NavLink>
+          <NavLink to="/projects" end className="sidebar__row sidebar__section-link" onClick={onNavigate}>All projects</NavLink>
+        </div>
+      )}
+
+      {!rail && (
         <div className="sidebar__scroll">
           <section aria-labelledby="sb-projects">
             <h2 id="sb-projects" className="sidebar__heading">Projects</h2>
-            <p className="sidebar__empty">No projects yet. Describe a part to create the first one.</p>
+            {loaded && projects.length === 0 ? (
+              <p className="sidebar__empty">No projects yet. Describe a part to create the first one.</p>
+            ) : (
+              <ul className="sidebar__list">
+                {projects.map((p) => (
+                  <li key={p.id}>
+                    <Link to={`/projects/${p.id}`} className="sidebar__row sidebar__recent" aria-current={p.id === currentId ? "true" : undefined} onClick={() => { select(p.id); onNavigate(); }}>
+                      <span className="sidebar__account">{p.name}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
           <section aria-labelledby="sb-recents">
             <h2 id="sb-recents" className="sidebar__heading">Recents</h2>
@@ -73,12 +97,15 @@ export function Sidebar({ rail, onToggle, onNavigate }: { rail: boolean; onToggl
               {!rail && <span>Settings</span>}
             </>
           }
-          items={(["light", "dark", "system"] as const).map((m) => ({
-            id: m,
-            label: `Theme: ${THEME_LABEL[m]}${mode === m ? " (current)" : ""}`,
-            icon: THEME_ICON[m],
-            onSelect: () => setMode(m),
-          }))}
+          items={[
+            ...(["light", "dark", "system"] as const).map((m) => ({
+              id: m,
+              label: `Theme: ${THEME_LABEL[m]}${mode === m ? " (current)" : ""}`,
+              icon: THEME_ICON[m],
+              onSelect: () => setMode(m),
+            })),
+            { id: "all", label: "All settings", icon: <SettingsIcon />, onSelect: () => { navigate("/settings"); onNavigate(); } },
+          ]}
         />
         <Menu
           label="Account"

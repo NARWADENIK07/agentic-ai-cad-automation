@@ -1,6 +1,6 @@
 # CONTRACTS — shared interfaces
 
-**Version:** 1.4 (frozen at 1.0 at the end of F10, ADR D-021; 1.1 adds C11 implementation notes, ADR D-023; 1.2 adds C10 implementation notes, ADR D-024; 1.3 adds C2/C11 authentication notes, ADR D-025; 1.4 adds the preview artifact: C8, C11, C13 notes, ADR D-028). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
+**Version:** 1.5 (frozen at 1.0 at the end of F10, ADR D-021; 1.1 adds C11 implementation notes, ADR D-023; 1.2 adds C10 implementation notes, ADR D-024; 1.3 adds C2/C11 authentication notes, ADR D-025; 1.4 adds the preview artifact: C8, C11, C13 notes, ADR D-028; 1.5 adds the project-screen routes and actions: C11 notes, ADR D-029). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
 **Change rule:** edit only with an ADR in `DECISIONS.md`, a version bump here, updated tests, and a line in PROGRESS.md → Contract changes log. Where an older document uses a different name, this file wins. F00 may map existing code names onto these; existing code names win for operations that already exist, and the mapping is recorded under C5.
 
 ---
@@ -153,6 +153,8 @@ Implemented in F13 (ADR D-024), `backend/app/jobs/`: job statuses are `queued st
 Base `/api/v1`. JSON only. Errors: `{"error": {"code", "message", "correlation_id", "retryable"}}`. Pagination: `?limit=&cursor=` → `{"items": [], "next_cursor": null}`. `Idempotency-Key` header on job and request creation. All resources are project-scoped and authorized server-side.
 
 Implemented in F12 (ADR D-023), `backend/app/api/` and `backend/app/services/`: the envelope has exactly those four keys (no `details`) and applies to `/api/v1` only; legacy routes keep `{"detail": ...}`. `limit` is 1-200 (default 50); the cursor is the last returned key. `Idempotency-Key` is 1-128 characters of `A-Za-z0-9._:-`, scoped per project; a replay answers 200 with `Idempotent-Replay: true`, the same key with another body is `CONFLICT`. The correlation id is taken from `X-Correlation-ID` when it matches `[A-Za-z0-9._-]{8,64}`, else generated, and is always returned in the same header. Route list: CODEMAP, schema: `docs/openapi.json`.
+
+F18 (D-029): added routes `GET .../documents/{name}/revisions/diff`, `POST .../revisions/{rev}/rollback`, `GET /projects/{pid}/audit`, `GET /organization`, `POST /organization/members`, `PATCH /organization/members/{user_id}`, `GET /diagnostics/environment`; project and document views carry `role`; actions `document.rollback`, `audit.read`, `member.read`, `member.manage`. No existing shape changed.
 
 F17 (D-028): `GET /projects/{pid}/requests/{rid}/artifacts/{aid}/preview` serves the preview mesh (`model/gltf-binary`, header `X-Preview-Sha256`). Artifact views carry `preview_url`, `source_artifact_id`, `triangle_count`, `bounds_mm`, `units`, `up_axis`; artifact kinds are `native_revision`, `step`, `preview_mesh`.
 

@@ -1,0 +1,102 @@
+/** Pure helpers for the project screens (F18): who may do what, labels, diff summary. No React, no network. */
+import type { Diff, JobState, Role } from "../../services/admin-api";
+
+export type Capability = "create_project" | "import" | "rollback" | "cancel_job" | "read_audit" | "manage_members" | "read_environment";
+
+const RANK: Record<Role, number> = { viewer: 0, reviewer: 1, engineer: 2, admin: 3, owner: 4 };
+const NEEDS: Record<Capability, Role> = {
+  create_project: "engineer",
+  import: "engineer",
+  rollback: "engineer",
+  cancel_job: "engineer",
+  read_audit: "reviewer",
+  manage_members: "admin",
+  read_environment: "admin",
+};
+
+/**
+ * Whether the UI shows an action. Mirrors `backend/app/auth/permissions.py`; it only hides controls. The server
+ * still checks every call, so a wrong answer here can never grant anything.
+ */
+export function can(role: Role | string | null | undefined, capability: Capability): boolean {
+  if (!role || !(role in RANK)) return false;
+  return RANK[role as Role] >= RANK[NEEDS[capability]];
+}
+
+export const ACTIVE: ReadonlySet<JobState> = new Set<JobState>(["queued", "started", "approval_required", "needs_clarification"]);
+export const isActive = (s: JobState): boolean => ACTIVE.has(s);
+
+export const JOB_LABEL: Record<JobState, string> = {
+  queued: "Queued",
+  started: "Running",
+  approval_required: "Waiting for approval",
+  needs_clarification: "Waiting for your answer",
+  completed: "Completed",
+  failed: "Failed",
+  cancelled: "Cancelled",
+};
+
+export const JOB_TONE: Record<JobState, "neutral" | "selected" | "warning" | "success" | "danger"> = {
+  queued: "neutral",
+  started: "selected",
+  approval_required: "warning",
+  needs_clarification: "warning",
+  completed: "success",
+  failed: "danger",
+  cancelled: "neutral",
+};
+
+export const ROLE_LABEL: Record<Role, string> = { owner: "Owner", admin: "Admin", engineer: "Engineer", reviewer: "Reviewer", viewer: "Viewer" };
+
+export const KIND_LABEL: Record<string, string> = { initial: "Imported or created", promote: "Approved change", rollback: "Rolled back", overwrite: "Overwritten" };
+
+export function formatWhen(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+export function formatDuration(from: string | null, to: string | null): string {
+  if (!from) return "—";
+  const ms = (to ? Date.parse(to) : Date.now()) - Date.parse(from);
+  if (!Number.isFinite(ms) || ms < 0) return "—";
+  const s = ms / 1000;
+  return s < 60 ? `${s.toFixed(1)} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
+}
+
+/** A check value as text; numbers keep their unit. */
+export function showValue(value: unknown, unit: string | null): string {
+  if (value === null || value === undefined) return "not measured";
+  const text = typeof value === "number" ? String(Number(value.toFixed(4))) : Array.isArray(value) ? value.join(", ") : String(value);
+  return unit ? `${text} ${unit}` : text;
+}
+
+export interface DiffSummary {
+  changed: number;
+  total: number;
+  sizeDelta: number;
+  line: string;
+}
+
+export function summarizeDiff(diff: Diff): DiffSummary {
+  const changed = diff.checks.filter((c) => c.changed).length;
+  const sizeDelta = diff.metadata.size_bytes.to - diff.metadata.size_bytes.from;
+  const line = diff.from.id === diff.to.id ? "Both sides are the same revision." : changed === 0 ? "No check changed between these revisions." : `${changed} of ${diff.checks.length} checks changed.`;
+  return { changed, total: diff.checks.length, sizeDelta, line };
+}
+
+/** Audit filters to query parameters: a day picker value becomes the start or end of that UTC day. */
+export function auditQuery(f: { kind: string; actor: string; since: string; until: string }): Record<string, string> {
+  return {
+    kind: f.kind.trim(),
+    actor: f.actor.trim(),
+    since: f.since ? `${f.since}T00:00:00+00:00` : "",
+    until: f.until ? `${f.until}T23:59:59.999999+00:00` : "",
+  };
+}
+
+export const auditSummary = (data: Record<string, unknown>): string =>
+  Object.entries(data)
+    .slice(0, 4)
+    .map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`)
+    .join(" · ");
