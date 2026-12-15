@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from backend.app.auth.permissions import Action
 from backend.app.core.runtime import ApiRuntime
 from backend.app.repositories.base import Scope
 from backend.app.repositories.revision_store import DbRevisionStore
@@ -51,7 +52,7 @@ class DocumentService:
                 "head_revision_id": doc.head_revision_id, "revision_count": revisions, "created_at": doc.created_at}
 
     def list(self, project_id: str, limit: int, cursor: str | None) -> Page[dict[str, Any]]:
-        scope = self.projects.scope(project_id)
+        scope = self.projects.scope(project_id, Action.DOCUMENT_READ)
         with self.runtime.session_factory() as session:
             revisions = RevisionRepository(session, scope)
             docs = sorted(DocumentRepository(session, scope).list(limit=500), key=lambda d: d.name)
@@ -61,7 +62,7 @@ class DocumentService:
     def import_file(self, project_id: str, name: str, uploaded: Path, adapter_id: str | None) -> dict[str, Any]:
         """Check the upload and store it as revision 1. The temp file is always removed."""
         try:
-            scope = self.projects.scope(project_id)
+            scope = self.projects.scope(project_id, Action.DOCUMENT_IMPORT)
             check_name(name, "document")
             check_fcstd(uploaded, self.runtime.max_unpacked_bytes)
             record = self._store().init_document(scope.project_id, name, uploaded, actor=self.actor, adapter_id=adapter_id)
@@ -70,13 +71,13 @@ class DocumentService:
         return {"document": name, "revision": record.model_dump(mode="json", exclude={"file"})}
 
     def get(self, project_id: str, name: str) -> dict[str, Any]:
-        scope = self.projects.scope(project_id)
+        scope = self.projects.scope(project_id, Action.DOCUMENT_READ)
         doc = self._doc(scope, name)
         with self.runtime.session_factory() as session:
             return self._view(doc, len(RevisionRepository(session, scope).for_document(doc.id)))
 
     def revisions(self, project_id: str, name: str, limit: int, cursor: str | None) -> Page[dict[str, Any]]:
-        scope = self.projects.scope(project_id)
+        scope = self.projects.scope(project_id, Action.DOCUMENT_READ)
         doc = self._doc(scope, name)
         with self.runtime.session_factory() as session:
             views = [revision_view(r) for r in RevisionRepository(session, scope).for_document(doc.id)]
@@ -88,7 +89,7 @@ class DocumentService:
         The file is re-verified against its checksum. A live re-inspection through a CAD
         adapter is not done here (see PROGRESS open issues).
         """
-        scope = self.projects.scope(project_id)
+        scope = self.projects.scope(project_id, Action.DOCUMENT_READ)
         doc = self._doc(scope, name)
         with self.runtime.session_factory() as session:
             repo = RevisionRepository(session, scope)
@@ -103,7 +104,7 @@ class DocumentService:
 
     def revision_file(self, project_id: str, name: str, revision_id: str) -> tuple[Path, dict[str, Any]]:
         """Verified path of a revision file plus its view (for an authorized download)."""
-        scope = self.projects.scope(project_id)
+        scope = self.projects.scope(project_id, Action.DOCUMENT_DOWNLOAD)
         doc = self._doc(scope, name)
         with self.runtime.session_factory() as session:
             row = RevisionRepository(session, scope).get(revision_id)
@@ -116,7 +117,7 @@ class DocumentService:
         if target_format not in EXPORT_FORMATS:
             raise CADError(ErrorCode.EXPORT_UNSUPPORTED, f"Export to {target_format} is not available for stored documents yet.",
                            details={"supported": list(EXPORT_FORMATS)})
-        scope = self.projects.scope(project_id)
+        scope = self.projects.scope(project_id, Action.DOCUMENT_DOWNLOAD)
         doc = self._doc(scope, name)
         rid = revision_id or doc.head_revision_id
         if rid is None:

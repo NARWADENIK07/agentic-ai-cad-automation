@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress (F13 closed on 2026-12-15)
-- Next up: F14 — Authentication and authorization
+- Feature: none in progress (F14 closed on 2026-12-15; milestone M2 reached)
+- Next up: F15 — Web app shell and Claude-style design system
 
 ## Ledger
 
@@ -27,7 +27,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F11 | [Persistence, repositories and audit log](features/F11_persistence.md) | 3 Platform | F10 | detailed | DONE | 2026-12-15 | see tag `F11-done` | 600 passed, 2 skipped with FreeCAD (529 passed + 1 skipped non-FreeCAD, ollama excluded; 71 passed + 1 skipped FreeCAD); ruff clean; 18 new (17 unit, 1 PostgreSQL integration, passed against postgres:16) + 1 FreeCAD DB flagship; agent suite also passes on the DB sinks (56) |
 | F12 | [Backend API v1](features/F12_api-v1.md) | 3 Platform | F11 | detailed | DONE | 2026-12-15 | see tag `F12-done` | 643 passed, 2 skipped with FreeCAD (572 passed + 1 skipped non-FreeCAD, ollama and integration excluded; 71 passed + 1 skipped FreeCAD); ruff clean; 43 new in `tests/api` (flow with MockAdapter, envelope over 26 routes, idempotency, traversal, oversized upload); legacy 24 pass; PostgreSQL not run |
 | F13 | [Background jobs and live events](features/F13_jobs-events.md) | 3 Platform | F12 | detailed | DONE | 2026-12-15 | see tag `F13-done` | 663 passed, 2 skipped with FreeCAD (591 passed + 1 skipped non-FreeCAD, ollama and integration excluded; 72 passed + 1 skipped FreeCAD); ruff clean; 19 new (14 jobs API, 4 cancellation unit, 1 FreeCAD job flow) and 5 F12 tests updated for 202; migration 0003 on SQLite only; Ollama and PostgreSQL not run |
-| F14 | [Authentication and authorization (Milestone M2)](features/F14_auth.md) **(M2)** | 3 Platform | F13 | detailed | NOT_STARTED | | | |
+| F14 | [Authentication and authorization (Milestone M2)](features/F14_auth.md) **(M2)** | 3 Platform | F13 | detailed | DONE | 2026-12-15 | see tag `F14-done` | 691 passed, 2 skipped with FreeCAD (619 passed + 1 skipped non-FreeCAD, ollama and integration excluded; 72 passed + 1 skipped FreeCAD); ruff clean; 30 new (24 `tests/api/test_auth.py`, 6 `test_auth_core.py`); 1 F12 test and the legacy `tests/test_api.py` setup changed; migration 0004 on SQLite only; PostgreSQL not run |
 | F15 | [Web app shell and Claude-style design system](features/F15_web-shell.md) | 4 Interface | F14 | detailed | NOT_STARTED | | | |
 | F16 | [Chat workspace: clarification, plan approval, tool steps](features/F16_chat-workspace.md) | 4 Interface | F15, F13 | detailed | NOT_STARTED | | | |
 | F17 | [Artifact panel and 3D viewer](features/F17_artifact-viewer.md) | 4 Interface | F16 | detailed | NOT_STARTED | | | |
@@ -68,6 +68,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 
 | Date | Contract | Change | ADR | Features affected |
 |---|---|---|---|---|
+| 2026-12-15 | C2, C11 | Implementation notes only (401/403/404 semantics, `RATE_LIMITED` on auth, every route authenticated, auth routes). Contracts version 1.3. No shape change. | D-025 | F14 |
 | 2026-12-15 | C10 | Implementation notes only (statuses, payloads, stream URL). Contracts version 1.2. No shape change. | D-024 | F13 |
 | 2026-12-15 | C11 | Implementation notes only (envelope keys, pagination limits, idempotency, correlation id). Contracts version 1.1. No shape change. | D-023 | F12 |
 | 2026-12-15 | none | F11 uses C4 and C9 as written; table definitions recorded in CODEMAP (ADR D-022) | D-022 | F11 |
@@ -170,7 +171,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F10 | Audit events hold the plan and operation ids; file sink is not tamper-evident | low | F11 / F30 |
 | F10 | `hole_reference` plate_edges with explicit positions is read as measured from the lower-left corner | low | F16 (ask in UI) |
 
-| F11 | `DbRevisionStore` acts for one fixed actor and does not check membership; real identity and authorization come with F14 | medium | F14 |
+| F11 | ~~`DbRevisionStore` acts for one fixed actor~~ the actor is now the authenticated user; the service gate checks membership and role (F14) | — | done |
 | F11 | Only SQLite runs the full suite; PostgreSQL is verified for migrations only (`-m integration`) | low | F12 CI or first PostgreSQL deployment |
 | F11 | Job, change-request and impact-report tables have only generic repositories; no job state machine | low | F13, F21 |
 | F11 | Retention fields (`retain_until`, `projects.retention_days`) exist but nothing purges or sets them | low | F30 |
@@ -183,17 +184,25 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F12 | Document `inspect` returns stored facts, not a live CAD re-inspection; export is `FCStd` only | low | F22 / F23 |
 | F12 | Oversized upload is 422 `INVALID_PARAMETERS` (no 413-style code in C2); `HTTP_STATUS` review item from F01 not changed | low | ADR if F15 needs it |
 | F12 | Migration 0002 verified on SQLite only | low | next PostgreSQL run (`-m integration`) |
-| F12 | No API test drives the FreeCAD adapter end to end; no rate limiting; actor is fixed `usr_local` | medium | F14 (actor), F30 (limits) |
+| F12 | No API test drives the FreeCAD adapter end to end; ~~actor is fixed `usr_local`~~ fixed in F14; rate limiting only on auth routes | low | F30 (limits) |
 | F12 | Adapter/model are connected lazily and shared in-process; a failed FreeCAD connect is retried each call (now inside the worker, so the job fails with `SESSION_UNAVAILABLE`) | low | F19 |
 
 | F13 | The queue is in-process: a restart fails a *running* job (`worker_lost`) and the user must resubmit; paused jobs survive. No separate worker process | medium | revisit with F19 (bridge) / F27 (batches) |
 | F13 | Cancel inside one long CAD call kills the process, but between graph nodes the check is cooperative: a cancel during `execute` of a multi-step plan stops at the next launch/node | low | none |
 | F13 | WebSocket polls the database every 0.2 s per open stream; no in-memory fan-out | low | F16 if many viewers |
-| F13 | WebSocket/job actor is the fixed local actor; no token on the socket | medium | F14 |
+| F13 | ~~WebSocket/job actor is the fixed local actor~~ fixed in F14 (token on the socket) | — | done |
 | F13 | Event rows are never purged (`retain_until` unused); `progress` emits one row per graph node | low | F30 |
 | F13 | `POST /jobs` is only a second door to `POST /requests`; no job kind other than `agent_request` yet | low | F21, F27 |
 | F13 | Job-level timeout is per segment, not per whole request; default 900 s | low | as needed |
 | F13 | Cancel test with MockAdapter proves "no revision row added"; the FreeCAD job test covers completion only, not a cancelled real FreeCAD run | low | next FreeCAD session |
+
+| F14 | No invite/member-management API, password reset, e-mail verification, MFA or SSO; users join an organization only by a database row | medium | F18 (screens) / later |
+| F14 | Rate limiter and signing secret are per process; `HS256` shared secret | low | F30 |
+| F14 | `auth_events` is append-only by convention, not tamper-evident; expired sessions are never purged | low | F30 |
+| F14 | Project-level membership does not exist: access is by organization role only | low | when finer sharing is needed |
+| F14 | `DbRevisionStore`/job workers still take an actor string and do not re-check the role (the service gate runs first) | low | F30 review |
+| F14 | Legacy routes are local-mode only (shared output folder, no project scope); they are not migrated to projects | low | remove with F20 |
+| F14 | Migration 0004 and the `member` -> `engineer` rename verified on SQLite only | low | next PostgreSQL run |
 
 Full list with context: `docs/plan/AUDIT.md` §5.
 
@@ -202,7 +211,7 @@ Full list with context: `docs/plan/AUDIT.md` §5.
 | Milestone | Status | Verified on |
 |---|---|---|
 | M1 Vertical slice | reached | 2026-12-15 (flagship: MockAdapter `tests/agent/test_execution.py`, FreeCAD `tests/agent/test_flagship_freecad.py`) |
-| M2 Platform | not reached | |
+| M2 Platform | reached | 2026-12-15 (`tests/api/test_auth.py`: all routes need auth, cross-organization denial on every project route, roles, tokens, local mode) |
 | M3 Web product | not reached | |
 | M4 Hybrid | not reached | |
 | M5 Engineering intelligence | not reached | |

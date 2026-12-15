@@ -58,3 +58,8 @@ Mako==1.4.3
 MarkupSafe==3.0.4
 psycopg==3.3.10
 psycopg-binary==3.3.10
+argon2-cffi==25.1.0
+argon2-cffi-bindings==26.2.0
+cffi==2.1.1
+pycparser==3.12
+PyJWT==2.15.1

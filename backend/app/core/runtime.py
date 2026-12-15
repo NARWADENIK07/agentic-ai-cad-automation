@@ -9,13 +9,17 @@ factory; the default factory builds one from the environment on the first reques
 * model: ``llm_gateway.build_gateway()`` (configs/model_providers.yaml), built per request
 * jobs: one in-process queue (F13), created on first use; ``close()`` stops it
 
-``LOCAL_ACTOR`` is the one actor until F14 brings authentication.
+Authentication (F14): ``CADSTUDIO_AUTH_MODE`` = ``required`` (default: every route needs a bearer
+token) or ``local`` (single-user desktop mode: no token, but only loopback clients are served and
+only the local actor exists). ``CADSTUDIO_AUTH_SECRET`` signs access tokens (else a random secret is
+kept in ``<workspace>/auth_secret``); ``CADSTUDIO_REGISTRATION=closed`` disables ``/auth/register``.
 """
 
 from __future__ import annotations
 
 import importlib
 import os
+import secrets
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -29,6 +33,7 @@ from backend.app.database import make_engine, make_session_factory
 from backend.app.database.migrate import upgrade
 from backend.app.database.models import Membership, Organization, User
 from backend.app.database.session import default_database_url
+from backend.app.auth.service import AuthService, AuthSettings
 from cad_adapters.base import AdapterConfig, AdapterRegistry, CADAdapter
 from common.errors import CADError, ErrorCode
 from agent_core.graph import sqlite_checkpointer
@@ -37,6 +42,10 @@ from llm_gateway import LLMGateway, build_gateway
 LOCAL_ACTOR = "usr_local"
 LOCAL_ORG = "org_local"
 WORKSPACE_ENV = "CADSTUDIO_API_WORKSPACE"
+AUTH_MODE_ENV = "CADSTUDIO_AUTH_MODE"
+AUTH_SECRET_ENV = "CADSTUDIO_AUTH_SECRET"
+REGISTRATION_ENV = "CADSTUDIO_REGISTRATION"
+AUTH_MODES = ("required", "local")
 DEFAULT_WORKSPACE = "output/api"
 DEFAULT_ADAPTER = "freecad"
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
@@ -62,9 +71,14 @@ class ApiRuntime:
     event_poll_seconds: float = 0.2
     queue: Any = None  # a ``JobQueue``; created on first use unless a test sets one
     _checkpointer: Any = None
+    auth_mode: str = "required"  # "required" | "local" (see module doc)
+    auth_settings: AuthSettings | None = None  # None: a random per-process secret (tokens die with the process)
+    _auth: AuthService | None = None
 
     def __post_init__(self) -> None:
         self.workspace = self.workspace.resolve()
+        if self.auth_mode not in AUTH_MODES:
+            raise CADError(ErrorCode.INVALID_PARAMETERS, f"auth_mode must be one of {AUTH_MODES}.")
         for sub in ("cad", "store", "artifacts", "uploads"):
             (self.workspace / sub).mkdir(parents=True, exist_ok=True)
 
@@ -83,6 +97,14 @@ class ApiRuntime:
             if self._checkpointer is None:
                 self._checkpointer = sqlite_checkpointer(self.checkpoint_path)
             return self._checkpointer
+
+    def auth(self) -> AuthService:
+        """The authentication service (created on first use)."""
+        with self._lock:
+            if self._auth is None:
+                settings = self.auth_settings or AuthSettings(secret=secrets.token_urlsafe(48))
+                self._auth = AuthService(self.session_factory, settings)
+            return self._auth
 
     def job_queue(self) -> Any:
         """The job queue (``backend.app.jobs.JobQueue``). The first call creates the in-process
@@ -141,13 +163,33 @@ def ensure_local_actor(factory: sessionmaker[Session]) -> None:
             session.add(Membership(organization_id=LOCAL_ORG, user_id=LOCAL_ACTOR, role="owner"))
 
 
+def _signing_secret(workspace: Path) -> str:
+    """``CADSTUDIO_AUTH_SECRET`` or a random secret kept (owner-only) in the workspace."""
+    configured = os.environ.get(AUTH_SECRET_ENV)
+    if configured:
+        return configured
+    path = workspace / "auth_secret"
+    if not path.is_file():
+        workspace.mkdir(parents=True, exist_ok=True)
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, "w") as handle:
+            handle.write(secrets.token_urlsafe(48))
+    return path.read_text().strip()
+
+
 def runtime_from_environment() -> ApiRuntime:
     url = default_database_url()
     upgrade(url)
     factory = make_session_factory(make_engine(url))
-    ensure_local_actor(factory)
+    mode = os.environ.get(AUTH_MODE_ENV, "required").strip().lower()
+    if mode == "local":
+        ensure_local_actor(factory)  # the single-user desktop mode only; never created in "required" mode
+    workspace = Path(os.environ.get(WORKSPACE_ENV) or DEFAULT_WORKSPACE)
     return ApiRuntime(
         session_factory=factory,
-        workspace=Path(os.environ.get(WORKSPACE_ENV) or DEFAULT_WORKSPACE),
+        workspace=workspace,
         adapters=builtin_registry(),
+        auth_mode=mode,
+        auth_settings=AuthSettings(secret=_signing_secret(workspace.resolve()),
+                                   registration_open=os.environ.get(REGISTRATION_ENV, "open").lower() != "closed"),
     )

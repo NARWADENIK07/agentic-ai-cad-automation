@@ -51,9 +51,9 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 
 | What | Command or path |
 |---|---|
-| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (591 passed, 1 skipped; add `and not ollama` when a model server is running) |
+| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (619 passed, 1 skipped; add `and not ollama` when a model server is running) |
 | FreeCAD tests | `python -m pytest -m freecad` (72 passed, 1 skipped) |
-| All tests | `python -m pytest` (663 passed, 2 skipped; plus 2 ollama) |
+| All tests | `python -m pytest` (691 passed, 2 skipped; plus 2 ollama) |
 | Live Ollama test | `python -m pytest -m ollama` (skips when no server) |
 | Lint | `python -m ruff check .` (rules `E4,E7,E9,F` in `pyproject.toml`) |
 | Health check | `python scripts/doctor.py` (`--json` for machine output) |
@@ -158,7 +158,7 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `backend/app/repositories/audit_sink.py` | `DbAuditSink(session_factory, scope)`: audit row plus projection into plan/approval/operation/validation tables, one transaction | `DbAuditSink` | F11 | same, `test_flagship_freecad.py` |
 | `backend/app/repositories/revision_store.py` | `DbRevisionStore(session_factory, workspace_root, actor)`: same interface as `FilesystemRevisionStore`; file first, rows second, cleanup on failure | `DbRevisionStore` | F11 | same |
 | `backend/app/api/app.py`, `__init__.py` | App factory: correlation middleware, error handlers, legacy + v1 routers. `create_app(runtime=None)` (instance or factory; default reads the environment on first use, nothing at import) | `create_app()`, `app` | F12 | `tests/api/` |
-| `backend/app/api/errors.py`, `middleware.py`, `deps.py` | C11 envelope handlers (`/api/v1` only); pure-ASGI correlation id; dependencies `get_current_actor` (local actor `usr_local`, F14 replaces it), `get_runtime`, service providers, `Limit`/`Cursor`/`IdempotencyKey` | `install_error_handlers()`, `CorrelationIdMiddleware` | F12 | `test_conventions.py` (17) |
+| `backend/app/api/errors.py`, `middleware.py`, `deps.py` | C11 envelope handlers (`/api/v1` only); pure-ASGI correlation id; dependencies `get_current_actor` (F14: authenticated user id), `get_runtime`, service providers, `Limit`/`Cursor`/`IdempotencyKey` | `install_error_handlers()`, `CorrelationIdMiddleware` | F12 | `test_conventions.py` (17) |
 | `backend/app/api/v1/` | Routers, no DB access (a test parses imports): `system.py`, `projects.py`, `documents.py`, `requests.py`, `jobs.py`, `schemas.py` (bodies). Routes below | `router` | F12 | `tests/api/` |
 | `backend/app/core/runtime.py` | `ApiRuntime` (session factory, workspace, adapter registry, gateway factory, SQLite checkpointer, `adapter(id)` connects lazily), `runtime_from_environment()`, `ensure_local_actor()`, `LOCAL_ACTOR` | same | F12 | `tests/api/api_support.py` |
 | `backend/app/services/` | Authorization and use cases: `projects.py` (`ProjectService.scope`), `documents.py`, `agent_requests.py` (runs the graph per call; `scrub()` removes path keys), `jobs.py` (stub), `uploads.py` (limit while streaming, `.FCStd` zip check), `idempotency.py` (`run_once`), `pagination.py` (`Page`, `paginate`) | `*Service` | F12 | `tests/api/` |
@@ -179,13 +179,22 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `backend/app/core/runtime.py` | (changed) `job_queue()` (lazy, recovers on creation), `close()`, fields `job_workers`, `job_timeout_seconds`, `event_poll_seconds`, `queue`; `create_app` closes the queue on shutdown | — | F13 | same |
 | `backend/app/database/models.py`, `migrations/versions/0003_job_columns.py` | (changed) `execution_jobs` gains `kind command result error timeout_seconds cancel_requested worker_id started_at finished_at` | — | F13 | `test_persistence.py` |
 | `tests/api/jobs_support.py` | `SlowAdapter` (CAD step is a real killable child process; `crash` raises), `pid_alive()` | — | F13 | `test_jobs.py` |
+| `backend/app/auth/permissions.py` | `Role`, `Action`, `ROLE_ACTIONS`, `allows(role, action)`. **To add an action:** add it to `Action`, put it in the right role sets, name it in the service method | same | F14 | `tests/unit/test_auth_core.py` (6) |
+| `backend/app/auth/passwords.py`, `tokens.py`, `limiter.py` | argon2id hashing; access JWT (`issue_access_token`, `read_access_token`) and refresh token digest; sliding-window `RateLimiter` | same | F14 | same |
+| `backend/app/auth/service.py` | `AuthService(factory, AuthSettings)`: `register`, `login`, `refresh` (rotation, reuse detection), `logout`, `authenticate`, `profile`; `record_event()` writes `auth_events` | `AuthService`, `AuthSettings`, `record_event` | F14 | `tests/api/test_auth.py` (24) |
+| `backend/app/api/deps.py` | (changed) `Principal`, `authenticate_connection` (token or loopback local mode), `get_principal`, `get_current_actor` (now authenticated), `legacy_guard`, `Authenticated` (router guard) | — | F14 | same |
+| `backend/app/api/v1/auth.py`, `__init__.py`, `system.py`, `ws.py` | `/auth/{register,login,refresh,logout,me}`; v1 routers included with the guard, `system.public` (`/health`) and auth are open; WebSocket authenticates by header or first message | `router` | F14 | same |
+| `backend/app/repositories/projects.py`, `services/*.py` | (changed) `scope_for(project_id, action)` is the role gate; every service names its `Action`; `ProjectService.scope` audits `permission_denied` | — | F14 | same |
+| `backend/app/database/models.py`, `migrations/versions/0004_auth.py` | (changed) `users.password_hash`; tables `auth_sessions`, `auth_events`; role `member` -> `engineer` | — | F14 | `test_persistence.py` |
+| `backend/app/core/runtime.py` | (changed) `auth_mode` (`required`/`local`), `auth_settings`, `auth()`; env `CADSTUDIO_AUTH_MODE`, `CADSTUDIO_AUTH_SECRET`, `CADSTUDIO_REGISTRATION`; local user created only in local mode | — | F14 | same |
 | `tests/unit/test_common_*.py` | Tests for every `common/` module (196 non-FreeCAD tests in total at F01 end) | — | F01 | — |
 
-## API v1 routes (F12), prefix `/api/v1`
+## API v1 routes (F12, F14), prefix `/api/v1`. All except the public ones need `Authorization: Bearer`
 
 | Method and path | Purpose |
 |---|---|
-| `GET /health`, `GET /diagnostics` | liveness; database and adapters |
+| `GET /health` (public), `GET /diagnostics` | liveness; database and adapters |
+| `POST /auth/register`, `/auth/login`, `/auth/refresh` (public, rate limited); `POST /auth/logout`, `GET /auth/me` | F14: accounts and tokens |
 | `GET /adapters`, `GET /adapters/{id}/capabilities` | registered adapters; C8 report (connects on first use) |
 | `GET/POST /projects`, `GET /projects/{pid}` | list (paginated), create, read |
 | `GET /projects/{pid}/documents`, `GET .../{name}` | list, read |
@@ -241,10 +250,10 @@ State fields (`AgentState`): `request_id` (also the checkpoint thread id) `user_
 | Folder | Contents | Marker |
 |---|---|---|
 | `tests/` (flat, existing) | 18 files: API, services, registries, schemas, document manager, FreeCAD creation tests | `freecad` on 15 tests; the rest are `unit` by `conftest.py` |
-| `tests/unit/` | `test_persistence.py` (17 + 1 `integration`), `test_doctor.py`, `test_contract_c5_names.py`, `test_common_{errors,results,units,ids,logging,config,isolation}.py`, `test_revisions_store.py` (26), `test_cad_ir.py` (31), `test_adapters.py` (23), `test_llm_gateway.py` (29), `test_llm_ollama_live.py` (1, `ollama`) | `unit`, one `freecad` |
+| `tests/unit/` | `test_auth_core.py` (6), `test_persistence.py` (17 + 1 `integration`), `test_doctor.py`, `test_contract_c5_names.py`, `test_common_{errors,results,units,ids,logging,config,isolation}.py`, `test_revisions_store.py` (26), `test_cad_ir.py` (31), `test_adapters.py` (23), `test_llm_gateway.py` (29), `test_llm_ollama_live.py` (1, `ollama`) | `unit`, one `freecad` |
 | `tests/adapters/` | `test_primitives_freecad.py` (8), `test_modeling_freecad.py` (12), `test_features_freecad.py` (15), `test_revisions_freecad.py` (1), `test_cad_ir_freecad.py` (1), `test_conformance_freecad.py` (13), `test_freecad_adapter_probe.py` (3), `test_conformance_mock.py` (13, no FreeCAD, unmarked) real FreeCAD runs (except the mock file), workspace under `output/test_workspaces/` | `freecad` |
 | `tests/agent/` | `test_golden.py`, `test_clarification.py`, `test_golden_ollama.py` (`ollama`), `agent_test_support.py`, `golden/requests.yaml`; F10: `test_execution.py` (18, mock), `test_cli.py` (6), `exec_support.py`, `test_flagship_freecad.py` (2, `freecad`) | `unit`, one `ollama`, 2 `freecad` |
-| `tests/api/` | F12: `test_flow.py` (10), `test_conventions.py` (17), `test_documents.py` (13 + parametrized), `test_openapi.py` (3), `api_support.py` (`settle`, `post_settled`), `conftest.py`; F13: `test_jobs.py` (14), `test_jobs_freecad.py` (1, `freecad`), `jobs_support.py`; 58 tests total | `unit`, one `freecad` |
+| `tests/api/` | F14: `test_auth.py` (24), `Api.sign_in/add_member/anonymous`; F12: `test_flow.py` (10), `test_conventions.py` (17), `test_documents.py` (13 + parametrized), `test_openapi.py` (3), `api_support.py` (`settle`, `post_settled`), `conftest.py`; F13: `test_jobs.py` (14), `test_jobs_freecad.py` (1, `freecad`), `jobs_support.py`; 82 tests total | `unit`, one `freecad` |
 | `tests/e2e/` | not created yet | — |
 
 Existing flat tests are to be moved into the CLAUDE.md folders when their feature touches them (AUDIT.md §5 issue 4).

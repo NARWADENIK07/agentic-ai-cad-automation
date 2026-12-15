@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
 from api_support import FLAGSHIP, V1, Api, flagship_script
 
 from common.errors import ErrorCode
@@ -127,8 +126,8 @@ def test_job_creation_is_idempotent_and_the_key_is_checked(api: Api):
     assert bad.status_code == 422 and bad.json()["error"]["code"] == "INVALID_PARAMETERS"
 
 
-@pytest.mark.parametrize("path", ["/health", "/operations", "/document-actions"])
-def test_legacy_routes_keep_their_shape_and_error_bodies(api: Api, path):
-    assert api.client.get(path).status_code == 200
+def test_legacy_routes_keep_their_shape_and_error_bodies(api: Api):
+    # F14: only /health stays open; the other legacy routes work in local mode only (tests/api/test_auth.py)
+    assert api.anonymous().get("/health").status_code == 200
     missing = api.client.get("/definitely-missing")
     assert missing.json() == {"detail": "Not Found"}

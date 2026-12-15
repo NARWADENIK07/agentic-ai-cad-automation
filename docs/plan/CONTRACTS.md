@@ -1,6 +1,6 @@
 # CONTRACTS — shared interfaces
 
-**Version:** 1.2 (frozen at 1.0 at the end of F10, ADR D-021; 1.1 adds C11 implementation notes, ADR D-023; 1.2 adds C10 implementation notes, ADR D-024). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
+**Version:** 1.3 (frozen at 1.0 at the end of F10, ADR D-021; 1.1 adds C11 implementation notes, ADR D-023; 1.2 adds C10 implementation notes, ADR D-024; 1.3 adds C2/C11 authentication notes, ADR D-025). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
 **Change rule:** edit only with an ADR in `DECISIONS.md`, a version bump here, updated tests, and a line in PROGRESS.md → Contract changes log. Where an older document uses a different name, this file wins. F00 may map existing code names onto these; existing code names win for operations that already exist, and the mapping is recorded under C5.
 
 ---
@@ -35,6 +35,8 @@ Implemented in `common/errors.py`: `ErrorCode`, `HTTP_STATUS`, `RETRYABLE_BY_DEF
 F10 (D-021): `APPROVAL_REQUIRED` is returned by `execute` when the plan in the state is not exactly the approved plan (hash mismatch). `CAPABILITY_UNSUPPORTED` also covers an intent the agent cannot execute and an adapter that lacks a planned operation; `VALIDATION_FAILED` ends a run whose measured result differs from the plan (no revision is saved).
 
 F08 (D-019): `LLM_UNAVAILABLE` = provider unreachable, rejected or not configured (`retryable=true` only for transient causes; `details.reason` e.g. `not_configured`). `LLM_OUTPUT_INVALID` = no schema-valid answer after one repair attempt (`retryable=false`, `details.attempts`, `details.problems`). A non-local provider refused by project policy fails with `PERMISSION_DENIED` (`details.reason=external_transfer_not_allowed`).
+
+F14 (D-025): `AUTHENTICATION_REQUIRED` = missing, malformed, expired or revoked token, or bad credentials (HTTP 401). `PERMISSION_DENIED` = a member whose role lacks the action, or a non-loopback client in local mode (403). A non-member sees another organization's project as `NOT_FOUND`. `RATE_LIMITED` (429, retryable, `details.retry_after_seconds`) on the auth routes.
 
 ## C3 Units and coordinates
 
@@ -149,6 +151,8 @@ Implemented in F13 (ADR D-024), `backend/app/jobs/`: job statuses are `queued st
 Base `/api/v1`. JSON only. Errors: `{"error": {"code", "message", "correlation_id", "retryable"}}`. Pagination: `?limit=&cursor=` → `{"items": [], "next_cursor": null}`. `Idempotency-Key` header on job and request creation. All resources are project-scoped and authorized server-side.
 
 Implemented in F12 (ADR D-023), `backend/app/api/` and `backend/app/services/`: the envelope has exactly those four keys (no `details`) and applies to `/api/v1` only; legacy routes keep `{"detail": ...}`. `limit` is 1-200 (default 50); the cursor is the last returned key. `Idempotency-Key` is 1-128 characters of `A-Za-z0-9._:-`, scoped per project; a replay answers 200 with `Idempotent-Replay: true`, the same key with another body is `CONFLICT`. The correlation id is taken from `X-Correlation-ID` when it matches `[A-Za-z0-9._-]{8,64}`, else generated, and is always returned in the same header. Route list: CODEMAP, schema: `docs/openapi.json`.
+
+F14 (D-025): every `/api/v1` route needs `Authorization: Bearer <access token>` except `GET /health`, `POST /auth/register`, `/auth/login` and `/auth/refresh`; routes are `/auth/{register,login,refresh,logout,me}`. In local mode (`CADSTUDIO_AUTH_MODE=local`) loopback clients need no token. Actions per role: `backend/app/auth/permissions.py`.
 
 ## C12 Risk and approval policy
 

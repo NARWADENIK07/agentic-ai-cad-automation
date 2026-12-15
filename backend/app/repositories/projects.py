@@ -2,7 +2,10 @@
 
 ``ProjectRepository`` is bound to an actor: it only sees projects of organizations the
 actor belongs to, and it is the single place that turns ``(actor, project_id)`` into a
-``Scope``. Authentication (who the actor really is) is F14.
+``Scope``. Authentication (who the actor really is) is F14; so is the role check: ``scope_for``
+and ``create`` consult ``backend.app.auth.permissions`` with the actor's role in the project's
+organization. A non-member gets ``NOT_FOUND`` (the project is invisible), a member whose role lacks
+the action gets ``PERMISSION_DENIED``.
 """
 
 from __future__ import annotations
@@ -10,13 +13,12 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.app.auth.permissions import Action, allows
 from backend.app.database.base import utc_now
 from backend.app.database.models import Membership, Organization, Project, User
 from backend.app.repositories.base import Scope, not_found
 from common.errors import CADError, ErrorCode
 from common.ids import IdPrefix, new_id
-
-WRITE_ROLES = ("owner", "admin", "member")
 
 
 class AccountRepository:
@@ -39,7 +41,7 @@ class AccountRepository:
         self.session.flush()
         return org
 
-    def add_member(self, organization_id: str, user_id: str, role: str = "member") -> Membership:
+    def add_member(self, organization_id: str, user_id: str, role: str = "engineer") -> Membership:
         row = Membership(organization_id=organization_id, user_id=user_id, role=role)
         self.session.add(row)
         self.session.flush()
@@ -70,7 +72,7 @@ class ProjectRepository:
         role = self.session.scalars(
             select(Membership.role).where(Membership.organization_id == organization_id, Membership.user_id == self.actor)
         ).first()
-        if role not in WRITE_ROLES:
+        if not allows(role, Action.PROJECT_CREATE):
             raise CADError(ErrorCode.PERMISSION_DENIED, "You cannot create projects in this organization.")
         project = Project(
             id=new_id(IdPrefix.PROJECT), organization_id=organization_id, name=name, description=description,
@@ -80,9 +82,19 @@ class ProjectRepository:
         self.session.flush()
         return project
 
-    def scope_for(self, project_id: str) -> Scope:
-        """The only way to get a ``Scope`` with a membership check."""
-        return Scope(self.actor, self.get(project_id).id)
+    def role_in(self, project_id: str) -> str:
+        """The actor's role in the project's organization (``NOT_FOUND`` for a non-member)."""
+        project = self.get(project_id)
+        return self.session.scalars(select(Membership.role).where(
+            Membership.organization_id == project.organization_id, Membership.user_id == self.actor)).one()
+
+    def scope_for(self, project_id: str, action: Action) -> Scope:
+        """The only way to get a ``Scope``: membership check, then the role check for ``action``."""
+        role = self.role_in(project_id)
+        if not allows(role, action):
+            raise CADError(ErrorCode.PERMISSION_DENIED, "Your role does not allow this action.",
+                           details={"action": action.value, "role": role})
+        return Scope(self.actor, project_id)
 
     def soft_delete(self, project_id: str) -> None:
         self.get(project_id).deleted_at = utc_now()

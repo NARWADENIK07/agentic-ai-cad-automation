@@ -15,6 +15,7 @@ from backend.app.database.migrate import downgrade, upgrade
 from backend.app.database.models import (
     SCOPED_TABLES, Base, CadRevision, Organization,
 )
+from backend.app.auth.permissions import Action  # noqa: E402
 from backend.app.repositories import AccountRepository, ProjectRepository, Scope
 from backend.app.repositories.audit_sink import DbAuditSink
 from backend.app.repositories.revision_store import DbRevisionStore
@@ -32,7 +33,7 @@ from agent_core.graph import resume_approval, resume_request, start_request  # n
 TABLES = {
     "users", "organizations", "memberships", "projects", "cad_documents", "cad_revisions", "cad_operations",
     "conversations", "messages", "execution_plans", "execution_jobs", "job_events", "validation_reports",
-    "approvals", "audit_logs", "change_requests", "impact_reports", "idempotency_records", "agent_requests",
+    "approvals", "audit_logs", "change_requests", "impact_reports", "idempotency_records", "agent_requests", "auth_sessions", "auth_events",
 }
 PASS = {"status": "pass", "checks": []}
 
@@ -113,7 +114,7 @@ def test_project_scope_requires_membership(factory, world):
     with factory() as s:
         assert [p.id for p in ProjectRepository(s, world["ann"]).list()] == [world["a"]]
         with pytest.raises(CADError) as err:
-            ProjectRepository(s, world["ann"]).scope_for(world["b"])
+            ProjectRepository(s, world["ann"]).scope_for(world["b"], Action.PROJECT_READ)
         assert err.value.code == ErrorCode.NOT_FOUND
         with pytest.raises(CADError) as denied:
             ProjectRepository(s, world["ann"]).create(

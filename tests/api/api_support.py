@@ -11,6 +11,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from backend.app.api import create_app
+from backend.app.auth.service import AuthSettings
 from backend.app.core.runtime import ApiRuntime, ensure_local_actor
 from backend.app.database import make_engine, make_session_factory
 from backend.app.database.migrate import upgrade
@@ -52,7 +53,6 @@ class Api:
         url = f"sqlite:///{(tmp_path / 'api.sqlite3').as_posix()}"
         upgrade(url)
         factory = make_session_factory(make_engine(url))
-        ensure_local_actor(factory)
         self.provider = FakeProvider([])
         self.adapter = adapter or MockAdapter()
         registry = AdapterRegistry()
@@ -60,8 +60,40 @@ class Api:
         self.runtime = ApiRuntime(
             session_factory=factory, workspace=tmp_path / "ws", adapters=registry,
             gateway_factory=lambda: LLMGateway(self.provider), max_upload_bytes=max_upload_bytes,
-            **{"default_adapter": "mock", "event_poll_seconds": 0.02, **runtime})
-        self.client = TestClient(create_app(self.runtime), raise_server_exceptions=False)
+            **{"default_adapter": "mock", "event_poll_seconds": 0.02,
+               "auth_settings": AuthSettings(secret="t" * 48, rate_limit=1000), **runtime})
+        self.app = create_app(self.runtime)
+        if self.runtime.auth_mode == "local":  # single-user desktop mode: the caller is the local user on loopback
+            ensure_local_actor(factory)
+            self.client = self.anonymous(client=("127.0.0.1", 50000))
+            self.user_id = "usr_local"
+        else:
+            self.client = self.sign_in("alice@example.test")  # the default caller
+            self.user_id = self.client.get(f"{V1}/auth/me").json()["id"]
+
+    def anonymous(self, client: tuple[str, int] | None = None) -> TestClient:
+        """A client with no credentials (optionally pretending to connect from ``client``)."""
+        return TestClient(self.app, raise_server_exceptions=False, **({"client": client} if client else {}))
+
+    def sign_in(self, email: str, password: str = "correct horse battery") -> TestClient:
+        """Register (if new) and sign in; the returned client sends the bearer token. Each user owns a personal organization."""
+        anon = self.anonymous()
+        anon.post(f"{V1}/auth/register", json={"email": email, "password": password, "display_name": email.split("@")[0]})
+        tokens = anon.post(f"{V1}/auth/login", json={"email": email, "password": password}).json()
+        anon.headers["Authorization"] = f"Bearer {tokens['access_token']}"
+        anon.tokens = tokens  # type: ignore[attr-defined]
+        return anon
+
+    def add_member(self, project: str, email: str, role: str) -> TestClient:
+        """Make ``email`` a member of the organization of ``project`` with ``role``; return its signed-in client."""
+        from backend.app.database.models import Membership, Project
+
+        client = self.sign_in(email)
+        user_id = client.get(f"{V1}/auth/me").json()["id"]
+        with self.runtime.session_factory.begin() as session:
+            org = session.get(Project, project).organization_id
+            session.add(Membership(organization_id=org, user_id=user_id, role=role))
+        return client
 
     def project(self, name: str = "Plates") -> str:
         response = self.client.post(f"{V1}/projects", json={"name": name})

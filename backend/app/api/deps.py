@@ -2,30 +2,87 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Annotated
 
 from fastapi import Depends, Header, Query
 from starlette.requests import HTTPConnection
 
+from backend.app.auth.service import record_event
 from backend.app.core.runtime import LOCAL_ACTOR, ApiRuntime
 from backend.app.services.agent_requests import AgentRequestService
 from backend.app.services.documents import DocumentService
 from backend.app.services.jobs import JobService
 from backend.app.services.pagination import DEFAULT_LIMIT, MAX_LIMIT
 from backend.app.services.projects import ProjectService
+from common.errors import CADError, ErrorCode
+
+
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
+
+
+@dataclass(frozen=True)
+class Principal:
+    """Who is calling. ``session_id`` is ``None`` in single-user local mode."""
+
+    user_id: str
+    session_id: str | None = None
+
+
+def client_host(connection: HTTPConnection) -> str | None:
+    return connection.client.host if connection.client else None
+
+
+def bearer_token(connection: HTTPConnection) -> str:
+    header = connection.headers.get("authorization", "")
+    scheme, _, value = header.partition(" ")
+    return value.strip() if scheme.lower() == "bearer" else ""
+
+
+def authenticate_connection(runtime: ApiRuntime, connection: HTTPConnection, token: str | None = None) -> Principal:
+    """The one place a request becomes a ``Principal``.
+
+    ``required`` mode: a valid bearer token of a live session. ``local`` mode: no token, but only
+    loopback clients (the socket peer address; forwarded headers are never trusted) act, as the local user.
+    """
+    if runtime.auth_mode == "local":
+        host = client_host(connection)
+        if host not in LOOPBACK_HOSTS:
+            record_event(runtime.session_factory, "local_mode_refused", client=host)
+            raise CADError(ErrorCode.PERMISSION_DENIED, "Local mode accepts connections from this computer only.",
+                           details={"reason": "not_loopback"})
+        return Principal(LOCAL_ACTOR)
+    claims = runtime.auth().authenticate(token if token is not None else bearer_token(connection))
+    return Principal(claims.user_id, claims.session_id)
 
 
 def get_runtime(request: HTTPConnection) -> ApiRuntime:
     return request.app.state.get_runtime()
 
 
-def get_current_actor() -> str:
-    """The single local actor until F14 (authentication) replaces this dependency."""
-    return LOCAL_ACTOR
+def get_principal(request: HTTPConnection) -> Principal:
+    return authenticate_connection(get_runtime(request), request)
+
+
+def legacy_guard(request: HTTPConnection) -> str:
+    """Guard for the pre-F12 routes. They act on one shared output folder with no project scoping, so
+    they stay available only in single-user local mode (authenticated as the local user, loopback only)."""
+    runtime = get_runtime(request)
+    if runtime.auth_mode != "local":
+        raise CADError(ErrorCode.PERMISSION_DENIED, "These legacy routes are available in local mode only.",
+                       details={"reason": "legacy_route"})
+    return authenticate_connection(runtime, request).user_id
+
+
+def get_current_actor(principal: Annotated[Principal, Depends(get_principal)]) -> str:
+    """The authenticated user id (F14). Every protected route depends on this."""
+    return principal.user_id
 
 
 Runtime = Annotated[ApiRuntime, Depends(get_runtime)]
 Actor = Annotated[str, Depends(get_current_actor)]
+Current = Annotated[Principal, Depends(get_principal)]
+Authenticated = [Depends(get_current_actor)]  # router-level guard: ``APIRouter(dependencies=Authenticated)``
 
 
 def projects_service(runtime: Runtime, actor: Actor) -> ProjectService:

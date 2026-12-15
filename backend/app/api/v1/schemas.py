@@ -47,3 +47,18 @@ class ExportBody(_Body):
 
 class JobCreate(RequestCreate):
     """A job is an agent request run in the background; this creates both (same body as a request)."""
+
+
+class Registration(_Body):
+    email: str = Field(min_length=3, max_length=320)
+    password: str = Field(min_length=1, max_length=256, repr=False, description="10-256 characters.")
+    display_name: str = Field(default="", max_length=200)
+
+
+class Credentials(_Body):
+    email: str = Field(min_length=1, max_length=320)
+    password: str = Field(min_length=1, max_length=256, repr=False)
+
+
+class RefreshBody(_Body):
+    refresh_token: str = Field(min_length=1, max_length=256, repr=False)

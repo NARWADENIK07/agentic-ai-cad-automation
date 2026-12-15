@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from agent_core.graph import AgentResult, read_result
+from backend.app.auth.permissions import Action
 from backend.app.core.runtime import ApiRuntime
 from backend.app.jobs import JobStatus
 from backend.app.repositories.base import Scope, not_found
@@ -27,6 +28,7 @@ from storage.revisions.paths import ensure_inside
 from storage.revisions.store import sha256_of
 
 MAX_TEXT_CHARS = 20000
+DECISION_ACTIONS = {"approve": Action.REQUEST_APPROVE, "reject": Action.REQUEST_REJECT, "edit": Action.REQUEST_EDIT}
 __all__ = ["PRIVATE_KEYS", "AgentRequestService", "public_error", "scrub"]
 
 
@@ -69,7 +71,7 @@ class AgentRequestService:
     def create(self, project_id: str, text: str, adapter_id: str | None, conversation_id: str | None,
                idempotency_key: str | None, timeout_seconds: float | None = None) -> tuple[dict[str, Any], bool]:
         """Record the request and queue its job. The response says where to watch (`job_id`)."""
-        scope = self.projects.scope(project_id)
+        scope = self.projects.scope(project_id, Action.REQUEST_CREATE)
         text = text.strip()
         if not text or len(text) > MAX_TEXT_CHARS:
             raise CADError(ErrorCode.INVALID_PARAMETERS, f"The request text must be 1-{MAX_TEXT_CHARS} characters.",
@@ -104,7 +106,7 @@ class AgentRequestService:
                 "stream_url": f"/api/v1/ws/jobs/{job_id}"}
 
     def list(self, project_id: str, limit: int, cursor: str | None) -> Page[dict[str, Any]]:
-        scope = self.projects.scope(project_id)
+        scope = self.projects.scope(project_id, Action.REQUEST_READ)
         with self.runtime.session_factory() as session:
             rows = AgentRequestRepository(session, scope).list(limit=500)
             views = [{"id": r.id, "conversation_id": r.conversation_id, "adapter_id": r.adapter_id,
@@ -112,14 +114,14 @@ class AgentRequestService:
         return paginate(views, lambda v: v["id"], limit, cursor)
 
     def get(self, project_id: str, request_id: str) -> dict[str, Any]:
-        scope = self.projects.scope(project_id)
+        scope = self.projects.scope(project_id, Action.REQUEST_READ)
         row = self._row(scope, request_id)
         return {**self._view(read_result(self._graph(scope, row.adapter_id), request_id), project_id),
                 **self._job_fields(scope, request_id)}
 
     def clarify(self, project_id: str, request_id: str, answers: dict[str, str] | None) -> dict[str, Any]:
         """Answer the pending questions; ``answers=None`` cancels the request. Queues the job."""
-        scope = self.projects.scope(project_id)
+        scope = self.projects.scope(project_id, Action.REQUEST_CLARIFY)
         row = self._row(scope, request_id)
         job = self.jobs.resume(scope, request_id, JobStatus.NEEDS_CLARIFICATION,
                                {"action": "clarify", "answers": answers, "adapter_id": row.adapter_id})
@@ -138,7 +140,7 @@ class AgentRequestService:
                plan_hash: str | None = None) -> dict[str, Any]:
         """``approve``, ``reject`` or ``edit``. An approval names the plan hash it saw, if given.
         The decision is recorded on the paused job, which goes back to the queue."""
-        scope = self.projects.scope(project_id)
+        scope = self.projects.scope(project_id, DECISION_ACTIONS.get(decision, Action.REQUEST_EDIT))
         row = self._row(scope, request_id)
         current = read_result(self._graph(scope, row.adapter_id), request_id)
         if current.approval is None:
@@ -156,7 +158,7 @@ class AgentRequestService:
 
     def artifact_file(self, project_id: str, request_id: str, artifact_id: str) -> tuple[Path, dict[str, Any]]:
         """Verified file of an artifact of this request: inside the workspace, checksum equal."""
-        scope = self.projects.scope(project_id)
+        scope = self.projects.scope(project_id, Action.ARTIFACT_DOWNLOAD)
         row = self._row(scope, request_id)
         result = read_result(self._graph(scope, row.adapter_id), request_id)
         for art in result.artifacts:

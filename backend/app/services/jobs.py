@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from backend.app.auth.permissions import Action
 from backend.app.core.runtime import ApiRuntime
 from backend.app.database.models import ExecutionJob
 from backend.app.jobs import EventType, JobStatus, JobStore
@@ -71,19 +72,19 @@ class JobService:
 
     # ---- reads ------------------------------------------------------------------------
     def list(self, project_id: str, limit: int, cursor: str | None) -> Page[dict[str, Any]]:
-        scope = self.projects.scope(project_id)
+        scope = self.projects.scope(project_id, Action.JOB_READ)
         with self.runtime.session_factory() as session:
             return paginate([job_view(r) for r in JobRepository(session, scope).list(limit=500)],
                             lambda v: v["id"], limit, cursor)
 
     def get(self, project_id: str, job_id: str) -> dict[str, Any]:
-        scope = self.projects.scope(project_id)
+        scope = self.projects.scope(project_id, Action.JOB_READ)
         parse_id(job_id, IdPrefix.JOB)
         with self.runtime.session_factory() as session:
             return job_view(JobRepository(session, scope).get(job_id))
 
     def events(self, project_id: str, job_id: str, after: int = 0, limit: int = 500) -> list[dict[str, Any]]:
-        scope = self.projects.scope(project_id)
+        scope = self.projects.scope(project_id, Action.JOB_READ)
         parse_id(job_id, IdPrefix.JOB)
         with self.runtime.session_factory() as session:
             JobRepository(session, scope).get(job_id)
@@ -94,7 +95,7 @@ class JobService:
         like a job that does not exist."""
         parse_id(job_id, IdPrefix.JOB)
         row = self.store.get(job_id)
-        self.projects.scope(row.project_id)
+        self.projects.scope(row.project_id, Action.JOB_READ)
         return row.project_id
 
     def stream_state(self, job_id: str, after: int, limit: int = 500) -> tuple[list[dict[str, Any]], bool]:
@@ -108,7 +109,7 @@ class JobService:
         """Ask a job to stop. Queued: cancelled at once. Running: the flag is set and the CAD
         process is killed; the job turns ``cancelled`` when the worker stops. Paused: the pending
         question is answered with a rejection/cancel and the job ends ``cancelled``."""
-        scope = self.projects.scope(project_id)
+        scope = self.projects.scope(project_id, Action.JOB_CANCEL)
         parse_id(job_id, IdPrefix.JOB)
         with self.runtime.session_factory() as session:
             row = JobRepository(session, scope).get(job_id)

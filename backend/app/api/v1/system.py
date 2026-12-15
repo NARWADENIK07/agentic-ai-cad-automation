@@ -11,9 +11,10 @@ from backend.app.core.runtime import BUILTIN_ADAPTERS
 from common.errors import CADError
 
 router = APIRouter()
+public = APIRouter()  # no authentication: liveness only
 
 
-@router.get("/health", tags=["System"])
+@public.get("/health", tags=["System"])
 def health() -> dict[str, str]:
     """Liveness: the API process answers."""
     return {"status": "ok", "service": "agentic-ai-cad-automation", "api_version": "v1"}

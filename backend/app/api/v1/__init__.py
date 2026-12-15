@@ -1,9 +1,17 @@
-"""``/api/v1`` (F12, CONTRACTS C11). One router per resource; routes call services only."""
+"""``/api/v1`` (F12, CONTRACTS C11). One router per resource; routes call services only.
+
+F14: every router except `auth` and the public `/health` is guarded by ``get_current_actor`` here, so a new
+route cannot forget authentication; services still check the role for the action (``ProjectService.scope``).
+"""
 
 from fastapi import APIRouter
 
-from backend.app.api.v1 import documents, jobs, projects, requests, system, ws
+from backend.app.api.deps import Authenticated
+from backend.app.api.v1 import auth, documents, jobs, projects, requests, system, ws
 
 router = APIRouter(prefix="/api/v1")
-for module in (system, projects, documents, requests, jobs, ws):
-    router.include_router(module.router)
+router.include_router(system.public)
+router.include_router(auth.router)
+router.include_router(ws.router)  # authenticates itself (a WebSocket cannot answer 401 before it is accepted)
+for module in (system, projects, documents, requests, jobs):
+    router.include_router(module.router, dependencies=Authenticated)

@@ -52,10 +52,10 @@ Test markers: use `freecad` for tests that need FreeCAD, `integration` for servi
 
 ## 7. Definition of done
 
-- [ ] Milestone M2 recorded in PROGRESS.md
-- [ ] No route is reachable without authentication except health and auth
-- [ ] Security notes added to DECISIONS.md
-- [ ] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
+- [x] Milestone M2 recorded in PROGRESS.md
+- [x] No route is reachable without authentication except health and auth (test enumerates OpenAPI)
+- [x] Security notes added to DECISIONS.md (D-025)
+- [x] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
 
 ## 8. Handoff
 
@@ -65,4 +65,16 @@ Written by `/finish-feature`, read by later features. Facts only: paths, names, 
 - How to create a user in dev and tests
 - Local single-user mode rules
 
-_Not yet written._
+**Role-permission table** (`backend/app/auth/permissions.py`; a role applies only inside its own organization; non-members get `NOT_FOUND`, members without the action `PERMISSION_DENIED`):
+
+| Action | viewer | reviewer | engineer | admin / owner |
+|---|---|---|---|---|
+| project.read, document.read, document.download, request.read, artifact.download, job.read | yes | yes | yes | yes |
+| request.approve, request.reject | no | yes | yes | yes |
+| project.create, document.import, request.create, request.clarify, request.edit, job.cancel | no | no | yes | yes |
+
+**Create a user:** HTTP `POST /api/v1/auth/register` then `/auth/login` (password 10+ chars; registration creates a personal organization with the user as owner). In tests: `api.sign_in("x@example.test")` returns a client with a bearer token; `api.add_member(project_id, email, role)` adds a user to the project's organization with a role; `api.anonymous(client=(host, port))` has no credentials. There is no invite API yet (insert a `Membership` row). Settings: `CADSTUDIO_AUTH_SECRET`, `CADSTUDIO_REGISTRATION=closed`, `CADSTUDIO_AUTH_MODE`.
+
+**Local single-user mode:** `CADSTUDIO_AUTH_MODE=local` (default is `required`). No token; only loopback peers (`127.0.0.1`, `::1`) are served, as `usr_local` (created only in this mode); forwarded headers are ignored; other peers get `PERMISSION_DENIED` plus a `local_mode_refused` event. Legacy routes (`/operations`, `/models`, `/documents*`) work only in this mode. Never run local mode behind a same-host proxy. WebSocket: header `Authorization: Bearer ...` or first message `{"token": "..."}`.
+
+**Gotchas:** every service method must name its `Action` in `ProjectService.scope`; access tokens die when their session row is revoked (checked per request, one DB read); the rate limiter is per process; the signing secret file is `<workspace>/auth_secret`.

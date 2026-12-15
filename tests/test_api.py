@@ -1,9 +1,19 @@
+import tempfile
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
-from backend.app.api import app
+from backend.app.api import create_app
+from backend.app.core.runtime import ApiRuntime
+from backend.app.database import make_engine, make_session_factory
+from cad_adapters.base import AdapterRegistry
 
-
-client = TestClient(app)
+# F14: the legacy routes are served in single-user local mode only, to loopback clients (no token).
+# The runtime never touches its database for these routes, so an in-memory one is enough.
+_runtime = ApiRuntime(session_factory=make_session_factory(make_engine("sqlite://")),
+                      workspace=Path(tempfile.mkdtemp(prefix="legacy_api_")), adapters=AdapterRegistry(), auth_mode="local")
+app = create_app(_runtime)
+client = TestClient(app, client=("127.0.0.1", 50000))
 
 
 def test_health_endpoint():

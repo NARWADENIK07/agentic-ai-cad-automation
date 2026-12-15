@@ -35,8 +35,38 @@ class User(Base):
     id: Mapped[str] = mapped_column(String(48), primary_key=True)
     email: Mapped[str] = mapped_column(String(320), unique=True)
     display_name: Mapped[str] = mapped_column(String(200), default="")
+    password_hash: Mapped[str | None] = mapped_column(String(255), default=None)  # argon2id; None = cannot sign in (F14)
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
     deleted_at: Mapped[str | None] = mapped_column(String(40), default=None)
+
+
+class AuthSession(Base):
+    """One sign-in (F14). The refresh token is stored only as a SHA-256 digest; ``previous_refresh_hash``
+    detects a replayed (already rotated) token, which revokes the whole session."""
+
+    __tablename__ = "auth_sessions"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    refresh_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    previous_refresh_hash: Mapped[str | None] = mapped_column(String(64), default=None)
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+    last_used_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+    expires_at: Mapped[str] = mapped_column(String(40))
+    revoked_at: Mapped[str | None] = mapped_column(String(40), default=None)
+    revoked_reason: Mapped[str | None] = mapped_column(String(32), default=None)
+
+
+class AuthEvent(Base):
+    """Append-only security log: sign-in, sign-out, refresh, permission denial. Never holds a password or token."""
+
+    __tablename__ = "auth_events"
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)  # aud_
+    kind: Mapped[str] = mapped_column(String(32), index=True)
+    user_id: Mapped[str | None] = mapped_column(String(48), default=None, index=True)
+    on_project: Mapped[str | None] = mapped_column(String(48), default=None)  # the project a denial concerned (not a scope column)
+    client: Mapped[str | None] = mapped_column(String(64), default=None)
+    data: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    timestamp: Mapped[str] = mapped_column(String(40), default=utc_now)
 
 
 class Organization(Base):
@@ -53,7 +83,7 @@ class Membership(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
-    role: Mapped[str] = mapped_column(String(32), default="member")  # owner | admin | member | viewer
+    role: Mapped[str] = mapped_column(String(32), default="engineer")  # owner | admin | engineer | reviewer | viewer
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
 
 
