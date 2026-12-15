@@ -154,7 +154,8 @@ class AgentRequestService:
                                {"action": "clarify", "answers": answers, "adapter_id": row.adapter_id})
         return self._accepted(project_id, request_id, job.id)
 
-    def confirm_drawing(self, project_id: str, request_id: str, confirmations: list[Any] | None) -> dict[str, Any]:
+    def confirm_drawing(self, project_id: str, request_id: str, confirmations: list[Any] | None,
+                        unit: str | None = None) -> dict[str, Any]:
         """Decide the pending drawing items (F25); ``None`` cancels. Queues the job. Nothing is planned until every
         critical or uncertain item is confirmed; a refused decision comes back as a `notice` on the same request."""
         scope = self.projects.scope(project_id, Action.REQUEST_CLARIFY)
@@ -163,7 +164,8 @@ class AgentRequestService:
             raise CADError(ErrorCode.CONFLICT, "The request is not waiting for drawing confirmations.")
         payload = None if confirmations is None else [c.model_dump(mode="json", exclude_none=True) for c in confirmations]
         job = self.jobs.resume(scope, request_id, JobStatus.NEEDS_CLARIFICATION,
-                               {"action": "confirm_drawing", "confirmations": payload, "adapter_id": row.adapter_id})
+                               {"action": "confirm_drawing", "confirmations": payload, "unit": unit,
+                                "adapter_id": row.adapter_id})
         return self._accepted(project_id, request_id, job.id)
 
     def plan(self, project_id: str, request_id: str) -> dict[str, Any]:

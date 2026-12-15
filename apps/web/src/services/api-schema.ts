@@ -1494,6 +1494,11 @@ export interface components {
              * @description One decision per pending item (`accept`, `correct` with `value_mm`, `reject`; optional `field` and `kind`). `null` cancels the request.
              */
             confirmations: components["schemas"]["Confirmation"][] | null;
+            /**
+             * Unit
+             * @description The sheet unit, only when the drawing gave none (`unit: null` in the drawing). It confirms no value.
+             */
+            unit?: ("mm" | "in") | null;
         };
         /** EditBody */
         EditBody: {

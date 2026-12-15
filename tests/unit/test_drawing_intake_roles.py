@@ -147,3 +147,37 @@ def test_pending_confirmations_lists_what_a_person_must_look_at():
     rows = pending_confirmations(interp)
     assert {r["raw_text"] for r in rows} == {"120", "Ø8"} and all(r["critical"] for r in rows)
     assert {r["field"] for r in rows} == {"plate_length", "hole_diameter"}
+
+
+# --- the sheet unit, stated once by a person --------------------------------------------------------
+def test_stating_the_sheet_unit_gives_every_waiting_item_a_value_and_confirms_nothing():
+    from engineering.drawing_intake import set_sheet_unit
+
+    interp = read("120", "Ø8", "06.00")  # no unit note anywhere
+    assert all(i.value_mm is None for i in interp.items) and interp.unit is None
+    stated = set_sheet_unit(interp, "mm")
+    assert stated.unit == "mm" and {i.raw_text: i.value_mm for i in stated.items} == {"120": 120.0, "Ø8": 8.0, "06.00": 6.0}
+    assert not any(i.confirmed for i in stated.items) and stated.ready is False
+    assert {i.field for i in stated.items if i.field} == {"plate_length", "hole_diameter"}
+    assert all(i.critical for i in stated.items if i.field)
+    assert to_requirements(stated) == {}  # a unit is not a confirmation
+    inches = set_sheet_unit(interp, "in")
+    assert by_text(inches, "120").value_mm == pytest.approx(3048.0)
+
+
+def test_the_sheet_unit_cannot_override_the_one_the_drawing_states_and_must_be_mm_or_in():
+    from engineering.drawing_intake import set_sheet_unit
+
+    with pytest.raises(CADError):
+        set_sheet_unit(read("units mm", "120"), "in")
+    with pytest.raises(CADError):
+        set_sheet_unit(read("120"), "cm")
+    assert set_sheet_unit(read("units mm", "120"), "mm").unit == "mm"  # same unit: harmless
+
+
+def test_stating_the_unit_on_a_misread_diameter_opens_both_readings():
+    from engineering.drawing_intake import set_sheet_unit
+
+    stated = set_sheet_unit(interpret_boxes(boxes("06.00", source="ocr", confidence=0.99), source_name="p", source_sha256="0" * 64), "mm")
+    item = by_text(stated, "06.00")
+    assert item.status == "uncertain" and item.candidates == [{"kind": "diameter", "value_mm": 6.0}, {"kind": "length", "value_mm": 6.0}]

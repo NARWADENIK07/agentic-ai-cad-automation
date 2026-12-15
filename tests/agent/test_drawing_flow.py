@@ -115,3 +115,24 @@ def test_a_drawing_can_only_start_a_mounting_plate(tmp_path):
     env = Env(tmp_path, script=[{"intent": "create_box", "confidence": 0.9, "reason": "t"}])
     result = start_request(env.graph, user_request="a box", drawing=drawing("units mm", "120"), **IDS)
     assert result.status == "failed" and result.error["code"] == "CAPABILITY_UNSUPPORTED" and env.adapter.recorded == []
+
+
+def test_a_person_can_state_the_sheet_unit_once_and_every_item_gets_its_value(tmp_path):
+    env = Env(tmp_path, script=[CLASSIFY, NO_FIELDS])
+    first = start_request(env.graph, user_request=REQUEST, drawing=drawing("120", "4x Ø8"), **IDS)  # no unit note
+    assert first.drawing_confirmation["source"]["unit"] is None
+    assert first.drawing_confirmation["pending"] and all(p["value_mm"] is None for p in first.drawing_confirmation["pending"])
+    stated = resume_request(env.graph, first.request_id, None, confirmations=[], drawing_unit="mm")
+    assert stated.drawing_confirmation["source"]["unit"] == "mm"
+    pending = stated.drawing_confirmation["pending"]
+    assert {p["field"]: p["value_mm"] for p in pending} == {"plate_length": 120.0, "hole_diameter": 8.0}
+    assert stated.requirements == {} and env.adapter.recorded == []  # a unit confirms nothing
+    done = resume_request(env.graph, first.request_id, None, confirmations=accept(*[p["item_id"] for p in pending]))
+    assert done.requirements["plate_length"]["confirmed"] is True
+
+
+def test_a_wrong_unit_statement_is_refused_with_a_notice(tmp_path):
+    env = Env(tmp_path, script=[CLASSIFY, NO_FIELDS])
+    first = start_request(env.graph, user_request=REQUEST, drawing=drawing("units mm", "120", "Ø8"), **IDS)
+    refused = resume_request(env.graph, first.request_id, None, confirmations=[], drawing_unit="in")
+    assert refused.drawing_confirmation["notice"] and refused.drawing_confirmation["source"]["unit"] == "mm"

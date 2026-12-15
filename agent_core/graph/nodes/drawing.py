@@ -3,7 +3,8 @@
 The drawing was read before the graph by code (``engineering.drawing_intake``); its text never reaches a
 prompt. This node only shows what was read, applies the person's decisions with code, and, when nothing is
 pending, turns the confirmed items into ``extracted`` + ``confirmed`` requirements. The reply is
-``{"confirmations": [{"item_id", "action", "value_mm"?, "field"?, "kind"?}]}`` or ``{"cancel": true}``.
+``{"confirmations": [{"item_id", "action", "value_mm"?, "field"?, "kind"?}], "unit"?: "mm" | "in"}`` or
+``{"cancel": true}``. ``unit`` is the person's statement of the sheet unit when the drawing gave none.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from engineering.drawing_intake import (
     DrawingInterpretation,
     apply_confirmations,
     pending_confirmations,
+    set_sheet_unit,
     to_requirements,
 )
 
@@ -67,7 +69,8 @@ def make_confirm_drawing(deps: AgentDeps):
             return {"status": "cancelled", "error": None}
         try:
             decisions = [Confirmation.model_validate(c) for c in reply.get("confirmations") or []]
-            updated = apply_confirmations(interp, decisions)
+            base = set_sheet_unit(interp, str(reply["unit"])) if reply.get("unit") else interp
+            updated = apply_confirmations(base, decisions)
         except (ValidationError, CADError) as exc:
             message = exc.message if isinstance(exc, CADError) else "A confirmation was not valid."
             return {"drawing_round": round_no + 1, "drawing_notice": message}

@@ -124,3 +124,24 @@ def test_main_reports_a_bad_drawing_file_plainly(tmp_path):
     proc = subprocess.run([sys.executable, "-m", "agent_core.cli", "--adapter", "mock", "--workspace", str(tmp_path / "w"),
                            "--drawing", str(bad)], cwd=ROOT, capture_output=True, text=True, timeout=60)
     assert proc.returncode != 0 and "unsupported_format" in proc.stderr
+
+
+def test_the_cli_asks_for_the_sheet_unit_once_when_the_drawing_has_none(tmp_path):
+    from engineering.drawing_intake import TextBox, assign_roles, interpret_boxes
+
+    boxes = [TextBox(text=t, page=1, x=0.2, y=0.1 * i, w=0.05, h=0.02, confidence=1.0, source="pdf_text") for i, t in enumerate(["120", "Ø8"])]
+    drawing = assign_roles(interpret_boxes(boxes, source_name="p.pdf", source_sha256="e" * 64)).model_dump(mode="json")
+    script = [{"intent": "create_mounting_plate", "confidence": 0.9, "reason": "t"}]
+    graph, execution = build_runtime(adapter=load_adapter("mock"), workspace=tmp_path, gateway=LLMGateway(FakeProvider(script)))
+    feed = iter(["Build it.", "mm", "cancel", ""])  # unit, then cancel at the first item
+    said: list[str] = []
+    asked: list[str] = []
+
+    def ask(prompt: str) -> str:
+        asked.append(prompt)
+        return next(feed)
+
+    (result,) = run_session(graph, ask=ask, say=said.append, drawing=drawing)
+    assert sum("does not state its unit" in p for p in asked) == 1
+    assert any("120 mm" in m for m in said)  # the items were shown again with their values
+    assert result.status == "cancelled" and execution.adapter.recorded == []

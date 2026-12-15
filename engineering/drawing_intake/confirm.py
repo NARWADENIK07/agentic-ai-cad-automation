@@ -13,8 +13,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from common.errors import CADError, ErrorCode
-from engineering.drawing_intake.assign import CRITICAL_FIELDS, PLATE_FIELDS
-from engineering.drawing_intake.models import DrawingInterpretation, ItemKind
+from engineering.drawing_intake.assign import CRITICAL_FIELDS, PLATE_FIELDS, assign_roles
+from engineering.drawing_intake.models import DrawingInterpretation, ItemKind, TextBox
+from engineering.drawing_intake.parse import classify_text
 
 
 class Confirmation(BaseModel):
@@ -31,6 +32,31 @@ class Confirmation(BaseModel):
 
 def _bad(message: str, **details: object) -> CADError:
     return CADError(ErrorCode.INVALID_PARAMETERS, message, details=dict(details))
+
+
+def set_sheet_unit(interp: DrawingInterpretation, unit: str) -> DrawingInterpretation:
+    """A person states the sheet's unit (``mm`` or ``in``) because the drawing did not say.
+
+    Items that were waiting for a unit are read again with it; roles are guessed again if none was set. It does not
+    overwrite a unit the drawing stated itself, and it confirms nothing: every critical item still needs a decision.
+    """
+    if unit not in ("mm", "in"):
+        raise _bad("The unit must be mm or in.", unit=unit)
+    if interp.unit is not None and interp.unit != unit:
+        raise _bad("The drawing states its own unit; correct single items instead.", stated=interp.unit)
+    out = interp.model_copy(deep=True)
+    out.unit = unit
+    out.notes = [n for n in out.notes if not n.startswith("No unit note")] + [f"The sheet unit ({unit}) was stated by a person."]
+    for pos, item in enumerate(out.items):
+        if "unit_unknown" not in item.reasons:
+            continue
+        box = TextBox(text=item.raw_text, page=item.page, x=item.x, y=item.y, w=item.w, h=item.h,
+                      confidence=item.confidence, source=item.source)
+        fresh = classify_text(box, unit_note=unit, item_id=item.id)
+        if fresh is not None:
+            fresh.field, fresh.critical = item.field, item.critical
+            out.items[pos] = fresh
+    return assign_roles(out)
 
 
 def apply_confirmations(

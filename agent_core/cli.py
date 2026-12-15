@@ -141,6 +141,21 @@ def _parse_decision(text: str, item_id: str) -> dict[str, Any] | None:
     return out
 
 
+def _ask_unit(payload: dict[str, Any], ask: InputFn, say: PrintFn) -> str | None:
+    """When the sheet gave no unit, ask once: ``mm``, ``in`` or Enter to leave it (values then need a correction each)."""
+    if payload["source"]["unit"] is not None:
+        return None
+    while True:
+        reply = ask("The drawing does not state its unit. mm / in / Enter to leave unknown > ").strip().lower()
+        if reply in ("mm", "in"):
+            return reply
+        if reply == "cancel":
+            return "cancel"
+        if reply == "":
+            return None
+        say("Type mm, in, or press Enter.")
+
+
 def _ask_confirmations(payload: dict[str, Any], ask: InputFn, say: PrintFn) -> list[dict[str, Any]] | None:
     """One decision per pending item; None when the person cancels."""
     say(render_drawing(payload))
@@ -160,8 +175,17 @@ def _ask_confirmations(payload: dict[str, Any], ask: InputFn, say: PrintFn) -> l
 
 def _drive(graph: Any, result: AgentResult, ask: InputFn, say: PrintFn) -> AgentResult:
     """Answer questions and approvals until the request ends."""
+    unit_asked: set[str] = set()
     while result.paused:
         if result.drawing_confirmation is not None:
+            if result.request_id not in unit_asked and result.drawing_confirmation["source"]["unit"] is None:
+                unit_asked.add(result.request_id)
+                unit = _ask_unit(result.drawing_confirmation, ask, say)
+                if unit == "cancel":
+                    return resume_request(graph, result.request_id, None)
+                if unit:  # the sheet unit is stated: read the items again with it, then show them
+                    result = resume_request(graph, result.request_id, None, confirmations=[], drawing_unit=unit)
+                    continue
             decisions = _ask_confirmations(result.drawing_confirmation, ask, say)
             if decisions is None:
                 return resume_request(graph, result.request_id, None)

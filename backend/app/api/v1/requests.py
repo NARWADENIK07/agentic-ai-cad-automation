@@ -56,7 +56,7 @@ def confirm_drawing(project_id: str, request_id: str, body: DrawingConfirmations
     """Decide the pending drawing items (`awaiting: "drawing_confirmation"`). Every critical or uncertain value must be
     confirmed before the request goes on; a decision that cannot hold is refused with a `notice` on `drawing_confirmation`.
     `confirmations: null` cancels the request."""
-    return requests.confirm_drawing(project_id, request_id, body.confirmations)
+    return requests.confirm_drawing(project_id, request_id, body.confirmations, body.unit)
 
 
 @router.get("/{request_id}/plan")

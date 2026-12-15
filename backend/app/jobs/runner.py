@@ -83,7 +83,8 @@ class JobRunner:
             return start_request(graph, user_request=command["text"], user_id=job.created_by, project_id=job.project_id,
                                  conversation_id=command["conversation_id"], request_id=rid, observer=observer, drawing=drawing)
         if action == "confirm_drawing":
-            return resume_request(graph, rid, None, observer, confirmations=command.get("confirmations"))
+            return resume_request(graph, rid, None, observer, confirmations=command.get("confirmations"),
+                                  drawing_unit=command.get("unit"))
         if action == "clarify":
             return resume_request(graph, rid, command.get("answers"), observer)
         if action == "decide":

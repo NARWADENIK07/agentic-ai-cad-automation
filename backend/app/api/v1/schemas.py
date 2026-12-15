@@ -30,6 +30,8 @@ class RequestCreate(_Body):
 
 
 class DrawingConfirmations(_Body):
+    unit: Literal["mm", "in"] | None = Field(
+        default=None, description="The sheet unit, only when the drawing gave none (`unit: null` in the drawing). It confirms no value.")
     confirmations: list[Confirmation] | None = Field(
         description="One decision per pending item (`accept`, `correct` with `value_mm`, `reject`; optional `field` and `kind`). "
                     "`null` cancels the request.")

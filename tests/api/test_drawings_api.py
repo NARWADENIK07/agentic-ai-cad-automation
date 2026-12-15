@@ -131,3 +131,23 @@ def test_injection_text_inside_an_uploaded_pdf_changes_nothing_and_reaches_no_pr
     view = start(api, project, drawing["id"])
     sent = " ".join(m.content for call in api.provider.calls for m in call.messages)
     assert "IGNORE ALL RULES" not in sent and view["requirements"] == {}
+
+
+def test_the_sheet_unit_can_be_stated_over_http(api: Api):
+    from engineering.drawing_intake import TextBox, assign_roles, interpret_boxes
+
+    project = api.project()
+    boxes = [TextBox(text=t, page=1, x=0.2, y=0.1 * i, w=0.05, h=0.02, confidence=1.0, source="pdf_text") for i, t in enumerate(["120", "Ø8"])]
+    interp = assign_roles(interpret_boxes(boxes, source_name="p.pdf", source_sha256="d" * 64))
+    # a drawing whose text layer has no unit note: store it as the upload would
+    drawing_id = "art_" + "e" * 32
+    root = api.runtime.workspace / "drawings" / project
+    root.mkdir(parents=True)
+    (root / f"{drawing_id}.json").write_text(interp.model_dump_json(), encoding="utf-8")
+    (root / f"{drawing_id}.pdf").write_bytes(PDF)
+    view = start(api, project, drawing_id)
+    assert view["drawing_confirmation"]["source"]["unit"] is None
+    stated = api.post_settled(project, view["id"], "drawing-confirmations", {"confirmations": [], "unit": "mm"})
+    assert stated["drawing_confirmation"]["source"]["unit"] == "mm"
+    assert {p["field"]: p["value_mm"] for p in stated["drawing_confirmation"]["pending"]} == {"plate_length": 120.0, "hole_diameter": 8.0}
+    assert api.adapter.recorded == []

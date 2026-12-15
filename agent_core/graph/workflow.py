@@ -329,14 +329,16 @@ def resume_request(
     answers: dict[str, str] | None,
     observer: NodeObserver | None = None,
     confirmations: list[dict[str, Any]] | None = None,
+    drawing_unit: str | None = None,
 ) -> AgentResult:
     """Answer the pending questions of ``request_id`` (``None`` cancels the request).
 
-    ``confirmations`` (F25) answers a pending drawing confirmation instead of questions.
+    ``confirmations`` (F25) answers a pending drawing confirmation instead of questions; ``drawing_unit`` states the
+    sheet unit when the drawing gave none.
     """
     reply: dict[str, Any] = {"cancel": True} if answers is None and confirmations is None else {"answers": answers or {}}
     if confirmations is not None:
-        reply = {"confirmations": confirmations}
+        reply = {"confirmations": confirmations, **({"unit": drawing_unit} if drawing_unit else {})}
     _run(graph, Command(resume=reply), request_id, observer)
     return read_result(graph, request_id)
 
