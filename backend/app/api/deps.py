@@ -11,8 +11,10 @@ from starlette.requests import HTTPConnection
 from backend.app.auth.service import record_event
 from backend.app.core.runtime import LOCAL_ACTOR, ApiRuntime
 from backend.app.services.agent_requests import AgentRequestService
+from backend.app.services.audit import AuditService
 from backend.app.services.documents import DocumentService
 from backend.app.services.jobs import JobService
+from backend.app.services.organization import OrganizationService
 from backend.app.services.pagination import DEFAULT_LIMIT, MAX_LIMIT
 from backend.app.services.projects import ProjectService
 from common.errors import CADError, ErrorCode
@@ -101,9 +103,19 @@ def jobs_service(runtime: Runtime, actor: Actor) -> JobService:
     return JobService(runtime, actor)
 
 
+def audit_service(runtime: Runtime, actor: Actor) -> AuditService:
+    return AuditService(runtime, actor)
+
+
+def organization_service(runtime: Runtime, actor: Actor) -> OrganizationService:
+    return OrganizationService(runtime, actor)
+
+
 Projects = Annotated[ProjectService, Depends(projects_service)]
 Documents = Annotated[DocumentService, Depends(documents_service)]
 AgentRequests = Annotated[AgentRequestService, Depends(requests_service)]
+Audit = Annotated[AuditService, Depends(audit_service)]
+Organization = Annotated[OrganizationService, Depends(organization_service)]
 Jobs = Annotated[JobService, Depends(jobs_service)]
 Limit = Annotated[int, Query(ge=1, le=MAX_LIMIT, description="Page size.")]
 Cursor = Annotated[str | None, Query(description="`next_cursor` of the previous page.")]

@@ -62,3 +62,16 @@ class Credentials(_Body):
 
 class RefreshBody(_Body):
     refresh_token: str = Field(min_length=1, max_length=256, repr=False)
+
+
+class RollbackBody(_Body):
+    confirm_name: str = Field(min_length=1, max_length=200, description="The document name, typed by the user.")
+
+
+class MemberAdd(_Body):
+    email: str = Field(min_length=3, max_length=320)
+    role: str = Field(max_length=32)
+
+
+class MemberRole(_Body):
+    role: str = Field(max_length=32)

@@ -7,11 +7,11 @@ route cannot forget authentication; services still check the role for the action
 from fastapi import APIRouter
 
 from backend.app.api.deps import Authenticated
-from backend.app.api.v1 import auth, documents, jobs, projects, requests, system, ws
+from backend.app.api.v1 import audit, auth, documents, jobs, organization, projects, requests, system, ws
 
 router = APIRouter(prefix="/api/v1")
 router.include_router(system.public)
 router.include_router(auth.router)
 router.include_router(ws.router)  # authenticates itself (a WebSocket cannot answer 401 before it is accepted)
-for module in (system, projects, documents, requests, jobs):
+for module in (system, projects, documents, requests, jobs, audit, organization):
     router.include_router(module.router, dependencies=Authenticated)

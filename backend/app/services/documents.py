@@ -11,13 +11,18 @@ from typing import Any
 
 from backend.app.auth.permissions import Action
 from backend.app.core.runtime import ApiRuntime
+from backend.app.repositories import ProjectRepository
 from backend.app.repositories.base import Scope
 from backend.app.repositories.revision_store import DbRevisionStore
-from backend.app.repositories.runs import DocumentRepository, RevisionRepository
+from backend.app.repositories.runs import AuditRepository, DocumentRepository, RevisionRepository
+from backend.app.services import idempotency
 from backend.app.services.pagination import Page, paginate
 from backend.app.services.projects import ProjectService
 from backend.app.services.uploads import check_fcstd
 from common.errors import CADError, ErrorCode
+from common.ids import IdPrefix, new_id
+from common.logging import redact
+from backend.app.database.base import utc_now
 from storage.revisions.paths import check_name
 
 EXPORT_FORMATS = ("FCStd",)
@@ -56,7 +61,8 @@ class DocumentService:
         with self.runtime.session_factory() as session:
             revisions = RevisionRepository(session, scope)
             docs = sorted(DocumentRepository(session, scope).list(limit=500), key=lambda d: d.name)
-            views = [self._view(d, len(revisions.for_document(d.id))) for d in docs]
+            role = self._role(project_id)
+            views = [{**self._view(d, len(revisions.for_document(d.id))), "role": role} for d in docs]
         return paginate(views, lambda v: v["name"], limit, cursor)
 
     def import_file(self, project_id: str, name: str, uploaded: Path, adapter_id: str | None) -> dict[str, Any]:
@@ -70,11 +76,16 @@ class DocumentService:
             uploaded.unlink(missing_ok=True)
         return {"document": name, "revision": record.model_dump(mode="json", exclude={"file"})}
 
+    def _role(self, project_id: str) -> str:
+        with self.runtime.session_factory() as session:
+            return ProjectRepository(session, self.actor).role_in(project_id)
+
     def get(self, project_id: str, name: str) -> dict[str, Any]:
         scope = self.projects.scope(project_id, Action.DOCUMENT_READ)
         doc = self._doc(scope, name)
         with self.runtime.session_factory() as session:
-            return self._view(doc, len(RevisionRepository(session, scope).for_document(doc.id)))
+            view = self._view(doc, len(RevisionRepository(session, scope).for_document(doc.id)))
+        return {**view, "role": self._role(project_id)}
 
     def revisions(self, project_id: str, name: str, limit: int, cursor: str | None) -> Page[dict[str, Any]]:
         scope = self.projects.scope(project_id, Action.DOCUMENT_READ)
@@ -101,6 +112,71 @@ class DocumentService:
         self._store().revision_path(scope.project_id, name, view["id"])  # raises on a tampered or missing file
         return {"document": name, "revision": view, "validation_report": report, "integrity": "verified",
                 "source": "stored_revision"}
+
+    def _revision_row(self, session: Any, scope: Scope, doc: Any, revision_id: str) -> Any:
+        row = RevisionRepository(session, scope).get(revision_id)
+        if row.document_id != doc.id:
+            raise CADError(ErrorCode.NOT_FOUND, "The revision does not exist in this document.")
+        return row
+
+    def diff(self, project_id: str, name: str, from_id: str | None, to_id: str | None) -> dict[str, Any]:
+        """Compare two revisions from stored data only: metadata and the validation reports saved with them.
+
+        No CAD call. Parameter values are not stored per revision, so ``parameters`` says so.
+        """
+        scope = self.projects.scope(project_id, Action.DOCUMENT_READ)
+        doc = self._doc(scope, name)
+        if not from_id or not to_id:  # checked after authorization so a non-member always sees NOT_FOUND
+            raise CADError(ErrorCode.INVALID_PARAMETERS, "Give the revisions to compare as `from` and `to`.")
+        with self.runtime.session_factory() as session:
+            a = self._revision_row(session, scope, doc, from_id)
+            b = self._revision_row(session, scope, doc, to_id)
+            va, vb = revision_view(a), revision_view(b)
+            ra, rb = a.validation_report or {}, b.validation_report or {}
+        checks_a = {c.get("id"): c for c in ra.get("checks", []) if isinstance(c, dict)}
+        checks_b = {c.get("id"): c for c in rb.get("checks", []) if isinstance(c, dict)}
+        checks = []
+        for cid in sorted(set(checks_a) | set(checks_b), key=str):
+            ca, cb = checks_a.get(cid), checks_b.get(cid)
+            keys = ("expected", "measured", "status")
+            changed = ca is None or cb is None or any(ca.get(k) != cb.get(k) for k in keys)
+            checks.append({"id": cid, "unit": (cb or ca or {}).get("unit"), "changed": changed,
+                           "from": None if ca is None else {k: ca.get(k) for k in keys},
+                           "to": None if cb is None else {k: cb.get(k) for k in keys}})
+        ops_a, ops_b = set(va["operation_ids"]), set(vb["operation_ids"])
+        return {"document": name, "from": va, "to": vb,
+                "metadata": {"size_bytes": {"from": va["size_bytes"], "to": vb["size_bytes"]},
+                             "validation_status": {"from": va["validation_status"], "to": vb["validation_status"]},
+                             "operations_added": sorted(ops_b - ops_a), "operations_removed": sorted(ops_a - ops_b)},
+                "checks": checks, "parameters": "not_recorded", "source": "stored_revisions"}
+
+    def rollback(self, project_id: str, name: str, revision_id: str, confirm_name: str,
+                 idempotency_key: str | None = None) -> tuple[dict[str, Any], bool]:
+        """New revision with the content of ``revision_id`` (history is never rewritten). The caller must
+        type the document name. Audited in the same project."""
+        scope = self.projects.scope(project_id, Action.DOCUMENT_ROLLBACK)
+        doc = self._doc(scope, name)
+        if confirm_name != name:
+            raise CADError(ErrorCode.INVALID_PARAMETERS, "Type the document name to confirm the rollback.",
+                           details={"field": "confirm_name"})
+
+        def create() -> tuple[str, dict[str, Any]]:
+            with self.runtime.session_factory() as session:
+                row = self._revision_row(session, scope, doc, revision_id)
+                if doc.head_revision_id == row.id:
+                    raise CADError(ErrorCode.INVALID_OPERATION, "This is already the current revision.")
+                target_number = row.number
+            record = self._store().rollback_to(scope.project_id, name, revision_id, actor=self.actor)
+            with self.runtime.session_factory.begin() as session:
+                AuditRepository(session, scope).add(
+                    new_id(IdPrefix.AUDIT), "", "document.rollback", self.actor,
+                    redact({"document": name, "rolled_back_to": revision_id, "rolled_back_to_number": target_number,
+                            "new_revision_id": record.revision_id, "new_number": record.number}), utc_now())
+            view = {"document": name, "revision": record.model_dump(mode="json", exclude={"file"})}
+            return record.revision_id, view
+
+        return idempotency.run_once(self.runtime.session_factory, scope.project_id, f"rollback:{name}", idempotency_key,
+                                    {"revision_id": revision_id}, create)
 
     def revision_file(self, project_id: str, name: str, revision_id: str) -> tuple[Path, dict[str, Any]]:
         """Verified path of a revision file plus its view (for an authorized download)."""

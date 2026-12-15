@@ -6,7 +6,9 @@ from typing import Any
 
 from fastapi import APIRouter
 
-from backend.app.api.deps import Runtime
+from fastapi.concurrency import run_in_threadpool
+
+from backend.app.api.deps import Organization, Runtime
 from backend.app.core.runtime import BUILTIN_ADAPTERS
 from common.errors import CADError
 
@@ -52,3 +54,21 @@ def adapter_capabilities(adapter_id: str, runtime: Runtime) -> dict[str, Any]:
     if not result.ok or result.data is None:
         raise CADError(result.error.code, result.error.message, retryable=result.error.retryable)  # type: ignore[union-attr]
     return result.data.model_dump(mode="json")
+
+
+_CHECK_KEYS = ("id", "name", "status", "required", "version", "bundled_python_version", "executable", "message")
+
+
+def _doctor_report() -> dict[str, Any]:
+    from scripts.doctor import build_report  # the same checks as `python scripts/doctor.py`
+
+    report = build_report()
+    return {"status": report["status"], "failed_checks": report["failed_checks"], "warning_checks": report["warning_checks"],
+            "checks": [{k: c[k] for k in _CHECK_KEYS if k in c} for c in report["checks"]]}
+
+
+@router.get("/diagnostics/environment", tags=["System"])
+async def environment(organization: Organization) -> dict[str, Any]:
+    """Doctor results (FreeCAD, Python, packages). Admin and owner only: it names local paths."""
+    organization.require_admin()
+    return await run_in_threadpool(_doctor_report)

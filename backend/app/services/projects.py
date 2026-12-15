@@ -16,9 +16,10 @@ from backend.app.services.pagination import Page, paginate
 from common.errors import CADError, ErrorCode
 
 
-def project_view(row: Project) -> dict[str, Any]:
+def project_view(row: Project, role: str | None = None) -> dict[str, Any]:
+    """``role`` is the caller's role in the project's organization (F18); the UI uses it only to hide actions."""
     return {"id": row.id, "organization_id": row.organization_id, "name": row.name,
-            "description": row.description, "created_at": row.created_at}
+            "description": row.description, "created_at": row.created_at, "role": role}
 
 
 class ProjectService:
@@ -39,13 +40,15 @@ class ProjectService:
 
     def list(self, limit: int, cursor: str | None) -> Page[dict[str, Any]]:
         with self.runtime.session_factory() as session:
-            rows = ProjectRepository(session, self.actor).list()
-            return paginate([project_view(r) for r in rows], lambda r: r["id"], limit, cursor)
+            repo = ProjectRepository(session, self.actor)
+            roles = dict(session.execute(select(Membership.organization_id, Membership.role).where(Membership.user_id == self.actor)).all())
+            return paginate([project_view(r, roles.get(r.organization_id)) for r in repo.list()], lambda r: r["id"], limit, cursor)
 
     def get(self, project_id: str) -> dict[str, Any]:
         self.scope(project_id, Action.PROJECT_READ)
         with self.runtime.session_factory() as session:
-            return project_view(ProjectRepository(session, self.actor).get(project_id))
+            repo = ProjectRepository(session, self.actor)
+            return project_view(repo.get(project_id), repo.role_in(project_id))
 
     def create(self, name: str, description: str = "", organization_id: str | None = None) -> dict[str, Any]:
         try:
@@ -62,4 +65,6 @@ class ProjectService:
                 select(Membership.organization_id).where(Membership.user_id == self.actor).order_by(Membership.id)).first()
             if org is None:
                 raise CADError(ErrorCode.PERMISSION_DENIED, "You do not belong to an organization.")
-            return project_view(ProjectRepository(session, self.actor).create(org, name.strip(), description))
+            row = ProjectRepository(session, self.actor).create(org, name.strip(), description)
+            return project_view(row, session.scalars(select(Membership.role).where(
+                Membership.organization_id == org, Membership.user_id == self.actor)).first())

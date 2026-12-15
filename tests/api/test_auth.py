@@ -31,7 +31,8 @@ def fill(path: str, project: str) -> str:
 
 
 BODIES = {"/requests": {"text": "x"}, "/jobs": {"text": "x"}, "/clarifications": {"answers": {}}, "/edit": {"answers": {"a": "b"}},
-          "/export": {"format": "FCStd"}, "/projects": {"name": "x"}}
+          "/export": {"format": "FCStd"}, "/projects": {"name": "x"}, "/rollback": {"confirm_name": "x"},
+          "/members": {"email": "x@example.test", "role": "viewer"}}
 
 
 def body_for(path: str) -> dict | None:

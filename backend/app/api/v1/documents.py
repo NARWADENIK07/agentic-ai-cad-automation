@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 
-from backend.app.api.deps import DEFAULT_PAGE, Cursor, Documents, Limit, Runtime
-from backend.app.api.v1.schemas import ExportBody
+from backend.app.api.deps import DEFAULT_PAGE, Cursor, Documents, IdempotencyKey, Limit, Runtime
+from backend.app.api.v1.schemas import ExportBody, RollbackBody
 from backend.app.services.uploads import save_stream
 
 router = APIRouter(prefix="/projects/{project_id}/documents", tags=["Documents"])
@@ -48,6 +48,25 @@ def inspect_document(project_id: str, name: str, documents: Documents,
 @router.get("/{name}/revisions")
 def list_revisions(project_id: str, name: str, documents: Documents, limit: Limit = DEFAULT_PAGE, cursor: Cursor = None) -> dict[str, Any]:
     return documents.revisions(project_id, name, limit, cursor).model_dump()
+
+
+@router.get("/{name}/revisions/diff")
+def diff_revisions(project_id: str, name: str, documents: Documents,
+                   from_revision: Annotated[str | None, Query(alias="from", max_length=48)] = None,
+                   to_revision: Annotated[str | None, Query(alias="to", max_length=48)] = None) -> dict[str, Any]:
+    """Compare two revisions from stored metadata and validation reports (no CAD call)."""
+    return documents.diff(project_id, name, from_revision, to_revision)
+
+
+@router.post("/{name}/revisions/{revision_id}/rollback", status_code=201)
+def rollback_revision(project_id: str, name: str, revision_id: str, body: RollbackBody, documents: Documents,
+                      response: Response, idempotency_key: IdempotencyKey = None) -> dict[str, Any]:
+    """Create a new revision with the content of an older one. The body must repeat the document name."""
+    view, replayed = documents.rollback(project_id, name, revision_id, body.confirm_name, idempotency_key)
+    if replayed:
+        response.status_code = 200
+        response.headers["Idempotent-Replay"] = "true"
+    return view
 
 
 @router.get("/{name}/revisions/{revision_id}/download")

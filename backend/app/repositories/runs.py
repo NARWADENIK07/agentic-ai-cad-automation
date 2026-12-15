@@ -132,6 +132,19 @@ class AuditRepository(ScopedRepository[AuditLog]):
             query = query.where(AuditLog.request_id == request_id)
         return list(self.session.scalars(query))
 
+    def search(self, *, kind: str | None = None, actor: str | None = None, request_id: str | None = None,
+               since: str | None = None, until: str | None = None) -> list[AuditLog]:
+        """Newest first. Timestamps are ISO 8601 UTC strings, so string comparison orders them."""
+        query = self._select().order_by(AuditLog.timestamp.desc(), AuditLog.id.desc())
+        for column, value in ((AuditLog.kind, kind), (AuditLog.actor, actor), (AuditLog.request_id, request_id)):
+            if value:
+                query = query.where(column == value)
+        if since:
+            query = query.where(AuditLog.timestamp >= since)
+        if until:
+            query = query.where(AuditLog.timestamp <= until)
+        return list(self.session.scalars(query))
+
 
 class ChangeRequestRepository(ScopedRepository[ChangeRequest]):
     model = ChangeRequest
