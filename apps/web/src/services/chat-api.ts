@@ -62,10 +62,13 @@ export interface Approval {
   policy: Policy | null;
 }
 
+export type CheckValue = number | number[] | string | boolean | null;
+
 export interface Check {
   id: string;
-  expected: number | number[] | null;
-  measured: number | number[] | null;
+  /** Numbers, point lists, and (for feature-state and shape checks from a real CAD run) text or true/false. */
+  expected: CheckValue;
+  measured: CheckValue;
   status: "pass" | "fail" | "warn" | "unmeasured";
 }
 

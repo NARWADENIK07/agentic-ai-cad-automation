@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
@@ -8,7 +8,7 @@ import { useToast } from "../../components/ui/Toast";
 import { ApiError } from "../../services/api";
 import { adminApi, type DocumentRow, type JobRow, type ProjectRow } from "../../services/admin-api";
 import { useProjects } from "../../stores/projects";
-import { JOB_LABEL, JOB_TONE, ROLE_LABEL, can, formatWhen } from "./model";
+import { JOB_LABEL, JOB_TONE, ROLE_LABEL, can, fileFromDesktop, formatWhen } from "./model";
 import { Async, Empty, Page, useLoad } from "./ui";
 
 export function useProject(projectId: string) {
@@ -102,13 +102,26 @@ export function ProjectsPage() {
 
 const safeName = (file: string) => file.replace(/\.[^.]*$/, "").replace(/[^A-Za-z0-9_-]/g, "_").replace(/^[^A-Za-z0-9]+/, "").slice(0, 80);
 
-function ImportDocument({ projectId, onDone }: { projectId: string; onDone: () => void }) {
+export function ImportDocument({ projectId, onDone }: { projectId: string; onDone: () => void }) {
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
+  // The desktop shell sends a natively chosen file as `desktop:file-chosen`; preventDefault tells it the event was taken.
+  useEffect(() => {
+    const onChosen = (e: Event) => {
+      const picked = fileFromDesktop((e as CustomEvent).detail);
+      if (!picked) return;
+      e.preventDefault();
+      setFile(picked);
+      setName(safeName(picked.name));
+      setOpen(true);
+    };
+    window.addEventListener("desktop:file-chosen", onChosen);
+    return () => window.removeEventListener("desktop:file-chosen", onChosen);
+  }, []);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!file) return;
@@ -134,7 +147,7 @@ function ImportDocument({ projectId, onDone }: { projectId: string; onDone: () =
         <form onSubmit={(e) => void submit(e)} className="form">
           <label className="field">
             <span>FreeCAD file (.FCStd)</span>
-            <input className="input" type="file" accept=".FCStd,.fcstd" required onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); if (f && !name) setName(safeName(f.name)); }} />
+            <input className="input" type="file" accept=".FCStd,.fcstd" onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); if (f && !name) setName(safeName(f.name)); }} />
           </label>
           <label className="field">
             <span>Document name</span>

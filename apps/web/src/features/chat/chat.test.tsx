@@ -188,3 +188,16 @@ describe("chat store", () => {
     expect(useChat.getState().items.at(-1)).toMatchObject({ kind: "assistant", text: "Stopped. Nothing further was run." });
   });
 });
+
+describe("formatCheckValue with values from a real CAD run", () => {
+  it("shows text and true/false checks without throwing", async () => {
+    const { formatCheckValue } = await import("./model");
+    expect(formatCheckValue("valid")).toBe("valid");
+    expect(formatCheckValue(true)).toBe("yes");
+    expect(formatCheckValue(false)).toBe("no");
+    expect(formatCheckValue(120)).toBe("120");
+    expect(formatCheckValue(8.123)).toBe("8.12");
+    expect(formatCheckValue([10, 70])).toBe("(10.00, 70.00)");
+    expect(formatCheckValue(null)).toBe("—");
+  });
+});

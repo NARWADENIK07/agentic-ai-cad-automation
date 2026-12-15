@@ -100,3 +100,18 @@ export const auditSummary = (data: Record<string, unknown>): string =>
     .slice(0, 4)
     .map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`)
     .join(" · ");
+
+/** A file picked in the desktop shell (C17 `openFileDialog` shape) turned into a `File`, or `null` when the detail is not valid. */
+export function fileFromDesktop(detail: unknown): File | null {
+  if (typeof detail !== "object" || detail === null) return null;
+  const { name, data_base64: data } = detail as { name?: unknown; data_base64?: unknown };
+  if (typeof name !== "string" || typeof data !== "string" || !name || name.length > 255) return null;
+  try {
+    const raw = atob(data);
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    return new File([bytes], name);
+  } catch {
+    return null;
+  }
+}

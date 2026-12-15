@@ -136,7 +136,13 @@ export function stepsSummary(item: Extract<ChatItem, { kind: "steps" }>): string
   return `${item.nodes.length} ${item.nodes.length === 1 ? "step" : "steps"}`;
 }
 
-const fmt = (v: Check["expected"]): string => (v === null ? "—" : Array.isArray(v) ? `(${v.map((n) => n.toFixed(2)).join(", ")})` : Number.isInteger(v) ? String(v) : v.toFixed(2));
+const num = (n: number): string => (Number.isInteger(n) ? String(n) : n.toFixed(2));
+const fmt = (v: Check["expected"]): string =>
+  v === null || v === undefined ? "—"
+  : Array.isArray(v) ? `(${v.map((n) => (typeof n === "number" ? n.toFixed(2) : String(n))).join(", ")})`
+  : typeof v === "number" ? num(v)
+  : typeof v === "boolean" ? (v ? "yes" : "no")
+  : String(v);
 export const formatCheckValue = fmt;
 
 export function checkLabel(id: string): string {
