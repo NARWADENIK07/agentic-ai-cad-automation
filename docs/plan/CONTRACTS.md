@@ -1,6 +1,6 @@
 # CONTRACTS — shared interfaces
 
-**Version:** 1.11 (frozen at 1.0 at the end of F10, ADR D-021; 1.1 adds C11 implementation notes, ADR D-023; 1.2 adds C10 implementation notes, ADR D-024; 1.3 adds C2/C11 authentication notes, ADR D-025; 1.4 adds the preview artifact: C8, C11, C13 notes, ADR D-028; 1.5 adds the project-screen routes and actions: C11 notes, ADR D-029; 1.6 adds C16 bridge protocol, ADR D-030; 1.7 adds C17 desktop channel allowlist, ADR D-031; 1.8 adds C18 impact report and change requests, plus an optional `DocumentImporter` note on C7, ADR D-032; 1.9 adds conversion: `GeometryImporter` on C7, formats on C8, runtime ops on C13, `provenance` and `recognized` on C15, import and export routes on C11, ADR D-033; 1.10 adds assemblies: C5 names, C6 schema 0.2, C8 `assembly_joints`, C12 rule, C13 operations, C14 check ids, C15 assembly model, ADR D-034; 1.11 adds drawings: C5 names, C8 rows, C12 note, C13 operations, C14 check ids, C15 drawing data, ADR D-035). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
+**Version:** 1.12 (frozen at 1.0 at the end of F10, ADR D-021; 1.1 adds C11 implementation notes, ADR D-023; 1.2 adds C10 implementation notes, ADR D-024; 1.3 adds C2/C11 authentication notes, ADR D-025; 1.4 adds the preview artifact: C8, C11, C13 notes, ADR D-028; 1.5 adds the project-screen routes and actions: C11 notes, ADR D-029; 1.6 adds C16 bridge protocol, ADR D-030; 1.7 adds C17 desktop channel allowlist, ADR D-031; 1.8 adds C18 impact report and change requests, plus an optional `DocumentImporter` note on C7, ADR D-032; 1.9 adds conversion: `GeometryImporter` on C7, formats on C8, runtime ops on C13, `provenance` and `recognized` on C15, import and export routes on C11, ADR D-033; 1.10 adds assemblies: C5 names, C6 schema 0.2, C8 `assembly_joints`, C12 rule, C13 operations, C14 check ids, C15 assembly model, ADR D-034; 1.11 adds drawings: C5 names, C8 rows, C12 note, C13 operations, C14 check ids, C15 drawing data, ADR D-035; 1.12 adds drawing intake: C19 new, C6 confirmation gate, C9 and C10 pause notes, C11 routes, ADR D-036). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
 **Change rule:** edit only with an ADR in `DECISIONS.md`, a version bump here, updated tests, and a line in PROGRESS.md → Contract changes log. Where an older document uses a different name, this file wins. F00 may map existing code names onto these; existing code names win for operations that already exist, and the mapping is recorded under C5.
 
 ---
@@ -329,3 +329,27 @@ Failed dry runs cannot be approved (`INVALID_OPERATION`). A document without an 
 **Agent:** the `modify_parameter` intent builds a plan whose dict has the `ExecutionPlan` shape plus `change: {change_id, report_hash, report}` and risk `modify`; approval is always required and auto-run never skips it (C12). `edit` on such a plan takes one answer, `new_value`. The final report (C14 side) gains `change: {change_id, status, document, change, affected_features, volume_delta_mm3, warnings, not_analyzed}`.
 
 **How to add a downstream analyzer** (F23 assemblies, F24 drawings): see `engineering/change_intelligence/analyzers.py`; `register(kind, analyzer)` with `analyzer(ctx) -> DownstreamItem`. No other file changes.
+
+## C19 Drawing intake (F25, ADR D-036)
+
+A drawing (PDF, PNG or JPEG) is untrusted data: it is read by code into a `DrawingInterpretation` and never reaches a prompt.
+
+```json
+{"source_name": "plate.pdf", "source_sha256": "...", "pages": 1, "unit": "mm | in | null",
+ "items": [{"id": "it_1", "kind": "length | diameter | radius | scale | unit_note", "raw_text": "4x Ø8",
+            "value_mm": 8.0, "count": 4, "page": 1, "x": 0.2, "y": 0.1, "w": 0.05, "h": 0.02,
+            "confidence": 0.99, "source": "pdf_text | ocr", "status": "ok | uncertain | conflict | rejected",
+            "reasons": ["role_guess"], "candidates": [{"kind": "diameter", "value_mm": 6.0}],
+            "field": "hole_diameter | null", "critical": true, "confirmed": false}],
+ "ignored_text_count": 0, "notes": [], "engine": {"text": "pypdf", "kind": "pdf"}}
+```
+
+- `x y w h` are fractions of the page, `y` from the top. `value_mm` is null when no trustworthy value exists (merged labels, unknown unit). Reasons: `low_confidence` (OCR below 0.85), `diameter_symbol_suspected`, `merged_labels`, `stray_glyph`, `unit_unknown`, `role_guess`, `role_proposed`, `duplicate_role`, `user_corrected`.
+- **Pending** (blocks building): a dimension item that is not `ok` or is `critical`, until `confirmed` (rejected items never block). Roles `plate_length plate_width plate_thickness hole_diameter` are always `critical`.
+- **Decision** `{item_id, action: accept | correct | reject, value_mm?, field?, kind?}`; `accept` needs a value and no conflict; `correct` needs `value_mm > 0`. A person may also state the sheet `unit` (`mm | in`) once when `unit` is null; it confirms nothing and cannot override a stated unit. A decision that cannot hold is refused with a `notice`; the gate stays closed.
+- **Requirements:** only confirmed `ok` items with a role become requirements: `provenance: "extracted"`, `source: "attachment:<name>"`, `span` = the sheet text, `confirmed: true`; `4x Ø8` also gives `hole_count`.
+- **C6 gate:** an `extracted` requirement with `confirmed: false` never reaches a plan: `build_cad_ir` raises `CLARIFICATION_REQUIRED` with `details.unconfirmed` (also for text extracted from any attachment). `user` provenance counts as confirmed.
+- **C9:** the run pauses in `confirm_drawing` (status stays `needs_clarification`), after `classified` and before requirement extraction; plan approval is still required afterwards (C12).
+- **C10:** the job status is `needs_clarification`; the progress event has `payload.phase = "drawing_confirmation_required"` and `items`.
+- **C11:** `POST /projects/{id}/drawings?filename=` (raw body, up to 20 MiB, 201), `GET /projects/{id}/drawings/{drawing_id}`, `GET .../drawings/{drawing_id}/source` (the original, inline), `drawing_id` on `POST /requests` and `POST /jobs` (`NOT_FOUND` unless it belongs to the project), `POST /requests/{id}/drawing-confirmations` `{confirmations: [...] | null, unit?}` (202; `null` cancels; 409 when nothing is pending). The request view gains `awaiting: "drawing_confirmation"` and `drawing_confirmation: {source, items, pending, notes, notice}`; `POST .../clarifications` with answers is 409 while a drawing confirmation is pending. Drawing ids use the `art_` prefix (C4 unchanged). Unreadable files are `INVALID_PARAMETERS` (reason in the message: empty, unsupported type, too large, no text, unreadable); a missing optional package is `CAPABILITY_UNSUPPORTED`.
+- **Gateway:** `Message.images` (PNG or JPEG bytes); providers that cannot read images raise `CAPABILITY_UNSUPPORTED` (`details.reason = images_unsupported`).

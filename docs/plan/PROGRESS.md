@@ -4,9 +4,9 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: F25 Drawing-to-CAD with confirmation, IN_PROGRESS, branch `feature/F25-drawing-to-cad` (spec detailed and approved 2026-12-15; web card conditional; PDF-only fallback approved if no OCR engine installs)
-- Next up: F26 Engineering knowledge (RAG) and rule packs
-- Previous: F24 closed on 2026-12-15; F23 closed on 2026-12-15; F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
+- Feature: none in progress (F25 closed on 2026-12-15, branch `feature/F25-drawing-to-cad`, tag `F25-done`)
+- Next up: F26 Engineering knowledge (RAG) and rule packs (Spec depth `outline`: `/start-feature` rewrites it as a detailed spec and waits for a go-ahead)
+- Previous: F25 closed on 2026-12-15; F24 closed on 2026-12-15; F23 closed on 2026-12-15; F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
 
 ## Ledger
 
@@ -39,7 +39,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F22 | [STEP/IGES import and export, honest conversion](features/F22_step-conversion.md) | 5 Engineering intelligence | F07 | detailed | DONE | 2026-12-15 | see tag `F22-done` | Python 1040 passed + 2 skipped (not integration, not ollama; includes FreeCAD: 12 export/import, 11 recognition, 7 API); new unit 27, API 15 + 7; Vitest 79 passed (8 new); Playwright 95 passed (4 new; 3 document-page baselines regenerated on purpose); `tsc` strict clean; ruff clean; openapi and capability matrix current; PostgreSQL, Ollama, Windows and bridge not run |
 | F23 | [Assembly intelligence](features/F23_assemblies.md) | 5 Engineering intelligence | F07, F10 | detailed | DONE | 2026-12-15 | see tag `F23-done` | Python 1096 passed + 2 skipped (not integration, not ollama; 965 + 1 skipped without FreeCAD, 131 + 1 skipped with `freecad`); new: 41 unit in `tests/unit/test_assembly.py`, 15 real-FreeCAD in `tests/adapters/test_assembly_freecad.py`; ruff clean; openapi and capability matrix current; no web change; PostgreSQL, Ollama, Windows, bridge and a FreeCAD without the Assembly workbench not run |
 | F24 | [CAD-to-drawing](features/F24_cad-to-drawing.md) | 5 Engineering intelligence | F07 | detailed | DONE | 2026-12-15 | see tag `F24-done` | Python 1137 passed + 2 skipped (not integration, not ollama; 997 + 1 skipped without FreeCAD, 140 + 1 skipped with `freecad`); new: 21 unit in `tests/unit/test_drawing_engine.py`, 11 in `tests/unit/test_drawing_adapters.py`, 9 real-FreeCAD in `tests/adapters/test_drawing_freecad.py`; ruff clean; capability matrix and openapi current; no web change; PostgreSQL, Ollama, Windows, bridge and a FreeCAD without TechDraw not run |
-| F25 | [Drawing-to-CAD with confirmation](features/F25_drawing-to-cad.md) | 5 Engineering intelligence | F24, F10 | detailed | IN_PROGRESS | | | |
+| F25 | [Drawing-to-CAD with confirmation](features/F25_drawing-to-cad.md) | 5 Engineering intelligence | F24, F10 | detailed | DONE | 2026-12-15 | see tag `F25-done` | Python 1104 passed + 1 skipped (not freecad, not integration, not ollama; 1073 passed + 18 skipped with the six optional packages hidden), FreeCAD 140 passed + 1 skipped; new: 103 across `tests/unit/test_drawing_*` (29 grammar, 17 roles, 20 service, 4 OCR, 5 accuracy, 6 gate), `tests/agent/test_drawing_flow.py` 10, `tests/api/test_drawings_api.py` 12, +3 in `test_cli.py`; ruff clean; openapi and `api-schema.ts` current; **accuracy baseline (1 synthetic drawing, 15 values): PDF text 15 clean / 0 silent wrong; OCR 200 dpi 7 clean + 4 recoverable + 2 conflicts + 4 missing / 0 silent wrong; scan needs the sheet unit then 7 + 4 + 2 + 4 / 0 silent wrong** (`docs/plan/reports/F25_accuracy.md`); web card, Windows, a real vision model, PostgreSQL, Ollama and bridge not run |
 | F26 | [Engineering knowledge (RAG) and rule packs](features/F26_knowledge-rag.md) | 5 Engineering intelligence | F11, F10 | outline | NOT_STARTED | | | |
 | F27 | [Automation studio and background batches (Milestone M5)](features/F27_automation-studio.md) **(M5)** | 5 Engineering intelligence | F13, F10 | outline | NOT_STARTED | | | |
 | F28 | [Onshape adapter](features/F28_onshape-adapter.md) | 6 Multi-CAD | F07, F10 | outline | NOT_STARTED | | | |
@@ -51,8 +51,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-**Safety gate (closed 2026-12-15):** `needs_confirmation()` in `agent_core/planning/ir_builder.py`; an `extracted` requirement with `confirmed=false` makes `build_cad_ir` raise `CLARIFICATION_REQUIRED` (`details.unconfirmed`). Graph: node `confirm_drawing` (`agent_core/graph/nodes/drawing.py`) loops on an `interrupt` of type `drawing_confirmation` until `DrawingInterpretation.ready`; the drawing is read by code BEFORE the graph and passed as `start_request(drawing=...)`, its text never reaches a prompt; `resume_request(..., confirmations=[...])`; `AgentResult.drawing_confirmation`. Tests: `tests/unit/test_drawing_confirmation_gate.py` (6), `tests/agent/test_drawing_flow.py` (8). Non-FreeCAD suite 1058 passed, 1 skipped.
-F25 in progress. Committed: spike + ADR D-036 (proposed; to amend: extraction before the graph; `art_` ids; the public error envelope has no `details`); `engineering/drawing_intake/` complete (incl. `pdf_scan`, `set_sheet_unit`, `accuracy`); gateway images; vision proposer; CLI `--drawing`; API upload/confirmations/unit; accuracy report `docs/plan/reports/F25_accuracy.md` via `scripts/f25_accuracy.py` (PDF text 15/15 clean, 0 silent wrong; OCR 200 dpi 7 clean + 4 recoverable + 2 conflicts + 4 missing, 0 silent wrong; scan needs the unit first). Non-FreeCAD suite 1099 passed, 1 skipped (+ accuracy tests). Remaining: optional web card (Vitest + Playwright runs needed), ADR D-036 accept + amend, CONTRACTS 1.12, CODEMAP, handoff, Open issues, record accuracy baseline in this ledger row, `/finish-feature`.
+None. F25 is closed.
 
 ## Environment facts
 
@@ -71,6 +70,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 
 | Date | Contract | Change | ADR | Features affected |
 |---|---|---|---|---|
+| 2026-12-15 | C19 (new), C6, C9, C10, C11 | Drawing intake: interpretation and decision shapes, confirmation gate (`extracted` + unconfirmed never reaches a plan), `Requirement.confirmed`, pause in `confirm_drawing`, progress phase `drawing_confirmation_required`, drawing routes and `drawing_id`, `Message.images`. Contracts version 1.12. No shape broken (`confirmed` defaults to false; the older attachment path now needs confirmation). | D-036 | F25 |
 | 2026-12-15 | C5, C8, C12, C13, C14, C15 | Four drawing operations; `features.drawing` and operation rows; drawing risk note; runtime ops `create_drawing`, `add_view`, `add_dimension`, read-only `export_drawing` (app writes and re-reads the file); drawing check ids; drawing data in results. Contracts version 1.11. No shape broken. | D-035 | F24 |
 | 2026-12-15 | C5, C6, C8, C12, C13, C14, C15 | Six assembly operations; CAD-IR 0.2 as a separate `AssemblyIR` (0.1 unchanged); `features.assembly_joints`; assembly risk rule; assembly check ids; assembly inspection model with DoF `method: computed`. Contracts version 1.10. No shape broken. | D-034 | F23 |
 | 2026-12-15 | C7, C8, C11, C13, C15 | `GeometryImporter`; STEP/IGES/STL formats and `feature_recognition`; import `format` and export download routes; runtime ops `export_geometry`, `import_geometry`; `provenance` and `recognized` in inspections. Contracts version 1.9. No shape broken. | D-033 | F22 |
@@ -313,6 +313,16 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F25 | ~~PDFs never reach OCR or the vision model~~ **Done in F25:** a PDF whose text layer gives no dimensions gets its page-sized embedded image (`pdf_scan.py`, `pypdf` + Pillow, no rasterizer) read by the OCR path; a logo, stamp or thumbnail is never used (long side at least 1000 px and page-like shape within 20 %), and a text layer with dimensions always wins. Residual: PDFs made of vector outlines (text converted to curves) and scans whose image is not page-sized still give `no_text`; vision proposals work for scans but not for PDFs with a text layer | low | when seen |
 | F25 | ~~A sheet whose unit note is not read left every value without a unit~~ Done: a person states the sheet unit once (`set_sheet_unit`; graph reply `unit`, API `unit`, CLI prompt); it confirms nothing. Scan path after that decision: 7 clean correct, 4 flagged recoverable, 0 silent wrong (report) | — | done |
 
+| F25 | Web card not built (side-by-side source and items, provenance chips, keyboard operable). The API already serves everything it needs: `GET .../drawings/{id}` (items with page fractions, confidence, status, reasons), `.../source` (the original file), the request view `drawing_confirmation`, and `POST .../drawing-confirmations` with `unit`. No UI upload either: the attach menu item is still disabled | medium | F18-style follow-up or F31 |
+| F25 | The vision path was never run against a real vision model (none installed; `qwen3` models are text-only); only the fake provider and the Ollama request body were tested. Vision proposals work for PNG/JPEG and scanned PDFs, not for a PDF with a text layer | medium | first session with a vision model |
+| F25 | Accuracy is one synthetic drawing made by our own F24 engine (n = 1); fonts, dimension styles, rotated text, tolerances, multiple sheets (page 1 only) and real scans are unmeasured. The OCR rules were tuned on this drawing's three failure types | medium | collect real drawings before trusting the numbers |
+| F25 | Only `create_mounting_plate` can be fed from a drawing; width, thickness and hole positions are never assigned by code (the agent asks), hole counts come only from a printed `4x`; dimension lines are not read | low | later drawing feature |
+| F25 | Uploaded drawings and their interpretations under `<workspace>/drawings/<project_id>/` are never purged; no retention | low | F30 |
+| F25 | Drawing intake is synchronous inside `POST /drawings` (OCR about 1 s for A3 at 200 dpi, not measured on large scans, the 40 MP cap is the guard); not a job | low | when a large scan is slow |
+| F25 | The OCR rules (leading zero, merged labels, glyphs, 0.85 floor) and the F09 attachment gate change behavior: any `extracted` value now needs `confirmed`; the older text-attachment path in the web UI has no confirmation step, so an attachment-extracted value stops with `CLARIFICATION_REQUIRED` (attachments are disabled in the UI today) | low | when attachments are enabled |
+| F25 | Verified on Python 3.14, Linux, RapidOCR 3.10.1 only; Windows, other OCR versions, JPEG-compressed phone photos not run | medium | first Windows session |
+| F13 | Flaky tests seen again during F25: in 6 full runs, 3 had one failure that passed alone and in the next run: `tests/api/test_jobs.py::test_cancel_kills_the_cad_process_and_saves_no_revision`, `test_jobs.py::test_a_job_moves_queued_started_progress_approval_completed_in_order`, and one request-view race (`awaiting: None` while the job was `needs_clarification`). `tests/api` alone passed 146/146 with the optional packages hidden. The shared-cause recommendation stands and is now more urgent: investigate `settle` and the 0.02 s event polling as their own chore before F27 | medium | own chore, before F27 |
+
 Full list with context: `docs/plan/AUDIT.md` §5.
 
 ## Milestones
@@ -323,6 +333,6 @@ Full list with context: `docs/plan/AUDIT.md` §5.
 | M2 Platform | reached | 2026-12-15 (`tests/api/test_auth.py`: all routes need auth, cross-organization denial on every project route, roles, tokens, local mode) |
 | M3 Web product | reached | 2026-12-15 (`apps/web/e2e/screens.spec.ts`: dashboard, projects, revisions with diff and rollback, jobs with cancel, audit, settings and viewer role against the real API; flagship chat from F16) |
 | M4 Hybrid | reached | 2026-12-15 (`tests/desktop/test_flagship_desktop.py`: web UI in the shell on real FreeCAD through the same API and database as the browser; bridge end to end from F19 `tests/bridge/test_bridge_freecad.py`; shell + bridge together on one machine not run) |
-| M5 Engineering intelligence | not reached (F24 done; F25, F26, F27 remain) | |
+| M5 Engineering intelligence | not reached (F24, F25 done; F26, F27 remain) | |
 | M6 Multi-CAD | not reached | |
 | M7 Beta | not reached | |

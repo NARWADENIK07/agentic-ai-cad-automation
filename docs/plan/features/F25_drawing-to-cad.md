@@ -73,19 +73,32 @@ Test markers: `freecad`, `integration`, `ollama` as in `CLAUDE.md`. Everything e
 
 ## 8. Definition of done
 
-- [ ] ADR D-036 records the OCR, preprocessing and PDF-text choice with the spike measurements
-- [ ] Accuracy baseline (precision and recall per path) recorded in PROGRESS.md and `docs/plan/reports/F25_accuracy.md`
-- [ ] No path executes without confirmation (test)
-- [ ] Low-confidence and unit-unknown values block until confirmed (test)
-- [ ] Injection tests pass; drawing text is never an instruction
-- [ ] Optional dependencies live in a separate requirements file; the unit suite passes without them
-- [ ] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
+- [x] ADR D-036 records the OCR, preprocessing and PDF-text choice with the spike measurements (`docs/plan/DECISIONS.md`, Accepted)
+- [x] Accuracy baseline (precision and recall per path) recorded in PROGRESS.md and `docs/plan/reports/F25_accuracy.md` (`python scripts/f25_accuracy.py`)
+- [x] No path executes without confirmation (test): `tests/agent/test_drawing_flow.py`, `tests/api/test_drawings_api.py::test_the_whole_flow_over_http_confirm_then_clarify_then_approve`, `tests/unit/test_drawing_confirmation_gate.py`
+- [x] Low-confidence and unit-unknown values block until confirmed (test): `test_drawing_intake.py`, `test_drawing_intake_roles.py`, `test_drawing_flow.py::test_an_uncertain_item_blocks_until_corrected...`
+- [x] Injection tests pass; drawing text is never an instruction: `test_drawing_intake.py::test_injection_text...`, `test_drawing_flow.py`, `test_drawings_api.py::test_injection_text...`
+- [x] Optional dependencies live in a separate requirements file (`requirements-vision.txt`); the unit suite passes without them (1073 passed, 18 skipped with the six packages hidden)
+- [x] Common DoD in `CLAUDE.md` satisfied (see PROGRESS.md ledger row for counts; ruff clean; envelope and codes used; state files updated; committed)
 
 ## 9. Handoff
 
-Written by `/finish-feature`, read by later features. Facts only: paths, names, numbers, gotchas. Record:
+Facts for later features (F26 onward). Written at close-out 2026-12-15.
 
-- Pipeline stages and chosen OCR/vision components
-- Accuracy numbers and known failure types
+**Pipeline** (all pure code except the optional vision step): upload bytes -> `read_drawing` (`engineering/drawing_intake/service.py`) -> text boxes (PDF text layer by `pypdf`; PNG/JPEG by OpenCV preprocessing + RapidOCR; a PDF with no dimensions in its text gets its page-sized embedded image OCR'd) -> `interpret_boxes` (whole-text grammar, OCR failure rules) -> `assign_roles` (every role critical) -> graph node `confirm_drawing` (loops until `DrawingInterpretation.ready`) -> `to_requirements` (`extracted`, `confirmed=true`) merged by code into the LLM's extraction of the user's request -> normal F10 path (`build_cad_ir`, plan, approval, execute, validate).
 
-_Not yet written._
+**Components chosen (ADR D-036):** `pypdf 7.4.0` (PDF text, page images), `opencv-python-headless 5.1.0.95`, `numpy 2.5.5`, `onnxruntime 1.32.0`, `rapidocr 3.10.1` (models ship inside the wheel, no download), `pillow 13.0.0`; all optional, pinned in `requirements-vision.txt`, absent from `requirements.txt`. PaddleOCR (no cp314 `paddlepaddle` wheel), Tesseract (no binary here), PyMuPDF (AGPL) not used. Vision: `Message.images` + `make_vision_proposer`; only the fake provider and the Ollama request body were exercised (no vision model installed).
+
+**Accuracy** (`docs/plan/reports/F25_accuracy.md`, one synthetic drawing, 15 dimension texts): PDF text 15 clean correct, 0 silent wrong, 0 missing; OCR 200 dpi 7 clean + 4 flagged-recoverable + 2 conflicts + 4 missing, 0 silent wrong (about 1.1 s); OCR 100 dpi 6 + 5 + 2 + 4, 0 silent wrong; scanned PDF (JPEG) 0 usable until the sheet unit is stated, then 7 + 4 + 2 + 4, 0 silent wrong. **Silent wrong is 0 on every path and is asserted by tests.**
+
+**Known failure types:** OCR drops the diameter sign (`Ø6.00` read as `06.00` at confidence 0.9 to 0.99; caught only by the leading-zero rule, a plain `6.00` is undetectable, so roles are critical); touching labels merge (`70.000.00`); arrowheads read as `个`, `V`, `10.00↑`; the small title block of a JPEG scan can be lost (no unit); width, thickness and hole positions are never assigned without a vision proposal or a person's correction (code guesses only the largest length and one diameter value).
+
+**Gotchas:**
+- Drawing text must never be put in `attachments` or any prompt; the graph takes the interpretation through `start_request(drawing=...)` only.
+- `Requirement.confirmed` defaults to `False`; `user` provenance counts as confirmed. Anything `extracted` and unconfirmed makes `build_cad_ir` raise `CLARIFICATION_REQUIRED` (`details.unconfirmed`), so an F26 or later feature that extracts values from text (rule packs, RAG) must set `confirmed` only through a person's decision.
+- `pending_ids` includes every critical item even when it reads `ok`; `ready` is false until a person decides. Confirming never changes the source file.
+- A resume with `confirmations` replaces `answers`; the clarify route returns 409 while a drawing confirmation is pending. The public API error envelope has no `details`, so refusal reasons are in the message text.
+- Drawing files live in `<workspace>/drawings/<project_id>/<art_id>.{json,pdf,png,jpg}`, never purged; ids use the `art_` prefix.
+- `pytest.importorskip` in a test module must see `ModuleNotFoundError` (not a bare `ImportError`) or pytest 9 raises instead of skipping.
+- OCR tests use real RapidOCR on this Linux machine; a different engine or version needs the recorded-output replay (`ocr_rapidocr_*.json`) and the invariant `assert_never_silently_wrong` to still pass.
+- Not run: Windows, a real vision model, a FreeCAD-backed browser run, PostgreSQL, Ollama, the web card (not built).
