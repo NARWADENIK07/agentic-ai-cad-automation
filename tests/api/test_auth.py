@@ -16,7 +16,7 @@ from backend.app.database.models import AuthEvent, AuthSession, User
 
 PW = "correct horse battery"
 PUBLIC = {("get", "/api/v1/health"), ("get", "/health"), ("post", "/api/v1/auth/register"),
-          ("post", "/api/v1/auth/login"), ("post", "/api/v1/auth/refresh")}
+          ("post", "/api/v1/auth/login"), ("post", "/api/v1/auth/refresh"), ("post", "/api/v1/bridge/pair")}  # F19: the pairing code is the credential
 BAD_REQ, BAD_JOB = "req_" + "0" * 32, "job_" + "0" * 32
 
 

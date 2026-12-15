@@ -9,6 +9,8 @@ from typing import Any
 
 from agent_core.execution import ExecutionDeps
 from agent_core.graph import AgentDeps, build_graph
+from cad_adapters.base import AdapterConfig
+from common.errors import CADError
 from backend.app.core.runtime import ApiRuntime
 from backend.app.repositories.audit_sink import DbAuditSink
 from backend.app.repositories.base import Scope
@@ -35,7 +37,15 @@ def public_error(error: dict[str, Any] | None) -> dict[str, Any] | None:
 def build_request_graph(runtime: ApiRuntime, scope: Scope, adapter_id: str, *, connect: bool) -> Any:
     """The compiled graph. ``connect=False`` is for reading checkpoints only: the adapter is
     created but never connected, so no CAD process is started (workers pass ``connect=True``)."""
-    adapter = runtime.adapter(adapter_id) if connect else runtime.adapters.get(adapter_id)
+    if runtime.is_bridge(adapter_id):  # F19: the user's own computer; resolved per user, never cached or shared
+        adapter = runtime.bridge_adapter(scope.actor, scope.project_id, adapter_id)
+        if connect:
+            opened = adapter.connect(AdapterConfig(workspace_root="", timeout_seconds=120))
+            if not opened.ok and opened.error is not None:
+                raise CADError(opened.error.code, opened.error.message, retryable=opened.error.retryable,
+                               details=opened.error.details)
+    else:
+        adapter = runtime.adapter(adapter_id) if connect else runtime.adapters.get(adapter_id)
     execution = ExecutionDeps(
         adapter=adapter,
         store=DbRevisionStore(runtime.session_factory, runtime.workspace / "store", scope.actor),

@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress (F18 closed on 2026-12-15; **Milestone M3 reached**)
-- Next up: F19 — Local CAD bridge
+- Feature: none in progress (F19 closed on 2026-12-15)
+- Next up: F20 — Desktop shell (Milestone M4)
 
 ## Ledger
 
@@ -32,7 +32,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F16 | [Chat workspace: clarification, plan approval, tool steps](features/F16_chat-workspace.md) | 4 Interface | F15, F13 | detailed | DONE | 2026-12-15 | see tag `F16-done` | Vitest 35 passed; Playwright 38 passed (flagship on the real API with MockAdapter, assumed-parameter gate, reconnect, keyboard-only, Stop, axe light and dark, 15 new baselines); `tsc` strict clean; ruff clean; Python 620 passed + 1 skipped, FreeCAD API test passed; Windows, live Ollama and a FreeCAD-backed UI run not covered |
 | F17 | [Artifact panel and 3D viewer](features/F17_artifact-viewer.md) | 4 Interface | F16 | detailed | DONE | 2026-12-15 | see tag `F17-done` | Vitest 45 passed; Playwright 57 passed (viewer draws and responds, tabs by keyboard, STEP download, flagship on the real API, integrity error, axe light and dark, 10 new panel baselines); Python 626 passed + 1 skipped, FreeCAD 74 passed + 1 skipped (flagship preview bounds match 120 x 80 x 10 mm within 0.01 mm; size guard); `tsc` strict clean; ruff clean; Windows, a FreeCAD-backed browser run and non-Chromium browsers not covered |
 | F18 | [Project, document, revision, job and settings screens (Milestone M3)](features/F18_project-screens.md) **(M3)** | 4 Interface | F17 | detailed | DONE | 2026-12-15 | see tag `F18-done` | Vitest 54 passed; Playwright 83 passed (7 behaviour flows on the real API incl. viewer role, 19 screen axe and baseline checks, 1024 and 390 px layouts; 10 + 17 new baselines); Python 642 passed + 1 skipped (16 new, `test_project_screens_api.py`), FreeCAD 74 passed + 1 skipped; `tsc` strict clean; ruff clean; openapi current; Windows, non-Chromium browsers, PostgreSQL and a FreeCAD-backed browser run not covered |
-| F19 | [Local CAD bridge](features/F19_local-bridge.md) | 4 Interface | F14, F13 | outline | NOT_STARTED | | | |
+| F19 | [Local CAD bridge](features/F19_local-bridge.md) | 4 Interface | F14, F13 | detailed | DONE | 2026-12-15 | see tag `F19-done` | Python 744 passed + 1 skipped (101 new in `tests/bridge`, real loopback server and client, hostile-bridge and port tests), FreeCAD 75 passed + 1 skipped (1 new: flagship through the bridge with real FreeCAD, STEP hash equal on both sides); Vitest 54 passed; Playwright 83 passed; `tsc` clean; ruff clean; openapi and `api-schema.ts` regenerated; migration 0005 on SQLite only; Windows and PostgreSQL not run |
 | F20 | [Desktop shell (Milestone M4)](features/F20_desktop-shell.md) **(M4)** | 4 Interface | F19, F18 | outline | NOT_STARTED | | | |
 | F21 | [Parameter change and impact analysis](features/F21_change-impact.md) | 5 Engineering intelligence | F04, F11, F13 | outline | NOT_STARTED | | | |
 | F22 | [STEP/IGES import and export, honest conversion](features/F22_step-conversion.md) | 5 Engineering intelligence | F07 | outline | NOT_STARTED | | | |
@@ -69,6 +69,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 
 | Date | Contract | Change | ADR | Features affected |
 |---|---|---|---|---|
+| 2026-12-15 | C16 (new), C11, C2 | Bridge protocol (frames, commands, grants, pairing, file transfer), bridge routes, `bridge` adapter id; C2 usage notes. Contracts version 1.6. No shape broken. | D-030 | F19 |
 | 2026-12-15 | C11 | Project-screen routes and actions (diff, rollback, audit, organization, environment diagnostics, `role` in views). Contracts version 1.5. No shape broken. | D-029 | F18 |
 | 2026-12-15 | C8, C11, C13 | Preview artifact: `features.preview_mesh`, preview route and artifact fields, runtime op `export_preview`. Contracts version 1.4. No shape broken. | D-028 | F17 |
 | 2026-12-15 | C2, C11 | Implementation notes only (401/403/404 semantics, `RATE_LIMITED` on auth, every route authenticated, auth routes). Contracts version 1.3. No shape change. | D-025 | F14 |
@@ -244,6 +245,16 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F18 | `GET /diagnostics/environment` runs the whole doctor (FreeCAD probe, about 1 to 3 s) on every call, no caching | low | F30 |
 | F18 | Audit viewer shows data as `key: value` text, no per-kind formatting; filters are exact match on kind and actor | low | as needed |
 | F15 | ~~Sidebar projects list stays empty until F18; sign-in has no password reset~~ project list and switcher added in F18; password reset still missing | — | F30 |
+
+| F19 | Pairing UI and device list screen do not exist (API and CLI only); the Settings "CAD systems" tab now lists `bridge` as an adapter | medium | F20 |
+| F19 | An existing revision cannot be uploaded to the bridge, so modifying a document on a bridge is not possible (also blocked by F10 modify intents) | medium | F21 |
+| F19 | Rate limiters, the unauthenticated-socket counters and the connection registry are per process; two server processes cannot reach each other's bridges (revocation is still noticed through the database) | medium | F30 |
+| F19 | uvicorn buffers up to `--ws-max-size` (default 16 MiB) before the app can reject a frame; the deployment must set 1048576 | low | F31 (packaging) / F30 |
+| F19 | `bridge_*` events live in `auth_events` (append-only by convention, not tamper-evident); no per-command audit row in the project `audit_logs` | low | F30 |
+| F19 | Received files in `<workspace>/bridge_cache` are removed only on the next hub start when older than a day | low | F30 |
+| F19 | One command at a time per bridge and a 4-command limit per device; no streaming progress from the bridge during a long operation (only the final result) | low | as needed |
+| F19 | The status port token is printed to the console; Windows credential file permissions rely on the user profile ACLs; not run on Windows; no mutual TLS | low | F20 / F30 |
+| F19 | The job's `adapter_id` is stored as `bridge`, but revisions record the bridge's real adapter (`freecad`), so the document list shows `freecad` | low | none |
 
 Full list with context: `docs/plan/AUDIT.md` §5.
 

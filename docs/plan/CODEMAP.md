@@ -51,13 +51,15 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 
 | What | Command or path |
 |---|---|
-| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (642 passed, 1 skipped; add `and not ollama` when a model server is running) |
-| FreeCAD tests | `python -m pytest -m freecad` (74 passed, 1 skipped) |
-| All tests | `python -m pytest` (716 passed, 2 skipped; plus 3 deselected ollama/integration) |
+| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (744 passed, 1 skipped; add `and not ollama` when a model server is running) |
+| FreeCAD tests | `python -m pytest -m freecad` (75 passed, 1 skipped) |
+| All tests | `python -m pytest` (819 passed, 2 skipped; plus 3 deselected ollama/integration) |
 | Live Ollama test | `python -m pytest -m ollama` (skips when no server) |
 | Lint | `python -m ruff check .` (rules `E4,E7,E9,F` in `pyproject.toml`) |
 | Health check | `python scripts/doctor.py` (`--json` for machine output) |
 | Web app (F15) | `cd apps/web && npm ci && npm run dev` (needs Node 22; API at `CADSTUDIO_API_URL`). `npm test` (54), `npm run e2e` (83: starts the API from `tests/e2e/web_backend.py` too), `npm run build`; see `apps/web/README.md` |
+| Bridge tests | `python -m pytest tests/bridge` (102: 101 unit with a real loopback server, 1 `freecad`) |
+| Local CAD bridge (F19) | on the workstation: `python -m cad_bridge pair --server https://HOST --code ABCD-EFGH --name "Office PC"`, then `python -m cad_bridge run [--adapter freecad\|mock] [--status-port N]`; `status`, `unpair`. Server: run uvicorn with `--ws-max-size 1048576` |
 | Health check via CLI | `python -m backend.app.main doctor` (older CLI, same environment checks) |
 | FreeCAD smoke test | `python scripts/smoke_test.py` |
 | API app (FastAPI) | `backend/app/api/` → `app` (run: `uvicorn backend.app.api:app`; env `CADSTUDIO_DATABASE_URL`, `CADSTUDIO_API_WORKSPACE`; docs at `/docs`) |
@@ -217,6 +219,15 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `apps/web/src/features/workspace/` | F18 screens: `Dashboard`, `Projects` (`ProjectsPage`, `ProjectPage`, import dialog, `ProjectNav`), `DocumentPage` (revisions, `DiffView`, `RollbackDialog`), `Jobs` (`JobsPage`, `JobPage`, cancel dialog), `Audit`, `Settings` (5 tabs), `ui.tsx` (`useLoad`, `Page`, `Async`, `Empty`, `ErrorNote`), `model.ts` (pure: `can(role, capability)`, labels, `summarizeDiff`, `auditQuery`), `workspace.css`. **To add a screen:** a component using `Page` and `Async`, a route in `app/App.tsx`, a case in `screens-visual.spec.ts` | `can()` | F18 | `workspace.test.ts` (9), `e2e/screens.spec.ts` (7), `e2e/screens-visual.spec.ts` (19) |
 | `apps/web/src/services/admin-api.ts`, `stores/projects.ts`, `services/api.ts` | F18: typed calls (`adminApi.*`), project list and current project (`useProjects`, selecting also points the chat at it), `requestUpload`, `PATCH` | `adminApi`, `useProjects` | F18 | same |
 | `tests/e2e/web_backend.py` | (changed) harness-only `POST /__test/revise` (second revision, optional report) | — | F18 | `e2e/screens.spec.ts` |
+| `common/bridge_protocol.py` | C16: frame models and allowlists (`parse_bridge_frame`, `parse_server_frame`, `FrameError`), grants (`sign_grant`, `verify_grant`, `GrantError`, `documents_in`, `new_grant_key`), limits and `COMMANDS`. Pure: no web framework, no CAD library | `Hello Result FileBegin FileChunk FileEnd Heartbeat Bye Welcome Command Cancel Revoked ErrorFrame Grant` | F19 | `tests/bridge/test_protocol.py` (17) |
+| `backend/app/bridge/service.py` | `BridgeService(factory, clock=)`: `create_pairing`, `pair`, `authenticate_device`, `start_session`, `end_session`, `touch`, `is_active`, `reject`, `denied`, `list_devices`, `get_device`, `revoke`, `list_sessions`. Hashes only; audits to `auth_events` | `BridgeService` | F19 | `test_pairing.py` (11) |
+| `backend/app/bridge/hub.py` | `BridgeHub(service, workspace, hello_timeout=, heartbeat_seconds=, max_unauthenticated=, max_pending=, max_file_bytes=)`: `serve(websocket)` (handshake, allowlist, files, heartbeat, revoke check), sync `call(device, user, project, command, body, timeout)` (cancel via `CancelToken`), `revoke()`, `online_devices()`, `close_all()`. **The hub removes `file` from every remote result** | `BridgeHub` | F19 | `test_connection.py` (26), `test_hostile_bridge.py` (14) |
+| `backend/app/bridge/remote_adapter.py` | `RemoteBridgeAdapter(hub, user_id=, project_id=, device_id=)`: C7 adapter whose methods send one command each | `RemoteBridgeAdapter` | F19 | `test_bridge_flow.py` (7), `test_bridge_freecad.py` (1, `freecad`) |
+| `backend/app/api/v1/bridge.py` | `POST /bridge/pairings`, `POST /bridge/pair` (public), `GET /bridge/devices`, `DELETE /bridge/devices/{id}`, `GET /bridge/sessions`, `WS /bridge/connect`; included in `api/v1/__init__.py` (`public` and `sockets` routers unguarded) | `router`, `public`, `sockets` | F19 | same |
+| `backend/app/core/runtime.py`, `services/agent_graph.py`, `services/agent_requests.py`, `api/v1/system.py` | (changed) `ApiRuntime.bridge()`, `bridge_adapter()`, `is_bridge()`, `bridge_options`; `build_request_graph` resolves `bridge`/`bridge:<id>` per user; `GET /adapters` lists `bridge` (`available`); `/adapters/bridge/capabilities` | — | F19 | `tests/bridge/` |
+| `backend/app/database/models.py`, `migrations/versions/0005_bridge.py` | (changed) tables `bridge_pairings`, `bridge_devices`, `bridge_sessions` (user-scoped, not project-scoped) | — | F19 | `test_persistence.py` |
+| `cad_bridge/` | The bridge process. `client.py` (`BridgeClient.run_forever/run_once`, backoff, `Fatal`), `executor.py` (`BridgeExecutor`: grant check, one folder per project, typed adapter calls, file export, path scrub), `credentials.py` (0600 file, `CADBRIDGE_HOME`), `urls.py` (TLS rule), `status.py` (`StatusServer`, loopback only), `cli.py` (`pair run status unpair`) | `python -m cad_bridge` | F19 | `test_network.py` (26) |
+| `tests/bridge/` | `bridge_support.py` (`Live` real uvicorn on 127.0.0.1, `RunningBridge` real client in a thread, `GeometryStubAdapter` as local CAD) | — | F19 | 102 tests |
 | `tests/unit/test_common_*.py` | Tests for every `common/` module (196 non-FreeCAD tests in total at F01 end) | — | F01 | — |
 
 ## API v1 routes (F12, F14), prefix `/api/v1`. All except the public ones need `Authorization: Bearer`
@@ -241,6 +252,7 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `GET /projects/{pid}/audit` | F18: `kind actor request_id since until`, newest first |
 | `GET /organization`, `POST /organization/members`, `PATCH /organization/members/{user_id}` | F18: members and roles (admin and owner change) |
 | `GET /diagnostics/environment` | F18: doctor checks, admin and owner only |
+| `POST /bridge/pairings`, `POST /bridge/pair` (public, rate limited), `GET /bridge/devices`, `DELETE /bridge/devices/{id}`, `GET /bridge/sessions`, `WS /bridge/connect` | F19: local CAD bridge (C16); the caller's own devices only |
 
 ## Agent graph (F09 + F10)
 
@@ -288,6 +300,7 @@ State fields (`AgentState`): `request_id` (also the checkpoint thread id) `user_
 | `tests/adapters/` | `test_primitives_freecad.py` (8), `test_modeling_freecad.py` (12), `test_features_freecad.py` (15), `test_revisions_freecad.py` (1), `test_cad_ir_freecad.py` (1), `test_conformance_freecad.py` (13), `test_freecad_adapter_probe.py` (3), `test_conformance_mock.py` (13, no FreeCAD, unmarked) real FreeCAD runs (except the mock file), workspace under `output/test_workspaces/` | `freecad` |
 | `tests/agent/` | `test_golden.py`, `test_clarification.py`, `test_golden_ollama.py` (`ollama`), `agent_test_support.py`, `golden/requests.yaml`; F10: `test_execution.py` (18, mock), `test_cli.py` (6), `exec_support.py`, `test_flagship_freecad.py` (2, `freecad`) | `unit`, one `ollama`, 2 `freecad` |
 | `tests/api/` | (101 tests at F18; F18: `test_project_screens_api.py` (16)) (81 tests at F16) F14: `test_auth.py` (24), `Api.sign_in/add_member/anonymous`; F12: `test_flow.py` (10), `test_conventions.py` (17), `test_documents.py` (13 + parametrized), `test_openapi.py` (3), `api_support.py` (`settle`, `post_settled`), `conftest.py`; F13: `test_jobs.py` (14), `test_jobs_freecad.py` (1, `freecad`), `jobs_support.py`; 82 tests total | `unit`, one `freecad` |
+| `tests/bridge/` | F19: `test_protocol.py` (17), `test_pairing.py` (11), `test_connection.py` (26), `test_bridge_flow.py` (7), `test_hostile_bridge.py` (14), `test_network.py` (26), `test_bridge_freecad.py` (1, `freecad`) | `unit`, one `freecad` |
 | `tests/e2e/` | not created yet (web tests live in `apps/web`: Vitest in `src/**/*.test.ts(x)`, Playwright in `e2e/`) | — |
 
 Existing flat tests are to be moved into the CLAUDE.md folders when their feature touches them (AUDIT.md §5 issue 4).

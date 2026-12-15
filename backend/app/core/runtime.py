@@ -41,6 +41,7 @@ from llm_gateway import LLMGateway, build_gateway
 
 LOCAL_ACTOR = "usr_local"
 LOCAL_ORG = "org_local"
+BRIDGE_ADAPTER = "bridge"  # F19: ``bridge`` or ``bridge:<device id>``; resolved per user, never registered
 WORKSPACE_ENV = "CADSTUDIO_API_WORKSPACE"
 AUTH_MODE_ENV = "CADSTUDIO_AUTH_MODE"
 AUTH_SECRET_ENV = "CADSTUDIO_AUTH_SECRET"
@@ -74,6 +75,8 @@ class ApiRuntime:
     auth_mode: str = "required"  # "required" | "local" (see module doc)
     auth_settings: AuthSettings | None = None  # None: a random per-process secret (tokens die with the process)
     _auth: AuthService | None = None
+    bridge_options: dict[str, Any] = field(default_factory=dict)  # F19: ``BridgeHub``/``BridgeService`` keyword arguments (tests)
+    _bridge: Any = None
 
     def __post_init__(self) -> None:
         self.workspace = self.workspace.resolve()
@@ -106,6 +109,40 @@ class ApiRuntime:
                 self._auth = AuthService(self.session_factory, settings)
             return self._auth
 
+    def bridge(self) -> Any:
+        """The local-CAD-bridge hub (F19), created on first use. ``hub.service`` holds the pairing and device rules."""
+        with self._lock:
+            if self._bridge is None:
+                from backend.app.bridge import BridgeHub, BridgeService  # local: keeps import time small
+
+                options = dict(self.bridge_options)
+                clock = options.pop("clock", None)
+                service = BridgeService(self.session_factory, clock=clock,
+                                        attempts=(self.auth_settings.rate_limit if self.auth_settings else 10),
+                                        window_seconds=(self.auth_settings.rate_window_seconds if self.auth_settings else 60.0))
+                self._bridge = BridgeHub(service, self.workspace, **options)
+            return self._bridge
+
+    def bridge_adapter(self, actor: str, project_id: str, adapter_id: str) -> CADAdapter:
+        """The adapter for ``bridge`` or ``bridge:<device id>``: the caller's own device, never anyone else's.
+
+        No device online gives an adapter that fails with a retryable ``SESSION_UNAVAILABLE`` on its first call.
+        """
+        from backend.app.bridge import RemoteBridgeAdapter
+
+        hub = self.bridge()
+        _, _, named = adapter_id.partition(":")
+        if named:
+            hub.service.get_device(actor, named)  # NOT_FOUND unless it is the caller's
+            device_id: str | None = named
+        else:
+            online = sorted(hub.online_devices(actor))
+            if len(online) > 1:
+                raise CADError(ErrorCode.INVALID_PARAMETERS, "More than one of your bridges is online. Name one as bridge:<device id>.",
+                               details={"devices": online})
+            device_id = online[0] if online else None
+        return RemoteBridgeAdapter(hub, user_id=actor, project_id=project_id, device_id=device_id)
+
     def job_queue(self) -> Any:
         """The job queue (``backend.app.jobs.JobQueue``). The first call creates the in-process
         queue and recovers jobs a previous process left behind."""
@@ -122,8 +159,15 @@ class ApiRuntime:
         """Stop the queue (running segments finish; queued ones stay ``queued`` for the next start)."""
         with self._lock:
             queue, self.queue = self.queue, None
+            hub, self._bridge = self._bridge, None
+        if hub is not None:
+            hub.close_all()
         if queue is not None:
             queue.shutdown(wait=True)
+
+    @staticmethod
+    def is_bridge(adapter_id: str) -> bool:
+        return adapter_id == BRIDGE_ADAPTER or adapter_id.startswith(BRIDGE_ADAPTER + ":")
 
     def adapter(self, adapter_id: str) -> CADAdapter:
         """The adapter, connected on first use. ``CADError`` if it is unknown or cannot connect."""

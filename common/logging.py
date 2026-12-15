@@ -40,6 +40,8 @@ _SENSITIVE_KEY_PARTS: Final[tuple[str, ...]] = (
     "apikey",
     "secret",
     "authorization",
+    "grant",  # F19: bridge command grants and the session grant key
+    "pairing",  # F19: pairing codes
 )
 _NON_ALNUM_RE: Final = re.compile(r"[^a-z0-9]")
 

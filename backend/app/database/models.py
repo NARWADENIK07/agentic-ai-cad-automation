@@ -69,6 +69,49 @@ class AuthEvent(Base):
     timestamp: Mapped[str] = mapped_column(String(40), default=utc_now)
 
 
+class BridgePairing(Base):
+    """A one-time pairing code (F19). Only its SHA-256 is stored. Single use, short lived."""
+
+    __tablename__ = "bridge_pairings"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+    expires_at: Mapped[str] = mapped_column(String(40))
+    used_at: Mapped[str | None] = mapped_column(String(40), default=None)
+    device_id: Mapped[str | None] = mapped_column(String(32), default=None)
+
+
+class BridgeDevice(Base):
+    """A paired workstation (F19). Bound to one user. The secret is stored only as a SHA-256 digest and is
+    reusable for reconnects until ``expires_at`` or ``revoked_at``."""
+
+    __tablename__ = "bridge_devices"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    platform: Mapped[str] = mapped_column(String(40), default="")
+    secret_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+    expires_at: Mapped[str] = mapped_column(String(40))
+    revoked_at: Mapped[str | None] = mapped_column(String(40), default=None)
+    last_seen_at: Mapped[str | None] = mapped_column(String(40), default=None)
+    info: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)  # last hello: bridge version, adapter, CAD version
+
+
+class BridgeSession(Base):
+    """One connection of a device (F19)."""
+
+    __tablename__ = "bridge_sessions"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    device_id: Mapped[str] = mapped_column(ForeignKey("bridge_devices.id"), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    client: Mapped[str | None] = mapped_column(String(64), default=None)
+    started_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+    ended_at: Mapped[str | None] = mapped_column(String(40), default=None)
+    end_reason: Mapped[str | None] = mapped_column(String(40), default=None)
+
+
 class Organization(Base):
     __tablename__ = "organizations"
     id: Mapped[str] = mapped_column(String(48), primary_key=True)

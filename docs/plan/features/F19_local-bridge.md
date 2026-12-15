@@ -48,11 +48,11 @@ Revocation: `DELETE /bridge/devices/{id}` marks the device revoked, deletes noth
 
 ### 3.3 Bridge protocol (add as contract C16, version 1.6)
 
-JSON text frames, UTF-8, max 1 MiB per frame, every frame `{"v": 1, "type": "<name>", ...}`. Both sides validate with Pydantic models in one shared module `cad_bridge/protocol.py` (imports no web framework and no CAD library).
+JSON text frames, UTF-8, max 1 MiB per frame, every frame `{"v": 1, "type": "<name>", ...}`. Both sides validate with Pydantic models in one shared module `common/bridge_protocol.py` (imports no web framework and no CAD library; it lives in `common/` so the backend and the bridge can both use it without importing each other).
 
-Bridge -> server (allowlist): `hello` (device secret in the **first frame**, never the URL; bridge version, protocol versions, adapter id, capability summary), `result` (`id`, a C1 envelope), `file_begin` / `file_chunk` / `file_end` (`id`, `sha256`, `size`; chunk <= 256 KiB base64), `heartbeat`, `bye`.
+Bridge -> server (allowlist): `hello` (device secret in the **first frame**, never the URL; bridge version, protocol versions, adapter id, capability summary), `result` (`id`, a C1 envelope), `file_begin` / `file_chunk` / `file_end` (an `export_document` command streams the file before its `result`; the bridge-local path never crosses the wire) (`id`, `sha256`, `size`; chunk <= 256 KiB base64), `heartbeat`, `bye`.
 Server -> bridge (allowlist): `welcome` (`session_id`, grant key, limits, server time), `command` (`id`, `grant`, `command`, `body`), `cancel` (`id`), `ping`, `revoked`.
-Commands: `connect`, `health_check`, `get_capabilities`, `inspect_document`, `execute_operation`, `validate_document`, `export_document` (the C7 methods; bodies are the C7 request models) and `fetch_file`. Nothing else: no shell, no path, no script, no free-form string reaches an interpreter. The bridge maps a command to the **adapter's typed method**; operation names must be in the adapter's C5 registry. Document names are bare names (`DocumentRef` pattern).
+Commands: `connect`, `health_check`, `get_capabilities`, `inspect_document`, `execute_operation`, `validate_document`, `export_document` (the C7 methods; bodies are the C7 request models). Nothing else: no shell, no path, no script, no free-form string reaches an interpreter. The bridge maps a command to the **adapter's typed method**; operation names must be in the adapter's C5 registry. Document names are bare names (`DocumentRef` pattern).
 Error handling: an unknown `type`, bad JSON, schema failure, oversize frame, wrong direction, or wrong state (anything before `hello`) is rejected with `{"type":"error", code: INVALID_PARAMETERS|PERMISSION_DENIED, ...}` and written to `auth_events` as `bridge_message_rejected` (type name truncated to 40 chars, no payload). Three rejections in a session close it (1008). A command the bridge refuses (bad grant, expired, replayed nonce, out-of-scope document) returns a failed `result` and logs locally.
 Versioning: the bridge sends `protocol_versions`; the server picks one or closes with `CAD_VERSION_UNSUPPORTED`.
 
@@ -65,7 +65,7 @@ Versioning: the bridge sends `protocol_versions`; the server picks one or closes
 
 ### 3.5 Backend pieces (new, additive)
 
-- `backend/app/bridge/`: `store.py` (devices, pairings, sessions via SQLAlchemy), `hub.py` (`BridgeHub`: live sockets by device id, `call(device, grant_scope, command, body, timeout)`, cancel on token, heartbeat, revoke), `remote_adapter.py` (`RemoteBridgeAdapter`), `grants.py` (sign/verify, shared with the bridge through `cad_bridge/protocol.py`).
+- `backend/app/bridge/`: `store.py` (devices, pairings, sessions via SQLAlchemy), `hub.py` (`BridgeHub`: live sockets by device id, `call(device, grant_scope, command, body, timeout)`, cancel on token, heartbeat, revoke), `remote_adapter.py` (`RemoteBridgeAdapter`), `service.py` (pairing, devices, sessions; DB only). Grant signing and the frames are in `common/bridge_protocol.py`, shared with the bridge.
 - Tables via migration `0005_bridge.py`: `bridge_pairings`, `bridge_devices`, `bridge_sessions` (not project-scoped; user-scoped like `auth_sessions`). Events go to `auth_events` kinds: `bridge_pairing_created`, `bridge_paired`, `bridge_pair_failed`, `bridge_connected`, `bridge_disconnected`, `bridge_revoked`, `bridge_message_rejected`, `bridge_grant_denied`.
 - Routes (`api/v1/bridge.py`), all authenticated except `pair`:
   `POST /bridge/pairings`, `POST /bridge/pair` (public, rate limited), `GET /bridge/devices` (own devices: name, platform, status `online|offline|revoked`, last seen, CAD version and adapter from `hello`), `DELETE /bridge/devices/{id}`, `GET /bridge/sessions` (own, recent), `WS /bridge/connect`.
@@ -75,7 +75,7 @@ Versioning: the bridge sends `protocol_versions`; the server picks one or closes
 
 ### 3.6 Bridge process (`cad_bridge/`, new top-level package)
 
-- `protocol.py` (shared models), `client.py` (async `websockets` client, reconnect with capped jittered backoff, resume nothing: in-flight commands fail on disconnect and the job's recovery policy decides), `service.py` (verifies the grant, dispatches to the **local** adapter registry: `freecad` (default when installed) or `mock`; one command at a time per document), `credentials.py` (reads/writes the device secret file, mode `0600`), `cli.py`: `python -m cad_bridge pair --server URL --code XXXX-XXXX --name "Office PC"`, `python -m cad_bridge run`, `python -m cad_bridge status`, `python -m cad_bridge unpair`.
+- `client.py` (async `websockets` client, reconnect with capped jittered backoff, resume nothing: in-flight commands fail on disconnect and the job's recovery policy decides), `service.py` (verifies the grant, dispatches to the **local** adapter registry: `freecad` (default when installed) or `mock`; one command at a time per document), `credentials.py` (reads/writes the device secret file, mode `0600`), `cli.py`: `python -m cad_bridge pair --server URL --code XXXX-XXXX --name "Office PC"`, `python -m cad_bridge run`, `python -m cad_bridge status`, `python -m cad_bridge unpair`.
 - Local listener: **none by default**. Optional `--status-port N` serves `GET /status` on `127.0.0.1` only, with a random bearer token printed at start; anything else is 401, `Host`/`Origin` must be loopback (DNS-rebinding guard). Refuse `--status-host` values that are not loopback. This is for F20's tray status; F20 may use it, nothing else may.
 - `cad_bridge` imports adapters (allowed: the bridge is on the adapter side); `agent_core`, `llm_gateway` and `backend` must not import it, and it must not import them (isolation test, like F07).
 
@@ -104,7 +104,7 @@ New folder `tests/bridge/` (all `unit`, no FreeCAD; a real uvicorn server on `12
 - A socket that sends no `hello` within the timeout is closed; an oversize first frame is closed; the unauthenticated socket cap refuses extra connections
 - Plain `ws://` to a non-loopback host is refused by the client; secrets, grants and codes never appear in captured logs
 - **Port scan test:** with the bridge running (default options) it owns no listening socket (check the process's sockets); with `--status-port` the socket is bound to `127.0.0.1` only, a connection to the host's non-loopback address is refused (skipped when the machine has no non-loopback address), and the endpoint answers 401 without the token and 403 for a foreign `Host`
-- Isolation: `agent_core`, `llm_gateway`, `backend` do not import `cad_bridge`; `cad_bridge/protocol.py` imports no web framework or CAD library
+- Isolation: `agent_core`, `llm_gateway`, `backend` do not import `cad_bridge`; `common/bridge_protocol.py` imports no web framework or CAD library
 - One `freecad` test: the bridge with the real `FreeCADAdapter` creates a box through the backend and the STEP file arrives intact
 - Existing suites keep passing; `docs/openapi.json` regenerated and current; migration test (models equal migrations)
 
@@ -112,11 +112,11 @@ Test markers: use `freecad` for tests that need FreeCAD, `integration` for servi
 
 ## 7. Definition of done
 
-- [ ] Pairing, connect, revoke and the full `adapter_id="bridge"` request flow pass the tests above (evidence: test output in PROGRESS)
-- [ ] Security review notes (threat list: stolen device secret, stolen pairing code, replayed grant, malicious server frame, malicious file frame, DNS rebinding on the status port, log leakage, revoked-but-connected) added to DECISIONS.md as D-030, each with the control and the test that proves it
-- [ ] Bridge protocol documented in CONTRACTS as C16 (version 1.6) and listed in the PROGRESS contract log
-- [ ] `docs/openapi.json` current; CODEMAP rows for `cad_bridge/`, `backend/app/bridge/`, new routes and tests; open issues recorded (web pairing UI -> F20, upload-to-bridge -> F21, tamper-evident audit -> F30, per-process rate limiter)
-- [ ] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
+- [x] Pairing, connect, revoke and the full `adapter_id="bridge"` request flow pass the tests above (`tests/bridge`: 102 passed; evidence in PROGRESS)
+- [x] Security review notes (threat list: stolen device secret, stolen pairing code, replayed grant, malicious server frame, malicious file frame, DNS rebinding on the status port, log leakage, revoked-but-connected) added to DECISIONS.md as D-030, each with the control and the test that proves it
+- [x] Bridge protocol documented in CONTRACTS as C16 (version 1.6) and listed in the PROGRESS contract log
+- [x] `docs/openapi.json` current; CODEMAP rows for `cad_bridge/`, `backend/app/bridge/`, new routes and tests; open issues recorded (web pairing UI -> F20, upload-to-bridge -> F21, tamper-evident audit -> F30, per-process rate limiter)
+- [x] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
 
 ## 8. Handoff
 
@@ -125,4 +125,9 @@ Written by `/finish-feature`, read by later features. Facts only: paths, names, 
 - Pairing flow and token lifetimes
 - Message schema
 
-_Not yet written._
+- **Pairing flow.** Signed-in user `POST /api/v1/bridge/pairings` -> `{code: "ABCD-EFGH", expires_at}` (10 min, single use, max 5 open). On the workstation `python -m cad_bridge pair --server https://HOST --code ABCD-EFGH --name "Office PC"` calls `POST /bridge/pair` and saves `{server, device_id, device_secret, expires_at}` to `$CADBRIDGE_HOME` or `~/.cadstudio-bridge/bridge.json` (0600). `python -m cad_bridge run --adapter freecad|mock` connects.
+- **Lifetimes.** Pairing code 10 min single use; device secret 30 days, reusable for all reconnects, revocable (`DELETE /bridge/devices/{id}`); session grant key = one connection; command grant 120 s with a single-use nonce. Heartbeat 10 s; silent for 3 intervals is dropped; hello within 5 s.
+- **Message schema.** C16 in CONTRACTS; code in `common/bridge_protocol.py`. Commands: `connect health_check get_capabilities inspect_document execute_operation validate_document export_document`.
+- **Use from the agent.** Request body `adapter_id: "bridge"` (or `"bridge:<device id>"` when more than one of the caller's bridges is online). No bridge online: the job fails with retryable `SESSION_UNAVAILABLE`. Revisions are saved on the server from files the bridge streamed; documents (`<tag>_sN`) stay on the workstation under `<bridge workspace>/<project id>/`.
+- **Gotchas.** (1) Test harness: use `tests/bridge/bridge_support.py` (`Live`, `RunningBridge`); REST calls must go to the real server, not `TestClient`, because the hub's sockets belong to uvicorn's loop. (2) Test file basenames must be unique across `tests/` (a `test_flow.py` clash broke collection). (3) Auth event kinds are limited to 32 characters. (4) `GET /adapters` now returns a `bridge` item, so the Settings "CAD systems" tab shows it. (5) Run uvicorn with `--ws-max-size 1048576`. (6) `ApiRuntime.close()` closes the hub; `bridge_options` (`hello_timeout`, `heartbeat_seconds`, `max_*`, `clock`) are for tests.
+- **Counts.** 102 new tests in `tests/bridge`. Whole suite: 744 passed + 1 skipped without FreeCAD, 75 passed + 1 skipped with FreeCAD.

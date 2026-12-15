@@ -794,6 +794,35 @@
         "title": "PadParameters",
         "type": "object"
       },
+      "PairBody": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 16,
+            "minLength": 8,
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "platform": {
+            "default": "",
+            "maxLength": 40,
+            "title": "Platform",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "PairBody",
+        "type": "object"
+      },
       "PocketParameters": {
         "additionalProperties": false,
         "description": "Parameters required to cut a rectangular pocket into a Pad.",
@@ -1238,7 +1267,7 @@
   "paths": {
     "/api/v1/adapters": {
       "get": {
-        "description": "Registered CAD adapters. Capabilities are detected on demand, see the next route.",
+        "description": "Registered CAD adapters, plus `bridge` (F19): the CAD on your own computer, `available` while one of your bridges is online.\nCapabilities are detected on demand, see the next route.",
         "operationId": "list_adapters_api_v1_adapters_get",
         "responses": {
           "200": {
@@ -1262,7 +1291,7 @@
     },
     "/api/v1/adapters/{adapter_id}/capabilities": {
       "get": {
-        "description": "The adapter's C8 capability report, probed at runtime (connects the adapter on first use).",
+        "description": "The adapter's C8 capability report, probed at runtime (connects the adapter on first use).\n`bridge` asks your own online bridge (F19).",
         "operationId": "adapter_capabilities_api_v1_adapters__adapter_id__capabilities_get",
         "parameters": [
           {
@@ -1472,6 +1501,158 @@
         "summary": "Register",
         "tags": [
           "Authentication"
+        ]
+      }
+    },
+    "/api/v1/bridge/devices": {
+      "get": {
+        "description": "Your paired computers: status `online`, `offline`, `revoked` or `expired`.",
+        "operationId": "list_devices_api_v1_bridge_devices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Devices Api V1 Bridge Devices Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Devices",
+        "tags": [
+          "Bridge"
+        ]
+      }
+    },
+    "/api/v1/bridge/devices/{device_id}": {
+      "delete": {
+        "description": "Revoke a device: its secret stops working and a live connection is closed (code 4401).",
+        "operationId": "revoke_device_api_v1_bridge_devices__device_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Device",
+        "tags": [
+          "Bridge"
+        ]
+      }
+    },
+    "/api/v1/bridge/pair": {
+      "post": {
+        "description": "Exchange a pairing code for the device secret. The code works once; the secret is shown once.",
+        "operationId": "pair_api_v1_bridge_pair_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Pair Api V1 Bridge Pair Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pair",
+        "tags": [
+          "Bridge"
+        ]
+      }
+    },
+    "/api/v1/bridge/pairings": {
+      "post": {
+        "description": "A one-time pairing code, valid 10 minutes. Shown once; type it into `python -m cad_bridge pair`.",
+        "operationId": "create_pairing_api_v1_bridge_pairings_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Pairing Api V1 Bridge Pairings Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Create Pairing",
+        "tags": [
+          "Bridge"
+        ]
+      }
+    },
+    "/api/v1/bridge/sessions": {
+      "get": {
+        "description": "Your recent bridge connections.",
+        "operationId": "list_sessions_api_v1_bridge_sessions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Sessions Api V1 Bridge Sessions Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Sessions",
+        "tags": [
+          "Bridge"
         ]
       }
     },

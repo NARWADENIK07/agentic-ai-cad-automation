@@ -1,6 +1,6 @@
 # CONTRACTS — shared interfaces
 
-**Version:** 1.5 (frozen at 1.0 at the end of F10, ADR D-021; 1.1 adds C11 implementation notes, ADR D-023; 1.2 adds C10 implementation notes, ADR D-024; 1.3 adds C2/C11 authentication notes, ADR D-025; 1.4 adds the preview artifact: C8, C11, C13 notes, ADR D-028; 1.5 adds the project-screen routes and actions: C11 notes, ADR D-029). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
+**Version:** 1.6 (frozen at 1.0 at the end of F10, ADR D-021; 1.1 adds C11 implementation notes, ADR D-023; 1.2 adds C10 implementation notes, ADR D-024; 1.3 adds C2/C11 authentication notes, ADR D-025; 1.4 adds the preview artifact: C8, C11, C13 notes, ADR D-028; 1.5 adds the project-screen routes and actions: C11 notes, ADR D-029; 1.6 adds C16 bridge protocol, ADR D-030). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
 **Change rule:** edit only with an ADR in `DECISIONS.md`, a version bump here, updated tests, and a line in PROGRESS.md → Contract changes log. Where an older document uses a different name, this file wins. F00 may map existing code names onto these; existing code names win for operations that already exist, and the mapping is recorded under C5.
 
 ---
@@ -232,3 +232,16 @@ Finalized in F03 (D-014). `inspect_document` returns, in `data`:
 - The model is typed and stable; raw CAD dumps are never returned. Selection of geometry in operations uses criteria (`EdgeSelector`), never CAD-internal names.
 - F04 (additive): `body.holes` lists holes measured from geometry (concave full-circle cylindrical faces): `{"diameter_mm", "center_mm": [x,y,z] (axis point at the lower end), "axis": [x,y,z] (first non-zero component positive), "depth_mm"}`. Feature `type` also takes `fillet` (`parameters.radius_mm`) and `chamfer` (`parameters.size_mm`), each with `upstream` = the feature it builds on. A hole is two features: sketch `<id>_sketch` and pocket `<id>`.
 - Legacy `DocumentManager.inspect_document` (document action) keeps its older shape until F07.
+
+## C16 Bridge protocol (F19)
+
+The local CAD bridge connects **outbound** to `WS /api/v1/bridge/connect`. Frames are JSON text, `{"v": 1, "type": ..., ...}`, at most 1 MiB (4 KiB before authentication), parsed against a per-direction allowlist by `common/bridge_protocol.py` (one module shared by both sides). Anything else is rejected, audited (`auth_events`, type truncated to 40 characters, reason, no content) and three rejections close the session (1008).
+
+- **Bridge -> server:** `hello` (first frame within 5 s: `device_secret`, `bridge_version`, `protocol_versions`, `adapter_id`, `cad_version`, `operations`), `result` (`id`, C1 envelope), `file_begin` (`id`, `name`, `size`, `sha256`), `file_chunk` (`id`, `seq`, base64 of at most 256 KiB), `file_end`, `heartbeat`, `bye`.
+- **Server -> bridge:** `welcome` (`session_id`, `grant_key`, `heartbeat_seconds`, `max_frame_bytes`, `max_file_bytes`, `server_time`), `command` (`id`, `grant`, `command`, `body`), `cancel` (`id`), `revoked` (close code 4401), `error` (`code`, `message`).
+- **Commands** (only these; each is one typed C7 method on the bridge): `connect health_check get_capabilities inspect_document execute_operation validate_document export_document`. Bodies are the C7 request models (`DocumentRef`, `OperationRequest`, `ExportRequest`). Document names are bare names (`^[A-Za-z0-9_-]{1,80}$`).
+- **Grant:** `{session_id, user_id, project_id, command, documents[], nonce, exp, mac}`; `mac` = HMAC-SHA256 (hex) with the session's `grant_key` over the other fields as sorted compact JSON. Valid 120 s (30 s skew), nonce single use, `documents` must equal the documents named by the body.
+- **Files:** an `export_document` result with `data.file_transferred=true` is preceded by `file_begin`/`file_chunk`/`file_end` with the command id; the server verifies size and sha256 and substitutes `data.file` (a path in its own cache). A remote result can never set `data.file`.
+- **Errors:** offline or disconnected bridge `SESSION_UNAVAILABLE` (retryable); another user's device `NOT_FOUND` (named) or `PERMISSION_DENIED` (direct call); bad or missing credentials `AUTHENTICATION_REQUIRED` (close 1008); protocol mismatch `CAD_VERSION_UNSUPPORTED`; bad file `EXPORT_FAILED`; unanswered command `EXECUTION_TIMEOUT`; too many commands in flight (4) or sockets `RATE_LIMITED`.
+- **Credentials:** pairing code (10 min, single use), device secret (30 days, reusable for reconnects, revocable), session grant key, per-command grant. Routes (C11): `POST /bridge/pairings`, `POST /bridge/pair` (public, rate limited), `GET /bridge/devices`, `DELETE /bridge/devices/{id}`, `GET /bridge/sessions`; `GET /adapters` lists `bridge` with `available`. Adapter id `bridge` or `bridge:<device id>`.
+

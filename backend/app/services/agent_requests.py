@@ -84,7 +84,7 @@ class AgentRequestService:
             raise CADError(ErrorCode.INVALID_PARAMETERS, f"The request text must be 1-{MAX_TEXT_CHARS} characters.",
                            details={"field": "text"})
         adapter_id = adapter_id or self.runtime.default_adapter
-        if adapter_id not in self.runtime.adapters.discover():
+        if not self.runtime.is_bridge(adapter_id) and adapter_id not in self.runtime.adapters.discover():
             self.runtime.adapters.get(adapter_id)  # raises ADAPTER_NOT_FOUND with the list
 
         def create() -> tuple[str, dict[str, Any]]:

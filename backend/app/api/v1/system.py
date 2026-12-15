@@ -8,7 +8,7 @@ from fastapi import APIRouter
 
 from fastapi.concurrency import run_in_threadpool
 
-from backend.app.api.deps import Organization, Runtime
+from backend.app.api.deps import Actor, Organization, Runtime
 from backend.app.core.runtime import BUILTIN_ADAPTERS
 from common.errors import CADError
 
@@ -41,16 +41,21 @@ def diagnostics(runtime: Runtime) -> dict[str, Any]:
 
 
 @router.get("/adapters", tags=["Adapters"])
-def list_adapters(runtime: Runtime) -> dict[str, Any]:
-    """Registered CAD adapters. Capabilities are detected on demand, see the next route."""
-    return {"items": [{"id": i, "default": i == runtime.default_adapter, "known": i in BUILTIN_ADAPTERS}
-                      for i in runtime.adapters.discover()], "next_cursor": None}
+def list_adapters(runtime: Runtime, actor: Actor) -> dict[str, Any]:
+    """Registered CAD adapters, plus `bridge` (F19): the CAD on your own computer, `available` while one of your bridges is online.
+    Capabilities are detected on demand, see the next route."""
+    items = [{"id": i, "default": i == runtime.default_adapter, "known": i in BUILTIN_ADAPTERS}
+             for i in runtime.adapters.discover()]
+    items.append({"id": "bridge", "default": False, "known": False, "available": bool(runtime.bridge().online_devices(actor))})
+    return {"items": items, "next_cursor": None}
 
 
 @router.get("/adapters/{adapter_id}/capabilities", tags=["Adapters"])
-def adapter_capabilities(adapter_id: str, runtime: Runtime) -> dict[str, Any]:
-    """The adapter's C8 capability report, probed at runtime (connects the adapter on first use)."""
-    result = runtime.adapter(adapter_id).get_capabilities()
+def adapter_capabilities(adapter_id: str, runtime: Runtime, actor: Actor) -> dict[str, Any]:
+    """The adapter's C8 capability report, probed at runtime (connects the adapter on first use).
+    `bridge` asks your own online bridge (F19)."""
+    adapter = runtime.bridge_adapter(actor, "probe", adapter_id) if runtime.is_bridge(adapter_id) else runtime.adapter(adapter_id)
+    result = adapter.get_capabilities()
     if not result.ok or result.data is None:
         raise CADError(result.error.code, result.error.message, retryable=result.error.retryable)  # type: ignore[union-attr]
     return result.data.model_dump(mode="json")
