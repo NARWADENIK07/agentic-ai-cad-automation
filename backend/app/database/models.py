@@ -353,6 +353,43 @@ class ImpactReport(Base):  # F21
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
 
 
+# ---- project knowledge and rule packs (F26, ADR D-037) -------------------------------------
+@_scoped
+class KnowledgeDocument(Base):
+    """An uploaded reference file. The chunks live in the vector index and in ``<id>.chunks.json``; this row is the
+    authority on which documents exist (a deleted row hides its chunks even if the index still holds them)."""
+
+    __tablename__ = "knowledge_documents"
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)  # art_
+    project_id: Mapped[str] = _project_fk()
+    name: Mapped[str] = mapped_column(String(200))
+    kind: Mapped[str] = mapped_column(String(16))  # pdf | docx | markdown | text
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    sha256: Mapped[str] = mapped_column(String(64), index=True)
+    chunk_count: Mapped[int] = mapped_column(Integer, default=0)
+    embedder_id: Mapped[str] = mapped_column(String(120))
+    status: Mapped[str] = mapped_column(String(16), default="indexed")  # indexed | deleted
+    created_by: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+    deleted_at: Mapped[str | None] = mapped_column(String(40), default=None)
+
+
+@_scoped
+class RulePackRow(Base):
+    """One uploaded version of a rule pack. At most one active row per ``(project_id, pack_id)``."""
+
+    __tablename__ = "rule_packs"
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)  # art_
+    project_id: Mapped[str] = _project_fk()
+    pack_id: Mapped[str] = mapped_column(String(60), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64))
+    rule_count: Mapped[int] = mapped_column(Integer, default=0)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_by: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+
+
 # ---- API (F12, ADR D-023) ---------------------------------------------------------------
 @_scoped
 class IdempotencyRecord(Base):

@@ -41,13 +41,17 @@ class Action(StrEnum):
     CHANGE_READ = "change.read"  # F21
     CHANGE_CREATE = "change.create"  # F21: start a change request (runs the dry run)
     CHANGE_DECIDE = "change.decide"  # F21: approve (and apply) or reject
+    KNOWLEDGE_READ = "knowledge.read"  # F26: search and list project knowledge and rule packs
+    KNOWLEDGE_WRITE = "knowledge.write"  # F26: upload or delete knowledge, add or deactivate rule packs
 
 
 _READ = frozenset({Action.PROJECT_READ, Action.DOCUMENT_READ, Action.DOCUMENT_DOWNLOAD, Action.REQUEST_READ,
-                   Action.ARTIFACT_DOWNLOAD, Action.JOB_READ, Action.MEMBER_READ, Action.CHANGE_READ})
+                   Action.ARTIFACT_DOWNLOAD, Action.JOB_READ, Action.MEMBER_READ, Action.CHANGE_READ,
+                   Action.KNOWLEDGE_READ})
 _REVIEW = _READ | {Action.REQUEST_APPROVE, Action.REQUEST_REJECT, Action.AUDIT_READ, Action.CHANGE_DECIDE}
 _ENGINEER = _REVIEW | {Action.PROJECT_CREATE, Action.DOCUMENT_IMPORT, Action.REQUEST_CREATE, Action.REQUEST_CLARIFY,
-                       Action.REQUEST_EDIT, Action.JOB_CANCEL, Action.DOCUMENT_ROLLBACK, Action.CHANGE_CREATE}
+                       Action.REQUEST_EDIT, Action.JOB_CANCEL, Action.DOCUMENT_ROLLBACK, Action.CHANGE_CREATE,
+                       Action.KNOWLEDGE_WRITE}
 
 # Reviewer: reads and decides (approve / reject), changes nothing. Viewer: reads only.
 # Admin and owner have every action today; organization administration (members, billing) is later work.

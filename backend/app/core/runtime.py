@@ -80,6 +80,9 @@ class ApiRuntime:
     _auth: AuthService | None = None
     bridge_options: dict[str, Any] = field(default_factory=dict)  # F19: ``BridgeHub``/``BridgeService`` keyword arguments (tests)
     _bridge: Any = None
+    knowledge_embedder: Any = None  # F26: an ``Embedder``; None builds one from the environment on first use
+    knowledge_store: Any = None  # F26: a ``VectorStore``; None builds Chroma (or an in-memory store without the package)
+    _knowledge_ready: set[tuple[str, str, str]] = field(default_factory=set)  # (project, embedder, document) known indexed
 
     def __post_init__(self) -> None:
         self.workspace = self.workspace.resolve()
@@ -103,6 +106,34 @@ class ApiRuntime:
             if self._checkpointer is None:
                 self._checkpointer = sqlite_checkpointer(self.checkpoint_path)
             return self._checkpointer
+
+    def knowledge_backend(self) -> tuple[Any, Any]:
+        """``(embedder, store)`` for project knowledge (F26), built on first use.
+
+        Embedder: ``CADSTUDIO_KNOWLEDGE_EMBEDDER`` = ``hashing`` (default, lexical, no dependency) or ``ollama`` (model
+        ``CADSTUDIO_KNOWLEDGE_MODEL``, default ``nomic-embed-text``, local server only). Store: Chroma under
+        ``<workspace>/knowledge/_index`` when ``chromadb`` imports, else an in-memory store that the service re-fills from
+        the stored chunks.
+        """
+        with self._lock:
+            if self.knowledge_embedder is None:
+                from knowledge_engine.embeddings import HashingEmbedder, OllamaEmbedder
+
+                kind = os.environ.get("CADSTUDIO_KNOWLEDGE_EMBEDDER", "hashing").strip().lower()
+                if kind == "ollama":
+                    self.knowledge_embedder = OllamaEmbedder(model=os.environ.get("CADSTUDIO_KNOWLEDGE_MODEL", "nomic-embed-text"))
+                elif kind == "hashing":
+                    self.knowledge_embedder = HashingEmbedder()
+                else:
+                    raise CADError(ErrorCode.INVALID_PARAMETERS, "CADSTUDIO_KNOWLEDGE_EMBEDDER must be hashing or ollama.")
+            if self.knowledge_store is None:
+                from knowledge_engine.vector_store import ChromaVectorStore, InMemoryVectorStore
+
+                try:
+                    self.knowledge_store = ChromaVectorStore(self.workspace / "knowledge" / "_index")
+                except CADError:
+                    self.knowledge_store = InMemoryVectorStore()
+            return self.knowledge_embedder, self.knowledge_store
 
     def auth(self) -> AuthService:
         """The authentication service (created on first use)."""

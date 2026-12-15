@@ -61,6 +61,13 @@ class ChromaVectorStore:
         if col is not None:
             col.delete(where={"$and": [{"project_id": project_id}, {"document_id": document_id}]})
 
+    def has_document(self, project_id: str, embedder_id: str, document_id: str) -> bool:
+        col = self._collection(project_id, embedder_id, False)
+        if col is None:
+            return False
+        found = col.get(where={"$and": [{"project_id": project_id}, {"document_id": document_id}]}, limit=1, include=[])
+        return bool(found["ids"])
+
     def query(self, project_id: str, embedder_id: str, vector: list[float], k: int,
               allowed_document_ids: Collection[str]) -> list[StoredHit]:
         allowed = sorted(set(allowed_document_ids))

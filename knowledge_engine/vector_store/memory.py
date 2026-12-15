@@ -36,6 +36,9 @@ class InMemoryVectorStore:
         if key in self._rows:
             self._rows[key] = [r for r in self._rows[key] if r[0].document_id != document_id]
 
+    def has_document(self, project_id: str, embedder_id: str, document_id: str) -> bool:
+        return any(c.document_id == document_id for c, _ in self._rows.get((project_id, embedder_id), []))
+
     def query(self, project_id: str, embedder_id: str, vector: list[float], k: int,
               allowed_document_ids: Collection[str]) -> list[StoredHit]:
         allowed = set(allowed_document_ids)
