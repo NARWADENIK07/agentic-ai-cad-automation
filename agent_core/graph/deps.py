@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from agent_core.changes import ChangeGateway
 from agent_core.execution.deps import ExecutionDeps
 from llm_gateway import LLMGateway
 
@@ -17,6 +18,7 @@ class AgentDeps:
 
     gateway: LLMGateway
     execution: ExecutionDeps | None = None  # None: the graph stops after the requirements (F09 behaviour)
+    changes: ChangeGateway | None = None  # F21: set to let the agent modify existing documents
     max_edit_rounds: int = 3
     max_clarification_rounds: int = MAX_CLARIFICATION_ROUNDS
     min_intent_confidence: float = MIN_INTENT_CONFIDENCE

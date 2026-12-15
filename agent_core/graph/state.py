@@ -56,6 +56,7 @@ class AgentState(TypedDict, total=False):
     revision: dict[str, Any] | None  # RevisionRecord dump of the saved revision
     artifact_notes: list[str]  # limitations found while exporting
     report: dict[str, Any]  # final report
+    change: dict[str, Any] | None  # F21: the change request of a modify_parameter run (id, status, report, report_hash)
     # failure and audit
     error: dict[str, Any] | None  # C1 error shape
     audit_context: dict[str, Any]  # prompt versions, model id, token counts. No content.

@@ -15,6 +15,7 @@ from backend.app.core.runtime import ApiRuntime
 from backend.app.repositories.audit_sink import DbAuditSink
 from backend.app.repositories.base import Scope
 from backend.app.repositories.revision_store import DbRevisionStore
+from backend.app.services.change_gateway import ServiceChangeGateway
 
 PRIVATE_KEYS = {"path", "file", "storage_key", "directory", "working_path"}
 
@@ -53,5 +54,6 @@ def build_request_graph(runtime: ApiRuntime, scope: Scope, adapter_id: str, *, c
         artifacts_dir=runtime.workspace / "artifacts",
         actor=scope.actor,
     )
-    deps = AgentDeps(gateway=runtime.gateway_factory(), execution=execution)
+    deps = AgentDeps(gateway=runtime.gateway_factory(), execution=execution,
+                     changes=ServiceChangeGateway(runtime, scope.actor, scope.project_id))
     return build_graph(deps, runtime.checkpointer())

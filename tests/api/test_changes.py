@@ -212,3 +212,63 @@ def test_every_step_is_audited(world):
     approve(api, project, view)
     kinds = [a["kind"] for a in api.client.get(f"{V1}/projects/{project}/audit?limit=100").json()["items"]]
     assert {"change.create", "change.approve", "change.apply"} <= set(kinds)
+
+
+# ---- the agent intent through the API and the job worker ------------------------------------
+REQUEST = "In document plate set the hole diameter to 10 mm."
+
+
+def modify_script(parameter: str = "diameter") -> list[dict]:
+    def field(name, value, unit, span):  # noqa: ANN001, ANN202
+        return {"field": name, "value": value, "unit": unit, "source_span": span}
+
+    return [{"intent": "modify_parameter", "confidence": 0.9, "reason": "test"},
+            {"fields": [field("document_name", "plate", None, "plate"), field("parameter_name", parameter, None, parameter),
+                        field("new_value", 10, "mm", "10 mm")]}]
+
+
+def test_modify_request_pauses_on_the_impact_report_then_applies_a_linked_revision(world):
+    api, project, adapter, base = world
+    api.provider.queue(*modify_script())
+    accepted = api.client.post(f"{V1}/projects/{project}/requests", json={"text": REQUEST})
+    assert accepted.status_code == 202, accepted.text
+    rid = accepted.json()["id"]
+    view = api.settle(project, rid)
+    assert view["awaiting"] == "approval" and view["intent"] == "modify_parameter", view
+    plan = api.client.get(f"{V1}/projects/{project}/requests/{rid}/plan").json()
+    assert plan["policy"]["approval_required"] and plan["plan"]["risk"] == "modify"
+    change = plan["plan"]["change"]
+    assert change["report"]["change"]["new_mm"] == 10.0 and change["report"]["outcome"] == "ok"
+    assert plan["plan_hash"] and len(revisions(api, project)) == 1  # nothing applied yet
+    listed = api.client.get(f"{V1}/projects/{project}/changes").json()["items"]
+    assert [c["status"] for c in listed] == ["analyzed"] and listed[0]["id"] == change["change_id"]
+
+    done = api.post_settled(project, rid, "approve")
+    assert done["job_status"] == "completed", done
+    revs = revisions(api, project)
+    assert [r["number"] for r in revs] == [1, 2] and revs[1]["change_request_id"] == change["change_id"]
+    assert done["report"]["change"]["status"] == "applied" and done["report"]["change"]["volume_delta_mm3"] < 0
+    assert done["revision"]["revision_id"] == revs[1]["id"]
+    assert api.client.get(f"{V1}/projects/{project}/changes/{change['change_id']}").json()["status"] == "applied"
+    assert api.client.get(f"{V1}/projects/{project}/documents/plate/revisions/{revs[0]['id']}/download").content == base
+
+
+def test_modify_request_with_an_unknown_parameter_asks_and_lists_what_exists(world):
+    api, project, *_ = world
+    api.provider.queue(*modify_script("flange_radius"))
+    rid = api.client.post(f"{V1}/projects/{project}/requests", json={"text": REQUEST.replace("hole diameter", "flange_radius")}).json()["id"]
+    view = api.settle(project, rid)
+    assert view["awaiting"] == "clarification"
+    question = view["questions"][0]
+    assert question["field"] == "parameter_name" and "holes_sketch.diameter (used by holes)" in question["choices"]
+    assert api.client.get(f"{V1}/projects/{project}/changes").json()["items"] == []  # nothing was created
+
+
+def test_modify_request_rejected_leaves_the_document_alone(world):
+    api, project, *_ = world
+    api.provider.queue(*modify_script())
+    rid = api.client.post(f"{V1}/projects/{project}/requests", json={"text": REQUEST}).json()["id"]
+    assert api.settle(project, rid)["awaiting"] == "approval"
+    done = api.post_settled(project, rid, "reject")
+    assert done["status"] == "rejected" and len(revisions(api, project)) == 1
+    assert [c["status"] for c in api.client.get(f"{V1}/projects/{project}/changes").json()["items"]] == ["rejected"]

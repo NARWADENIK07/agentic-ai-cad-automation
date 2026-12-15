@@ -26,11 +26,12 @@ from backend.app.repositories.runs import (
     ChangeRequestRepository,
     DocumentRepository,
     ImpactReportRepository,
+    RevisionRepository,
 )
 from backend.app.services import idempotency
 from backend.app.services.pagination import Page, paginate
 from backend.app.services.projects import ProjectService
-from cad_adapters.base import DocumentRef, ExportRequest
+from cad_adapters.base import DocumentImporter, DocumentRef, ExportRequest
 from common.cancellation import use_call_timeout
 from common.errors import CADError, ErrorCode
 from common.ids import IdPrefix, new_id
@@ -40,6 +41,8 @@ from engineering.change_intelligence import (
     ChangeRecord,
     ChangeSpec,
     DryRun,
+    addressable_parameters,
+    find_parameter,
     ImpactReport,
     check_transition,
     reports_agree,
@@ -97,7 +100,12 @@ class ChangeService:
             row = ChangeRequestRepository(session, scope).get(change_id)
             report = ImpactReportRepository(session, scope).latest_for(change_id)
             name = DocumentRepository(session, scope).get(row.document_id).name if row.document_id else None
-            return change_view(row, report, name)
+            view = change_view(row, report, name)
+            if row.result_revision_id:  # the agent report and the UI show which revision this change made
+                rev = RevisionRepository(session, scope).get(row.result_revision_id)
+                view["result_revision"] = {"revision_id": rev.id, "number": rev.number, "sha256": rev.sha256,
+                                           "size_bytes": rev.size_bytes, "validation_status": rev.validation_status}
+            return view
 
     def _set(self, scope: Scope, change_id: str, new_status: str, **fields: Any) -> None:
         """Move a request to ``new_status`` (checked against the state machine) in one transaction."""
@@ -176,6 +184,37 @@ class ChangeService:
 
         return idempotency.run_once(self.runtime.session_factory, scope.project_id, "change.create", idempotency_key,
                                     {"document": name, "feature_id": feature_id, "parameter": parameter, "value": value_mm}, create)
+
+    def resolve(self, project_id: str, document: str, parameter_name: str) -> dict[str, Any]:
+        """Which parameters of the head revision match the user's wording (read-only; one inspection).
+
+        Returns ``{"matches": [...], "available": [labels]}``. Zero or several matches are the caller's cue to ask.
+        """
+        scope = self.projects.scope(project_id, Action.CHANGE_CREATE)
+        name = check_name(document, "document")
+        with self.runtime.session_factory() as session:
+            doc = DocumentRepository(session, scope).find_by_name(name)
+            if doc is None or doc.head_revision_id is None:
+                raise CADError(ErrorCode.DOCUMENT_NOT_FOUND, f"There is no document named '{name}' in this project.")
+            base, adapter_id = doc.head_revision_id, doc.adapter_id or self.runtime.default_adapter
+        store = self._store()
+        staging = store.stage(scope.project_id, name, base)
+        try:
+            adapter = self.runtime.adapter(adapter_id)
+            if not isinstance(adapter, DocumentImporter):
+                raise CADError(ErrorCode.CAPABILITY_UNSUPPORTED, "This adapter cannot load an existing document.")
+            tag = new_id(IdPrefix.CHANGE).removeprefix(IdPrefix.CHANGE.value)[:12] + "r"
+            with use_call_timeout(self.runtime.change_call_timeout_seconds):
+                placed = adapter.import_document(tag, Path(staging.working_path))
+                inspected = adapter.inspect_document(DocumentRef(name=tag)) if placed.ok else placed
+            if not inspected.ok or inspected.data is None:
+                err = inspected.error
+                raise CADError(ErrorCode(err.code) if err else ErrorCode.EXECUTION_FAILED,
+                               err.message if err else "The document could not be inspected.", retryable=bool(err and err.retryable))
+        finally:
+            self._discard(staging)
+        return {"matches": find_parameter(inspected.data, parameter_name),
+                "available": [p["label"] for p in addressable_parameters(inspected.data)]}
 
     def list(self, project_id: str, limit: int, cursor: str | None) -> Page[dict[str, Any]]:
         scope = self.projects.scope(project_id, Action.CHANGE_READ)

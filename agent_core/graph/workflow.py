@@ -38,10 +38,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agent_core.graph.deps import AgentDeps
 from agent_core.graph.nodes import (
+    make_apply_change,
     make_approval,
     make_artifacts,
     make_build_cad_ir,
     make_capability_check,
+    make_change_approval,
     make_clarify,
     make_classify_intent,
     make_execute,
@@ -49,6 +51,7 @@ from agent_core.graph.nodes import (
     make_inspect,
     make_plan,
     make_policy_check,
+    make_prepare_change,
     make_recover,
     make_report,
     make_validate_model,
@@ -72,6 +75,25 @@ def _after_validate_plain(state: AgentState) -> Literal["clarify", "__end__"]:
 
 def _after_validate_exec(state: AgentState) -> Literal["clarify", "build_cad_ir"]:
     return "clarify" if state.get("missing_information") else "build_cad_ir"
+
+
+def _after_validate_changes(state: AgentState) -> Literal["clarify", "build_cad_ir", "prepare_change"]:
+    """F21: a complete ``modify_parameter`` request goes to the change workflow; everything else as before."""
+    if state.get("missing_information"):
+        return "clarify"
+    return "prepare_change" if (state.get("intent") or {}).get("name") == "modify_parameter" else "build_cad_ir"
+
+
+def _after_prepare_change(state: AgentState) -> Literal["clarify", "change_approval", "report"]:
+    if state.get("error") or state.get("status") == "failed":
+        return "report"
+    return "clarify" if state.get("missing_information") else "change_approval"
+
+
+def _after_change_approval(state: AgentState) -> Literal["apply_change", "validate_requirements", "report"]:
+    if state.get("error") or state.get("approval_status") == "rejected":
+        return "report"
+    return "validate_requirements" if state.get("approval_status") == "edited" else "apply_change"
 
 
 def _or_report(next_node: str):
@@ -121,7 +143,11 @@ def build_graph(deps: AgentDeps, checkpointer: Any = None):
     g.add_edge(START, "classify_intent")
     g.add_conditional_edges("classify_intent", _after_classify)
     g.add_conditional_edges("extract_requirements", _after_extract)
-    g.add_conditional_edges("validate_requirements", _after_validate_exec if deps.execution is not None else _after_validate_plain)
+    if deps.execution is None:
+        after_validate = _after_validate_plain
+    else:
+        after_validate = _after_validate_changes if deps.changes is not None else _after_validate_exec
+    g.add_conditional_edges("validate_requirements", after_validate)
     g.add_conditional_edges("clarify", _after_clarify)
     if deps.execution is not None:
         g.add_node("build_cad_ir", make_build_cad_ir(deps))
@@ -145,6 +171,13 @@ def build_graph(deps: AgentDeps, checkpointer: Any = None):
         g.add_edge("inspect", "validate_model")
         g.add_conditional_edges("validate_model", _or_report("artifacts"))
         g.add_edge("artifacts", "report")
+        if deps.changes is not None:
+            g.add_node("prepare_change", make_prepare_change(deps))
+            g.add_node("change_approval", make_change_approval(deps))
+            g.add_node("apply_change", make_apply_change(deps))
+            g.add_conditional_edges("prepare_change", _after_prepare_change)
+            g.add_conditional_edges("change_approval", _after_change_approval)
+            g.add_edge("apply_change", "report")
         g.add_edge("report", END)
     return g.compile(checkpointer=checkpointer or InMemorySaver())
 

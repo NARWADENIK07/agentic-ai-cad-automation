@@ -259,3 +259,47 @@ def test_dry_run_tag_reuse_is_a_conflict_not_an_overwrite(tmp_path):
     assert run_dry_run(mock, base, SPEC, "t1").report.outcome == "ok"
     again = run_dry_run(mock, base, SPEC, "t1")
     assert again.report.outcome == "failed" and again.report.error["code"] == "CONFLICT"
+
+
+# ---- naming a parameter the way a user would ---------------------------------------------
+from engineering.change_intelligence import addressable_parameters, find_parameter  # noqa: E402
+
+
+def labels(hits):
+    return [h["label"] for h in hits]
+
+
+def test_addressable_parameters_cover_sketch_dimensions_and_own_values():
+    got = {h["label"]: h["value_mm"] for h in addressable_parameters(plate())}
+    assert got == {"base_sketch.plate_length (used by base_pad)": 120.0, "base_pad.length": 10.0,
+                   "hole_1_sketch.diameter (used by hole_1)": 8.0, "hole_1_sketch.x0 (used by hole_1)": 10.0,
+                   "hole_1.length": 10.0, "rim.radius": 1.0}
+
+
+@pytest.mark.parametrize("wording,expected", [
+    ("diameter", ["hole_1_sketch.diameter (used by hole_1)"]),
+    ("Diameter", ["hole_1_sketch.diameter (used by hole_1)"]),
+    ("hole diameter", ["hole_1_sketch.diameter (used by hole_1)"]),
+    ("hole-diameter", ["hole_1_sketch.diameter (used by hole_1)"]),
+    ("plate_length", ["base_sketch.plate_length (used by base_pad)"]),
+    ("plate length", ["base_sketch.plate_length (used by base_pad)"]),
+    ("pad length", ["base_pad.length"]),
+    ("rim.radius", ["rim.radius"]),
+    ("hole_1_sketch.diameter (used by hole_1)", ["hole_1_sketch.diameter (used by hole_1)"]),
+    ("radius", ["rim.radius"]),
+])
+def test_find_parameter_matches_user_wording(wording, expected):
+    assert labels(find_parameter(plate(), wording)) == expected
+
+
+def test_find_parameter_returns_every_candidate_when_ambiguous_and_nothing_when_unknown():
+    assert labels(find_parameter(plate(), "length")) == ["base_pad.length", "hole_1.length"]  # two owners: the caller must ask
+    assert find_parameter(plate(), "flange_radius") == []  # ends in _radius, but nothing named flange: never a guess
+    assert find_parameter(plate(), "") == []
+    assert find_parameter({"features": []}, "diameter") == []
+
+
+def test_an_exact_name_beats_a_looser_suffix_match():
+    data = plate()
+    data["features"].append(feat("extra_sketch", "sketch", [], dimensions={"hole_diameter": 5.0}))
+    assert labels(find_parameter(data, "hole_diameter")) == ["extra_sketch.hole_diameter"]

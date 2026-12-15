@@ -116,3 +116,28 @@ def test_a_hung_cad_call_is_cut_off_by_the_change_timeout(world):
     view = response.json()
     assert view["status"] == "failed" and view["report"]["error"]["code"] == "EXECUTION_TIMEOUT"
     assert view["report"]["error"]["retryable"] is True and len(revisions(api, project)) == 1
+
+
+def test_agent_modify_request_on_real_freecad_resolves_the_name_and_applies(world):
+    start, plate, root = world
+    api, project = start()
+
+    def field(name, value, unit, span):  # noqa: ANN001, ANN202
+        return {"field": name, "value": value, "unit": unit, "source_span": span}
+
+    api.provider.queue({"intent": "modify_parameter", "confidence": 0.9, "reason": "test"},
+                       {"fields": [field("document_name", "plate", None, "plate"), field("parameter_name", "diameter", None, "diameter"),
+                                   field("new_value", 10, "mm", "10 mm")]})
+    rid = api.client.post(f"{V1}/projects/{project}/requests",
+                          json={"text": "In document plate set the hole diameter to 10 mm.", "adapter_id": "freecad"}).json()["id"]
+    view = api.settle(project, rid)
+    assert view["awaiting"] == "approval", view
+    change = api.client.get(f"{V1}/projects/{project}/requests/{rid}/plan").json()["plan"]["change"]
+    assert change["report"]["change"]["feature_id"] == "mount_holes_sketch" and change["report"]["change"]["old_mm"] == 8.0
+    assert len(revisions(api, project)) == 1
+
+    done = api.post_settled(project, rid, "approve")
+    assert done["job_status"] == "completed", done
+    revs = revisions(api, project)
+    assert [r["number"] for r in revs] == [1, 2] and revs[1]["change_request_id"] == change["change_id"]
+    assert [round(h["diameter_mm"], 2) for h in reinspect(root, download(api, project, revs[1]))["body"]["holes"]] == [10.0] * 4

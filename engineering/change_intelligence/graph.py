@@ -84,3 +84,68 @@ def parameter_names(inspection: Mapping[str, Any]) -> dict[str, Sequence[str]]:
             names.extend((feat.get("parameters") or {}).get("dimensions") or {})
         out[fid] = names
     return out
+
+
+def _norm(text: str) -> str:
+    """``Hole Diameter (used by x)`` -> ``hole_diameter``: lower case, words joined by ``_``, label suffix dropped."""
+    text = text.split(" (", 1)[0].strip().lower()
+    return "_".join(text.replace("-", " ").replace("_", " ").split())
+
+
+def addressable_parameters(inspection: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Every parameter that ``modify_parameter`` can set, as ``{feature_id, parameter, value_mm, label}``.
+
+    Sketch dimensions are addressed on the sketch; the label names the feature that uses the sketch.
+    """
+    feats = feature_map(inspection)
+    users: dict[str, str] = {}
+    for fid, feat in feats.items():
+        for up in feat.get("upstream", []):
+            if feats.get(up, {}).get("type") == "sketch":
+                users.setdefault(up, fid)
+    found: list[dict[str, Any]] = []
+    for fid, feat in feats.items():
+        params = feat.get("parameters") or {}
+        if feat.get("type") in _OWN_PARAMS:
+            name, key = _OWN_PARAMS[feat["type"]]
+            if params.get(key) is not None:
+                found.append({"feature_id": fid, "parameter": name, "value_mm": float(params[key]), "label": f"{fid}.{name}"})
+        for name, value in ((params.get("dimensions") or {}) if feat.get("type") == "sketch" else {}).items():
+            used = f" (used by {users[fid]})" if fid in users else ""
+            found.append({"feature_id": fid, "parameter": name, "value_mm": float(value), "label": f"{fid}.{name}{used}"})
+    return found
+
+
+def _qualified(wanted: str, p: dict[str, Any]) -> bool:
+    """``hole_diameter`` names ``diameter`` of a feature whose id contains ``hole`` (or its user's id).
+
+    The words before the parameter name must appear in the feature id or its label, so ``flange_radius``
+    never silently means the radius of an unrelated fillet.
+    """
+    param = _norm(p["parameter"])
+    if not wanted.endswith("_" + param):
+        return False
+    context = _norm(p["label"].replace(".", "_")).replace("_used_by_", "_")
+    return all(word in context for word in wanted[: -len(param) - 1].split("_") if word)
+
+
+def find_parameter(inspection: Mapping[str, Any], name: str) -> list[dict[str, Any]]:
+    """Parameters matching a user's wording, best rule first, never guessing between several.
+
+    Rules, first one that finds anything wins: (1) ``feature.parameter`` exactly; (2) the parameter name
+    exactly; (3) the user's name ends with ``_<parameter>`` and the words before it appear in the feature's
+    name (``hole_diameter`` -> ``diameter`` of ``holes_sketch``).
+    Names compare case-insensitively with spaces and hyphens as ``_``. The caller must treat zero or
+    several results as a question for the user.
+    """
+    wanted = _norm(name)
+    every = addressable_parameters(inspection)
+    for rule in (
+        lambda p: f"{p['feature_id']}.{p['parameter']}".lower() == name.split(" (", 1)[0].strip().lower(),
+        lambda p: _norm(p["parameter"]) == wanted,
+        lambda p: _qualified(wanted, p),
+    ):
+        hits = [p for p in every if rule(p)]
+        if hits:
+            return hits
+    return []

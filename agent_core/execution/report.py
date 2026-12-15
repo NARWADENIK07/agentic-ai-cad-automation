@@ -18,6 +18,21 @@ OUTCOMES = {
     "cancelled": "The request was cancelled. Nothing was executed.",
     "failed": "Failed.",
 }
+CHANGE_OUTCOMES = {"completed": "Change applied as a new revision and validated."}
+
+
+def _change_summary(change: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The impact of a modify_parameter run in a few facts; the full report lives with the change request."""
+    if not change:
+        return None
+    report = change.get("report") or {}
+    volume = (report.get("geometry") or {}).get("volume_mm3") or {}
+    return {
+        "change_id": change.get("id"), "status": change.get("status"), "document": change.get("document"),
+        "change": report.get("change"), "affected_features": [f["id"] for f in report.get("affected_features", [])],
+        "volume_delta_mm3": volume.get("delta"), "warnings": [w.get("code") for w in report.get("warnings", [])],
+        "not_analyzed": [d["kind"] for d in report.get("downstream", []) if d.get("status") == "not_analyzed"],
+    }
 
 
 def _requirement_line(req: dict[str, Any]) -> str:
@@ -50,7 +65,7 @@ def build_report(state: dict[str, Any], extra_limitations: list[str] | None = No
             "The saved document could not be re-inspected independently; the operation's own validation report was used."
         )
     return {
-        "outcome": OUTCOMES.get(status, status),
+        "outcome": (CHANGE_OUTCOMES if state.get("change") else OUTCOMES).get(status, OUTCOMES.get(status, status)),
         "status": status,
         "requested": state.get("user_request", ""),
         "understood": {
@@ -72,6 +87,7 @@ def build_report(state: dict[str, Any], extra_limitations: list[str] | None = No
         ],
         "artifacts": [{k: a[k] for k in ("kind", "path", "sha256")} for a in state.get("artifacts") or []],
         "inspection": _inspection_summary(state.get("inspection")),
+        "change": _change_summary(state.get("change")),
         "revision": state.get("revision"),
         "limitations": limitations,
         "error": None if not error else {"code": error.get("code"), "message": error.get("message")},
