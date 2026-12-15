@@ -31,6 +31,18 @@ Facts found when this spec was written (2026-12-15, FreeCAD 1.1.4 on the F00 mac
 - `cad_engine/runtime/freecad_runtime.py`: only `_run_modeling`, `MODEL_HANDLERS`, `_probe_runtime`, `_measure_holes`
 - `agent_core/policy.py`, `engineering/change_intelligence/analyzers.py` (to confirm the risk rule and the analyzer hook; no change planned)
 
+## Spike result (step 0, FreeCAD 1.1.4, 2026-12-15)
+
+Measured with scratch scripts (deleted). Use these facts; do not re-derive them.
+
+- Assembly = `Assembly::AssemblyObject`; joints live in `asm.newObject("Assembly::JointGroup","Joints")`; each joint is `jg.newObject("App::FeaturePython", name)` then `JointObject.Joint(j, type_index)` (index in `JointObject.JointTypes`: 0 Fixed, 1 Revolute, 3 Slider). Grounding: `JointObject.GroundedJoint(gj, component)`.
+- Reference format: `j.Reference1 = [component, [element, vertex]]`; for a face-center connector pass the face name in both slots (`["Face6","Face6"]`). A blank vertex slot silently gives an identity placement and the joint does nothing. After setting both, set `j.Placement1/2 = j.Proxy.findPlacement(j, j.ReferenceN, 0|1)`, recompute, then `asm.solve()` (0 = solved).
+- Faces and edges are chosen by geometry (normal and center from `Shape.Faces[i]`), then named only to build the reference; the request never carries names.
+- Fixed joint: grounded 20x20x10 box A, free 10x10x10 box B started at (50,50,50). Face joint (A top, B bottom) gave B at (5,5,10): flush and centered, solve 0. A revolute joint on the same faces also solved to 0.
+- **Cross-document links work** (`App.Link` with `LinkedObject` from another saved document) **only if the assembly document is saved first** ("Owner document not saved" otherwise). Volume reads through the link. Saved and reopened: children, placements, joint references and `solve()` all persisted.
+- **Degrees of freedom are not readable** from the Assembly API (no dof method). Available: `solve()` code, `isPartGrounded`, `isPartConnected`. Decision: `degrees_of_freedom.method` is `computed` = 6 per non-grounded component minus the joint rows (fixed 6, revolute 5, slider 5), assuming independent joints; the report says redundant or conflicting joints are not detected beyond a non-zero solve code. Verified by measured pose, not by a solver count.
+- Gotchas: Snap FreeCAD cannot read `/tmp`; run from the workspace under home; start with `stdin=DEVNULL`.
+
 ## 3. Build
 
 Order matters: step 0 decides whether the rest is feasible.

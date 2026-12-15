@@ -5,7 +5,7 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 ## Current focus
 
 - Feature: F23 Assembly intelligence (IN_PROGRESS, branch `feature/F23-assemblies`, spec detailed 2026-12-15)
-- Next up: F23 Assembly intelligence (dependencies F07 and F10 are DONE; spec depth `outline`, so `/start-feature` rewrites it and waits for a go-ahead)
+- Next up: continue F23 at step 1 (see Work in progress)
 - Previous: F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
 
 ## Ledger
@@ -51,7 +51,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-F23 started 2026-12-15. Spec rewritten and approved (risk split low/high, extra ops `create_assembly` and `check_interference`, analyzer droppable, never use `recognized` labels). Next: step 0 spike (nothing built yet).
+F23 started 2026-12-15. Spec rewritten and approved (risk split low/high, extra ops `create_assembly` and `check_interference`, analyzer droppable, never use `recognized` labels). Step 0 spike DONE, results in the F23 spec ("Spike result"). Next: step 1 ADR D-034 and CONTRACTS 1.10, then IR 0.2, schemas, mock adapter, runtime. No code written yet. Open decision from the spike: DoF is computed, not solver-measured.
 
 ## Environment facts
 
