@@ -24,16 +24,35 @@ def finished_flagship(api: Api, project: str) -> str:
     return state["id"]
 
 
+def expectation_replacements(plan: ExecutionPlan) -> list[dict[str, Any]]:
+    """Where each expectation of an agent plan gets its number (explicit, by type and hole index)."""
+    out: list[dict[str, Any]] = []
+    for i, e in enumerate(plan.expectations):
+        ref: dict[str, Any] | None = None
+        k = (e.index or 1) - 1
+        if e.type == "bbox_x":
+            ref = {"param": "plate_length"}
+        elif e.type == "bbox_y":
+            ref = {"param": "plate_width"}
+        elif e.type == "bbox_z":
+            ref = {"param": "plate_thickness"}
+        elif e.type == "hole_diameter":
+            ref = {"param": "hole_diameter"}
+        elif e.type == "hole_center_x":
+            ref = {"param": "edge_offset"} if k % 2 == 0 else {"terms": [{"param": "plate_length"}, {"param": "edge_offset", "scale": -1}]}
+        elif e.type == "hole_center_y":
+            ref = {"param": "edge_offset"} if k < 2 else {"terms": [{"param": "plate_width"}, {"param": "edge_offset", "scale": -1}]}
+        if ref is not None:
+            out.append({"pointer": f"/expectations/{i}/expected", "ref": ref})
+    return out
+
+
 def body_from_request(api: Api, project: str, rid: str, **extra: Any) -> dict[str, Any]:
     """Create-body that turns the flagship plan into the plate workflow (explicit places; nothing guessed)."""
     shown = api.client.get(f"{V1}/projects/{project}/requests/{rid}/plan").json()
     plan = ExecutionPlan.model_validate(shown["plan"])
-    replacements = [r.model_dump(mode="json") for r in plate_replacements()]
-    kinds = {"bbox_x": "plate_length", "bbox_y": "plate_width", "bbox_z": "plate_thickness"}
-    replacements = [r for r in replacements if not r["pointer"].startswith("/expectations/")]
-    for i, e in enumerate(plan.expectations):
-        if e.type in kinds:
-            replacements.append({"pointer": f"/expectations/{i}/expected", "ref": {"param": kinds[e.type]}})
+    replacements = [r.model_dump(mode="json") for r in plate_replacements() if not r.pointer.startswith("/expectations/")]
+    replacements += expectation_replacements(plan)
     return {"from_request_id": rid, "name": "Mounting plate", "description": "From the flagship run.",
             "parameters": [p.model_dump(mode="json") for p in plate_parameters()], "replacements": replacements,
             "original_values": ORIGINAL, **extra}
