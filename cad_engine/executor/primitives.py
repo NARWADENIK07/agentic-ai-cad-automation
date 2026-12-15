@@ -29,6 +29,7 @@ from cad_engine.executor.process import (
     LaunchResult,
     ProcessLauncher,
     SubprocessLauncher,
+    cad_process_environment,
 )
 from cad_engine.executor.protocol import (
     PROTOCOL_VERSION,
@@ -597,7 +598,7 @@ class PrimitiveExecutor:
         )
         request_file = run_dir / REQUEST_FILE_NAME
         request_file.write_text(request.model_dump_json(), encoding="utf-8")
-        env = dict(os.environ)
+        env = cad_process_environment()
         env[REQUEST_ENV_VAR] = str(request_file)
         try:
             result = self.launcher.launch(

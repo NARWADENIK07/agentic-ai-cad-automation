@@ -23,6 +23,28 @@ _SECRET_RE = re.compile(
 )
 
 
+# Variables a CAD process may inherit (F30-01). Everything else, including every secret the server holds (signing
+# secret, database URL, provider keys), is dropped. Matching is by exact name or prefix, case-insensitive on Windows.
+_ENV_EXACT = frozenset({
+    "PATH", "HOME", "USER", "LOGNAME", "LANG", "LANGUAGE", "TMPDIR", "TEMP", "TMP", "TZ", "SHELL",
+    "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH",
+    "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
+    "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "COMPUTERNAME", "NUMBER_OF_PROCESSORS",
+})
+_ENV_PREFIXES = ("LC_", "XDG_", "QT_", "SNAP", "FREECAD", "FC_", "MESA_", "LIBGL_", "DBUS_SESSION", "OMP_")
+
+
+def cad_process_environment(base: dict[str, str] | None = None) -> dict[str, str]:
+    """A minimal environment for a CAD process: allowlisted names only, never a secret the server holds."""
+    source = os.environ if base is None else base
+    keep: dict[str, str] = {}
+    for key, value in source.items():
+        upper = key.upper()
+        if upper in _ENV_EXACT or upper.startswith(_ENV_PREFIXES):
+            keep[key] = value
+    return keep
+
+
 @dataclass(frozen=True)
 class LaunchResult:
     """Outcome of one process launch."""

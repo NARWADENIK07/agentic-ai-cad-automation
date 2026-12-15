@@ -8,14 +8,14 @@ Each new security test is run once against the unfixed behaviour and the output 
 
 | Test | Finding | Red run (before fix) | Green run (after fix) |
 |---|---|---|---|
-| `tests/security/test_process_environment.py::test_server_secrets_do_not_reach_the_cad_process` | F30-01 | 2026-12-16, `python -m pytest tests/security`: **1 failed, 1 passed**. `AssertionError: secrets inherited by the CAD process: ['ANTHROPIC_API_KEY', 'AWS_SECRET_ACCESS_KEY', 'CADSTUDIO_AUTH_SECRET', 'CADSTUDIO_DATABASE_URL', 'GITHUB_TOKEN', 'ONSHAPE_ACCESS_KEY', 'ONSHAPE_SECRET_KEY', 'OPENAI_API_KEY']` (the test was written and run before any change to `primitives.py`) | pending |
+| `tests/security/test_process_environment.py::test_server_secrets_do_not_reach_the_cad_process` | F30-01 | 2026-12-16, `python -m pytest tests/security`: **1 failed, 1 passed**. `AssertionError: secrets inherited by the CAD process: ['ANTHROPIC_API_KEY', 'AWS_SECRET_ACCESS_KEY', 'CADSTUDIO_AUTH_SECRET', 'CADSTUDIO_DATABASE_URL', 'GITHUB_TOKEN', 'ONSHAPE_ACCESS_KEY', 'ONSHAPE_SECRET_KEY', 'OPENAI_API_KEY']` (the test was written and run before any change to `primitives.py`) | 2026-12-16 after `cad_process_environment` (allowlist in `cad_engine/executor/process.py`, used at `primitives.py`): `python -m pytest tests/security`: 3 passed; `python -m pytest -m freecad`: **143 passed, 1 skipped** on FreeCAD 1.1.4 (Snap, Linux), so FreeCAD still runs with the minimal environment; `tests/unit/test_executor_protocol.py` 41 passed |
 
 ## Gate items
 
 | # | Item | Evidence | Status |
 |---|---|---|---|
 | 1 | No unrestricted code paths: no `exec`, `eval`, shell or arbitrary Python from model or user text (rule 4) | Process-launch review P1 to P8 in `THREAT_MODEL.md` (grep over non-test code found no shell and no `eval`/`exec` outside the Qt loop); existing `tests/unit/test_macro_export.py`, `tests/bridge/test_network.py:283` | partial: review done, no new test yet |
-| 2 | CAD processes get a minimal environment, bounded output | F30-01, F30-02, F30-03 | open |
+| 2 | CAD processes get a minimal environment, bounded output | F30-01 fixed and proven (red then green, above). F30-02 (output cap) and F30-03 (legacy `run_macro`) open | partial |
 | 3 | Project authorization on every route | existing `tests/api/test_auth.py` sweeps; planned `tests/security/test_cross_project.py` | not run (new test) |
 | 4 | Bridge protected | D-030 T1 to T7 in `tests/bridge/`; F30-05 | partial: existing tests not re-run in this feature yet |
 | 5 | Safe file handling (paths, uploads) | path review H1 to H8 in `THREAT_MODEL.md`; planned `test_path_fuzz.py`, `test_upload_abuse.py` | review done, tests not run |
