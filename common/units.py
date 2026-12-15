@@ -55,6 +55,14 @@ class Quantity(BaseModel):
     value: float
     unit: str
 
+    @field_validator("value", mode="before")
+    @classmethod
+    def _value_is_a_number(cls, value: Any) -> Any:
+        """F30-09: ``true`` is not 1 and ``"10"`` is not 10. A quantity is a JSON number (rule 5: never invent a value)."""
+        if isinstance(value, bool) or not isinstance(value, int | float):
+            raise ValueError("value must be a number")
+        return value
+
     @field_validator("value")
     @classmethod
     def _value_is_finite(cls, value: float) -> float:
