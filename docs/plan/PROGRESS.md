@@ -342,7 +342,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F27 | No agent intent creates or runs workflows; workflows cannot change existing documents (F21 does) | low | later |
 | F27 | `UNKNOWN_OPERATION` answers HTTP 404 (C2 table) for a bad workflow step; public error bodies carry no `details`, so a bad batch item cannot be named over HTTP | low | C2 revision |
 | F27 | Batch create connects the adapter inside the request for the capability check; deferred jobs use a 5 s timer in one process; the macro includes no approval or validation; the MockAdapter leaves expectations unmeasured, so only FreeCAD proves geometry | low | later |
-| F27 | `ruff format --check` reports 370 files that would be reformatted (342 before F27); the repository was never formatted, lint (`ruff check`) is clean | low | chore |
+| F27 | `ruff format --check` reports 370 files that would be reformatted (342 before F27, so it grows with every feature); `ruff check` is clean. **Approved plan (2026-12-15):** a chore before F31, one isolated commit that only runs `ruff format .` (no logic changes), then add `ruff format --check .` as a permanent gate in the default commands and the Definition of done | medium | chore before F31 |
 | Chore | Unexplained: a stray space appeared at the start of line 1 of `backend/app/services/agent_requests.py` during the chore (not from my edit; it broke 8 of the stress logs with `IndentationError`). I removed it. Same family as the F20 "repo incident"; cause unknown | low | watch; `git fsck` |
 
 Full list with context: `docs/plan/AUDIT.md` §5.
