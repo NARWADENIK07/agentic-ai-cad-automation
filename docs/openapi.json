@@ -1878,7 +1878,7 @@
   "info": {
     "description": "API for CAD automation using FreeCAD.",
     "title": "Agentic AI CAD Automation API",
-    "version": "0.2.0"
+    "version": "0.1.0-beta.1"
   },
   "openapi": "3.1.0",
   "paths": {

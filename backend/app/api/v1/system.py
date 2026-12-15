@@ -12,6 +12,7 @@ from backend.app.api.deps import Actor, Organization, Runtime
 from backend.app.core.runtime import BUILTIN_ADAPTERS
 from cad_adapters.onshape.client import credentials_from_environment
 from common.errors import CADError
+from common.version import app_version
 
 router = APIRouter()
 public = APIRouter()  # no authentication: liveness only
@@ -38,6 +39,7 @@ def diagnostics(runtime: Runtime) -> dict[str, Any]:
     runtime.ping_database()
     return {
         "status": "ok",
+        "version": app_version(),
         "database": "ok",
         "adapters": runtime.adapters.discover(),
         "default_adapter": runtime.default_adapter,

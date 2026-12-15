@@ -202,3 +202,10 @@ def test_request_views_carry_the_text_and_conversation_for_a_reloaded_chat(api: 
         texts[second.json()["id"]] == "Make it again."
         and texts[accepted.json()["id"]] == FLAGSHIP
     )
+
+
+def test_diagnostics_reports_the_release_version(api) -> None:
+    """F31: the public readiness route carries the version from the VERSION file."""
+    from common.version import app_version
+
+    assert api.client.get(f"{V1}/diagnostics").json()["version"] == app_version()

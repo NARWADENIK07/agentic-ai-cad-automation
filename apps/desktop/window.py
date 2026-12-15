@@ -50,6 +50,7 @@ from apps.desktop.bridge_status import read_bridge_status
 from apps.desktop.channel import BridgeStatus, ChannelPolicy
 from apps.desktop.navigation import NavigationGuard
 from apps.desktop.settings import DesktopSettings
+from common.version import app_version
 
 APP_NAME = "CAD Studio"
 POLL_SECONDS = 3.0
@@ -404,7 +405,7 @@ class MainWindow(QMainWindow):
             lambda: QMessageBox.about(
                 self,
                 APP_NAME,
-                f"{APP_NAME} desktop shell\nServer: {self.settings.server_url}\nThe interface is the same as the web app.",
+                f"{APP_NAME} {app_version()} desktop shell\nServer: {self.settings.server_url}\nThe interface is the same as the web app.",
             )
         )
         logs = QAction("Open logs folder", self)

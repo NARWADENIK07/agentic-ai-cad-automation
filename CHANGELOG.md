@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to CAD Studio. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: see
+`docs/release/VERSIONING.md`. The contract version (`docs/plan/CONTRACTS.md`) is stated per release and is separate.
+
+## [0.1.0-beta.1] - unreleased
+
+First beta. Contracts version 1.14.
+
+### Added
+- CAD core (F00-F07): contracts (results, errors, units, ids, logging), hardened FreeCAD executor, primitives, sketches,
+  pad and pocket, holes, fillets, chamfers, parameter changes, staging and revisions, CAD-IR 0.1 with a translator,
+  the adapter layer (FreeCAD adapter, mock adapter, capability report).
+- Agent (F08-F10): LLM gateway (Ollama, fake provider), requirements and clarification, plan, approval, execution,
+  independent validation and report. The model never executes code.
+- Platform (F11-F14): persistence and audit log (SQLite default, PostgreSQL supported), API v1, background jobs with live
+  events, authentication and roles.
+- Interface (F15-F20): web app, chat workspace, 3D viewer and artifact panel, project screens, local CAD bridge, desktop shell.
+- Engineering intelligence (F21-F27): parameter change with impact analysis, STEP/IGES/STL import and export, assemblies,
+  CAD-to-drawing, drawing-to-CAD with confirmation, knowledge (retrieval) and rule packs, workflows and batches.
+- Multi-CAD (F28): Onshape adapter, tested against a synthetic server only.
+- Security (F30): review, 9 defects fixed, 374 security tests, known-limitations register.
+- Release (F31): version file, container stack, packaging, user documentation, examples, release checklist.
+
+### Not included / not verified
+- SOLIDWORKS adapter (F29) was skipped: no licensed machine.
+- No live Onshape call has been run.
+- Windows has not been run.
+- The CI workflow has never been executed on a runner.
+- No external penetration test.

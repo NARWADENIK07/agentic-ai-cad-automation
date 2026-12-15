@@ -16,6 +16,7 @@ from backend.app.api.errors import install_error_handlers
 from backend.app.api.middleware import CorrelationIdMiddleware
 from backend.app.api.v1 import router as v1_router
 from backend.app.core.runtime import ApiRuntime, runtime_from_environment
+from common.version import app_version
 
 
 def create_app(runtime: ApiRuntime | Callable[[], ApiRuntime] | None = None) -> FastAPI:
@@ -33,7 +34,7 @@ def create_app(runtime: ApiRuntime | Callable[[], ApiRuntime] | None = None) -> 
     app = FastAPI(
         title="Agentic AI CAD Automation API",
         description="API for CAD automation using FreeCAD.",
-        version="0.2.0",
+        version=app_version(),
         lifespan=lifespan,
     )
     cache: list[ApiRuntime] = []
