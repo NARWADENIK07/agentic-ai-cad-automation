@@ -80,16 +80,21 @@ Adds **C17 Desktop channel allowlist** (additions only; ADR D-031; contracts ver
 
 ## 9. Definition of done
 
-- [ ] Milestone M4 recorded in PROGRESS.md
-- [ ] D-006 updated to Accepted (D-031 records the gateway and channel decisions)
-- [ ] All tests in section 6 pass with evidence; existing suites do not regress
-- [ ] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
+- [x] Milestone M4 recorded in PROGRESS.md
+- [x] D-006 updated to Accepted (D-031 records the gateway and channel decisions)
+- [x] All tests in section 6 pass with evidence; existing suites do not regress
+- [x] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
 
 ## 10. Handoff
 
-Written by `/finish-feature`, read by later features. Facts only: paths, names, numbers, gotchas. Record:
+Facts for later features.
 
-- How to run the desktop app in dev
-- Channel allowlist
-
-_Not yet written._
+- **Run in dev:** `cd apps/web && npm ci && npm run build`, start the API (`uvicorn backend.app.api:app --ws-max-size 1048576`), then `python -m apps.desktop.main [--server URL] [--devtools]`. Details in `apps/desktop/README.md`. The shell serves `apps/web/dist` (git-ignored: rebuild after any web change).
+- **Settings:** `~/.config/cadstudio-desktop/settings.json` (0600; env `CADSTUDIO_DESKTOP_HOME`): `server_url`, `gateway_port` (47800), `bridge_status_url`, `bridge_status_token`, `downloads_dir`, `workspace_dir`. There is no settings screen; edit the file.
+- **Channel allowlist (C17):** `openFileDialog(kind)`, `revealInFolder(artifact_path)`, `bridgeStatus()`; signal `bridgeStatusChanged`. Everything else and any other origin: `PERMISSION_DENIED`. Policy is `apps/desktop/channel.py::ChannelPolicy`; a test requires the Qt object to declare exactly these methods.
+- **Port 47800 busy:** the gateway takes a free port and shows `PORT_FALLBACK_NOTICE` (sign in again: new origin). Applies to configured ports too.
+- **Page to shell events:** the shell sends a picked file as `window` event `desktop:file-chosen` (cancelable; `preventDefault()` = taken). Only `ImportDocument` (project page) listens.
+- **Numbers:** `tests/desktop` 53 (52 + 1 `freecad`); parity 0.3 % (login) to 0.6 % (register) of pixels differ from Chromium at 1280x800, limit 3 %.
+- **Gotchas:** (1) `QWebEngineView.grab()` is blank unless the view is the visible stack page; the test upstream needs `/api/v1/health` or the shell shows its error panel. (2) `runJavaScript` does not await promises; store the result on `window` and poll. (3) Hold a reference to a converted `QImage` while reading `constBits()` (segfault otherwise). (4) Offscreen runs set `QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox --disable-gpu`; WebGL is unavailable there, so the 3D viewer is not exercised in the shell tests. (5) Snap FreeCAD cannot read `/tmp`: the flagship test workspace is under `output/test_workspaces/`.
+- **Bug found by the real run and fixed:** a FreeCAD report has checks with text or true/false values (`"valid"`, `true`); `formatCheckValue` threw and blanked the page. Now `CheckValue` covers them (Vitest test added).
+- **Repo incident:** during F20 a burst of zero-byte git objects and files appeared (18 objects, `dist`, one spec). History up to the third F20 commit was intact; the branch was reset to it and the work recommitted. Cause unknown; run `git fsck` if odd errors return.

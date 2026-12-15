@@ -4,7 +4,7 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: F20 — Desktop shell (Milestone M4), IN_PROGRESS on branch `feature/F20-desktop-shell`
+- Feature: none in progress (F20 closed on 2026-12-15; Milestone M4 reached)
 - Next up: F21 — Parameter change and impact analysis
 
 ## Ledger
@@ -33,7 +33,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F17 | [Artifact panel and 3D viewer](features/F17_artifact-viewer.md) | 4 Interface | F16 | detailed | DONE | 2026-12-15 | see tag `F17-done` | Vitest 45 passed; Playwright 57 passed (viewer draws and responds, tabs by keyboard, STEP download, flagship on the real API, integrity error, axe light and dark, 10 new panel baselines); Python 626 passed + 1 skipped, FreeCAD 74 passed + 1 skipped (flagship preview bounds match 120 x 80 x 10 mm within 0.01 mm; size guard); `tsc` strict clean; ruff clean; Windows, a FreeCAD-backed browser run and non-Chromium browsers not covered |
 | F18 | [Project, document, revision, job and settings screens (Milestone M3)](features/F18_project-screens.md) **(M3)** | 4 Interface | F17 | detailed | DONE | 2026-12-15 | see tag `F18-done` | Vitest 54 passed; Playwright 83 passed (7 behaviour flows on the real API incl. viewer role, 19 screen axe and baseline checks, 1024 and 390 px layouts; 10 + 17 new baselines); Python 642 passed + 1 skipped (16 new, `test_project_screens_api.py`), FreeCAD 74 passed + 1 skipped; `tsc` strict clean; ruff clean; openapi current; Windows, non-Chromium browsers, PostgreSQL and a FreeCAD-backed browser run not covered |
 | F19 | [Local CAD bridge](features/F19_local-bridge.md) | 4 Interface | F14, F13 | detailed | DONE | 2026-12-15 | see tag `F19-done` | Python 744 passed + 1 skipped (101 new in `tests/bridge`, real loopback server and client, hostile-bridge and port tests), FreeCAD 75 passed + 1 skipped (1 new: flagship through the bridge with real FreeCAD, STEP hash equal on both sides); Vitest 54 passed; Playwright 83 passed; `tsc` clean; ruff clean; openapi and `api-schema.ts` regenerated; migration 0005 on SQLite only; Windows and PostgreSQL not run |
-| F20 | [Desktop shell (Milestone M4)](features/F20_desktop-shell.md) **(M4)** | 4 Interface | F19, F18 | detailed | IN_PROGRESS | | | |
+| F20 | [Desktop shell (Milestone M4)](features/F20_desktop-shell.md) **(M4)** | 4 Interface | F19, F18 | detailed | DONE | 2026-12-15 | see tag `F20-done` | Python 796 passed + 1 skipped (52 new in `tests/desktop`), FreeCAD 76 passed + 1 skipped (1 new: flagship in the desktop shell on real FreeCAD); Vitest 59 passed (5 new); Playwright 87 passed (4 new parity references); parity 0.3 to 0.6 % pixels differ (limit 3 %); `tsc` strict clean; ruff clean; openapi current; Windows, non-offscreen display, WebGL viewer in the shell and PostgreSQL not run |
 | F21 | [Parameter change and impact analysis](features/F21_change-impact.md) | 5 Engineering intelligence | F04, F11, F13 | outline | NOT_STARTED | | | |
 | F22 | [STEP/IGES import and export, honest conversion](features/F22_step-conversion.md) | 5 Engineering intelligence | F07 | outline | NOT_STARTED | | | |
 | F23 | [Assembly intelligence](features/F23_assemblies.md) | 5 Engineering intelligence | F07, F10 | outline | NOT_STARTED | | | |
@@ -69,6 +69,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 
 | Date | Contract | Change | ADR | Features affected |
 |---|---|---|---|---|
+| 2026-12-15 | C17 (new) | Desktop channel allowlist: `openFileDialog`, `revealInFolder`, `bridgeStatus`, origin and argument rules, `desktop:file-chosen` event, gateway behavior. Contracts version 1.7. No shape broken. | D-031 | F20 |
 | 2026-12-15 | C16 (new), C11, C2 | Bridge protocol (frames, commands, grants, pairing, file transfer), bridge routes, `bridge` adapter id; C2 usage notes. Contracts version 1.6. No shape broken. | D-030 | F19 |
 | 2026-12-15 | C11 | Project-screen routes and actions (diff, rollback, audit, organization, environment diagnostics, `role` in views). Contracts version 1.5. No shape broken. | D-029 | F18 |
 | 2026-12-15 | C8, C11, C13 | Preview artifact: `features.preview_mesh`, preview route and artifact fields, runtime op `export_preview`. Contracts version 1.4. No shape broken. | D-028 | F17 |
@@ -246,7 +247,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F18 | Audit viewer shows data as `key: value` text, no per-kind formatting; filters are exact match on kind and actor | low | as needed |
 | F15 | ~~Sidebar projects list stays empty until F18; sign-in has no password reset~~ project list and switcher added in F18; password reset still missing | — | F30 |
 
-| F19 | Pairing UI and device list screen do not exist (API and CLI only); the Settings "CAD systems" tab now lists `bridge` as an adapter | medium | F20 |
+| F19 | Pairing UI and device list screen do not exist (API and CLI only); F20 did not build them (shell shows status only) | medium | later |
 | F19 | An existing revision cannot be uploaded to the bridge, so modifying a document on a bridge is not possible (also blocked by F10 modify intents) | medium | F21 |
 | F19 | Rate limiters, the unauthenticated-socket counters and the connection registry are per process; two server processes cannot reach each other's bridges (revocation is still noticed through the database) | medium | F30 |
 | F19 | uvicorn buffers up to `--ws-max-size` (default 16 MiB) before the app can reject a frame; the deployment must set 1048576 | low | F31 (packaging) / F30 |
@@ -255,6 +256,17 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F19 | One command at a time per bridge and a 4-command limit per device; no streaming progress from the bridge during a long operation (only the final result) | low | as needed |
 | F19 | The status port token is printed to the console; Windows credential file permissions rely on the user profile ACLs; not run on Windows; no mutual TLS | low | F20 / F30 |
 | F19 | The job's `adapter_id` is stored as `bridge`, but revisions record the bridge's real adapter (`freecad`), so the document list shows `freecad` | low | none |
+
+| F20 | Windows not run (shell, gateway, tray, file dialog, QtWebEngine packaging); verified offscreen on Linux with `--no-sandbox --disable-gpu` only; no run on a real display | medium | first Windows session / F31 |
+| F20 | The 3D viewer (WebGL) is not exercised inside the shell: offscreen has no WebGL, so the model view shows its fallback there; screenshot parity covers sign-in and register only (public pages), not signed-in screens | medium | first session on a real display |
+| F20 | No settings screen or pairing UI: the bridge status URL and token are edited in `settings.json`; the F19 pairing and device list screen still do not exist | medium | F21+ / F31 |
+| F20 | Changing the server from the error panel restarts the gateway; if the local port changed the user must sign in again; the shell only reads status and never starts the API or the bridge | low | F31 (packaging, auto-start) |
+| F20 | Model kind in the status strip works only where `/diagnostics` answers without a token (single-user local mode); otherwise the chat chip is the only place | low | as needed |
+| F20 | `desktop:file-chosen` is handled only on the project page; elsewhere the menu says to open a project first; Qt's `deleteLater` is reachable on the channel object (can only remove that object) | low | none |
+| F20 | The gateway buffers nothing but the 50 MiB upload limit is checked by the API, not the gateway; `Cache-Control` is set but there is no Content-Security-Policy | low | F30 |
+| F20 | Window close quits the app; no minimize-to-tray; tray not available on every Linux desktop (shell then runs without it) | low | F31 |
+| F20 | Repo incident: 18 zero-byte git objects, an empty `dist` and one empty file appeared once during the session; cause unknown | low | watch; `git fsck` |
+| F14 | ~~Legacy routes are local-mode only~~ not removed by F20 (spec did not ask); still pending | low | F30 |
 
 Full list with context: `docs/plan/AUDIT.md` §5.
 
@@ -265,7 +277,7 @@ Full list with context: `docs/plan/AUDIT.md` §5.
 | M1 Vertical slice | reached | 2026-12-15 (flagship: MockAdapter `tests/agent/test_execution.py`, FreeCAD `tests/agent/test_flagship_freecad.py`) |
 | M2 Platform | reached | 2026-12-15 (`tests/api/test_auth.py`: all routes need auth, cross-organization denial on every project route, roles, tokens, local mode) |
 | M3 Web product | reached | 2026-12-15 (`apps/web/e2e/screens.spec.ts`: dashboard, projects, revisions with diff and rollback, jobs with cancel, audit, settings and viewer role against the real API; flagship chat from F16) |
-| M4 Hybrid | not reached | |
+| M4 Hybrid | reached | 2026-12-15 (`tests/desktop/test_flagship_desktop.py`: web UI in the shell on real FreeCAD through the same API and database as the browser; bridge end to end from F19 `tests/bridge/test_bridge_freecad.py`; shell + bridge together on one machine not run) |
 | M5 Engineering intelligence | not reached | |
 | M6 Multi-CAD | not reached | |
 | M7 Beta | not reached | |
