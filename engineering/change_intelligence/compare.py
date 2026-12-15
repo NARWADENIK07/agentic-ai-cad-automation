@@ -1,0 +1,162 @@
+"""Before/after comparison of two C15 inspections and assembly of the impact report."""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from common.config import Tolerances
+from common.errors import ErrorCode
+from engineering.change_intelligence.analyzers import AnalysisContext, Analyzer, run_all
+from engineering.change_intelligence.graph import affected_by, feature_map
+from engineering.change_intelligence.models import (
+    BoxDelta,
+    ChangeRecord,
+    Delta,
+    FeatureImpact,
+    GeometryDelta,
+    HoleDelta,
+    HoleSide,
+    ImpactReport,
+)
+
+
+def _same(a: Any, b: Any, tol: float) -> bool:
+    """Equal within ``tol``; numbers by tolerance, containers recursively, the rest exactly."""
+    if isinstance(a, bool) or isinstance(b, bool):
+        return a == b
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return abs(a - b) <= tol
+    if isinstance(a, Mapping) and isinstance(b, Mapping):
+        return a.keys() == b.keys() and all(_same(a[k], b[k], tol) for k in a)
+    if isinstance(a, Sequence) and isinstance(b, Sequence) and not isinstance(a, str | bytes):
+        return len(a) == len(b) and all(_same(x, y, tol) for x, y in zip(a, b, strict=True))
+    return a == b
+
+
+def feature_impacts(
+    before: Mapping[str, Any], after: Mapping[str, Any], edited: str, tol: Tolerances
+) -> list[FeatureImpact]:
+    """Edited feature and everything downstream of it, with state and change flags.
+
+    Flags: ``failed`` (state is ``error`` after), ``state_changed``, ``missing_after``.
+    """
+    fb, fa = feature_map(before), feature_map(after)
+    out: list[FeatureImpact] = []
+    for fid in affected_by(before, edited):
+        b, a = fb[fid], fa.get(fid)
+        flags: list[str] = []
+        if a is None:
+            flags.append("missing_after")
+        else:
+            if a.get("state") == "error":
+                flags.append("failed")
+            if a.get("state") != b.get("state"):
+                flags.append("state_changed")
+        changed = a is None or not _same(b.get("parameters"), a.get("parameters"), tol.linear_mm)
+        out.append(
+            FeatureImpact(
+                id=fid,
+                type=str(b.get("type", "")),
+                relation="edited" if fid == edited else "downstream",
+                state_before=b.get("state"),
+                state_after=None if a is None else a.get("state"),
+                changed=changed,
+                flags=flags,
+            )
+        )
+    return out
+
+
+def _holes(inspection: Mapping[str, Any]) -> list[HoleSide]:
+    holes = (inspection.get("body") or {}).get("holes") or []
+    if not holes:
+        holes = inspection.get("holes") or []
+    return [HoleSide(diameter_mm=float(h["diameter_mm"]), center_mm=tuple(float(c) for c in h["center_mm"])) for h in holes]
+
+
+def hole_deltas(before: Mapping[str, Any], after: Mapping[str, Any], tol: Tolerances) -> list[HoleDelta]:
+    """Match holes by nearest XY centre (greedy, deterministic); report resize, move, loss, new holes."""
+    pending = _holes(after)
+    out: list[HoleDelta] = []
+    for b in _holes(before):
+        best = min(range(len(pending)), key=lambda i: math.dist(b.center_mm[:2], pending[i].center_mm[:2]), default=None)
+        if best is None:
+            out.append(HoleDelta(before=b, after=None, flags=["lost"]))
+            continue
+        a = pending.pop(best)
+        flags = []
+        if abs(a.diameter_mm - b.diameter_mm) > tol.linear_mm:
+            flags.append("resized")
+        if math.dist(a.center_mm, b.center_mm) > tol.linear_mm:
+            flags.append("moved")
+        out.append(HoleDelta(before=b, after=a, flags=flags))
+    out.extend(HoleDelta(before=None, after=a, flags=["new"]) for a in pending)
+    return out
+
+
+def geometry_delta(before: Mapping[str, Any], after: Mapping[str, Any], tol: Tolerances) -> GeometryDelta:
+    bb, ba = before.get("body") or {}, after.get("body") or {}
+    box_b = (bb.get("bounding_box_mm") or {}).get("size")
+    box_a = (ba.get("bounding_box_mm") or {}).get("size")
+    changed = box_b is None or box_a is None or not _same(box_b, box_a, tol.linear_mm)
+    vb, va = bb.get("volume_mm3"), ba.get("volume_mm3")
+    return GeometryDelta(
+        bounding_box_mm=BoxDelta(before=box_b, after=box_a, changed=bool(changed)),
+        volume_mm3=Delta(before=vb, after=va, delta=None if vb is None or va is None else va - vb),
+        holes=hole_deltas(before, after, tol),
+    )
+
+
+def build_report(
+    *,
+    document: str,
+    change: ChangeRecord,
+    edited_feature: str,
+    before: Mapping[str, Any],
+    after: Mapping[str, Any] | None,
+    validation: dict[str, Any] | None = None,
+    warnings: list[dict[str, Any]] | None = None,
+    error: dict[str, Any] | None = None,
+    base_revision_id: str | None = None,
+    change_request_id: str | None = None,
+    tolerances: Tolerances | None = None,
+    analyzers: dict[str, Analyzer] | None = None,
+) -> ImpactReport:
+    """Assemble the report. ``after`` is ``None`` when the dry run failed before a result existed.
+
+    The outcome is ``failed`` when the operation errored, any affected feature ended in ``error``,
+    or the validation status is ``fail``. A failed report is complete but cannot be approved.
+    """
+    tol = tolerances or Tolerances()
+    before = dict(before)
+    ctx = AnalysisContext(before, edited_feature, document, base_revision_id)
+    downstream = run_all(ctx, analyzers)
+    impacts: list[FeatureImpact] = []
+    geometry = None
+    if after is not None:
+        impacts = feature_impacts(before, after, edited_feature, tol)
+        geometry = geometry_delta(before, after, tol)
+    outcome = "ok"
+    if error is None and after is None:
+        error = {"code": ErrorCode.EXECUTION_FAILED.value, "message": "The dry run produced no result.", "retryable": False, "details": {}}
+    broke = [i.id for i in impacts if "failed" in i.flags or "missing_after" in i.flags]
+    if error is None and broke:
+        error = {"code": ErrorCode.GEOMETRY_VALIDATION_FAILED.value, "message": "The change breaks: " + ", ".join(broke) + ".", "retryable": False, "details": {"features": broke}}
+    if error is not None or (validation or {}).get("status") == "fail":
+        outcome = "failed"
+    report = ImpactReport(
+        change_request_id=change_request_id,
+        document=document,
+        base_revision_id=base_revision_id,
+        change=change,
+        outcome=outcome,
+        error=error,
+        affected_features=impacts,
+        geometry=geometry,
+        validation=validation,
+        warnings=warnings or [],
+        downstream=downstream,
+    )
+    return report.with_hash()
