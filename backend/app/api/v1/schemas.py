@@ -141,3 +141,24 @@ class WorkflowRunBody(WorkflowValues):
 class WorkflowDecision(_Body):
     plan_hash: str | None = Field(default=None, min_length=8, max_length=80, description="`plan_hash` of the plan you reviewed (required to approve).")
 
+
+class BatchItemBody(_Body):
+    values: dict[str, float] = Field(default_factory=dict)
+    document_name: str | None = Field(default=None, max_length=80)
+
+
+class BatchCreate(_Body):
+    workflow_id: str = Field(max_length=48)
+    version: int | None = Field(default=None, ge=1)
+    items: list[BatchItemBody] = Field(description="1 to 200 parameter sets. Every item creates a new document.")
+    stop_on_first_failure: bool = False
+    adapter_id: str | None = Field(default=None, max_length=64)
+    document_prefix: str | None = Field(default=None, max_length=70, description="Documents are named `<prefix>_001`, `_002`, ... unless an item names its own.")
+    run_at: str | None = Field(default=None, description="Deferred start, at most 30 days ahead; the batch still needs confirmation first.")
+    timeout_seconds: float | None = Field(default=None)
+
+
+class BatchConfirm(_Body):
+    batch_hash: str = Field(min_length=8, max_length=80, description="`batch_hash` of the batch you reviewed.")
+    confirm_item_count: int = Field(ge=0, description="The number of items you are confirming; it must equal the real count.")
+

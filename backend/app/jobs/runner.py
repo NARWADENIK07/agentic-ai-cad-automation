@@ -14,7 +14,9 @@ from typing import Any
 
 from agent_core.graph import AgentResult, read_result, resume_approval, resume_request, start_request
 from backend.app.core.runtime import ApiRuntime
+from backend.app.jobs.batch_run import drive_batch
 from backend.app.jobs.states import EventType, JobStatus
+from backend.app.jobs.stop import Stopped as _Stopped
 from backend.app.jobs.workflow_run import drive_workflow
 from backend.app.jobs.store import JobStore
 from backend.app.repositories.base import Scope
@@ -24,12 +26,6 @@ from common.cancellation import CancelToken, StopReason, use_token
 from common.errors import CADError, ErrorCode, is_retryable_by_default
 
 log = logging.getLogger("backend.jobs")
-
-
-class _Stopped(Exception):
-    def __init__(self, reason: StopReason) -> None:
-        super().__init__(reason)
-        self.reason = reason
 
 
 def _error(code: ErrorCode, message: str, **details: Any) -> dict[str, Any]:
@@ -65,6 +61,8 @@ class JobRunner:
 
     # ---- the graph ------------------------------------------------------------------
     def _drive(self, job: Any, command: dict[str, Any], token: CancelToken) -> AgentResult:
+        if job.kind == "batch_run":  # F27: items run one after another; per-item results are stored on the batch
+            return drive_batch(self.runtime, self.store, job, command, self._guard(job.id, token))
         if job.kind == "workflow_run":  # F27: same stages as an agent run, driven from a stored plan
             return drive_workflow(self.runtime, job, command, self._observer(job.id, token))
         scope = Scope(job.created_by, job.project_id)
@@ -93,6 +91,18 @@ class JobRunner:
         if action == "decide":
             return resume_approval(graph, rid, command["decision"], command.get("answers"), observer)
         raise CADError(ErrorCode.INTERNAL_ERROR, "The job has no valid command.", details={"reason": "bad_command"})
+
+    def _guard(self, job_id: str, token: CancelToken):  # noqa: ANN202
+        """Raise ``Stopped`` when the job was cancelled or timed out; add no event (a batch writes its own)."""
+        def check() -> None:
+            reason = token.stop_reason()
+            if reason is None and self.store.get(job_id).cancel_requested:
+                token.cancel()
+                reason = "cancelled"
+            if reason is not None:
+                raise _Stopped(reason)
+
+        return check
 
     def _observer(self, job_id: str, token: CancelToken):  # noqa: ANN202
         def observe(node: str, update: dict[str, Any]) -> None:
@@ -126,6 +136,12 @@ class JobRunner:
             pending = [p["item_id"] for p in result.drawing_confirmation.get("pending", [])]
             store.transition(job_id, JobStatus.NEEDS_CLARIFICATION, EventType.PROGRESS,
                              {"phase": "drawing_confirmation_required", "items": pending})
+        elif result.status == "completed" and command.get("batch_id"):  # F27: the batch itself holds the per-item results
+            batch = (result.report or {}).get("batch", {})
+            store.transition(job_id, JobStatus.COMPLETED, EventType.COMPLETED,
+                             {"request_status": "completed", "batch_id": batch.get("id"), "batch_status": batch.get("status")},
+                             result={"request_status": "completed", "batch_id": batch.get("id"), "batch_status": batch.get("status"),
+                                    "counts": batch.get("counts"), "total": batch.get("total")})
         elif result.status == "completed":
             validation = (result.revision or {}).get("validation_status")
             summary = {"request_status": "completed", "validation_status": validation,

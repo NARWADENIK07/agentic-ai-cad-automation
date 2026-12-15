@@ -41,6 +41,145 @@
         "title": "ApprovalBody",
         "type": "object"
       },
+      "BatchConfirm": {
+        "additionalProperties": false,
+        "properties": {
+          "batch_hash": {
+            "description": "`batch_hash` of the batch you reviewed.",
+            "maxLength": 80,
+            "minLength": 8,
+            "title": "Batch Hash",
+            "type": "string"
+          },
+          "confirm_item_count": {
+            "description": "The number of items you are confirming; it must equal the real count.",
+            "minimum": 0.0,
+            "title": "Confirm Item Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "batch_hash",
+          "confirm_item_count"
+        ],
+        "title": "BatchConfirm",
+        "type": "object"
+      },
+      "BatchCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "adapter_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adapter Id"
+          },
+          "document_prefix": {
+            "anyOf": [
+              {
+                "maxLength": 70,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Documents are named `<prefix>_001`, `_002`, ... unless an item names its own.",
+            "title": "Document Prefix"
+          },
+          "items": {
+            "description": "1 to 200 parameter sets. Every item creates a new document.",
+            "items": {
+              "$ref": "#/components/schemas/BatchItemBody"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Deferred start, at most 30 days ahead; the batch still needs confirmation first.",
+            "title": "Run At"
+          },
+          "stop_on_first_failure": {
+            "default": false,
+            "title": "Stop On First Failure",
+            "type": "boolean"
+          },
+          "timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout Seconds"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "workflow_id": {
+            "maxLength": 48,
+            "title": "Workflow Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workflow_id",
+          "items"
+        ],
+        "title": "BatchCreate",
+        "type": "object"
+      },
+      "BatchItemBody": {
+        "additionalProperties": false,
+        "properties": {
+          "document_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Name"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "title": "BatchItemBody",
+        "type": "object"
+      },
       "BoxParameters": {
         "additionalProperties": false,
         "description": "Dimensions required to create a rectangular solid.",
@@ -2646,6 +2785,325 @@
         "summary": "List Audit",
         "tags": [
           "Audit"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/batches": {
+      "get": {
+        "operationId": "list_batches_api_v1_projects__project_id__batches_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size.",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the previous page.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page.",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Batches Api V1 Projects  Project Id  Batches Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Batches",
+        "tags": [
+          "Batches"
+        ]
+      },
+      "post": {
+        "description": "Expand the items into plans and store the batch `awaiting_confirmation`. Any invalid item refuses the whole batch\n(`details.item_index` names it) and nothing is stored. Nothing runs yet.",
+        "operationId": "create_batch_api_v1_projects__project_id__batches_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Makes a repeated POST return the same resource.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Makes a repeated POST return the same resource.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Batch Api V1 Projects  Project Id  Batches Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Batch",
+        "tags": [
+          "Batches"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/batches/{batch_id}": {
+      "get": {
+        "description": "The batch with the status of every item (`queued running completed failed cancelled skipped`).",
+        "operationId": "get_batch_api_v1_projects__project_id__batches__batch_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Batch Api V1 Projects  Project Id  Batches  Batch Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Batch",
+        "tags": [
+          "Batches"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/batches/{batch_id}/cancel": {
+      "post": {
+        "description": "Stop the batch. The running item's CAD process is killed, finished items keep their revisions, the rest are `cancelled`.",
+        "operationId": "cancel_batch_api_v1_projects__project_id__batches__batch_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Cancel Batch Api V1 Projects  Project Id  Batches  Batch Id  Cancel Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Batch",
+        "tags": [
+          "Batches"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/batches/{batch_id}/confirm": {
+      "post": {
+        "description": "Confirm with the `batch_hash` and the exact item count. A different hash is `APPROVAL_REQUIRED`, a different\ncount `INVALID_PARAMETERS`; either way nothing runs. Engineers cannot confirm; reviewers, admins and owners can.",
+        "operationId": "confirm_batch_api_v1_projects__project_id__batches__batch_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Confirm Batch Api V1 Projects  Project Id  Batches  Batch Id  Confirm Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Batch",
+        "tags": [
+          "Batches"
         ]
       }
     },

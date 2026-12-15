@@ -15,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Protocol
 
 from backend.app.core.runtime import ApiRuntime
+from backend.app.jobs.batch_run import reconcile_lost
 from backend.app.jobs.runner import JobRunner
 from backend.app.jobs.states import EventType, JobStatus
 from backend.app.jobs.store import JobStore
@@ -45,6 +46,7 @@ class InProcessJobQueue:
                  default_timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS, schedule_tick_seconds: float = 5.0) -> None:
         self.store = store or JobStore(runtime.session_factory)
         self.worker_id = f"w_{uuid.uuid4().hex[:8]}"
+        self.runtime = runtime
         self.runner = JobRunner(runtime, self.store, self.worker_id)
         self.default_timeout = default_timeout_seconds
         self._pool = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="job")
@@ -110,6 +112,12 @@ class InProcessJobQueue:
         lost = self.store.active_ids(JobStatus.STARTED)
         for job_id in lost:
             self.store.transition(job_id, JobStatus.FAILED, EventType.FAILED, {"error": RECOVERY_ERROR}, error=RECOVERY_ERROR)
+            row = self.store.get(job_id)
+            if row.kind == "batch_run":  # F27: settle the batch so its finished items are reported, not left "running"
+                try:
+                    reconcile_lost(self.runtime, row)
+                except Exception:  # noqa: BLE001 - recovery must not stop the server from starting
+                    log.exception("batch of job %s could not be reconciled", job_id)
         queued = self.store.active_ids(JobStatus.QUEUED)
         for job_id in queued:
             self.submit(job_id)

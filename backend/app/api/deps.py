@@ -15,6 +15,7 @@ from backend.app.services.audit import AuditService
 from backend.app.services.changes import ChangeService
 from backend.app.services.documents import DocumentService
 from backend.app.services.drawings import DrawingService
+from backend.app.services.batches import BatchService
 from backend.app.services.knowledge import KnowledgeService
 from backend.app.services.workflow_runs import WorkflowRunService
 from backend.app.services.workflows import WorkflowService
@@ -124,6 +125,10 @@ def workflow_runs_service(runtime: Runtime, actor: Actor) -> WorkflowRunService:
     return WorkflowRunService(runtime, actor)
 
 
+def batches_service(runtime: Runtime, actor: Actor) -> BatchService:
+    return BatchService(runtime, actor)
+
+
 def jobs_service(runtime: Runtime, actor: Actor) -> JobService:
     return JobService(runtime, actor)
 
@@ -146,6 +151,7 @@ Jobs = Annotated[JobService, Depends(jobs_service)]
 Drawings = Annotated[DrawingService, Depends(drawings_service)]
 Knowledge = Annotated[KnowledgeService, Depends(knowledge_service)]
 Workflows = Annotated[WorkflowService, Depends(workflows_service)]
+Batches = Annotated[BatchService, Depends(batches_service)]
 WorkflowRuns = Annotated[WorkflowRunService, Depends(workflow_runs_service)]
 Limit = Annotated[int, Query(ge=1, le=MAX_LIMIT, description="Page size.")]
 Cursor = Annotated[str | None, Query(description="`next_cursor` of the previous page.")]

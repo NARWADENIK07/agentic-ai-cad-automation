@@ -39,6 +39,7 @@ def _result(state: dict[str, Any], **fields: Any) -> AgentResult:
 def drive_workflow(runtime: ApiRuntime, job: Any, command: dict[str, Any], observer: Observer) -> AgentResult:
     scope = Scope(job.created_by, job.project_id)
     plan = ExecutionPlan.model_validate(command["plan"])
+    stored_hash = plan_hash(plan)  # what a person confirmed for a batch item, before the capability check adds notes
     action, adapter_id = command.get("action"), command.get("adapter_id") or runtime.default_adapter
     state: dict[str, Any] = {
         "request_id": plan.request_id, "user_id": job.created_by, "project_id": job.project_id,
@@ -81,7 +82,7 @@ def drive_workflow(runtime: ApiRuntime, job: Any, command: dict[str, Any], obser
         audit.record(plan.request_id, "approval_decided", "policy", {"decision": "auto_approved", "plan_hash": shown})
         state.update(approval_status="auto_approved", approved_plan_hash=shown)
     else:  # decide / approve: the approver saw exactly this hash, or nothing runs
-        if command.get("plan_hash") != shown:
+        if command.get("plan_hash") not in (shown, stored_hash):  # the steps are identical; only advisory notes can differ
             state.update(status="failed", error=error_dict(ErrorCode.APPROVAL_REQUIRED,
                          "The plan changed after it was shown; nothing was executed.", plan_hash=shown))
             return _result(state)
