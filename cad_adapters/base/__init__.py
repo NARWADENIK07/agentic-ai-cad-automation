@@ -1,6 +1,6 @@
 """Adapter contract: protocol, models, registry, routing (CONTRACTS C7, C8)."""
 
-from cad_adapters.base.adapter import CADAdapter
+from cad_adapters.base.adapter import CADAdapter, DocumentImporter
 from cad_adapters.base.models import (
     AdapterConfig,
     CapabilityReport,
@@ -17,6 +17,7 @@ __all__ = [
     "AdapterRegistry",
     "CADAdapter",
     "CapabilityReport",
+    "DocumentImporter",
     "DocumentRef",
     "ExportRequest",
     "OperationRequest",

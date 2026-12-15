@@ -135,9 +135,22 @@ def build_report(
     downstream = run_all(ctx, analyzers)
     impacts: list[FeatureImpact] = []
     geometry = None
+    warnings = list(warnings or [])
     if after is not None:
         impacts = feature_impacts(before, after, edited_feature, tol)
         geometry = geometry_delta(before, after, tol)
+        lost = sum("lost" in h.flags for h in geometry.holes)
+        if lost:
+            warnings.append({"code": "HOLE_LOST", "message": f"{lost} hole(s) of the base document are no longer in the result."})
+    else:  # nothing was measured: still say what the change would have touched
+        fb = feature_map(before)
+        impacts = [
+            FeatureImpact(
+                id=fid, type=str(fb[fid].get("type", "")), relation="edited" if fid == edited_feature else "downstream",
+                state_before=fb[fid].get("state"), flags=["not_evaluated"],
+            )
+            for fid in affected_by(before, edited_feature)
+        ]
     outcome = "ok"
     if error is None and after is None:
         error = {"code": ErrorCode.EXECUTION_FAILED.value, "message": "The dry run produced no result.", "retryable": False, "details": {}}
@@ -156,7 +169,7 @@ def build_report(
         affected_features=impacts,
         geometry=geometry,
         validation=validation,
-        warnings=warnings or [],
+        warnings=warnings,
         downstream=downstream,
     )
     return report.with_hash()

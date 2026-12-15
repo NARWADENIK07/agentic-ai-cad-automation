@@ -168,6 +168,23 @@ class FreeCADAdapter:
             "inspect_document", {}, source_document=document.name
         )
 
+    def import_document(self, name: str, file: Path) -> ResultEnvelope[dict[str, Any]]:
+        """Copy an existing ``.FCStd`` into the workspace as ``name`` (F21). Never overwrites."""
+        start = time.perf_counter()
+        if self._capabilities is None or self._executor is None:
+            return self._not_connected(start)
+        try:
+            target = self._executor._document_path(name)
+        except Exception:
+            return ResultEnvelope.fail(ErrorCode.INVALID_PARAMETERS, "Document name is not allowed.", diagnostics=self._diag(start))
+        if not Path(file).is_file() or not zipfile.is_zipfile(file):
+            return ResultEnvelope.fail(ErrorCode.INVALID_PARAMETERS, "The file is not a FreeCAD document.", diagnostics=self._diag(start))
+        if target.exists():
+            return ResultEnvelope.fail(ErrorCode.CONFLICT, "Document already exists; it is never overwritten.", diagnostics=self._diag(start))
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(file, target)
+        return ResultEnvelope.ok_result({"document": name, "size_bytes": target.stat().st_size}, diagnostics=self._diag(start))
+
     def execute_operation(self, operation: OperationRequest) -> ResultEnvelope[dict[str, Any]]:
         start = time.perf_counter()
         if self._capabilities is None or self._executor is None:

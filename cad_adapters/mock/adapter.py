@@ -17,6 +17,8 @@ geometry: the mock never claims a real validation.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
@@ -78,6 +80,10 @@ class MockAdapter:
         self._results: dict[str, ResultEnvelope[dict[str, Any]]] = {}
         self.recorded: list[OperationRequest] = []
         self.documents: dict[str, dict[str, Any]] = {}
+        # F21: scripted C15 inspections per document, and how ``modify_parameter`` changes them.
+        # ``modify_effect(source_inspection, params)`` returns the target's inspection or raises CADError.
+        self.inspections: dict[str, dict[str, Any]] = {}
+        self.modify_effect: Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]] | None = None
 
     # ------------------------------------------------------- injection
     def inject_failure(
@@ -170,6 +176,17 @@ class MockAdapter:
         )
         return ResultEnvelope.ok_result(report, diagnostics=self._diag())
 
+    def import_document(self, name: str, file: Path) -> ResultEnvelope[dict[str, Any]]:
+        """Register a document by name (the file is only checked to exist; the mock reads no geometry)."""
+        if not self._connected:
+            return self._not_connected()
+        if not Path(file).is_file():
+            return ResultEnvelope.fail(ErrorCode.INVALID_PARAMETERS, "The file does not exist.", diagnostics=self._diag())
+        if name in self.documents:
+            return ResultEnvelope.fail(ErrorCode.CONFLICT, "Document already exists; it is never overwritten.", diagnostics=self._diag())
+        self.documents[name] = {"operations": ["imported"], "file": Path(file).as_posix()}
+        return ResultEnvelope.ok_result({"document": name}, diagnostics=self._diag())
+
     def execute_operation(self, operation: OperationRequest) -> ResultEnvelope[dict[str, Any]]:
         if not self._connected:
             return self._not_connected()
@@ -210,6 +227,11 @@ class MockAdapter:
                 return ResultEnvelope.fail(ErrorCode.CONFLICT, "Document already exists; it is never overwritten.", diagnostics=diagnostics)
             history = list(self.documents[source]["operations"]) if source else []
             history.append(operation.operation)
+            if operation.operation == "modify_parameter" and self.modify_effect and source in self.inspections:
+                try:
+                    self.inspections[name] = self.modify_effect(self.inspections[source], operation.params)
+                except CADError as exc:
+                    return ResultEnvelope.from_error(exc, diagnostics=diagnostics)
             self.documents[name] = {"operations": history}
             result = ResultEnvelope.ok_result(
                 {"operation": operation.operation, "document": name, "validation": self._validation()},
@@ -224,6 +246,8 @@ class MockAdapter:
         return {"status": "pass", "checks": [{"id": "mock_recorded", "type": "mock", "status": "pass", "message": "Simulated; no geometry was built."}]}
 
     def _inspection(self, name: str) -> dict[str, Any]:
+        if name in self.inspections:
+            return {**self.inspections[name], "document": name, "validation": self._validation()}
         return {
             "document": name,
             "features": [{"id": f"f{i}", "type": op, "state": "valid"} for i, op in enumerate(self.documents[name]["operations"])],

@@ -5,6 +5,7 @@ Adapters hold no agent logic. Agent code talks to this protocol only.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
 from cad_adapters.base.models import (
@@ -39,3 +40,15 @@ class CADAdapter(Protocol):
     def validate_document(self, document: DocumentRef) -> ResultEnvelope[dict[str, Any]]: ...
 
     def export_document(self, request: ExportRequest) -> ResultEnvelope[dict[str, Any]]: ...
+
+
+@runtime_checkable
+class DocumentImporter(Protocol):
+    """Optional capability (F21, ADR D-032): place an existing document file in the adapter's workspace.
+
+    ``import_document`` copies ``file`` to the document ``name`` (never overwrites; a name that
+    exists is ``CONFLICT``). Operations can then use ``DocumentRef(name=name)`` as their source.
+    Adapters that cannot do this (the bridge) simply do not implement it.
+    """
+
+    def import_document(self, name: str, file: Path) -> ResultEnvelope[dict[str, Any]]: ...

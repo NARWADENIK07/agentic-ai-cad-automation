@@ -114,6 +114,8 @@ def test_failed_validation_or_operation_error_is_not_approvable():
     r = build_report(document="d", change=CHANGE, edited_feature="hole_1_sketch", before=plate(), after=None,
                      error={"code": "EXECUTION_TIMEOUT", "message": "x", "retryable": True, "details": {}})
     assert r.outcome == "failed" and r.geometry is None and r.error["code"] == "EXECUTION_TIMEOUT"
+    assert [(i.id, i.flags) for i in r.affected_features] == [
+        ("hole_1_sketch", ["not_evaluated"]), ("hole_1", ["not_evaluated"]), ("rim", ["not_evaluated"])]
     r = build_report(document="d", change=CHANGE, edited_feature="hole_1_sketch", before=plate(), after=None)
     assert r.outcome == "failed" and r.error["code"] == "EXECUTION_FAILED"
 
@@ -124,6 +126,14 @@ def test_lost_and_new_holes_are_flagged():
     r = build_report(document="d", change=CHANGE, edited_feature="hole_1_sketch", before=plate(), after=after)
     flags = [h.flags for h in r.geometry.holes]
     assert flags[0] == ["resized"] and "moved" in flags[1] and len(flags) == 2
+
+
+def test_lost_hole_is_a_visible_warning_not_silence():
+    after = plate()
+    after["body"]["holes"] = after["body"]["holes"][:1]
+    r = build_report(document="d", change=CHANGE, edited_feature="hole_1_sketch", before=plate(), after=after)
+    assert r.geometry.holes[1].flags == ["lost"] and r.outcome == "ok"
+    assert [w["code"] for w in r.warnings] == ["HOLE_LOST"]
 
 
 def test_moved_hole_flag():
@@ -180,3 +190,72 @@ def test_bad_transitions_rejected(cur, new):
     with pytest.raises(CADError) as e:
         check_transition(cur, new)
     assert e.value.code == ErrorCode.INVALID_OPERATION
+
+
+# ---- dry run on the mock adapter ----------------------------------------------------------
+from cad_adapters.base import AdapterConfig  # noqa: E402
+from cad_adapters.mock import MockAdapter  # noqa: E402
+from engineering.change_intelligence import ChangeSpec, run_dry_run  # noqa: E402
+
+
+def mock_with_plate(tmp_path, effect=None):
+    mock = MockAdapter()
+    assert mock.connect(AdapterConfig(workspace_root=tmp_path.as_posix())).ok
+    base = tmp_path / "base.FCStd"
+    base.write_bytes(b"x")
+    mock.inspections["t1_base"] = plate()
+
+    def default(src, params):
+        d = params["value"]["value"]
+        return plate(d, volume=95000.0 - 3.14159 * (d / 2) ** 2 * 10 * 2 + 3.14159 * 16 * 10 * 2 - 0)
+
+    mock.modify_effect = effect or default
+    return mock, base
+
+
+SPEC = ChangeSpec(document="plate", feature_id="hole_1", parameter="diameter", new_value_mm=10.0)
+
+
+def test_dry_run_reports_change_and_leaves_base_alone(tmp_path):
+    mock, base = mock_with_plate(tmp_path)
+    run = run_dry_run(mock, base, SPEC, "t1", base_revision_id="rev_1")
+    assert run.report.outcome == "ok" and run.document == "t1_chg"
+    assert run.report.change.old_mm == 8.0 and run.report.change.new_mm == 10.0
+    assert run.report.base_revision_id == "rev_1"
+    assert run.report.geometry.holes[0].flags == ["resized"]
+    assert base.read_bytes() == b"x"
+    op = mock.recorded[-1]
+    assert op.operation == "modify_parameter" and op.source.name == "t1_base" and op.target_name == "t1_chg"
+
+
+def test_dry_run_failed_operation_gives_failed_report_without_document(tmp_path):
+    def breaks(src, params):
+        raise CADError(ErrorCode.GEOMETRY_VALIDATION_FAILED, "Geometry validation failed.")
+
+    mock, base = mock_with_plate(tmp_path, breaks)
+    run = run_dry_run(mock, base, SPEC, "t1")
+    assert run.report.outcome == "failed" and not run.report.approvable and run.document is None
+    assert run.report.error["code"] == "GEOMETRY_VALIDATION_FAILED" and run.report.geometry is None
+    assert "t1_chg" not in mock.documents
+
+
+def test_dry_run_unknown_parameter_is_reported_not_guessed(tmp_path):
+    mock, base = mock_with_plate(tmp_path)
+    run = run_dry_run(mock, base, SPEC.model_copy(update={"parameter": "nope"}), "t1")
+    assert run.report.outcome == "failed" and run.report.error["code"] == "NOT_FOUND"
+    assert not [o for o in mock.recorded if o.operation == "modify_parameter"]
+
+
+def test_dry_run_adapter_without_import_is_unsupported(tmp_path):
+    class NoImport:
+        pass
+
+    run = run_dry_run(NoImport(), tmp_path / "b.FCStd", SPEC, "t1")  # type: ignore[arg-type]
+    assert run.report.outcome == "failed" and run.report.error["code"] == "CAPABILITY_UNSUPPORTED"
+
+
+def test_dry_run_tag_reuse_is_a_conflict_not_an_overwrite(tmp_path):
+    mock, base = mock_with_plate(tmp_path)
+    assert run_dry_run(mock, base, SPEC, "t1").report.outcome == "ok"
+    again = run_dry_run(mock, base, SPEC, "t1")
+    assert again.report.outcome == "failed" and again.report.error["code"] == "CONFLICT"
