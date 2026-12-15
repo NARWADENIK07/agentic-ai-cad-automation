@@ -39,13 +39,13 @@ def hashing_result():
 def test_hashing_finds_every_plain_question_in_the_top_three_and_is_honest_about_paraphrases() -> None:
     """Recorded numbers (docs/plan/reports/F26_retrieval.md): plain 7/7 in the top 3, paraphrase 1/3, top 1 is 5/10.
 
-    The floors below are the measured values, so a change that makes retrieval worse fails here. The paraphrase result is
-    pinned as it is: a lexical embedder cannot match words it does not share, and the test must not claim otherwise.
+    These are floors at the measured values, so a change that makes retrieval worse fails here and a better result never
+    does. The report records that a lexical embedder finds only 1 of 3 paraphrases; no test claims more.
     """
     r = hashing_result()
     assert r["top3_plain"] == {"hit": 7, "of": 7}
     assert r["top1"]["hit"] >= 5 and r["top3"]["hit"] >= 8
-    assert r["top3_paraphrase"]["hit"] <= 2
+    assert r["top3_paraphrase"]["hit"] >= 1
 
 
 def test_a_shared_hash_bucket_cannot_erase_a_word() -> None:

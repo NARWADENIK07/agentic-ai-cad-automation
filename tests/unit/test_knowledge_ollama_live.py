@@ -21,5 +21,5 @@ def test_nomic_meets_the_recorded_gold_set_numbers() -> None:
         pytest.skip(f"no embedding model available: {exc.message}")
     # Recorded in docs/plan/reports/F26_retrieval.md: top 1 is 8/10, plain 7/7 in the top 3, paraphrase 1/3.
     assert r["top3_plain"] == {"hit": 7, "of": 7}
-    assert r["top1"]["hit"] >= 7
-    assert r["top3_paraphrase"]["hit"] <= 2
+    assert r["top1"]["hit"] >= 8
+    assert r["top3_paraphrase"]["hit"] >= 1

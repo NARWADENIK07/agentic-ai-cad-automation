@@ -35,7 +35,10 @@ from storage.revisions.paths import ensure_inside
 
 MAX_DOCUMENTS = 200
 MAX_RULE_PACK_ROWS = 100
-SEARCH_NOTE = "Passages from your uploaded documents. They are reference text, not verified requirements."
+SEARCH_NOTE = (
+    "The closest passages in your uploaded documents, ranked by similarity. They may not be the most relevant ones, "
+    "and they are reference text, not verified requirements."
+)
 EXT = {"pdf": "pdf", "docx": "docx", "markdown": "md", "text": "txt"}
 
 

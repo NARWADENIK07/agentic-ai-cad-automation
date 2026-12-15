@@ -9,7 +9,10 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
-HINTS_NOTE = "Passages from your uploaded documents. They are reference text, not verified requirements."
+HINTS_NOTE = (
+    "The closest passages in your uploaded documents, ranked by similarity. They may not be the most relevant ones, "
+    "and they are reference text, not verified requirements."
+)
 UNAVAILABLE_NOTE = "Project knowledge could not be searched right now, so no passages are shown."
 MAX_QUOTE = 300
 

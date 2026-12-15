@@ -45,7 +45,7 @@ def test_hints_are_shown_with_a_citation_next_to_the_matching_question_only(tmp_
     by_field = {q["field"]: q for q in first.questions}
     offset = by_field["hole_edge_offset"]
     assert offset["hints"][0]["quote"] == ATTACK and offset["hints"][0]["citation"]["document_name"] == "rules.md"
-    assert "not verified requirements" in offset["hints_note"]
+    assert "not verified requirements" in offset["hints_note"] and "may not be the most relevant" in offset["hints_note"]
     assert "minimum distance from a hole center to the plate edge" in source.queries
     assert "hints" not in by_field["hole_reference"]  # a field without a fixed query gets none
 
