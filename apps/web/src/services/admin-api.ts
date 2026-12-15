@@ -1,4 +1,5 @@
 /** Calls for the project, document, revision, job, audit, settings and organization screens (F18). Shapes: docs/openapi.json. */
+import type { Recognized, RoundTrip } from "../features/conversion/model";
 import { request, requestUpload } from "./api";
 import type { ImpactReportData, JobEvent } from "./chat-api";
 
@@ -157,6 +158,26 @@ export interface Health {
 
 const P = (id: string) => `/projects/${encodeURIComponent(id)}`;
 const D = (id: string, name: string) => `${P(id)}/documents/${encodeURIComponent(name)}`;
+export interface ImportResult {
+  document: string;
+  provenance?: { feature_history?: string; source_format?: string };
+  recognized?: Recognized | null;
+  limits?: { keeps: string[]; loses: string[] };
+}
+export interface InspectView {
+  document: string;
+  provenance?: { feature_history?: string; source_format?: string };
+  recognized?: Recognized | null;
+}
+export interface ExportResult {
+  format: "STEP" | "IGES" | "STL";
+  sha256: string;
+  size_bytes: number;
+  download_url: string;
+  round_trip: RoundTrip;
+  limits: { keeps: string[]; loses: string[]; exact: boolean; mesh: boolean; summary: string };
+}
+
 const items = <T,>(p: Promise<{ items: T[]; next_cursor?: string | null }>) => p.then((r) => r.items);
 
 export const adminApi = {
@@ -166,7 +187,11 @@ export const adminApi = {
   documents: (id: string) => items(request<{ items: DocumentRow[] }>("GET", `${P(id)}/documents?limit=200`)),
   document: (id: string, name: string) => request<DocumentRow>("GET", D(id, name)),
   change: (id: string, changeId: string) => request<ChangeView>("GET", `${P(id)}/changes/${encodeURIComponent(changeId)}`),
-  importDocument: (id: string, name: string, file: Blob) => requestUpload<{ document: string }>(`${D(id, name)}/import`, file),
+  importDocument: (id: string, name: string, file: Blob, format: "fcstd" | "step" | "iges" = "fcstd") =>
+    requestUpload<ImportResult>(`${D(id, name)}/import${format === "fcstd" ? "" : `?format=${format}`}`, file),
+  inspect: (id: string, name: string) => request<InspectView>("GET", `${D(id, name)}/inspect`),
+  exportDocument: (id: string, name: string, format: "STEP" | "IGES" | "STL") =>
+    request<ExportResult>("POST", `${D(id, name)}/export`, { body: { format } }),
   revisions: (id: string, name: string) => items(request<{ items: Rev[] }>("GET", `${D(id, name)}/revisions?limit=200`)),
   diff: (id: string, name: string, from: string, to: string) =>
     request<Diff>("GET", `${D(id, name)}/revisions/diff?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),

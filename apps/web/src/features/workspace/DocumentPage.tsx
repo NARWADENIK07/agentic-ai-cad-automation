@@ -7,6 +7,7 @@ import { useToast } from "../../components/ui/Toast";
 import { CheckIcon, CrossIcon, DashIcon, WarnIcon } from "../../components/ui/icons";
 import { ApiError, requestBytes } from "../../services/api";
 import { adminApi, type Diff, type Rev } from "../../services/admin-api";
+import { ConversionPanel } from "../conversion/ConversionPanel";
 import { ImpactReportView } from "../changes/ImpactReport";
 import { STATUS_LABEL } from "../changes/model";
 import { formatSize, revisionTag } from "../artifacts/model";
@@ -126,6 +127,7 @@ export function DocumentPage() {
   const project = useProject(projectId);
   const doc = useLoad(() => adminApi.document(projectId, name), `doc:${projectId}:${name}`);
   const revs = useLoad(() => adminApi.revisions(projectId, name), `revs:${projectId}:${name}`);
+  const inspect = useLoad(() => adminApi.inspect(projectId, name), `inspect:${projectId}:${name}:${doc.data?.head_revision_id ?? ""}`);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [rollback, setRollback] = useState<Rev | null>(null);
@@ -185,6 +187,8 @@ export function DocumentPage() {
                   ))}
                 </tbody>
               </table>
+
+              <ConversionPanel projectId={projectId} doc={name} inspect={inspect.data} onSave={(url, file) => save(url, file)} />
 
               <h2 className="section">Compare revisions</h2>
               {rows.length < 2 ? (

@@ -64,7 +64,7 @@ class GeometryStubAdapter(MockAdapter):
     """
 
     def __init__(self, folder: Path) -> None:
-        super().__init__(export_formats=["FCStd", "STEP", "GLB"])
+        super().__init__(export_formats=["FCStd", "STEP", "IGES", "STL", "GLB"], import_formats=["STEP", "IGES"])
         self.folder = folder
         self.modify_effect = lambda source, params: plate_inspection(params["value"]["value"] if params["parameter"] == "diameter" else 8.0)  # F21
 
@@ -73,6 +73,24 @@ class GeometryStubAdapter(MockAdapter):
         result = super().import_document(name, file)
         if result.ok:
             self.inspections[name] = plate_inspection(8.0)
+        return result
+
+    def import_geometry(self, name: str, file: Path, source_format: str) -> ResultEnvelope[dict[str, Any]]:
+        """F22: a STEP or IGES import is the block as a history-free document with scripted recognized features."""
+        result = super().import_geometry(name, file, source_format)
+        if result.ok:
+            self.inspections[name]["body"] = {"id": "ImportedShape", "tip": None, "solid_count": 1, "volume_mm3": 120 * 80 * 10.0,
+                                              "bounding_box_mm": {"min": [0, 0, 0], "max": list(PLATE), "size": list(PLATE)}, "holes": []}
+            self.inspections[name]["recognized"] = {
+                "status": "ok", "method": "geometry_v0", "faces_total": 12, "note": "Recognized from the geometry only.",
+                "features": [
+                    {"id": "recognized_hole_1", "type": "hole", "origin": "recognized_not_original", "confidence": "high",
+                     "fit_residual_mm": 0.0, "diameter_mm": 8.0},
+                    {"id": "recognized_hole_2", "type": "hole", "origin": "recognized_not_original", "confidence": "low",
+                     "fit_residual_mm": 0.05, "diameter_mm": 6.0},
+                    {"id": "recognized_extrusion_1", "type": "extrusion", "origin": "recognized_not_original", "confidence": "high",
+                     "fit_residual_mm": 0.0, "length_mm": 10.0}],
+                "unrecognized": {"face_count": 2, "by_surface": {"Cone": 2}, "reasons": []}}
         return result
 
     def get_capabilities(self):  # noqa: ANN201
@@ -90,7 +108,7 @@ class GeometryStubAdapter(MockAdapter):
         return data
 
     def export_document(self, request) -> ResultEnvelope[dict[str, Any]]:  # noqa: ANN001
-        if request.document.name not in self.documents or request.target_format not in ("FCStd", "STEP", "GLB"):
+        if request.document.name not in self.documents or request.target_format not in ("FCStd", "STEP", "IGES", "STL", "GLB"):
             return super().export_document(request)
         self.folder.mkdir(parents=True, exist_ok=True)
         stem = request.document.name
@@ -99,9 +117,14 @@ class GeometryStubAdapter(MockAdapter):
             path.write_bytes(_plate_glb())
             return ResultEnvelope.ok_result({"format": "GLB", "file": path.as_posix(), "triangle_count": 12,
                                              "bounds_mm": {"min": [0, 0, 0], "max": list(PLATE)}})
-        if request.target_format == "STEP":
-            path = self.folder / f"{stem}.step"
-            path.write_text("ISO-10303-21;\nHEADER;\nENDSEC;\nEND-ISO-10303-21;\n", encoding="utf-8")
+        if request.target_format in ("STEP", "IGES", "STL"):
+            fmt = request.target_format
+            path = self.folder / f"{stem}.{fmt.lower()}"
+            path.write_text({"STEP": "ISO-10303-21;\nHEADER;\nENDSEC;\nEND-ISO-10303-21;\n", "IGES": " " * 72 + "S0000001\n" + " " * 72 + "T0000001\n",
+                             "STL": "solid x\n facet normal 0 0 1\nendsolid x\n"}[fmt], encoding="utf-8")
+            facts = {"bbox_mm": {"size": list(PLATE)}, "volume_mm3": 120 * 80 * 10.0, "solid_count": 1}
+            return ResultEnvelope.ok_result({"format": fmt, "file": path.as_posix(), "size_bytes": path.stat().st_size,
+                                             "round_trip": {"format": fmt, "mesh": fmt == "STL", "before": facts, "after": facts}})
         else:
             path = self.folder / f"{stem}.FCStd"
             buffer = io.BytesIO()

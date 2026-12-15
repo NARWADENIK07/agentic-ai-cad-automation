@@ -8,6 +8,7 @@ import { useToast } from "../../components/ui/Toast";
 import { ApiError } from "../../services/api";
 import { adminApi, type DocumentRow, type JobRow, type ProjectRow } from "../../services/admin-api";
 import { useProjects } from "../../stores/projects";
+import { GEOMETRY_ONLY_NOTE, IMPORT_ACCEPT, importFormatOf } from "../conversion/model";
 import { JOB_LABEL, JOB_TONE, ROLE_LABEL, can, fileFromDesktop, formatWhen } from "./model";
 import { Async, Empty, Page, useLoad } from "./ui";
 
@@ -128,7 +129,7 @@ export function ImportDocument({ projectId, onDone }: { projectId: string; onDon
     setBusy(true);
     setError(null);
     try {
-      await adminApi.importDocument(projectId, name, file);
+      await adminApi.importDocument(projectId, name, file, importFormatOf(file.name) ?? "fcstd");
       toast.show(`Imported ${name}`);
       setOpen(false);
       setFile(null);
@@ -143,21 +144,23 @@ export function ImportDocument({ projectId, onDone }: { projectId: string; onDon
   return (
     <>
       <Button variant="secondary" onClick={() => setOpen(true)}>Import document</Button>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Import a FreeCAD document" description="The file becomes revision r0001. Your original file is not changed.">
+      <Dialog open={open} onClose={() => setOpen(false)} title="Import a document" description="The file becomes revision r0001. Your original file is not changed.">
         <form onSubmit={(e) => void submit(e)} className="form">
           <label className="field">
-            <span>FreeCAD file (.FCStd)</span>
-            <input className="input" type="file" accept=".FCStd,.fcstd" onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); if (f && !name) setName(safeName(f.name)); }} />
+            <span>FreeCAD file (.FCStd) or geometry (.step, .stp, .iges, .igs)</span>
+            <input className="input" type="file" accept={IMPORT_ACCEPT} onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); if (f && !name) setName(safeName(f.name)); }} />
           </label>
           <label className="field">
             <span>Document name</span>
             <input className="input mono" value={name} onChange={(e) => setName(e.target.value)} pattern="[A-Za-z0-9][A-Za-z0-9_\-]*" maxLength={80} required />
             <small className="muted">Letters, digits, - and _.</small>
           </label>
+          {file && importFormatOf(file.name) !== null && importFormatOf(file.name) !== "fcstd" && <p className="note" data-testid="geometry-note">{GEOMETRY_ONLY_NOTE}</p>}
+          {file && importFormatOf(file.name) === null && <p role="alert" className="note note--danger">This file type is not supported. Use .FCStd, .step, .stp, .iges or .igs.</p>}
           {error && <p role="alert" className="note note--danger">{error}</p>}
           <div className="ui-dialog__actions">
             <Button variant="secondary" type="button" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button variant="primary" type="submit" disabled={busy || !file || !name}>Import</Button>
+            <Button variant="primary" type="submit" disabled={busy || !file || !name || importFormatOf(file.name) === null}>Import</Button>
           </div>
         </form>
       </Dialog>
