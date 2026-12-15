@@ -77,4 +77,11 @@ Written by `/finish-feature`, read by later features. Facts only: paths, names, 
 - Residual risks
 - How to run the security suite
 
-_Not yet written._
+Done 2026-12-16. Facts only.
+
+- **Run the suite:** `python -m pytest tests/security` (374 tests, about 35 s, no FreeCAD or service). Full gate command: `python -m pytest -m "not integration and not ollama and not onshape"` gave 1882 passed, 5 skipped. Do not run FreeCAD tests under `ulimit -v`: FreeCAD needs the address space. An endless-output child run against an unbounded reader exhausted memory once (F30-02); keep new flood tests bounded.
+- **Evidence and method:** `docs/plan/security/RELEASE_GATE.md` (red and mutation log; a row that says `not run` is not a pass). Mutation checks were reverted; if you add a guard, break it once and show the test fail.
+- **Findings fixed (all red first):** F30-01 CAD environment allowlist; F30-02 output cap; F30-03 legacy executor environment and log; F30-04 legacy documents confined; F30-05 bridge folder names (narrower than first written); F30-06 secrets inside text; F30-07 Windows device names; F30-08 image size before decode; F30-09 quantity must be a number. No authorization bug was found (`test_cross_project.py`, two deliberate breaks both caught).
+- **Residual risks:** `docs/plan/security/KNOWN_LIMITATIONS.md` L-01 to L-22. Read first: L-01 (`chromadb 1.5.9`, 4 advisories, no fixed version, not reachable as used), L-06 (no real model was run against hostile text), L-14 (Windows, PostgreSQL, Ollama, real Onshape, non-Chromium browsers not run), L-15 (CI file never run).
+- **Gotchas:** `cad_process_environment` is an allowlist: a variable FreeCAD needs must be added there. `scrub_text` rule order matters (bearer and URL rules run before the generic `name=value` rule). `POST /changes` no longer accepts a string `new_value.value`. `requirements-security.txt` holds `pip-audit==2.10.1`; the audit ran from a scratch venv with `--no-deps`.
+- **For F31:** the `ruff format` chore still comes first. Packaging must set uvicorn `--ws-max-size 1048576` (L-13). No external penetration test has been done.

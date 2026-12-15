@@ -1,5 +1,7 @@
 # Release gate (F30)
 
+**Final run, 2026-12-16:** `python -m pytest -m "not integration and not ollama and not onshape"` (FreeCAD included, one run): **1882 passed, 5 skipped, 5 deselected** in 361.7 s. The F28 baseline was 1502 passed + 5 skipped, so +380 and nothing lost; 374 of the 380 are the new `tests/security` tests and I did not trace the other 6. `python -m ruff check .`: clean. Vitest and Playwright were not run: F30 changed no web file. Rows marked `not run` below are not passes.
+
 Rule: a row says `pass` only with a run (command, date, result) in the Evidence column. `not run` is not pass. Updated as work proceeds; the last update is in git history.
 
 ## Failing-first log
@@ -24,7 +26,7 @@ Each new security test is run once against the unfixed behaviour and the output 
 
 | # | Item | Evidence | Status |
 |---|---|---|---|
-| 1 | No unrestricted code paths: no `exec`, `eval`, shell or arbitrary Python from model or user text (rule 4) | Process-launch review P1 to P8 in `THREAT_MODEL.md` (grep over non-test code found no shell and no `eval`/`exec` outside the Qt loop); existing `tests/unit/test_macro_export.py`, `tests/bridge/test_network.py:283` | partial: review done, no new test yet |
+| 1 | No unrestricted code paths: no `exec`, `eval`, shell or arbitrary Python from model or user text (rule 4) | Process-launch review P1 to P8 in `THREAT_MODEL.md` (grep over non-test code found no shell and no `eval`/`exec` outside the Qt loop); `tests/unit/test_macro_export.py`, `tests/bridge/test_network.py:283`; `tests/security/test_malformed_operations.py` (no unregistered name starts a process) and `test_injection_fixtures.py` (hostile model answers run nothing); all in the combined run above | pass |
 | 2 | CAD processes get a minimal environment, bounded output | F30-01, F30-02, F30-03 (environment and logged copy), each red then green above | pass; legacy `run_macro` output is still unbounded in memory (L-03) |
 | 3 | Project authorization on every route | existing `tests/api/test_auth.py` sweeps (made-up sub-ids) plus `tests/security/test_cross_project.py` (real ids, both through the other project and through one's own, no-oracle check, user-level routes `bridge/devices/{id}` and `organization/members/{id}`, role self-promotion). 9 passed; fails under two deliberate breaks (log above). A guard test fails if a route has a path parameter the sweep cannot fill | pass (MockAdapter; PostgreSQL and FreeCAD-backed runs not covered) |
 | 4 | Bridge protected | D-030 T1 to T7 in `tests/bridge/` (279 passed in the 2026-12-16 run, one FreeCAD case only failed under my own address-space limit and passed alone); F30-05 fixed red then green | pass |
@@ -33,7 +35,7 @@ Each new security test is run once against the unfixed behaviour and the output 
 | 7 | Untrusted data is never instructions (rule 9) | `tests/security/test_injection_fixtures.py` plus existing `test_drawing_intake.py` and `test_knowledge_agent_api.py`; mutation-checked for prompt reach (log above) | pass for FakeProvider scripts. **No real model was run**, so whether a real model obeys quoted text is not measured; the controls are structural (delimiters, confirmation gate, plan hash, schema validation) |
 | 8 | Dependencies scanned: npm | `npm audit` in `apps/web` on 2026-12-16: 0 vulnerabilities (info 0, low 0, moderate 0, high 0, critical 0; 174 packages) | pass (for that date) |
 | 9 | Dependencies scanned: Python | `pip-audit 2.10.1` on 4 requirement files, `DEPENDENCY_AUDIT.md`, 2026-12-16: no vulnerabilities in `requirements.txt`, `-vision`, `-dev`; **4 advisories in `chromadb 1.5.9` with no fix available**, registered as L-01 with the reason they are not reachable | pass with one registered finding (not a critical that is reachable as used) |
-| 10 | Staged copies, never overwrite a user document (rule 7) | existing F05 tests; not re-checked here | not run |
-| 11 | FreeCAD not imported into the app venv (rule 8) | existing isolation test in `tests/unit` (F07); not re-run here | not run |
+| 10 | Staged copies, never overwrite a user document (rule 7) | F05 `tests/unit/test_revisions_store.py` (in the combined run); F30-04 closed the one path that could replace a file outside the output folder (`tests/security/test_legacy_paths.py`) | pass |
+| 11 | FreeCAD not imported into the app venv (rule 8) | `tests/unit/test_adapters.py::test_agent_side_packages_do_not_import_cad_internals_or_freecad` and `::test_importing_the_freecad_adapter_does_not_load_freecad` (in the combined run) | pass |
 | 12 | Security suite runs in CI | `.github/workflows/security.yml` written and parsed with `yaml.safe_load`; **never executed** (no runner here). The same commands were run locally | not run |
 | 13 | Windows | no machine | not run |

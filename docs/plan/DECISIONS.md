@@ -520,3 +520,20 @@ Consequences: `onshape` is in `BUILTIN_ADAPTERS` and in `GET /adapters` (`availa
 Status: Accepted · Date: 2026-12-16 · Feature: F28 (chore)
 Decision: no contract shape changes. Commit `d735b92` (F27) inflated `docs/plan/CONTRACTS.md` to 43 MB (a 765-character line inserted between every character, the signature of `str.replace("", x)`). The file was restored from `a94970c` in `d262e57`, which kept the one real F27 edit, the C21 Substitution bullet. That recovered bullet was then checked against `automation_engine/workflows/refs.py`, `check.py`, `build.py` and `models.py`, and three behaviours it had lost were put back: the substituted result is rounded to 9 decimals; step, parameter and expectation ids are unique; a reference stands where a number is, so a quantity keeps its unit. Everything else in the bullet already matched the code. Rule 10 is satisfied by this entry; the C21 tests already cover the behaviour (`tests/unit/test_workflows.py`).
 Guards added with it: `scripts/safe_replace.py` (empty or non-unique old text refused) and `scripts/check_growth.py` (pre-commit, 5,000 lines or 1 MiB per file). See PROGRESS.md, Open issues, row "Chore: CONTRACTS.md corruption".
+
+## D-041 F30 security hardening: decisions and what was deliberately left
+Status: Accepted · Date: 2026-12-16 · Feature: F30
+Decision (no contract shape changed; C3 already said a quantity is a number with a unit):
+- **CAD child processes get an allowlisted environment** (`cad_engine/executor/process.py::cad_process_environment`), not a copy of the server's. An allowlist fails safe (a missing variable gives a normal process error); a denylist would miss the next secret. The legacy `CADExecutor` uses it too.
+- **Process output is bounded.** `SubprocessLauncher` drains both pipes in reader threads, keeps a 64 KiB tail and stops the process above 64 MiB per stream (`LaunchResult.output_exceeded`, `CAD_PROCESS_FAILED` with `details.reason = "output_limit"`). Chosen over a file redirect (disk could fill) and over a hard memory limit (not portable).
+- **Redaction by value** (`common/logging.py::scrub_text`) added to key-name redaction: applied to `redact` string values, the JSON formatter's message and exception, and `sanitize_output`. Known shapes only (L-02).
+- **`Quantity.value` must be a JSON number** (no bool, no string). One disclosed behavior change: `POST /changes` with a string `new_value.value` is now `INVALID_PARAMETERS`.
+- **Windows reserved device names** are refused as document names (`common/names.py::RESERVED_NAMES`, used by `check_name` and the bridge executor).
+- **Image size is read from the PNG or JPEG header before decoding** (`declared_pixels`).
+- **Legacy document manager is confined to the output folder** (`_confine`), because `apply_pocket` and `apply_pad` copy and replace the file they are given (rule 7).
+- **Bridge project folders** need the `proj_` prefix (or the internal `probe`) and a non-reserved name. Path characters were already refused by `SCOPE_ID_RE`; the first version of this finding overstated that.
+- **Method:** a security test is accepted only after a red run against the unfixed behavior (or, where no bug exists, a deliberate break that it catches). Logs are in `docs/plan/security/RELEASE_GATE.md`.
+- **Tooling:** `pip-audit` lives in `requirements-security.txt`, not `requirements-dev.txt`, so the application venv is unchanged. The CI file was written and never run (L-15).
+- **Left on purpose** (register `docs/plan/security/KNOWN_LIMITATIONS.md`): chromadb advisories with no fix (L-01), legacy `run_macro` output buffered in memory (L-03), self-approval (L-10), per-process rate limits (L-08), no retention (L-12), Windows and every other untested environment (L-14).
+Consequences: no contract change. New modules are in CODEMAP.
+

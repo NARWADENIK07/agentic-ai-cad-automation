@@ -22,3 +22,8 @@ Published 2026-12-16. What is still true after the F30 review, why it was accept
 | L-16 | `pip-audit` was run with `--no-deps` against fully pinned files; it does not check packages that are installed but absent from the pin files, and the pins have no hashes | low | Hashing was not added: it would change the install flow for every developer | a lock file with hashes (F31) |
 | L-17 | The CAD process environment is an allowlist chosen from what FreeCAD 1.1.4 (Snap) needed here (`cad_process_environment`). A FreeCAD that needs another variable fails with a normal process error, not a leak | low | Allowlist fails safe | a Windows session |
 | L-18 | The F30-05 fix requires the `proj_` prefix in the bridge only; the server side already validates ids by prefix and UUID | low | | |
+| L-19 | `GET /requests` loads the conversation title and text per row (N+1 queries, limit 500) | low | A performance cost bounded by the page limit; not measured as a denial of service | a join (F16 row) |
+| L-20 | The desktop gateway does not enforce the 50 MiB upload limit (the API does) and sets no Content-Security-Policy | low | The API refuses oversize bodies while streaming (`tests/security/test_upload_abuse.py`) | F31 (F20 row) |
+| L-21 | The bridge status-port token is printed to the console; Windows credential-file permissions rely on the user profile ACLs | low | Loopback only, bearer token required | a Windows session (F19 row) |
+| L-22 | The revision manifest is trusted (only revision files are checksummed); the JWT signing secret is a shared `HS256` secret held per process | low | Needs write access to the workspace or the server environment | F31 or later (F05, F14 rows) |
+

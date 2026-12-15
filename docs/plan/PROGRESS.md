@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: F30 IN_PROGRESS (branch `feature/F30-security-hardening`, started 2026-12-16). F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
-- Next up after F30: F31 needs the approved `ruff format` chore first (Open issues). F31 needs the approved `ruff format` chore first (Open issues).
+- Feature: none in progress. F30 closed on 2026-12-16. F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
+- Next up: F31 Packaging, documentation and beta (Spec depth `outline`: `/start-feature` rewrites it and waits for a go-ahead; depends on F30, done). It needs the approved `ruff format` chore first (Open issues).
 - **Gate before F27: cleared 2026-12-15** by the timing chore on branch `chore/flaky-api-timing` (see the row at the end of Open issues for the cause and the evidence). F27 may start.
 - Previous: F27 closed on 2026-12-15 (Milestone M5 reached); F26 closed on 2026-12-15; F25 closed on 2026-12-15; F24 closed on 2026-12-15; F23 closed on 2026-12-15; F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
 
@@ -45,14 +45,14 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F27 | [Automation studio and background batches (Milestone M5)](features/F27_automation-studio.md) **(M5)** | 5 Engineering intelligence | F13, F10 | detailed | DONE | 2026-12-15 | see tag `F27-done` | Python 1460 passed + 5 skipped in one full run (`not integration and not ollama`, includes FreeCAD); PostgreSQL integration 1 passed (migration 0008 on postgres:16); `tests/api` 5 full runs without a flake (232 passed in each of the last two); Vitest 89 passed; Playwright 99 passed (axe light and dark); `tsc --noEmit` clean; ruff clean; new: 68 unit (`test_workflows` 42, `test_macro_export` 15, `test_batches` 11), 45 API (`test_workflows_api` 16, `test_workflow_runs` 15, `test_batches_api` 14), 3 FreeCAD (`test_workflows_freecad`, `test_batches_freecad` 2), Vitest 10, Playwright 4 |
 | F28 | [Onshape adapter](features/F28_onshape-adapter.md) | 6 Multi-CAD | F07, F10 | detailed | DONE | 2026-12-16 | see tag `F28-done` | Python 1502 passed + 5 skipped in one full run (`not integration and not ollama and not onshape`, includes FreeCAD; baseline was 1460, so +42 and nothing lost); new: 13 conformance (`test_conformance_onshape`, no skips) and 29 adapter tests against a **synthetic** server, 5 in `test_edit_guards`; ruff clean; capability matrix current. **Not run: any live Onshape call** (`-m onshape` test written, no account). Operations narrower than the outline: only `add_pad` is native; holes, fillets, chamfers, sphere, cone unsupported (not in the public docs); parity report in fixture mode only |
 | F29 | [SOLIDWORKS adapter prototype (Milestone M6)](features/F29_solidworks-adapter.md) **(M6)** | 6 Multi-CAD | F07, F28 | outline | SKIPPED | 2026-12-16 | none | no code written. Reason: the feature file requires a licensed SOLIDWORKS install and says to skip without one; this machine is Linux (no Windows, no Wine, no SOLIDWORKS variables) |
-| F30 | [Security review and hardening](features/F30_security-hardening.md) | 7 Release | F27, F20 | detailed | IN_PROGRESS | | | |
+| F30 | [Security review and hardening](features/F30_security-hardening.md) | 7 Release | F27, F20 | detailed | DONE | 2026-12-16 | see tag `F30-done` | Python 1882 passed + 5 skipped in one full run (`not integration and not ollama and not onshape`, includes FreeCAD; baseline 1502, +380, nothing lost); 374 new in `tests/security` (each shown red against the unfixed behavior, or caught by a deliberate break where no bug existed); ruff clean; `pip-audit`: 4 chromadb advisories with no fix, registered (L-01); `npm audit` 0. 9 defects fixed (F30-01..09), no authorization bug found. **Not run:** Windows, PostgreSQL, Ollama, live Onshape, a real model against hostile text, the CI workflow, an external penetration test, Vitest and Playwright (no web change) |
 | F31 | [Packaging, documentation and beta (Milestone M7)](features/F31_beta-release.md) **(M7)** | 7 Release | F30 | outline | NOT_STARTED | | | |
 
 ## Work in progress
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-F30 started 2026-12-16. Spec rewritten (detailed) and approved. Branch stack: `feature/F28-onshape-adapter` (not merged to main) -> `feature/F29-solidworks-adapter` (skip commit only, closed) -> `feature/F30-security-hardening`. Build order is section 3 of the F30 file; done so far: THREAT_MODEL.md complete (P1-P8, H1-H8); RELEASE_GATE.md with failing-first and mutation logs. Fixed red-then-green: F30-01 (CAD env allowlist), F30-06 (value-based redaction), F30-07 (reserved device names), F30-08 (image header size before decode), F30-09 (quantity must be a JSON number). `tests/security/`: process_environment 3, cross_project 9, redaction 38, path_fuzz 164, upload_abuse 30, malformed_operations 73, injection_fixtures 29 (= 346). Open: F30-02 output cap, F30-03 legacy run_macro env and cap, F30-04 legacy document path, F30-05 bridge project_id format. Still to do: optional thin test_bridge_hostile; fix F30-02..05 (each with a red test first); add pip-audit to requirements-dev.txt and run it; `.github/workflows/security.yml`; KNOWN_LIMITATIONS.md; ONE combined full run including FreeCAD against the 1502 + 5 skipped baseline (separate runs are not comparable); update CODEMAP and DECISIONS (ADR for F30); finish-feature.
+None. F30 is done; the last feature closed here was F30 on 2026-12-16.
 
 ## Environment facts
 
@@ -117,7 +117,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 
 | F01 | `from_legacy_result` takes only the executor report dict; `CADService` raises `CADServiceError` instead, so service failures are not yet converted | low | F02 (executor) and F07 (adapter) |
 | F01 | `configure_logging()` and `load_settings()` are not called by any app entry point yet | low | F02 wires logging into the executor |
-| F01 | Redaction matches by key name only, not by value | low | revisit with F08 (LLM gateway handles keys) |
+| F01 | ~~Redaction matches by key name only, not by value~~ Resolved in F30 (`scrub_text`, known shapes only, register L-02) | low | revisit with F08 (LLM gateway handles keys) |
 | F01 | "Tests pass without FreeCAD" was verified with `-m "not freecad"` (196 passed, 15 deselected), not by uninstalling FreeCAD | low | first Windows or no-FreeCAD machine run |
 | F01 | `common/errors.py` `HTTP_STATUS` values are a judgement call (ADR D-011) | low | review at F12 (API) |
 
@@ -164,7 +164,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F08 | No streaming, no token-count estimation before a call (context overflow surfaces as a provider 4xx) | low | F16 / F09 if needed |
 | F08 | `configs/model_providers.yaml` default model `llama3.1:8b` is not installed on the dev machine (has `qwen3:30b-a3b`); set it before real use | low | F09 |
 | F08 | Repair makes a second full-price call; usage sums both. No cost/budget limit yet | low | F10 |
-| F08 | Text scrub covers `sk-` keys and `Bearer` tokens only; other key formats in prompts would be logged if `log_content` is on | low | F30 |
+| F08 | ~~Text scrub covers `sk-` keys and `Bearer` tokens only~~ Partly resolved in F30: log text and exceptions are scrubbed for more shapes (L-02); the gateway's own prompt scrub was not changed | low | F30 |
 
 | F09 | Ollama golden pass rate not measured: the live run was aborted after over 20 min on `qwen3:30b-a3b` (2 calls per case) | low | run `-m ollama` with a smaller model or fewer cases |
 | F09 | Prompts untuned against a real model; extraction needs span/number discipline that small models may miss | medium | F10 / prompt tuning after the pass rate is known |
@@ -352,6 +352,8 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 
 | F29 | SOLIDWORKS adapter skipped for lack of a licensed Windows machine. To revive: set the feature back to NOT_STARTED, run `/start-feature F29` on Windows with SOLIDWORKS installed and automation permitted (outline spec still applies; it needs a detailed rewrite first) | low | when a licensed machine exists |
 
+| F30 | Security review closed. Every residual risk is in `docs/plan/security/KNOWN_LIMITATIONS.md` (L-01 to L-22); rows above that name F30 as the planned fix are covered there by group (L-08, L-09, L-10, L-11, L-12, L-13, L-19 to L-22) and were not rewritten one by one. Highest: L-01 chromadb advisories without a fix, L-06 no real model run against hostile text, L-14 untested environments, L-15 CI never run | medium | F31 and later; re-run `pip-audit` on every dependency change |
+
 Full list with context: `docs/plan/AUDIT.md` §5.
 
 ## Milestones
@@ -364,7 +366,7 @@ Full list with context: `docs/plan/AUDIT.md` §5.
 | M4 Hybrid | reached | 2026-12-15 (`tests/desktop/test_flagship_desktop.py`: web UI in the shell on real FreeCAD through the same API and database as the browser; bridge end to end from F19 `tests/bridge/test_bridge_freecad.py`; shell + bridge together on one machine not run) |
 | M5 Engineering intelligence | reached | 2026-12-15 (see the M5 demo script below; FreeCAD proofs `tests/api/test_workflows_freecad.py`, `tests/api/test_batches_freecad.py`; web `apps/web/e2e/automation.spec.ts`) |
 | M6 Multi-CAD | reached on the Onshape half only, with a caveat | 2026-12-16: F29 SKIPPED (no licensed SOLIDWORKS), so Onshape alone is the M6 evidence, and it was proven against a **synthetic** server only (`tests/adapters/test_onshape*`, conformance 13); no live Onshape call has run. Treat M6 as not independently verified until `python -m pytest -m onshape` passes with an account |
-| M7 Beta | not reached | |
+| M7 Beta | not reached (F31 remains) | |
 
 ### M5 demo script (F27)
 
