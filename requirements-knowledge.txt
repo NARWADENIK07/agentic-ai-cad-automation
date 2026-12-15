@@ -1,0 +1,6 @@
+# Optional extras for F26 (project knowledge and retrieval). Not needed for the unit suite.
+# Spike on Python 3.14.4, Linux, 2026-12-15 (ADR D-037): chromadb add, query, persist, reopen all work.
+-r requirements.txt
+chromadb==1.5.9
+python-docx==1.2.0
+pypdf==7.4.0

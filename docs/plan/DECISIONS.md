@@ -474,3 +474,8 @@ Close-out decisions and corrections (F25 build):
 - **Accuracy:** `scripts/f25_accuracy.py` writes `docs/plan/reports/F25_accuracy.md`; `engineering/drawing_intake/accuracy.py` scores clean correct, silent wrong, flagged recoverable, unit blocked, flagged other and missing. One synthetic drawing (n = 1); the invariant tested is silent wrong = 0 on every path.
 - **Not built:** the web card (the API serves the interpretation, the original file and the confirmations route, so it needs no backend change); PDF rasterization; vision for a PDF with a text layer; reading dimension lines; hole position and width and thickness assignment.
 Consequences: CONTRACTS 1.12 (C19 new; C6, C9, C10, C11 notes). Verified on Python 3.14 and Linux only; Windows not run.
+
+## D-037 Project knowledge: Chroma and Ollama embeddings as optional extras, rule packs as a closed vocabulary
+Status: Proposed (step 1 spike done; completed at close-out) · Date: 2026-12-15 · Feature: F26
+Spike facts (Python 3.14.4, Linux): `chromadb 1.5.9` and `python-docx 1.2.0` install from wheels and run; a persistent client wrote a collection, was reopened, and answered a filtered cosine query correctly. `nomic-embed-text` through Ollama `/api/embed` returns 768 dimensions, about 0.95 s for a 3-text batch including model load. BGE-M3 is not installed and was not measured.
+Decision so far: pinned extras live in `requirements-knowledge.txt`; nothing is added to `requirements.txt`. Default embedder, rule-pack vocabulary and isolation layers are recorded here at close-out, after the gold-set evaluation.
