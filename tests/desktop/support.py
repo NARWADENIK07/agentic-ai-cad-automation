@@ -32,6 +32,9 @@ def upstream_app() -> Starlette:
                              "authorization": request.headers.get("authorization"), "origin": request.headers.get("origin"),
                              "path": request.url.path}, headers={"X-Upstream": "yes", "Set-Cookie": "a=b"})
 
+    async def health(_request: Request) -> JSONResponse:
+        return JSONResponse({"status": "ok", "service": "stub", "api_version": "v1"})
+
     async def teapot(_request: Request) -> JSONResponse:
         return JSONResponse({"error": {"code": "NOT_FOUND", "message": "nope", "retryable": False}}, status_code=404)
 
@@ -42,6 +45,7 @@ def upstream_app() -> Starlette:
         await ws.close(code=1000)
 
     return Starlette(routes=[
+        Route("/api/v1/health", health),
         Route("/api/v1/echo", echo, methods=["GET", "POST"]),
         Route("/api/v1/missing", teapot),
         WebSocketRoute("/api/v1/ws/echo", ws_echo),

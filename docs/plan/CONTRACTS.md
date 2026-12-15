@@ -1,6 +1,6 @@
 # CONTRACTS — shared interfaces
 
-**Version:** 1.6 (frozen at 1.0 at the end of F10, ADR D-021; 1.1 adds C11 implementation notes, ADR D-023; 1.2 adds C10 implementation notes, ADR D-024; 1.3 adds C2/C11 authentication notes, ADR D-025; 1.4 adds the preview artifact: C8, C11, C13 notes, ADR D-028; 1.5 adds the project-screen routes and actions: C11 notes, ADR D-029; 1.6 adds C16 bridge protocol, ADR D-030). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
+**Version:** 1.7 (frozen at 1.0 at the end of F10, ADR D-021; 1.1 adds C11 implementation notes, ADR D-023; 1.2 adds C10 implementation notes, ADR D-024; 1.3 adds C2/C11 authentication notes, ADR D-025; 1.4 adds the preview artifact: C8, C11, C13 notes, ADR D-028; 1.5 adds the project-screen routes and actions: C11 notes, ADR D-029; 1.6 adds C16 bridge protocol, ADR D-030; 1.7 adds C17 desktop channel allowlist, ADR D-031). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
 **Change rule:** edit only with an ADR in `DECISIONS.md`, a version bump here, updated tests, and a line in PROGRESS.md → Contract changes log. Where an older document uses a different name, this file wins. F00 may map existing code names onto these; existing code names win for operations that already exist, and the mapping is recorded under C5.
 
 ---
@@ -244,4 +244,20 @@ The local CAD bridge connects **outbound** to `WS /api/v1/bridge/connect`. Frame
 - **Files:** an `export_document` result with `data.file_transferred=true` is preceded by `file_begin`/`file_chunk`/`file_end` with the command id; the server verifies size and sha256 and substitutes `data.file` (a path in its own cache). A remote result can never set `data.file`.
 - **Errors:** offline or disconnected bridge `SESSION_UNAVAILABLE` (retryable); another user's device `NOT_FOUND` (named) or `PERMISSION_DENIED` (direct call); bad or missing credentials `AUTHENTICATION_REQUIRED` (close 1008); protocol mismatch `CAD_VERSION_UNSUPPORTED`; bad file `EXPORT_FAILED`; unanswered command `EXECUTION_TIMEOUT`; too many commands in flight (4) or sockets `RATE_LIMITED`.
 - **Credentials:** pairing code (10 min, single use), device secret (30 days, reusable for reconnects, revocable), session grant key, per-command grant. Routes (C11): `POST /bridge/pairings`, `POST /bridge/pair` (public, rate limited), `GET /bridge/devices`, `DELETE /bridge/devices/{id}`, `GET /bridge/sessions`; `GET /adapters` lists `bridge` with `available`. Adapter id `bridge` or `bridge:<device id>`.
+
+## C17 Desktop channel allowlist (F20)
+
+The PySide6 desktop shell hosts the built web app from a loopback gateway (`http://127.0.0.1:<port>`, default 47800) and exposes **one** `QWebChannel` object, `desktop`, to that origin only. Implementation: `apps/desktop/channel.py` (`ChannelPolicy`, pure Python) and `apps/desktop/window.py` (`DesktopChannel`, three slots). Answers are C1 envelopes serialized as JSON text.
+
+| Call | Arguments | Success `data` | Rules |
+|---|---|---|---|
+| `openFileDialog` | `kind`: `fcstd` \| `step` \| `any` | `{name, size, data_base64}` or `null` (cancelled) | the user picks the file in a native dialog; refused above 50 MiB (`INVALID_PARAMETERS`, `details.reason=file_too_large`); the page never receives a path |
+| `revealInFolder` | `artifact_path`: absolute path, at most 1024 characters | `{revealed: bool}` | the resolved path (links followed) must lie inside the shell's downloads folder or the configured workspace, otherwise `PERMISSION_DENIED` |
+| `bridgeStatus` | none | `{state: offline\|connecting\|online\|unknown, adapter_id, cad_version, device, checked_at}` | read from the local bridge's loopback status port (C16 notes); an unreachable port is `offline`, a refused token or unreadable answer `unknown` |
+
+- Any other name, and any call whose page origin is not the gateway origin, answers `PERMISSION_DENIED` with `details.reason` `call_not_allowed` or `origin_not_allowed`. Bad or extra arguments answer `INVALID_PARAMETERS` (`details.reason=bad_arguments`). Arguments are strict Pydantic models with `extra="forbid"`.
+- The signal `bridgeStatusChanged(str)` carries the same status JSON.
+- The shell sends natively chosen files to the page as the DOM event `desktop:file-chosen` (`detail` = the `openFileDialog` data, cancelable; the page calls `preventDefault()` when it took the file).
+- The view loads only the gateway origin; other `http(s)` links open in the system browser; `file:`, `javascript:`, `data:` and other schemes are refused. The gateway forwards `/api/**` (HTTP and WebSocket) to the configured server and answers an unreachable server with a C11 envelope, HTTP 502, `SESSION_UNAVAILABLE`.
+- Qt's own `deleteLater` is reachable on the exposed object (QWebChannel adds it); it can only delete the channel object.
 

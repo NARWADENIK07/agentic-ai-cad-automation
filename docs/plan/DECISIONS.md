@@ -44,7 +44,7 @@ Status: Accepted · Date: baseline · Feature: plan
 Decision: `CONTRACTS.md` is the single definition of shared shapes. Draft until F10, then frozen at 1.0. Changes need an ADR.
 
 ## D-006 One UI, two shells
-Status: Proposed (confirm at F20) · Date: baseline · Feature: F15, F20
+Status: Accepted (confirmed at F20, see D-031) · Date: baseline · Feature: F15, F20
 Context: Two separate UIs drift apart and double the work. The desktop app must look like the web app.
 Decision: Build the Claude-style UI once in React. The PySide6 desktop app hosts it in a web view and adds native capabilities (CAD connection, file dialogs, bridge status).
 Consequences: One design system. Desktop needs QtWebEngine packaging. Fallback: pure PySide6 widgets styled from the same tokens.
@@ -348,4 +348,20 @@ Security review (threat -> control -> test, all in `tests/bridge/`):
 - T11 another user's device or document -> device ownership check (`NOT_FOUND`/`PERMISSION_DENIED`, audited), per-project folders, document scope in the grant -> `test_bridge_flow.py`.
 - Residual risks, recorded as open issues: uvicorn buffers up to `--ws-max-size` before the app sees a frame (run the server with `--ws-max-size 1048576`; the test server does); rate limiters and the unauthenticated-socket counters are per process; the status port token is printed on the console; no mutual TLS.
 Consequences: CONTRACTS 1.6 adds C16. `ApiRuntime` gains `bridge()`, `bridge_adapter()`, `is_bridge()`, field `bridge_options`. Migration 0005. Not built: pairing UI (F20), uploading an existing revision to the bridge (F21), installer and auto-start (F31).
+
+## D-031 Desktop shell: QtWebEngine hosts the built web app behind a loopback gateway; a three-call channel
+Status: Accepted · Date: 2026-12-15 · Feature: F20 · Confirms D-006
+Context: D-006 proposed one React UI in a PySide6 web view. The web app uses relative `/api/v1` URLs and `location.host` for WebSockets and the API has no CORS, so the page must come from the same origin as the API calls. Spike on Linux, PySide6 6.12.1 (QtWebEngine included): a page loads headless and the real web app runs, including the flagship on FreeCAD.
+Decision:
+- D-006 is **Accepted**. The fallback (pure PySide6 widgets from the tokens) is not built.
+- A loopback gateway (Starlette app on uvicorn, thread, `127.0.0.1`) serves `apps/web/dist` and forwards `/api/**` to `server_url` (httpx for HTTP, websockets for WebSocket). The web app is unchanged. Alternatives rejected: a custom `app://` scheme (WebSocket and fetch semantics differ), adding CORS to the API (widens the server for one client), loading the remote server's own page (offline start impossible).
+- Fixed preferred port 47800 (setting `gateway_port`) because `localStorage` is per origin. If the port is busy the gateway takes a free one and shows a notice that a different port is a different origin, so the user must sign in again (`PORT_FALLBACK_NOTICE`). Applies to any configured port.
+- The channel is C17: `openFileDialog`, `revealInFolder`, `bridgeStatus`. Decisions live in a pure class (`ChannelPolicy`); the Qt object only forwards, and reads the origin from the page at call time.
+- The shell only reads status. It never starts the API, the bridge or CAD. The bridge status port token comes from `settings.json` (0600) and is never sent to the page or logged. The page console is never logged.
+- The shell shows "local model" or "cloud model" from `GET /diagnostics` when the call works without a token (single-user local mode); otherwise the chat chip carries it after sign-in.
+Threats and tests:
+- Page script abuse of the channel: allowlist, origin check, strict arguments, size and path rules -> `test_channel_policy.py`, `test_shell_smoke.py` (declared methods equal the allowlist).
+- Navigation to or framing of other sites: `NavigationGuard` plus `createWindow` returns none -> `test_navigation.py`.
+- Gateway as an open proxy or file server: only `/api/**` to one fixed upstream, static paths resolved inside `dist` -> `test_gateway.py` (traversal, 404 for missing assets, no address in errors, no tokens or bodies in logs).
+Consequences: CONTRACTS 1.7 adds C17. New dependency `PySide6==6.12.1` (pinned with its parts in `requirements.txt`). `apps/web` gains the `desktop:file-chosen` listener on the import dialog. Fix found by running the real flagship in the shell: validation checks from a real CAD run can have text or true/false values; `formatCheckValue` crashed on them (blank page); now handled. Not built: installer, auto-update, code signing (F31); pairing screen; Windows run.
 
