@@ -1,0 +1,257 @@
+"""Change requests and impact reports (F21, ADR D-032).
+
+Flow: ``create`` stages the head revision, runs the change on a copy through the adapter (dry run),
+stores the impact report and leaves the request ``analyzed`` (or ``failed``). ``approve`` records the
+decision, runs the change again on a fresh staged copy, refuses to promote unless the new result agrees
+with the approved report, then promotes a new revision linked to the request. The base revision file and
+every earlier revision are never modified. ``reject`` changes nothing in the document.
+
+The dry run is synchronous inside the HTTP call (a few CAD calls); a job form is future work.
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+from pathlib import Path
+from typing import Any
+
+from backend.app.auth.permissions import Action
+from backend.app.core.runtime import ApiRuntime
+from backend.app.database.base import utc_now
+from backend.app.repositories.base import Scope
+from backend.app.repositories.revision_store import DbRevisionStore
+from backend.app.repositories.runs import (
+    AuditRepository,
+    ChangeRequestRepository,
+    DocumentRepository,
+    ImpactReportRepository,
+)
+from backend.app.services import idempotency
+from backend.app.services.pagination import Page, paginate
+from backend.app.services.projects import ProjectService
+from cad_adapters.base import DocumentRef, ExportRequest
+from common.errors import CADError, ErrorCode
+from common.ids import IdPrefix, new_id
+from common.logging import get_logger, redact
+from common.units import parse_quantity
+from engineering.change_intelligence import (
+    ChangeRecord,
+    ChangeSpec,
+    DryRun,
+    ImpactReport,
+    check_transition,
+    reports_agree,
+    run_dry_run,
+)
+from storage.revisions.paths import check_name
+
+log = get_logger(__name__)
+_IDENT = re.compile(r"^[A-Za-z0-9_]{1,64}$")
+
+
+def _tag(change_id: str, suffix: str) -> str:
+    """Adapter-workspace document tag, unique per change request and phase (``a`` analysis, ``b`` apply)."""
+    return change_id.removeprefix(IdPrefix.CHANGE.value)[:12] + suffix
+
+
+def _error_dict(exc: CADError) -> dict[str, Any]:
+    return {"code": exc.code.value, "message": exc.message, "retryable": bool(exc.retryable), "details": exc.details}
+
+
+def change_view(row: Any, report_row: Any | None, document_name: str | None) -> dict[str, Any]:
+    """A change request with its latest impact report. No paths, no storage keys."""
+    report = None if report_row is None else report_row.report
+    return {
+        "id": row.id, "project_id": row.project_id, "document": document_name, "status": row.status,
+        "request": row.request, "base_revision_id": row.base_revision_id, "result_revision_id": row.result_revision_id,
+        "created_by": row.created_by, "created_at": row.created_at, "decided_by": row.decided_by,
+        "decided_at": row.decided_at, "error": row.error, "report": report,
+        "report_hash": None if report_row is None else report_row.report_hash,
+        "approvable": bool(report) and report.get("outcome") == "ok" and (report.get("validation") or {}).get("status") != "fail",
+    }
+
+
+class ChangeService:
+    def __init__(self, runtime: ApiRuntime, actor: str) -> None:
+        self.runtime, self.actor = runtime, actor
+        self.projects = ProjectService(runtime, actor)
+
+    # ---- helpers --------------------------------------------------------------------
+    def _store(self) -> DbRevisionStore:
+        return DbRevisionStore(self.runtime.session_factory, self.runtime.workspace / "store", self.actor)
+
+    def _audit(self, scope: Scope, kind: str, **data: Any) -> None:
+        with self.runtime.session_factory.begin() as session:
+            AuditRepository(session, scope).add(new_id(IdPrefix.AUDIT), "", kind, self.actor, redact(data), utc_now())
+
+    def _document_name(self, scope: Scope, document_id: str | None) -> str | None:
+        if document_id is None:
+            return None
+        with self.runtime.session_factory() as session:
+            return DocumentRepository(session, scope).get(document_id).name
+
+    def _view(self, scope: Scope, change_id: str) -> dict[str, Any]:
+        with self.runtime.session_factory() as session:
+            row = ChangeRequestRepository(session, scope).get(change_id)
+            report = ImpactReportRepository(session, scope).latest_for(change_id)
+            name = DocumentRepository(session, scope).get(row.document_id).name if row.document_id else None
+            return change_view(row, report, name)
+
+    def _set(self, scope: Scope, change_id: str, new_status: str, **fields: Any) -> None:
+        """Move a request to ``new_status`` (checked against the state machine) in one transaction."""
+        with self.runtime.session_factory.begin() as session:
+            row = ChangeRequestRepository(session, scope).get(change_id)
+            check_transition(row.status, new_status)
+            row.status = new_status
+            for key, value in fields.items():
+                setattr(row, key, value)
+
+    def _run(self, scope: Scope, document: str, base_revision_id: str, adapter_id: str, spec: ChangeSpec,
+             tag: str, change_id: str) -> tuple[DryRun, Any]:
+        """Stage the base revision and run the change on it. Returns the dry run and the (still open) staging.
+
+        Adapter problems become a failed report, never an exception, so the user always gets a report.
+        """
+        store = self._store()
+        staging = store.stage(scope.project_id, document, base_revision_id)
+        try:
+            adapter = self.runtime.adapter(adapter_id)
+        except CADError as exc:
+            report = ImpactReport(
+                document=document, base_revision_id=base_revision_id, change_request_id=change_id, outcome="failed",
+                change=ChangeRecord(feature_id=spec.feature_id, parameter=spec.parameter, new_mm=spec.new_value_mm),
+                error=_error_dict(exc),
+            ).with_hash()
+            return DryRun(report, None, None, None, None), staging
+        dry = run_dry_run(adapter, Path(staging.working_path), spec, tag, operation_id=new_id(IdPrefix.OPERATION),
+                          base_revision_id=base_revision_id, change_request_id=change_id)
+        return dry, staging
+
+    def _discard(self, staging: Any) -> None:
+        try:
+            self._store().discard(staging, force=True)
+        except CADError:  # already promoted or removed
+            pass
+
+    # ---- use cases ------------------------------------------------------------------
+    def create(self, project_id: str, body: dict[str, Any], idempotency_key: str | None = None) -> tuple[dict[str, Any], bool]:
+        scope = self.projects.scope(project_id, Action.CHANGE_CREATE)
+        name = check_name(str(body.get("document", "")), "document")
+        feature_id, parameter = str(body.get("feature_id", "")), str(body.get("parameter", ""))
+        if not _IDENT.match(feature_id) or not _IDENT.match(parameter):
+            raise CADError(ErrorCode.INVALID_PARAMETERS, "feature_id and parameter must be plain names.", details={"field": "feature_id"})
+        value_mm = parse_quantity(body.get("new_value"), name="new_value").to_mm(allow_negative=True)
+        with self.runtime.session_factory() as session:
+            doc = DocumentRepository(session, scope).find_by_name(name)
+            if doc is None:
+                raise CADError(ErrorCode.DOCUMENT_NOT_FOUND, "The document does not exist in this project.")
+            if doc.head_revision_id is None:
+                raise CADError(ErrorCode.DOCUMENT_NOT_FOUND, "The document has no revision.")
+            doc_id, base, adapter_id = doc.id, doc.head_revision_id, doc.adapter_id or self.runtime.default_adapter
+        spec = ChangeSpec(document=name, feature_id=feature_id, parameter=parameter, new_value_mm=value_mm)
+
+        def create() -> tuple[str, dict[str, Any]]:
+            change_id = new_id(IdPrefix.CHANGE)
+            with self.runtime.session_factory.begin() as session:
+                ChangeRequestRepository(session, scope)._add(
+                    id=change_id, document_id=doc_id, status="draft", base_revision_id=base, created_by=self.actor,
+                    request={"document": name, "feature_id": feature_id, "parameter": parameter, "new_value_mm": value_mm})
+            dry, staging = self._run(scope, name, base, adapter_id, spec, _tag(change_id, "a"), change_id)
+            self._discard(staging)
+            report = dry.report
+            with self.runtime.session_factory.begin() as session:
+                ImpactReportRepository(session, scope)._add(
+                    id=new_id(IdPrefix.IMPACT), change_request_id=change_id, report=report.model_dump(mode="json"),
+                    report_hash=report.report_hash)
+            if report.approvable:
+                self._set(scope, change_id, "analyzed")
+            else:
+                self._set(scope, change_id, "failed", error=report.error or {"code": "VALIDATION_FAILED", "message": "The dry run failed validation."})
+            self._audit(scope, "change.create", change_id=change_id, document=name, feature_id=feature_id,
+                        parameter=parameter, new_value_mm=value_mm, outcome=report.outcome, base_revision_id=base)
+            return change_id, self._view(scope, change_id)
+
+        return idempotency.run_once(self.runtime.session_factory, scope.project_id, "change.create", idempotency_key,
+                                    {"document": name, "feature_id": feature_id, "parameter": parameter, "value": value_mm}, create)
+
+    def list(self, project_id: str, limit: int, cursor: str | None) -> Page[dict[str, Any]]:
+        scope = self.projects.scope(project_id, Action.CHANGE_READ)
+        with self.runtime.session_factory() as session:
+            names = {d.id: d.name for d in DocumentRepository(session, scope).list(limit=500)}
+            reports = ImpactReportRepository(session, scope)
+            views = [change_view(r, reports.latest_for(r.id), names.get(r.document_id or ""))
+                     for r in ChangeRequestRepository(session, scope).for_project()]
+        for view in views:  # the list stays small: the full report is on the detail route
+            view.pop("report", None)
+        return paginate(views, lambda v: v["id"], limit, cursor)
+
+    def get(self, project_id: str, change_id: str) -> dict[str, Any]:
+        scope = self.projects.scope(project_id, Action.CHANGE_READ)
+        return self._view(scope, change_id)
+
+    def reject(self, project_id: str, change_id: str, reason: str | None = None) -> dict[str, Any]:
+        scope = self.projects.scope(project_id, Action.CHANGE_DECIDE)
+        self._set(scope, change_id, "rejected", decided_by=self.actor, decided_at=utc_now())
+        self._audit(scope, "change.reject", change_id=change_id, reason=(reason or "")[:500])
+        return self._view(scope, change_id)
+
+    def approve(self, project_id: str, change_id: str, report_hash: str | None) -> dict[str, Any]:
+        """Approve the reviewed report and apply it as a new revision, or refuse and say why."""
+        scope = self.projects.scope(project_id, Action.CHANGE_DECIDE)
+        with self.runtime.session_factory() as session:
+            row = ChangeRequestRepository(session, scope).get(change_id)
+            report_row = ImpactReportRepository(session, scope).latest_for(change_id)
+            status, base, document_id, request = row.status, row.base_revision_id, row.document_id, dict(row.request)
+            stored_hash, stored = (report_row.report_hash, report_row.report) if report_row else (None, None)
+            doc = DocumentRepository(session, scope).get(document_id) if document_id else None
+            head, adapter_id, name = (doc.head_revision_id, doc.adapter_id, doc.name) if doc else (None, None, "")
+        check_transition(status, "approved")  # only an analyzed request can be approved
+        if report_hash is None or report_hash != stored_hash or stored is None:
+            raise CADError(ErrorCode.APPROVAL_REQUIRED, "Approve the impact report you reviewed: send its report_hash.",
+                           details={"expected": stored_hash})
+        if head != base:
+            self._set(scope, change_id, "stale")
+            self._audit(scope, "change.stale", change_id=change_id, base=base, head=head)
+            raise CADError(ErrorCode.CONFLICT, "The document changed after this report was made. Analyze the change again.",
+                           details={"base_revision_id": base, "head_revision_id": head})
+        self._set(scope, change_id, "approved", decided_by=self.actor, decided_at=utc_now())
+        self._audit(scope, "change.approve", change_id=change_id, report_hash=stored_hash)
+        spec = ChangeSpec(document=name, feature_id=request["feature_id"], parameter=request["parameter"],
+                          new_value_mm=request["new_value_mm"])
+        staging = None
+        try:
+            dry, staging = self._run(scope, name, base, adapter_id or self.runtime.default_adapter, spec, _tag(change_id, "b"), change_id)
+            if dry.document is None or not reports_agree(ImpactReport.model_validate(stored), dry.report):
+                self._set(scope, change_id, "stale")
+                self._audit(scope, "change.stale", change_id=change_id, reason="result_differs_from_report")
+                raise CADError(ErrorCode.CONFLICT, "Running the change again did not give the reviewed result. Nothing was saved; analyze it again.",
+                               details={"outcome": dry.report.outcome})
+            adapter = self.runtime.adapter(adapter_id or self.runtime.default_adapter)
+            exported = adapter.export_document(ExportRequest(document=DocumentRef(name=dry.document), target_format="FCStd"))
+            produced = (exported.data or {}).get("file") if exported.ok else None
+            if not isinstance(produced, str) or "://" in produced or not Path(produced).is_file():
+                raise CADError(ErrorCode.EXPORT_FAILED, "The adapter produced no native file, so no revision was saved.")
+            target = Path(staging.directory) / "produced.FCStd"
+            shutil.copyfile(produced, target)
+            store = self._store()
+            store.advance_staging(staging, target)
+            record = store.promote(staging, actor=self.actor, validation_report=dry.report.validation or dry.after and dry.after.get("validation"),
+                                   adapter_id=adapter.adapter_id, adapter_version=adapter.adapter_version,
+                                   operation_ids=[dry.operation_id] if dry.operation_id else [], change_request_id=change_id)
+        except Exception as exc:  # noqa: BLE001 - the request must never stay "approved" after a failed apply
+            if staging is not None:
+                self._discard(staging)
+            error = exc if isinstance(exc, CADError) else CADError(ErrorCode.INTERNAL_ERROR, "The change could not be applied.")
+            with self.runtime.session_factory() as session:
+                current = ChangeRequestRepository(session, scope).get(change_id).status
+            if current == "approved":
+                self._set(scope, change_id, "failed", error=_error_dict(error))
+                self._audit(scope, "change.failed", change_id=change_id, code=error.code.value)
+            if error is not exc:
+                log.error("change apply crashed", extra={"change_id": change_id, "error_type": type(exc).__name__})
+                raise error from exc
+            raise
+        self._set(scope, change_id, "applied", result_revision_id=record.revision_id)
+        self._audit(scope, "change.apply", change_id=change_id, revision_id=record.revision_id, number=record.number)
+        return self._view(scope, change_id)

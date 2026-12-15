@@ -68,6 +68,21 @@ class RollbackBody(_Body):
     confirm_name: str = Field(min_length=1, max_length=200, description="The document name, typed by the user.")
 
 
+class ChangeCreate(_Body):
+    document: str = Field(min_length=1, max_length=80)
+    feature_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_]+$")
+    parameter: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_]+$")
+    new_value: dict[str, float | str] = Field(description='A C3 length, e.g. `{"value": 10, "unit": "mm"}`.')
+
+
+class ChangeApprove(_Body):
+    report_hash: str = Field(min_length=8, max_length=80, description="`report_hash` of the impact report the reviewer saw.")
+
+
+class ChangeReject(_Body):
+    reason: str = Field(default="", max_length=500)
+
+
 class MemberAdd(_Body):
     email: str = Field(min_length=3, max_length=320)
     role: str = Field(max_length=32)

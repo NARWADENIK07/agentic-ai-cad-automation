@@ -108,7 +108,7 @@ class DbRevisionStore:
         self, session: Session, scope: Scope, doc: CadDocument, doc_dir: Path, source: Path, *, kind: str, actor: str,
         validation_report: dict[str, Any] | None = None, validation_status: str = "none", override_reason: str | None = None,
         adapter_id: str | None = None, adapter_version: str | None = None, operation_ids: list[str] | None = None,
-        rolled_back_to: str | None = None, request_id: str | None = None,
+        rolled_back_to: str | None = None, request_id: str | None = None, change_request_id: str | None = None,
     ) -> tuple[RevisionRecord, Path]:
         """Write the file, then add the rows (flushed, not committed).
 
@@ -129,7 +129,8 @@ class DbRevisionStore:
                 storage_key=target.relative_to(self.root).as_posix(), sha256=sha256_of(target), size_bytes=target.stat().st_size,
                 kind=kind, adapter_id=adapter_id, adapter_version=adapter_version, operation_ids=list(operation_ids or []),
                 validation_status=validation_status, validation_report=validation_report,
-                validation_override_reason=override_reason, rolled_back_to=rolled_back_to, actor=actor, created_at=utc_now(),
+                validation_override_reason=override_reason, rolled_back_to=rolled_back_to, change_request_id=change_request_id,
+                actor=actor, created_at=utc_now(),
             )
             doc.head_revision_id = row.id
             if validation_report is not None and validation_status != "none":
@@ -249,8 +250,9 @@ class DbRevisionStore:
     def promote(
         self, staging: StagingArea, *, actor: str, validation_report: dict[str, Any] | None,
         override_reason: str | None = None, adapter_id: str | None = None, adapter_version: str | None = None,
-        operation_ids: list[str] | None = None,
+        operation_ids: list[str] | None = None, change_request_id: str | None = None,
     ) -> RevisionRecord:
+        """As ``FilesystemRevisionStore.promote``; ``change_request_id`` (F21) is stored on the revision row."""
         self._need_actor(actor)
         doc_dir, stage_dir, area = self._load_staging(staging)
         status = (validation_report or {}).get("status")
@@ -274,7 +276,7 @@ class DbRevisionStore:
                     session, scope, doc, doc_dir, working, kind="promote", actor=actor, validation_report=validation_report,
                     validation_status=status if status in ("pass", "warn", "fail") else "none",
                     override_reason=override if status not in ("pass", "warn") else None, adapter_id=adapter_id,
-                    adapter_version=adapter_version, operation_ids=operation_ids,
+                    adapter_version=adapter_version, operation_ids=operation_ids, change_request_id=change_request_id,
                 )
                 self._commit(session, target)
         shutil.rmtree(stage_dir, ignore_errors=True)

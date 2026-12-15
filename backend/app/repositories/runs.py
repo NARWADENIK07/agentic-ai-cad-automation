@@ -149,9 +149,16 @@ class AuditRepository(ScopedRepository[AuditLog]):
 class ChangeRequestRepository(ScopedRepository[ChangeRequest]):
     model = ChangeRequest
 
+    def for_project(self) -> list[ChangeRequest]:
+        return list(self.session.scalars(self._select().order_by(ChangeRequest.id)))
+
 
 class ImpactReportRepository(ScopedRepository[ImpactReport]):
     model = ImpactReport
+
+    def latest_for(self, change_request_id: str) -> ImpactReport | None:
+        return self.session.scalars(self._select().where(ImpactReport.change_request_id == change_request_id)
+                                    .order_by(ImpactReport.created_at.desc(), ImpactReport.id.desc())).first()
 
 
 class AgentRequestRepository(ScopedRepository[AgentRequest]):

@@ -173,3 +173,31 @@ def build_report(
         downstream=downstream,
     )
     return report.with_hash()
+
+
+def reports_agree(a: ImpactReport, b: ImpactReport, tolerances: Tolerances | None = None) -> bool:
+    """True when two dry runs of the same change measured the same thing (within tolerance).
+
+    Used before applying: the approved report and a fresh run must agree, else nothing is promoted.
+    Compared: outcome, affected feature ids/flags/states, bounding box, volume (relative), holes.
+    """
+    tol = tolerances or Tolerances()
+    if a.outcome != b.outcome or a.change != b.change:
+        return False
+    sig = lambda r: [(i.id, i.relation, i.state_after, tuple(i.flags)) for i in r.affected_features]  # noqa: E731
+    if sig(a) != sig(b):
+        return False
+    ga, gb = a.geometry, b.geometry
+    if ga is None or gb is None:
+        return ga is None and gb is None
+    if not _same(ga.bounding_box_mm.after, gb.bounding_box_mm.after, tol.linear_mm):
+        return False
+    va, vb = ga.volume_mm3.after, gb.volume_mm3.after
+    if (va is None) != (vb is None) or (va is not None and abs(va - vb) > tol.volume_relative * max(abs(va), abs(vb), 1.0)):
+        return False
+    if len(ga.holes) != len(gb.holes):
+        return False
+    return all(
+        _same(x.model_dump(mode="json")["after"], y.model_dump(mode="json")["after"], tol.linear_mm) and x.flags == y.flags
+        for x, y in zip(ga.holes, gb.holes, strict=True)
+    )

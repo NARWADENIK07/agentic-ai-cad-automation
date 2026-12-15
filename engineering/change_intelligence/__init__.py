@@ -1,7 +1,7 @@
 """Change and impact analysis (F21). Pure: reads C15 inspections, never touches a CAD library."""
 
 from engineering.change_intelligence.analyzers import REQUIRED_KINDS, AnalysisContext, register, run_all
-from engineering.change_intelligence.compare import build_report, feature_impacts, geometry_delta, hole_deltas
+from engineering.change_intelligence.compare import build_report, feature_impacts, reports_agree, geometry_delta, hole_deltas
 from engineering.change_intelligence.dry_run import DryRun, run_dry_run
 from engineering.change_intelligence.graph import affected_by, dependency_map, owner_of, parameter_names
 from engineering.change_intelligence.states import TERMINAL, TRANSITIONS, check_transition
@@ -19,5 +19,5 @@ __all__ = [
     "TERMINAL", "TRANSITIONS", "check_transition",
     "REQUIRED_KINDS", "AnalysisContext", "ChangeRecord", "ChangeSpec", "DownstreamItem", "FeatureImpact",
     "ImpactReport", "affected_by", "build_report", "compute_hash", "dependency_map", "feature_impacts",
-    "geometry_delta", "hole_deltas", "owner_of", "parameter_names", "register", "run_all",
+    "geometry_delta", "hole_deltas", "owner_of", "parameter_names", "register", "reports_agree", "run_all",
 ]

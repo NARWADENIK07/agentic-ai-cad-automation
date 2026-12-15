@@ -33,7 +33,8 @@ def revision_view(row: Any) -> dict[str, Any]:
     return {"id": row.id, "number": row.number, "parent_revision_id": row.parent_revision_id, "sha256": row.sha256,
             "size_bytes": row.size_bytes, "kind": row.kind, "adapter_id": row.adapter_id,
             "adapter_version": row.adapter_version, "operation_ids": list(row.operation_ids or []),
-            "validation_status": row.validation_status, "actor": row.actor, "created_at": row.created_at}
+            "validation_status": row.validation_status, "change_request_id": row.change_request_id, "actor": row.actor,
+            "created_at": row.created_at}
 
 
 class DocumentService:

@@ -27,12 +27,14 @@ def openapi_routes(api: Api) -> list[tuple[str, str]]:
 def fill(path: str, project: str) -> str:
     return (path.replace("{project_id}", project).replace("{request_id}", BAD_REQ).replace("{job_id}", BAD_JOB)
             .replace("{artifact_id}", "art_x").replace("{revision_id}", "rev_x").replace("{adapter_id}", "mock")
-            .replace("{name}", "plate"))
+            .replace("{name}", "plate").replace("{change_id}", "chg_x"))
 
 
 BODIES = {"/requests": {"text": "x"}, "/jobs": {"text": "x"}, "/clarifications": {"answers": {}}, "/edit": {"answers": {"a": "b"}},
           "/export": {"format": "FCStd"}, "/projects": {"name": "x"}, "/rollback": {"confirm_name": "x"},
-          "/members": {"email": "x@example.test", "role": "viewer"}}
+          "/members": {"email": "x@example.test", "role": "viewer"},
+          "/changes": {"document": "plate", "feature_id": "holes", "parameter": "diameter", "new_value": {"value": 10, "unit": "mm"}},
+          "{change_id}/approve": {"report_hash": "sha256:0000"}, "{change_id}/reject": {"reason": "x"}}
 
 
 def body_for(path: str) -> dict | None:

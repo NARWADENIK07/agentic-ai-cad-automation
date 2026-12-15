@@ -12,6 +12,7 @@ from backend.app.auth.service import record_event
 from backend.app.core.runtime import LOCAL_ACTOR, ApiRuntime
 from backend.app.services.agent_requests import AgentRequestService
 from backend.app.services.audit import AuditService
+from backend.app.services.changes import ChangeService
 from backend.app.services.documents import DocumentService
 from backend.app.services.jobs import JobService
 from backend.app.services.organization import OrganizationService
@@ -91,6 +92,10 @@ def projects_service(runtime: Runtime, actor: Actor) -> ProjectService:
     return ProjectService(runtime, actor)
 
 
+def changes_service(runtime: Runtime, actor: Actor) -> ChangeService:
+    return ChangeService(runtime, actor)
+
+
 def documents_service(runtime: Runtime, actor: Actor) -> DocumentService:
     return DocumentService(runtime, actor)
 
@@ -113,6 +118,7 @@ def organization_service(runtime: Runtime, actor: Actor) -> OrganizationService:
 
 Projects = Annotated[ProjectService, Depends(projects_service)]
 Documents = Annotated[DocumentService, Depends(documents_service)]
+Changes = Annotated[ChangeService, Depends(changes_service)]
 AgentRequests = Annotated[AgentRequestService, Depends(requests_service)]
 Audit = Annotated[AuditService, Depends(audit_service)]
 Organization = Annotated[OrganizationService, Depends(organization_service)]
