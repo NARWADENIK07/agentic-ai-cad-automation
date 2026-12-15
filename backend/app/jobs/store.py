@@ -69,12 +69,13 @@ class JobStore:
             return self._row(session, job_id)
 
     def create(self, scope: Scope, *, request_id: str | None, command: dict[str, Any],
-               timeout_seconds: float | None, key: str | None = None) -> ExecutionJob:
-        """Insert a ``queued`` job and its ``queued`` event."""
+               timeout_seconds: float | None, key: str | None = None, kind: str = "agent_request",
+               not_before: str | None = None) -> ExecutionJob:
+        """Insert a ``queued`` job and its ``queued`` event. ``not_before`` (UTC ISO-8601) defers the start (F27)."""
         with self.factory.begin() as session:
             job = ExecutionJob(id=new_id(IdPrefix.JOB), project_id=scope.project_id, request_id=request_id,
                                status=JobStatus.QUEUED.value, idempotency_key=key, created_by=scope.actor,
-                               command=command, timeout_seconds=timeout_seconds)
+                               command=command, timeout_seconds=timeout_seconds, kind=kind, not_before=not_before)
             session.add(job)
             session.flush()
             self._append(session, job, EventType.QUEUED, {"action": command.get("action")})

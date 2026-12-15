@@ -1570,6 +1570,103 @@
         "title": "WorkflowCreate",
         "type": "object"
       },
+      "WorkflowDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "plan_hash": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 8,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`plan_hash` of the plan you reviewed (required to approve).",
+            "title": "Plan Hash"
+          }
+        },
+        "title": "WorkflowDecision",
+        "type": "object"
+      },
+      "WorkflowRunBody": {
+        "additionalProperties": false,
+        "properties": {
+          "adapter_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adapter Id"
+          },
+          "document_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Name of the new document; generated when omitted.",
+            "title": "Document Name"
+          },
+          "run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Deferred start: an ISO-8601 time with a zone, at most 30 days ahead. Approval is still asked for when it starts.",
+            "title": "Run At"
+          },
+          "timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Time limit for each segment of the job (1 s to 24 h).",
+            "title": "Timeout Seconds"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Parameter id to number. A parameter without a default must be given.",
+            "title": "Values",
+            "type": "object"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "title": "WorkflowRunBody",
+        "type": "object"
+      },
       "WorkflowUpdate": {
         "additionalProperties": false,
         "properties": {
@@ -5421,6 +5518,187 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/workflow-runs/{job_id}": {
+      "get": {
+        "description": "The job of one run, with the plan to approve (`approval`) while it waits.",
+        "operationId": "get_run_api_v1_projects__project_id__workflow_runs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Run Api V1 Projects  Project Id  Workflow Runs  Job Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Run",
+        "tags": [
+          "Workflows"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/workflow-runs/{job_id}/approve": {
+      "post": {
+        "description": "Approve the plan with the hash you saw. A different hash is `APPROVAL_REQUIRED` and nothing runs.",
+        "operationId": "approve_run_api_v1_projects__project_id__workflow_runs__job_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Approve Run Api V1 Projects  Project Id  Workflow Runs  Job Id  Approve Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Run",
+        "tags": [
+          "Workflows"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/workflow-runs/{job_id}/reject": {
+      "post": {
+        "operationId": "reject_run_api_v1_projects__project_id__workflow_runs__job_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Reject Run Api V1 Projects  Project Id  Workflow Runs  Job Id  Reject Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject Run",
+        "tags": [
+          "Workflows"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/workflows": {
       "get": {
         "operationId": "list_workflows_api_v1_projects__project_id__workflows_get",
@@ -5995,6 +6273,88 @@
           }
         },
         "summary": "Macro",
+        "tags": [
+          "Workflows"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/workflows/{workflow_id}/runs": {
+      "post": {
+        "description": "Queue a run (HTTP 202). The plan is built from the stored workflow and these values; the job pauses with\n`approval_required` unless the policy allows it to go on, and nothing is executed before the plan is approved.\n`run_at` defers the start. Follow it with `GET /workflow-runs/{job_id}` or the job events.",
+        "operationId": "start_run_api_v1_projects__project_id__workflows__workflow_id__runs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Makes a repeated POST return the same resource.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Makes a repeated POST return the same resource.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowRunBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Start Run Api V1 Projects  Project Id  Workflows  Workflow Id  Runs Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Run",
         "tags": [
           "Workflows"
         ]

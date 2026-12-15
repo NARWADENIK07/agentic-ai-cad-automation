@@ -15,6 +15,7 @@ from typing import Any
 from agent_core.graph import AgentResult, read_result, resume_approval, resume_request, start_request
 from backend.app.core.runtime import ApiRuntime
 from backend.app.jobs.states import EventType, JobStatus
+from backend.app.jobs.workflow_run import drive_workflow
 from backend.app.jobs.store import JobStore
 from backend.app.repositories.base import Scope
 from backend.app.services.agent_graph import build_request_graph, public_error, scrub
@@ -64,6 +65,8 @@ class JobRunner:
 
     # ---- the graph ------------------------------------------------------------------
     def _drive(self, job: Any, command: dict[str, Any], token: CancelToken) -> AgentResult:
+        if job.kind == "workflow_run":  # F27: same stages as an agent run, driven from a stored plan
+            return drive_workflow(self.runtime, job, command, self._observer(job.id, token))
         scope = Scope(job.created_by, job.project_id)
         action = command.get("action")
         adapter_id = command.get("adapter_id") or self.runtime.default_adapter
@@ -112,8 +115,10 @@ class JobRunner:
             store.transition(job_id, JobStatus.CANCELLED, EventType.CANCELLED, {"reason": "cancelled_by_user"},
                              result={"request_status": result.status})
         elif result.approval is not None:
+            # A workflow job has no checkpoint to read the plan from, so the approval payload is kept on the job (F27).
+            extra = {"result": {"approval": scrub(result.approval)}} if command.get("plan") is not None else {}
             store.transition(job_id, JobStatus.APPROVAL_REQUIRED, EventType.APPROVAL_REQUIRED,
-                             {"plan_hash": result.approval.get("plan_hash")})
+                             {"plan_hash": result.approval.get("plan_hash")}, **extra)
         elif result.questions:
             store.transition(job_id, JobStatus.NEEDS_CLARIFICATION, EventType.PROGRESS,
                              {"phase": "clarification_required", "fields": [q.get("field") for q in result.questions]})
@@ -125,7 +130,10 @@ class JobRunner:
             validation = (result.revision or {}).get("validation_status")
             summary = {"request_status": "completed", "validation_status": validation,
                        "revision_id": (result.revision or {}).get("revision_id"), "artifact_count": len(result.artifacts)}
-            store.transition(job_id, JobStatus.COMPLETED, EventType.COMPLETED, scrub(summary), result=scrub(summary))
+            full = ({**summary, "document": (result.plan or {}).get("document_name"), "report": result.report,
+                     "revision": result.revision, "artifacts": result.artifacts}
+                    if command.get("plan") is not None else summary)  # F27: a workflow job has no checkpoint to read these from
+            store.transition(job_id, JobStatus.COMPLETED, EventType.COMPLETED, scrub(summary), result=scrub(full))
         elif result.status in ("rejected",):
             store.transition(job_id, JobStatus.COMPLETED, EventType.COMPLETED, {"outcome": "rejected"},
                              result={"request_status": "rejected"})

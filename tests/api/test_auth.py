@@ -36,7 +36,7 @@ BODIES = {"/requests": {"text": "x"}, "/jobs": {"text": "x"}, "/clarifications":
           "/members": {"email": "x@example.test", "role": "viewer"},
           "/changes": {"document": "plate", "feature_id": "holes", "parameter": "diameter", "new_value": {"value": 10, "unit": "mm"}},
           "/knowledge": {"note": "x"}, "/rule-packs": {"note": "x"}, "/search": {"query": "x"}, "/deactivate": {},
-          "/workflows": {"definition": {}}, "/workflows/{workflow_id}": {"definition": {}}, "/dry-run": {"values": {}}, "/macro": {"values": {}},
+          "/workflows": {"definition": {}}, "/workflows/{workflow_id}": {"definition": {}}, "/dry-run": {"values": {}}, "/runs": {"values": {}}, "{job_id}/approve": {"plan_hash": "x" * 8}, "{job_id}/reject": {}, "/macro": {"values": {}},
           "{change_id}/approve": {"report_hash": "sha256:0000"}, "{change_id}/reject": {"reason": "x"}}
 
 

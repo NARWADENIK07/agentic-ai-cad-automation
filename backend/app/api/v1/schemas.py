@@ -131,3 +131,13 @@ class WorkflowValues(_Body):
     document_name: str | None = Field(default=None, max_length=80, description="Name of the new document; generated when omitted.")
     version: int | None = Field(default=None, ge=1)
 
+
+class WorkflowRunBody(WorkflowValues):
+    timeout_seconds: float | None = Field(default=None, description="Time limit for each segment of the job (1 s to 24 h).")
+    run_at: str | None = Field(default=None, description="Deferred start: an ISO-8601 time with a zone, at most 30 days ahead. "
+                                                          "Approval is still asked for when it starts.")
+
+
+class WorkflowDecision(_Body):
+    plan_hash: str | None = Field(default=None, min_length=8, max_length=80, description="`plan_hash` of the plan you reviewed (required to approve).")
+

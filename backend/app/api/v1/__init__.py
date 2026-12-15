@@ -19,3 +19,4 @@ router.include_router(bridge.sockets)  # authenticates itself with its first fra
 router.include_router(ws.router)  # authenticates itself (a WebSocket cannot answer 401 before it is accepted)
 for module in (system, projects, documents, drawings, requests, jobs, audit, organization, bridge, changes, knowledge, workflows):
     router.include_router(module.router, dependencies=Authenticated)
+router.include_router(workflows.runs_router, dependencies=Authenticated)

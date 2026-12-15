@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import threading
 import uuid
+from datetime import UTC, datetime
 from concurrent.futures import ThreadPoolExecutor
 from typing import Protocol
 
@@ -41,7 +42,7 @@ class JobQueue(Protocol):
 
 class InProcessJobQueue:
     def __init__(self, runtime: ApiRuntime, store: JobStore | None = None, *, max_workers: int = 2,
-                 default_timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS) -> None:
+                 default_timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS, schedule_tick_seconds: float = 5.0) -> None:
         self.store = store or JobStore(runtime.session_factory)
         self.worker_id = f"w_{uuid.uuid4().hex[:8]}"
         self.runner = JobRunner(runtime, self.store, self.worker_id)
@@ -49,9 +50,40 @@ class InProcessJobQueue:
         self._pool = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="job")
         self._tokens: dict[str, CancelToken] = {}
         self._lock = threading.Lock()
+        # F27 deferred start: jobs with ``not_before`` in the future wait here until due (one-shot, no recurrence).
+        self._waiting: dict[str, datetime] = {}
+        self._tick = schedule_tick_seconds
+        self._stop = threading.Event()
+        self._timer: threading.Thread | None = None
 
     def submit(self, job_id: str) -> None:
+        due = self._due_at(job_id)
+        if due is not None and due > datetime.now(UTC):
+            with self._lock:
+                self._waiting[job_id] = due
+                if self._timer is None:
+                    self._timer = threading.Thread(target=self._watch, name="job-schedule", daemon=True)
+                    self._timer.start()
+            return
         self._pool.submit(self._run, job_id)
+
+    def _due_at(self, job_id: str) -> datetime | None:
+        value = self.store.get(job_id).not_before
+        return datetime.fromisoformat(value) if value else None
+
+    def scheduled(self) -> list[str]:
+        with self._lock:
+            return sorted(self._waiting)
+
+    def _watch(self) -> None:
+        while not self._stop.wait(self._tick):
+            now = datetime.now(UTC)
+            with self._lock:
+                due = [j for j, when in self._waiting.items() if when <= now]
+                for job_id in due:
+                    del self._waiting[job_id]
+            for job_id in due:
+                self._pool.submit(self._run, job_id)
 
     def _run(self, job_id: str) -> None:
         try:
@@ -84,4 +116,5 @@ class InProcessJobQueue:
         return len(lost) + len(queued)
 
     def shutdown(self, wait: bool = True) -> None:
+        self._stop.set()
         self._pool.shutdown(wait=wait, cancel_futures=True)

@@ -70,6 +70,7 @@ class ApiRuntime:
     _lock: threading.Lock = field(default_factory=threading.Lock)
     job_workers: int = 2
     job_timeout_seconds: float = 900.0
+    schedule_tick_seconds: float = 5.0  # F27: how often deferred jobs are checked
     tolerances: Tolerances = field(default_factory=Tolerances)  # F22: comparison tolerances for conversion round trips
     change_call_timeout_seconds: float = 30.0  # F21: cap for each CAD process of a change request (D-032)
     event_poll_seconds: float = 0.2
@@ -185,7 +186,8 @@ class ApiRuntime:
                 from backend.app.jobs import InProcessJobQueue  # local: jobs imports this module
 
                 self.queue = InProcessJobQueue(self, max_workers=self.job_workers,
-                                               default_timeout_seconds=self.job_timeout_seconds)
+                                               default_timeout_seconds=self.job_timeout_seconds,
+                                               schedule_tick_seconds=self.schedule_tick_seconds)
                 self.queue.recover()
             return self.queue
 

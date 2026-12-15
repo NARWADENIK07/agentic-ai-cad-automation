@@ -12,8 +12,8 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Header, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 
-from backend.app.api.deps import DEFAULT_PAGE, Cursor, IdempotencyKey, Limit, Workflows
-from backend.app.api.v1.schemas import WorkflowCreate, WorkflowUpdate, WorkflowValues
+from backend.app.api.deps import DEFAULT_PAGE, Cursor, IdempotencyKey, Limit, WorkflowRuns, Workflows
+from backend.app.api.v1.schemas import WorkflowCreate, WorkflowDecision, WorkflowRunBody, WorkflowUpdate, WorkflowValues
 from backend.app.services.drawings import read_body
 from automation_engine.workflows.models import MAX_BYTES
 
@@ -86,3 +86,37 @@ def macro(project_id: str, workflow_id: str, body: WorkflowValues, workflows: Wo
     text, name = workflows.macro(project_id, workflow_id, body.values, body.document_name, body.version)
     return Response(text, media_type="text/x-python", headers={
         "Content-Disposition": f'attachment; filename="{name}.FCMacro"', "X-Content-Sha256": hashlib.sha256(text.encode()).hexdigest()})
+
+
+@router.post("/{workflow_id}/runs", status_code=202)
+async def start_run(project_id: str, workflow_id: str, body: WorkflowRunBody, runs: WorkflowRuns, response: Response,
+                    idempotency_key: IdempotencyKey = None) -> dict[str, Any]:
+    """Queue a run (HTTP 202). The plan is built from the stored workflow and these values; the job pauses with
+    `approval_required` unless the policy allows it to go on, and nothing is executed before the plan is approved.
+    `run_at` defers the start. Follow it with `GET /workflow-runs/{job_id}` or the job events."""
+    view, replayed = await run_in_threadpool(runs.start, project_id, workflow_id, body.model_dump(), idempotency_key)
+    if replayed:
+        response.status_code = 200
+        response.headers["Idempotent-Replay"] = "true"
+    return view
+
+
+runs_router = APIRouter(prefix="/projects/{project_id}/workflow-runs", tags=["Workflows"])
+
+
+@runs_router.get("/{job_id}")
+def get_run(project_id: str, job_id: str, runs: WorkflowRuns) -> dict[str, Any]:
+    """The job of one run, with the plan to approve (`approval`) while it waits."""
+    return runs.get(project_id, job_id)
+
+
+@runs_router.post("/{job_id}/approve", status_code=202)
+async def approve_run(project_id: str, job_id: str, body: WorkflowDecision, runs: WorkflowRuns) -> dict[str, Any]:
+    """Approve the plan with the hash you saw. A different hash is `APPROVAL_REQUIRED` and nothing runs."""
+    return await run_in_threadpool(runs.decide, project_id, job_id, "approve", body.plan_hash)
+
+
+@runs_router.post("/{job_id}/reject", status_code=202)
+async def reject_run(project_id: str, job_id: str, body: WorkflowDecision, runs: WorkflowRuns) -> dict[str, Any]:
+    return await run_in_threadpool(runs.decide, project_id, job_id, "reject", body.plan_hash)
+
