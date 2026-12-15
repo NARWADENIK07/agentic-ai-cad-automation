@@ -1,0 +1,49 @@
+# Clean install report
+
+Run on 2026-12-16 by `python scripts/clean_install_test.py` (F31). Result: **FAIL**.
+
+A throwaway Compose project (generated secret, free port, no repository mount) was built from the Dockerfile and removed afterwards.
+This is a Linux container test. **Not run:** Windows, macOS, a machine without Docker, the desktop package, PostgreSQL and Ollama profiles, a model server (the chat flagship needs one).
+
+## Facts
+
+- FreeCAD package in the image: `FreeCAD package version: 1.0.0+dfsg-8+deb13u3`
+- Image id and size (bytes): `sha256:55bf79a79fe7ce768056d885f4bd64b64df0928704a9a89b114326a8494c01e5 2835361024`
+- VERSION: `0.1.0-beta.1`
+- Docker: `Docker version 29.10.2, build 57d3ebd`
+
+## Checks
+
+| Check | Result |
+|---|---|
+| Compose refuses to start without CADSTUDIO_AUTH_SECRET | pass |
+| docker compose up -d --build | pass |
+| API answers /api/v1/health | pass |
+| web app is served at / | pass |
+| a deep link returns the app shell | pass |
+| container runs as a non-root user | pass |
+| no host folder is mounted except the provider file | pass |
+| flagship plate runs through the API in the container (examples/mounting_plate) | pass |
+| /diagnostics reports the VERSION file | pass |
+| example bracket passes on the image's FreeCAD | pass |
+| example two_part_assembly passes on the image's FreeCAD | FAIL: TCH: fixed: axis x range 0.0..10.0 != 5.0..15.0 MISMATCH: fixed: axis y range 0.0..10.0 != 5.0..15.0 MISMATCH: fixed: axis z range 0.0..10.0 != 10..20 MISMATCH: fixed: unexpected interference MISMATCH |
+| example drawing_roundtrip passes on the image's FreeCAD | FAIL: FAILED: add_view: GEOMETRY_VALIDATION_FAILED  |
+
+## Commands
+
+```text
+docker compose -p cadcie7a70e config
+docker compose -p cadcie7a70e --env-file /tmp/tmpjpx9rzwl/ci.env up -d --build
+docker compose -p cadcie7a70e --env-file /tmp/tmpjpx9rzwl/ci.env exec -T api id -u
+docker inspect cadcie7a70e-api-1 --format {{json .Mounts}}
+docker compose -p cadcie7a70e --env-file /tmp/tmpjpx9rzwl/ci.env exec -T api cat /etc/freecad-package-version
+docker image inspect cadstudio-api:ci --format {{.Id}} {{.Size}}
+docker --version
+/home/dark-nik/Desktop/agentic-ai-cad-automation/.venv/bin/python examples/mounting_plate/run.py --base-url http://127.0.0.1:49833
+/home/dark-nik/Desktop/agentic-ai-cad-automation/.venv/bin/python -c import httpx,sys;c=httpx.Client(base_url=sys.argv[1]);b={'email':'example@cadstudio.invalid','password':'example-password-change-me'};t=c.post('/api/v1/auth/login',json=b).json()['access_token'];print(c.get('/api/v1/diagnostics',headers={'Authorization':'Bearer '+t}).json()['version']) http://127.0.0.1:49833
+docker compose -p cadcie7a70e --env-file /tmp/tmpjpx9rzwl/ci.env exec -T api python examples/bracket/run.py --workspace /data/workspace/examples_bracket
+docker compose -p cadcie7a70e --env-file /tmp/tmpjpx9rzwl/ci.env exec -T api python examples/two_part_assembly/run.py --workspace /data/workspace/examples_two_part_assembly
+docker compose -p cadcie7a70e --env-file /tmp/tmpjpx9rzwl/ci.env exec -T api python examples/drawing_roundtrip/run.py --workspace /data/workspace/examples_drawing_roundtrip
+docker compose -p cadcie7a70e --env-file /tmp/tmpjpx9rzwl/ci.env down -v --remove-orphans
+docker image rm -f cadstudio-api:ci
+```
