@@ -35,6 +35,31 @@ class CancelToken:
         return None
 
 
+_call_cap: ContextVar[float | None] = ContextVar("cadstudio_call_timeout_cap", default=None)
+
+
+def call_timeout_cap() -> float | None:
+    """Upper limit (seconds) for each single CAD process started in this context, or ``None``."""
+    return _call_cap.get()
+
+
+@contextmanager
+def use_call_timeout(seconds: float) -> Iterator[float]:
+    """Cap every CAD process started inside the block at ``seconds`` (never raises a longer limit).
+
+    Unlike ``CancelToken`` this limits one call, not the whole block, and an expired call is reported
+    as ``EXECUTION_TIMEOUT`` (retryable), not as a cancellation.
+    """
+    if seconds <= 0:
+        raise ValueError("seconds must be positive")
+    outer = _call_cap.get()
+    marker = _call_cap.set(seconds if outer is None else min(seconds, outer))
+    try:
+        yield seconds
+    finally:
+        _call_cap.reset(marker)
+
+
 _current: ContextVar[CancelToken | None] = ContextVar("cadstudio_cancel_token", default=None)
 
 

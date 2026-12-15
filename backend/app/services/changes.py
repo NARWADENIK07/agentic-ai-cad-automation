@@ -31,6 +31,7 @@ from backend.app.services import idempotency
 from backend.app.services.pagination import Page, paginate
 from backend.app.services.projects import ProjectService
 from cad_adapters.base import DocumentRef, ExportRequest
+from common.cancellation import use_call_timeout
 from common.errors import CADError, ErrorCode
 from common.ids import IdPrefix, new_id
 from common.logging import get_logger, redact
@@ -124,8 +125,9 @@ class ChangeService:
                 error=_error_dict(exc),
             ).with_hash()
             return DryRun(report, None, None, None, None), staging
-        dry = run_dry_run(adapter, Path(staging.working_path), spec, tag, operation_id=new_id(IdPrefix.OPERATION),
-                          base_revision_id=base_revision_id, change_request_id=change_id)
+        with use_call_timeout(self.runtime.change_call_timeout_seconds):  # each CAD process, not the whole run
+            dry = run_dry_run(adapter, Path(staging.working_path), spec, tag, operation_id=new_id(IdPrefix.OPERATION),
+                              base_revision_id=base_revision_id, change_request_id=change_id)
         return dry, staging
 
     def _discard(self, staging: Any) -> None:
@@ -228,7 +230,8 @@ class ChangeService:
                 raise CADError(ErrorCode.CONFLICT, "Running the change again did not give the reviewed result. Nothing was saved; analyze it again.",
                                details={"outcome": dry.report.outcome})
             adapter = self.runtime.adapter(adapter_id or self.runtime.default_adapter)
-            exported = adapter.export_document(ExportRequest(document=DocumentRef(name=dry.document), target_format="FCStd"))
+            with use_call_timeout(self.runtime.change_call_timeout_seconds):
+                exported = adapter.export_document(ExportRequest(document=DocumentRef(name=dry.document), target_format="FCStd"))
             produced = (exported.data or {}).get("file") if exported.ok else None
             if not isinstance(produced, str) or "://" in produced or not Path(produced).is_file():
                 raise CADError(ErrorCode.EXPORT_FAILED, "The adapter produced no native file, so no revision was saved.")

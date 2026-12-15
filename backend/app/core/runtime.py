@@ -69,6 +69,7 @@ class ApiRuntime:
     _lock: threading.Lock = field(default_factory=threading.Lock)
     job_workers: int = 2
     job_timeout_seconds: float = 900.0
+    change_call_timeout_seconds: float = 30.0  # F21: cap for each CAD process of a change request (D-032)
     event_poll_seconds: float = 0.2
     queue: Any = None  # a ``JobQueue``; created on first use unless a test sets one
     _checkpointer: Any = None

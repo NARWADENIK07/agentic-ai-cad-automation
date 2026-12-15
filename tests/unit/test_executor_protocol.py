@@ -269,3 +269,33 @@ def test_runtime_validator_flags_mismatch_without_freecad():
     assert report["status"] == "fail"
     assert by_id["bbox_z"]["status"] == "fail" and by_id["bbox_x"]["status"] == "pass"
     assert by_id["volume"]["status"] == "pass"
+
+
+def test_call_timeout_cap_lowers_the_launch_limit_but_never_raises_it(tmp_path, fake_cmd):
+    from common.cancellation import call_timeout_cap, use_call_timeout
+
+    seen = []
+
+    class Spy(FakeLauncher):
+        def launch(self, command, *, env, cwd, timeout_seconds):
+            seen.append(timeout_seconds)
+            return super().launch(command, env=env, cwd=cwd, timeout_seconds=timeout_seconds)
+
+    ex = PrimitiveExecutor(tmp_path / "ws", freecad_cmd=fake_cmd, timeout_seconds=60, launcher=Spy(ok_response()))
+    ex.execute("create_sphere", {"radius": mm(5)}, document_name="a")
+    with use_call_timeout(30):
+        ex.execute("create_sphere", {"radius": mm(5)}, document_name="b")
+        with use_call_timeout(500):  # an inner block cannot loosen the outer cap
+            ex.execute("create_sphere", {"radius": mm(5)}, document_name="c")
+    with use_call_timeout(90):  # above the executor's own limit: the executor's limit stays
+        ex.execute("create_sphere", {"radius": mm(5)}, document_name="d")
+    assert seen == [60, 30, 30, 60] and call_timeout_cap() is None
+
+
+def test_a_capped_call_that_expires_reports_the_capped_limit(tmp_path, fake_cmd):
+    from common.cancellation import use_call_timeout
+
+    ex = PrimitiveExecutor(tmp_path / "ws", freecad_cmd=fake_cmd, timeout_seconds=60, launcher=FakeLauncher(timed_out=True))
+    with use_call_timeout(30):
+        result = ex.execute("create_sphere", {"radius": mm(5)})
+    assert result.error.code == ErrorCode.EXECUTION_TIMEOUT and result.error.retryable and "30 s" in result.error.message

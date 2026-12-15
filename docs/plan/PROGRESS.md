@@ -284,6 +284,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F20 | Repo incident: 18 zero-byte git objects, an empty `dist` and one empty file appeared once during the session; cause unknown | low | watch; `git fsck` |
 | F14 | ~~Legacy routes are local-mode only~~ not removed by F20 (spec did not ask); still pending | low | F30 |
 | F21 | Self-approval: an engineer can create a change request and approve their own impact report (reviewer and above may decide, ADR D-032). Plan approval has the same gap. No rule that the approver differs from the creator | low | F30 |
+| F21 | Change-request dry run and apply run synchronously inside `POST /changes` and `.../approve` (3 FreeCAD calls; about 0.7 s dry run, about 1 s apply, measured on Linux with a 14 KB plate). Each CAD call is capped at 30 s (`change_call_timeout_seconds`), worst case about 90 s. Not tested on large or complex models or on Windows. Whether it needs the job system (new job kind, progress events) is open | medium | F27+ (batches) or when a large model is slow |
 | F13 | Flaky: `tests/api/test_flow.py::test_reject_ends_without_execution` failed once in a full run (view showed `awaiting: None` while the job was already `needs_clarification`); passes alone 5/5 and on the F20 commit 3/3. Suspected race in `settle` in `tests/api/api_support.py`. Parked, not fixed | low | when it recurs |
 
 Full list with context: `docs/plan/AUDIT.md` §5.

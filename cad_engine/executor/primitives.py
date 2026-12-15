@@ -39,6 +39,7 @@ from cad_engine.executor.protocol import (
 )
 from cad_engine.schemas.features import ALL_MODELING_PARAMS, normalize_params
 from cad_engine.validators.operation_validator import validate_operation
+from common.cancellation import call_timeout_cap
 from common.config import Tolerances
 from common.errors import CADError, ErrorCode
 from common.ids import IdPrefix, new_id, parse_id
@@ -401,7 +402,7 @@ class PrimitiveExecutor:
                 [str(self.freecad_cmd), str(RUNTIME_SCRIPT)],
                 env=env,
                 cwd=run_dir,
-                timeout_seconds=self.timeout_seconds,
+                timeout_seconds=self._effective_timeout(),
             )
         except OSError:
             shutil.rmtree(run_dir, ignore_errors=True)
@@ -420,6 +421,11 @@ class PrimitiveExecutor:
             )
         finally:
             shutil.rmtree(run_dir, ignore_errors=True)
+
+    def _effective_timeout(self) -> float:
+        """The executor's limit, lowered by ``use_call_timeout`` when a caller asked for a tighter one (F21)."""
+        cap = call_timeout_cap()
+        return self.timeout_seconds if cap is None else min(self.timeout_seconds, cap)
 
     def _interpret(
         self,
@@ -440,7 +446,7 @@ class PrimitiveExecutor:
         if result.timed_out:
             return ResultEnvelope.fail(
                 ErrorCode.EXECUTION_TIMEOUT,
-                f"FreeCAD did not finish within {self.timeout_seconds:g} s and was stopped.",
+                f"FreeCAD did not finish within {self._effective_timeout():g} s and was stopped.",
                 details=tail,
                 diagnostics=diagnostics,
             )
