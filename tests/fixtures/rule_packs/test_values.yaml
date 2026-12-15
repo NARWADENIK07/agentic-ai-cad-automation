@@ -1,0 +1,37 @@
+# TEST VALUES ONLY. These numbers exist to exercise the evaluator in tests. They are not engineering guidance,
+# not from any standard, and not a template to copy limits from.
+pack:
+  id: test_plate_rules
+  version: 1
+  title: Test plate rules
+  owner_note: Invented for tests.
+rules:
+  - id: hole_edge_distance
+    title: Hole edge distance
+    check: min_hole_edge_distance
+    params: {min: {factor_of_hole_diameter: 1.5}}
+    severity: warn
+    applies_to: {intent: create_mounting_plate}
+    citation: {document: "Test document", locator: "section 1"}
+  - id: hole_spacing
+    title: Hole spacing
+    check: min_hole_spacing
+    params: {min: {value: 5, unit: mm}}
+    severity: fail
+  - id: hole_diameters
+    title: Hole diameters
+    check: hole_diameter_range
+    params: {min: {value: 4, unit: mm}, max: {value: 20, unit: mm}}
+  - id: thickness
+    title: Plate thickness
+    check: thickness_range
+    params: {min: {value: 0.2, unit: in}}
+    severity: fail
+  - id: size
+    title: Maximum size
+    check: bbox_max
+    params: {x: {value: 150, unit: mm}, y: {value: 100, unit: mm}}
+  - id: few_holes
+    title: Hole count
+    check: hole_count_max
+    params: {max: 6}

@@ -28,6 +28,9 @@ def measurements_from(data: dict[str, Any] | None) -> dict[str, Any]:
         box = body.get("bounding_box_mm")
         if isinstance(box, dict) and "size" in box:
             out.update(zip(("bbox_x", "bbox_y", "bbox_z"), (float(v) for v in box["size"]), strict=True))
+            if "min" in box and "max" in box:  # kept for rule packs (F26): the plate frame is not assumed
+                out["bbox_min_mm"] = tuple(float(v) for v in box["min"])
+                out["bbox_max_mm"] = tuple(float(v) for v in box["max"])
         if "solid_count" in body:
             out["solid_count"] = int(body["solid_count"])
         holes = body.get("holes")
@@ -35,6 +38,8 @@ def measurements_from(data: dict[str, Any] | None) -> dict[str, Any]:
             out["hole_count"] = len(holes)
             out["hole_diameters"] = [float(h["diameter_mm"]) for h in holes]
             out["hole_centers"] = [(float(h["center_mm"][0]), float(h["center_mm"][1])) for h in holes]
+            if all(isinstance(h.get("axis"), list | tuple) and len(h["axis"]) == 3 for h in holes):
+                out["hole_axes"] = [tuple(float(v) for v in h["axis"]) for h in holes]
     geometry = data.get("geometry")
     if isinstance(geometry, dict):  # primitive result (box, cylinder)
         box = geometry.get("bounding_box_mm")
