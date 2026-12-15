@@ -1,0 +1,8 @@
+# Optional extras for F25 (drawing intake from images). Not needed for the unit suite.
+# Spike on Python 3.14, Linux, 2026-12-15 (ADR D-036). OCR models ship inside the rapidocr wheel (no download at run time).
+-r requirements.txt
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+onnxruntime==1.32.0
+rapidocr==3.10.1
+pypdf==7.4.0
