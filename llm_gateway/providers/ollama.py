@@ -8,6 +8,8 @@ Transient failures (connection, timeout, HTTP 429/5xx) raise a retryable
 
 from __future__ import annotations
 
+import base64
+
 from typing import Any
 from urllib.parse import urlparse
 
@@ -22,6 +24,14 @@ _LOOPBACK = {"localhost", "127.0.0.1", "::1"}
 def is_loopback_url(url: str) -> bool:
     """True when the URL host is this machine."""
     return (urlparse(url).hostname or "") in _LOOPBACK
+
+
+def _wire(message: Message) -> dict[str, Any]:
+    """The Ollama JSON for one message; ``images`` (base64) appears only when the message has any."""
+    out: dict[str, Any] = {"role": message.role, "content": message.content}
+    if message.images:
+        out["images"] = [base64.b64encode(i.data).decode("ascii") for i in message.images]
+    return out
 
 
 class OllamaProvider:
@@ -59,7 +69,7 @@ class OllamaProvider:
     ) -> ChatResult:
         body: dict[str, Any] = {
             "model": self._info.model_id,
-            "messages": [m.model_dump() for m in messages],
+            "messages": [_wire(m) for m in messages],
             "stream": False,
             "options": {"temperature": temperature, "num_ctx": self._info.context_size},
         }

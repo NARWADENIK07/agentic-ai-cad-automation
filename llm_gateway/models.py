@@ -10,13 +10,26 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class ImagePart(BaseModel):
+    """An image sent with a message (F25): raw PNG or JPEG bytes. No URLs and no file paths, ever."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, repr=False)
+
+    media_type: Literal["image/png", "image/jpeg"]
+    data: bytes = Field(min_length=8, max_length=20 * 1024 * 1024)
+
+    def __repr__(self) -> str:  # never print the bytes
+        return f"ImagePart({self.media_type}, {len(self.data)} bytes)"
+
+
 class Message(BaseModel):
-    """One chat message."""
+    """One chat message. ``images`` is only for providers that read them (F25); others refuse the call."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     role: Literal["system", "user", "assistant"]
     content: str
+    images: tuple[ImagePart, ...] = ()
 
 
 class ModelInfo(BaseModel):

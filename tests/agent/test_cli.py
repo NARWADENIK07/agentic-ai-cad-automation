@@ -73,3 +73,54 @@ def test_render_plan_marks_unconfirmed_parameters():
 def test_the_module_runs_as_a_command_and_prints_help():
     done = subprocess.run([sys.executable, "-m", "agent_core.cli", "--help"], cwd=ROOT, capture_output=True, text=True)
     assert done.returncode == 0 and "--adapter" in done.stdout
+
+
+# --- F25: --drawing -------------------------------------------------------------------------------
+def test_a_drawing_session_shows_items_with_places_and_needs_confirmation_before_the_plan(tmp_path):
+    from engineering.drawing_intake import TextBox, assign_roles, interpret_boxes
+
+    boxes = [TextBox(text=t, page=1, x=0.2, y=0.1 * i, w=0.05, h=0.02, confidence=1.0, source="pdf_text")
+             for i, t in enumerate(["units mm", "120", "4x Ø8"])]
+    drawing = assign_roles(interpret_boxes(boxes, source_name="plate.pdf", source_sha256="b" * 64)).model_dump(mode="json")
+    script = [{"intent": "create_mounting_plate", "confidence": 0.9, "reason": "t"}, {"fields": []}]
+    graph, execution = build_runtime(adapter=load_adapter("mock"), workspace=tmp_path, gateway=LLMGateway(FakeProvider(script)))
+    feed = iter(["Build the attached drawing.", "huh", "c 125", "a", "approve", ""])  # one unclear reply, then decisions
+    answers = {"how far": "10 mm", "plate width": "80 mm", "thickness": "10 mm", "measured from what": "corner"}
+    prompts: list[str] = []
+
+    def ask(prompt: str) -> str:
+        prompts.append(prompt)
+        if prompt.startswith("? "):  # a clarification question: answer by topic
+            key = next(k for k in answers if k in prompt.lower())
+            return answers[key]
+        return next(feed)
+
+    said: list[str] = []
+    (result,) = run_session(graph, ask=ask, say=said.append, drawing=drawing)
+    text = "\n".join(said)
+    assert "DRAWING plate.pdf" in text and "x 20%" in text and "'4x Ø8'" in text and "Not understood" in text
+    assert result.status == "completed" and result.requirements["plate_length"]["value"] == 125.0
+    assert result.requirements["hole_count"]["value"] == 4
+    assert "extracted" in text and "NOT confirmed" not in text
+    first_plan = next(i for i, m in enumerate(said) if m.startswith("PLAN "))
+    assert any(m.startswith("DRAWING") for m in said[:first_plan]) and execution.adapter.recorded
+
+
+def test_cancel_at_the_drawing_prompt_runs_nothing(tmp_path):
+    from engineering.drawing_intake import TextBox, assign_roles, interpret_boxes
+
+    boxes = [TextBox(text=t, page=1, x=0.2, y=0.1, w=0.05, h=0.02, confidence=1.0, source="pdf_text") for t in ("units mm", "120")]
+    drawing = assign_roles(interpret_boxes(boxes, source_name="p.pdf", source_sha256="c" * 64)).model_dump(mode="json")
+    script = [{"intent": "create_mounting_plate", "confidence": 0.9, "reason": "t"}]
+    graph, execution = build_runtime(adapter=load_adapter("mock"), workspace=tmp_path, gateway=LLMGateway(FakeProvider(script)))
+    feed = iter(["Build it.", "cancel", ""])
+    (result,) = run_session(graph, ask=lambda _p: next(feed), say=lambda _m: None, drawing=drawing)
+    assert result.status == "cancelled" and execution.adapter.recorded == []
+
+
+def test_main_reports_a_bad_drawing_file_plainly(tmp_path):
+    bad = tmp_path / "x.gif"
+    bad.write_bytes(b"GIF89a....")
+    proc = subprocess.run([sys.executable, "-m", "agent_core.cli", "--adapter", "mock", "--workspace", str(tmp_path / "w"),
+                           "--drawing", str(bad)], cwd=ROOT, capture_output=True, text=True, timeout=60)
+    assert proc.returncode != 0 and "unsupported_format" in proc.stderr

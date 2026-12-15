@@ -6,6 +6,7 @@ Must not import vendor CAD libraries, adapters, FastAPI or a database.
 from llm_gateway.config import build_gateway, build_provider, load_providers_config
 from llm_gateway.models import (
     ChatResult,
+    ImagePart,
     Message,
     ModelInfo,
     PrivacyPolicy,
@@ -26,6 +27,7 @@ __all__ = [
     "AnthropicProvider",
     "ChatResult",
     "FakeProvider",
+    "ImagePart",
     "LLMGateway",
     "LLMProvider",
     "Message",

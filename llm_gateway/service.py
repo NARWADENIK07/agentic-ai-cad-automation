@@ -194,7 +194,7 @@ class LLMGateway:
         }
         if self._policy.log_content:
             extra["prompt"] = redact(
-                [{"role": m.role, "content": scrub_text(m.content)} for m in messages]
+                [{"role": m.role, "content": scrub_text(m.content), "images": len(m.images)} for m in messages]
             )
             extra["response"] = scrub_text(result.text)
         _log.info("llm call", extra={"fields": extra})
