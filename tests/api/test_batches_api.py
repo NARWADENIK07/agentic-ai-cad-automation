@@ -125,6 +125,18 @@ def test_confirmation_needs_the_hash_the_count_and_the_right_role(api: Api) -> N
     assert again.status_code == 409  # a batch is confirmed once
 
 
+def test_an_admin_can_confirm_and_a_batch_created_by_someone_else_runs(api: Api) -> None:
+    project = api.project()
+    engineer = api.add_member(project, "eng2@example.test", "engineer")
+    admin = api.add_member(project, "adm@example.test", "admin")
+    batch = create(api, project, sizes(2), client=engineer).json()
+    assert confirm(api, project, batch, client=admin).status_code == 202
+    done = wait(api, project, batch["id"])
+    assert done["status"] == "completed" and done["confirmed_by"] != done["created_by"]
+    audit = [e for e in api.client.get(f"{V1}/projects/{project}/audit?limit=200").json()["items"] if e["kind"] == "batch_confirmed"]
+    assert audit[0]["data"]["self_confirmed"] is False
+
+
 def test_a_confirmed_batch_runs_every_item_and_reports_each(api: Api) -> None:
     project = api.project()
     batch = create(api, project).json()
