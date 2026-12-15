@@ -32,7 +32,7 @@ class IdPrefix(StrEnum):
     JOB = "job_"
     ARTIFACT = "art_"
     CHANGE = "chg_"
-    IMPORT = "imp_"
+    IMPACT = "imp_"  # impact report (F21, D-032); the prefix was reserved in C4 without a meaning
     AUDIT = "aud_"
 
 

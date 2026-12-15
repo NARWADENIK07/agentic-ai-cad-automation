@@ -178,6 +178,7 @@ class CadRevision(Base):
     validation_report: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
     validation_override_reason: Mapped[str | None] = mapped_column(Text, default=None)
     rolled_back_to: Mapped[str | None] = mapped_column(String(48), default=None)
+    change_request_id: Mapped[str | None] = mapped_column(String(48), default=None, index=True)  # F21
     actor: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
 
@@ -323,7 +324,9 @@ class AuditLog(Base):
 
 
 @_scoped
-class ChangeRequest(Base):  # filled by F21
+class ChangeRequest(Base):  # F21
+    """Status values: ``engineering.change_intelligence.states`` (draft analyzed approved rejected applied stale failed)."""
+
     __tablename__ = "change_requests"
     id: Mapped[str] = mapped_column(String(48), primary_key=True)  # chg_
     project_id: Mapped[str] = _project_fk()
@@ -332,15 +335,21 @@ class ChangeRequest(Base):  # filled by F21
     request: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     created_by: Mapped[str] = mapped_column(String(64), default="")
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+    base_revision_id: Mapped[str | None] = mapped_column(String(48), default=None)
+    result_revision_id: Mapped[str | None] = mapped_column(String(48), default=None)
+    decided_by: Mapped[str | None] = mapped_column(String(64), default=None)
+    decided_at: Mapped[str | None] = mapped_column(String(40), default=None)
+    error: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
 
 
 @_scoped
-class ImpactReport(Base):  # filled by F21
+class ImpactReport(Base):  # F21
     __tablename__ = "impact_reports"
     id: Mapped[str] = mapped_column(String(48), primary_key=True)  # imp_
     project_id: Mapped[str] = _project_fk()
     change_request_id: Mapped[str] = mapped_column(ForeignKey("change_requests.id"), index=True)
     report: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    report_hash: Mapped[str | None] = mapped_column(String(80), default=None)
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
 
 
