@@ -4,9 +4,9 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: F24 CAD-to-drawing, IN_PROGRESS on branch `feature/F24-cad-to-drawing` (spec `detailed`, step 1 spike first)
-- Next up: F25 Drawing-to-CAD after F24
-- Previous: F23 closed on 2026-12-15; F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
+- Feature: none in progress (F24 closed on 2026-12-15, branch `feature/F24-cad-to-drawing`, tag `F24-done`)
+- Next up: F25 Drawing-to-CAD with confirmation (Spec depth `outline`: `/start-feature` rewrites it as a detailed spec and waits for a go-ahead)
+- Previous: F24 closed on 2026-12-15; F23 closed on 2026-12-15; F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
 
 ## Ledger
 
@@ -38,7 +38,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F21 | [Parameter change and impact analysis](features/F21_change-impact.md) | 5 Engineering intelligence | F04, F11, F13 | detailed | DONE | 2026-12-15 | see tag `F21-done` | Python 961 passed + 2 skipped (not integration, not ollama; includes 84 FreeCAD, 8 new: dry run 4, API apply 4), 3 deselected; the run had 1 flaky failure that passed 5/5 alone (logged); PostgreSQL 16 migration 0006 integration passed; Vitest 71 passed (12 new); Playwright 91 passed (4 new, 6 of 6 full runs green); `tsc` strict clean; ruff clean; openapi current; Ollama, Windows and bridge changes not run |
 | F22 | [STEP/IGES import and export, honest conversion](features/F22_step-conversion.md) | 5 Engineering intelligence | F07 | detailed | DONE | 2026-12-15 | see tag `F22-done` | Python 1040 passed + 2 skipped (not integration, not ollama; includes FreeCAD: 12 export/import, 11 recognition, 7 API); new unit 27, API 15 + 7; Vitest 79 passed (8 new); Playwright 95 passed (4 new; 3 document-page baselines regenerated on purpose); `tsc` strict clean; ruff clean; openapi and capability matrix current; PostgreSQL, Ollama, Windows and bridge not run |
 | F23 | [Assembly intelligence](features/F23_assemblies.md) | 5 Engineering intelligence | F07, F10 | detailed | DONE | 2026-12-15 | see tag `F23-done` | Python 1096 passed + 2 skipped (not integration, not ollama; 965 + 1 skipped without FreeCAD, 131 + 1 skipped with `freecad`); new: 41 unit in `tests/unit/test_assembly.py`, 15 real-FreeCAD in `tests/adapters/test_assembly_freecad.py`; ruff clean; openapi and capability matrix current; no web change; PostgreSQL, Ollama, Windows, bridge and a FreeCAD without the Assembly workbench not run |
-| F24 | [CAD-to-drawing](features/F24_cad-to-drawing.md) | 5 Engineering intelligence | F07 | detailed | IN_PROGRESS | | | |
+| F24 | [CAD-to-drawing](features/F24_cad-to-drawing.md) | 5 Engineering intelligence | F07 | detailed | DONE | 2026-12-15 | see tag `F24-done` | Python 1137 passed + 2 skipped (not integration, not ollama; 997 + 1 skipped without FreeCAD, 140 + 1 skipped with `freecad`); new: 21 unit in `tests/unit/test_drawing_engine.py`, 11 in `tests/unit/test_drawing_adapters.py`, 9 real-FreeCAD in `tests/adapters/test_drawing_freecad.py`; ruff clean; capability matrix and openapi current; no web change; PostgreSQL, Ollama, Windows, bridge and a FreeCAD without TechDraw not run |
 | F25 | [Drawing-to-CAD with confirmation](features/F25_drawing-to-cad.md) | 5 Engineering intelligence | F24, F10 | outline | NOT_STARTED | | | |
 | F26 | [Engineering knowledge (RAG) and rule packs](features/F26_knowledge-rag.md) | 5 Engineering intelligence | F11, F10 | outline | NOT_STARTED | | | |
 | F27 | [Automation studio and background batches (Milestone M5)](features/F27_automation-studio.md) **(M5)** | 5 Engineering intelligence | F13, F10 | outline | NOT_STARTED | | | |
@@ -51,30 +51,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-**F24 CAD-to-drawing** · branch `feature/F24-cad-to-drawing` (branched from F23's last commit `10a9eab`; no branch is merged into `main`) · last code-relevant commit `142a896` (the checkpoint commit follows it).
-
-**Done so far (docs only, no code):**
-- Feature file rewritten as `detailed` (`docs/plan/features/F24_cad-to-drawing.md`); ledger row F24 is `detailed` / IN_PROGRESS.
-- Build step 1 (spike) is DONE: headless TechDraw dimensions confirmed on FreeCAD 1.1.4 (`DistanceX` 120.0, `DistanceY` 80.0, `Diameter` 6.0 mm on a 120 x 80 x 10 plate with four 6 mm holes). ADR D-035 is in `DECISIONS.md` (status: spike part accepted, rest confirmed at close-out).
-- Spike scripts (git-ignored): `output/spike_f24/probe3.py` (working dimension probe; reuse for the runtime handler), `probe2.py`, `probe_td.py`.
-
-**Facts to start from (also in D-035):** `TechDrawGui` cannot load headless, so no TechDraw PDF/SVG export; the app writes SVG and PDF itself. Template: `App.getResourceDir()+"Mod/TechDraw/Templates/Default_Template_A4_Landscape.svg"` (ISO and ASME folders beside it). View coordinates are centered on the view bounding box. **Vertex Y and edge-geometry Y have opposite signs.** `VertexN` names are used only inside the runtime, never in schemas. Snap FreeCAD cannot read `/tmp`, so scripts live under the repo (`output/`). Never run a recursive glob on `/snap` (it hangs). A FreeCAD script must end with `os._exit(0)` or it waits.
-
-**Next steps, in order (spec section 3 of the feature file):**
-2. Pure package `engineering/drawing_engine/`: `models.py`, `plan.py` (dimensions from the C15 inspection: overall X, Y, Z; each hole's diameter and X, Y; skipped items with reasons; up to 16 holes), `verify.py`, `svg.py`, `pdf.py`. Unit tests in `tests/unit/test_drawing_engine.py`. No CAD library import.
-3. `cad_engine/schemas/drawing.py` and the four operations `create_drawing`, `add_view`, `add_dimension`, `export_drawing` (null sheet or scale rejected; never default).
-4. Runtime section "drawings (F24)" in `cad_engine/runtime/freecad_runtime.py` (register like F23: `MODEL_HANDLERS`, `_NEW_DOCUMENT_OPERATIONS`, executor `SUPPORTED_OPERATIONS`).
-5. FreeCAD adapter capability rows (`features.drawing` already probed) and `MockAdapter` drawing simulation; regenerate `docs/CAPABILITY_MATRIX.md` (`python scripts/gen_capability_matrix.py`).
-6. `freecad` tests `tests/adapters/test_drawing_freecad.py`; fixtures `tests/fixtures/drawings/flagship_plate.drawing.json` and SVG.
-7. Close-out: CONTRACTS 1.11, CODEMAP, D-035 final, PROGRESS ledger and open issues, handoff in the feature file, then `/finish-feature`.
-
-**Tests now (before any F24 code):** `python -m pytest -m "not freecad and not integration and not ollama"` gives 965 passed, 1 skipped, 135 deselected (71 s). This equals the F23 non-FreeCAD baseline. FreeCAD tests were not run this session. No failing tests.
-
-**Decisions not yet in DECISIONS.md:** none beyond D-035. Unconfirmed on purpose: PDF page layout and fonts (standard 14 fonts only); whether the `drawings` change-impact analyzer is built (spec says no unless drawings are stored; log as open issue).
-
-**Open questions for the user:** none blocking.
-
-**Resume:** `/start-feature` (picks F24 as the IN_PROGRESS feature), then `git switch feature/F24-cad-to-drawing` if not on it. Tests: `python -m pytest -m "not freecad and not integration and not ollama"` and `python -m pytest -m freecad`; lint `python -m ruff check .`.
+None. F24 is closed; the block is cleared by `/finish-feature`.
 
 ## Environment facts
 
@@ -93,6 +70,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 
 | Date | Contract | Change | ADR | Features affected |
 |---|---|---|---|---|
+| 2026-12-15 | C5, C8, C12, C13, C14, C15 | Four drawing operations; `features.drawing` and operation rows; drawing risk note; runtime ops `create_drawing`, `add_view`, `add_dimension`, read-only `export_drawing` (app writes and re-reads the file); drawing check ids; drawing data in results. Contracts version 1.11. No shape broken. | D-035 | F24 |
 | 2026-12-15 | C5, C6, C8, C12, C13, C14, C15 | Six assembly operations; CAD-IR 0.2 as a separate `AssemblyIR` (0.1 unchanged); `features.assembly_joints`; assembly risk rule; assembly check ids; assembly inspection model with DoF `method: computed`. Contracts version 1.10. No shape broken. | D-034 | F23 |
 | 2026-12-15 | C7, C8, C11, C13, C15 | `GeometryImporter`; STEP/IGES/STL formats and `feature_recognition`; import `format` and export download routes; runtime ops `export_geometry`, `import_geometry`; `provenance` and `recognized` in inspections. Contracts version 1.9. No shape broken. | D-033 | F22 |
 | 2026-12-15 | C18 (new), C7 | Impact report, change-request status machine, `/changes` routes, `change_request_id` on revisions, agent change plan; optional `DocumentImporter` note on C7. Contracts version 1.8. No shape broken. | D-032 | F21 |
@@ -323,6 +301,15 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F23 | Components must be one solid with the root object at its origin; nested assemblies, multi-solid parts and displaced roots are refused. Source part is re-hashed but there is no automatic re-link when the part gets a new revision | low | when assemblies are stored in projects |
 | F23 | Interference uses the poses stored by the last solve (it does not re-solve) and the rounded-corner test has no slot. Not run through the bridge, on Windows or on PostgreSQL | low | as needed |
 
+| F24 | Position dimensions are not TechDraw objects (TechDraw cannot dimension a circle center headless); they exist only in the app drawing model and the SVG/PDF. The saved drawing document opened in the FreeCAD GUI shows length and diameter dimensions only | medium | when a TechDraw cosmetic vertex route is proven |
+| F24 | Fixed layout only: third-angle style, horizontal dimensions stack below and vertical ones to the left, no collision avoidance, no chains, tolerances, GD&T or company templates; repeated values on symmetric parts are dimensioned once per hole; hidden lines are not drawn; the title block is minimal (title, source and hash, scale, sheet) | low | later drawing feature |
+| F24 | Verified on FreeCAD 1.1.4 on Linux with the TechDraw workbench only; Windows, other FreeCAD versions and a FreeCAD without TechDraw (capability rows are unit tested, no process) not run | medium | first Windows session / FreeCAD upgrade |
+| F24 | `drawings` change-impact analyzer not built (nothing stored): impact reports still say `drawings: not_analyzed`. No agent intent, API route, UI or project storage for drawings; exports are written under `<workspace>/exports` and never purged | medium | F27 or a follow-up |
+| F24 | Holes are dimensioned only on the top view and only for Z-axis holes; a hole on a side face is skipped with a reason. Parts without a PartDesign Body (primitives) cannot be planned because `inspect_document` needs a Body (F07 note); an imported geometry-only part has no `body.holes` | low | with F25 / when needed |
+| F24 | A failed `add_dimension` or `add_view` leaves its saved document in the workspace, and drawing step documents are never purged (same as F10, F21, F22, F23) | low | F31 or a workspace cleanup chore |
+| F24 | Each drawing step is one FreeCAD process (a fraction of a second each on Linux, about 6 s for the whole flagship test); the flagship needs 19 calls (1 create, 2 views, 15 dimensions, 1 export); no batching operation | low | when a large drawing is slow |
+| F13 | Flaky tests seen again at the start of F24: `tests/api/test_flow.py::test_reject_ends_without_execution` and `::test_a_stale_plan_hash_is_refused_and_nothing_runs` each failed once in an unmarked run, then passed in the next full run. The recommendation to investigate the shared wait or settle pattern stands | medium | own chore, before F27 |
+
 Full list with context: `docs/plan/AUDIT.md` §5.
 
 ## Milestones
@@ -333,6 +320,6 @@ Full list with context: `docs/plan/AUDIT.md` §5.
 | M2 Platform | reached | 2026-12-15 (`tests/api/test_auth.py`: all routes need auth, cross-organization denial on every project route, roles, tokens, local mode) |
 | M3 Web product | reached | 2026-12-15 (`apps/web/e2e/screens.spec.ts`: dashboard, projects, revisions with diff and rollback, jobs with cancel, audit, settings and viewer role against the real API; flagship chat from F16) |
 | M4 Hybrid | reached | 2026-12-15 (`tests/desktop/test_flagship_desktop.py`: web UI in the shell on real FreeCAD through the same API and database as the browser; bridge end to end from F19 `tests/bridge/test_bridge_freecad.py`; shell + bridge together on one machine not run) |
-| M5 Engineering intelligence | not reached | |
+| M5 Engineering intelligence | not reached (F24 done; F25, F26, F27 remain) | |
 | M6 Multi-CAD | not reached | |
 | M7 Beta | not reached | |
