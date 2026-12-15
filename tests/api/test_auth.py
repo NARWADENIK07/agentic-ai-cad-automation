@@ -28,7 +28,7 @@ def fill(path: str, project: str) -> str:
     return (path.replace("{project_id}", project).replace("{request_id}", BAD_REQ).replace("{job_id}", BAD_JOB)
             .replace("{artifact_id}", "art_x").replace("{revision_id}", "rev_x").replace("{adapter_id}", "mock")
             .replace("{name}", "plate").replace("{change_id}", "chg_x").replace("{drawing_id}", "art_x")
-            .replace("{document_id}", "art_x").replace("{rule_pack_id}", "art_x"))
+            .replace("{document_id}", "art_x").replace("{workflow_id}", "wf_x").replace("{batch_id}", "bat_x").replace("{rule_pack_id}", "art_x"))
 
 
 BODIES = {"/requests": {"text": "x"}, "/jobs": {"text": "x"}, "/clarifications": {"answers": {}}, "/drawing-confirmations": {"confirmations": None}, "/edit": {"answers": {"a": "b"}},
@@ -36,6 +36,7 @@ BODIES = {"/requests": {"text": "x"}, "/jobs": {"text": "x"}, "/clarifications":
           "/members": {"email": "x@example.test", "role": "viewer"},
           "/changes": {"document": "plate", "feature_id": "holes", "parameter": "diameter", "new_value": {"value": 10, "unit": "mm"}},
           "/knowledge": {"note": "x"}, "/rule-packs": {"note": "x"}, "/search": {"query": "x"}, "/deactivate": {},
+          "/workflows": {"definition": {}}, "/workflows/{workflow_id}": {"definition": {}}, "/dry-run": {"values": {}}, "/macro": {"values": {}},
           "{change_id}/approve": {"report_hash": "sha256:0000"}, "{change_id}/reject": {"reason": "x"}}
 
 
@@ -59,7 +60,7 @@ def test_no_route_is_reachable_without_authentication(api: Api):
     for method, path in openapi_routes(api):
         if (method, path) in PUBLIC:
             continue
-        response = anon.request(method.upper(), fill(path, project), json=body_for(path) if method == "post" else None)
+        response = anon.request(method.upper(), fill(path, project), json=body_for(path) if method in ("post", "put") else None)
         assert response.status_code in (401, 403), (method, path, response.status_code, response.text)
         assert response.json()["error"]["code"] in ("AUTHENTICATION_REQUIRED", "PERMISSION_DENIED") or "detail" in response.json()
         checked += 1
@@ -79,7 +80,7 @@ def test_every_project_route_denies_another_organization(api: Api):
         if method == "post" and path.endswith("/import"):
             response = bob.post(url, content=fcstd_bytes(), headers={"Content-Type": "application/octet-stream"})
         else:
-            response = bob.request(method.upper(), url, json=body_for(path) if method == "post" else None)
+            response = bob.request(method.upper(), url, json=body_for(path) if method in ("post", "put") else None)
         assert response.status_code == 404, (method, path, response.status_code, response.text)
         assert response.json()["error"]["code"] == "NOT_FOUND", (method, path)
         seen += 1
