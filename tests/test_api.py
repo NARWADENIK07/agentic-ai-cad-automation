@@ -10,8 +10,12 @@ from cad_adapters.base import AdapterRegistry
 
 # F14: the legacy routes are served in single-user local mode only, to loopback clients (no token).
 # The runtime never touches its database for these routes, so an in-memory one is enough.
-_runtime = ApiRuntime(session_factory=make_session_factory(make_engine("sqlite://")),
-                      workspace=Path(tempfile.mkdtemp(prefix="legacy_api_")), adapters=AdapterRegistry(), auth_mode="local")
+_runtime = ApiRuntime(
+    session_factory=make_session_factory(make_engine("sqlite://")),
+    workspace=Path(tempfile.mkdtemp(prefix="legacy_api_")),
+    adapters=AdapterRegistry(),
+    auth_mode="local",
+)
 app = create_app(_runtime)
 client = TestClient(app, client=("127.0.0.1", 50000))
 
@@ -49,6 +53,7 @@ def test_document_actions_endpoint():
     assert "inspect_document" in data["document_actions"]
     assert "append_pad" in data["document_actions"]
     assert "append_pocket" in data["document_actions"]
+
 
 def test_list_documents_success(monkeypatch):
     from backend.app import api
@@ -130,7 +135,6 @@ def test_list_documents_handles_service_failure(monkeypatch):
     assert response.json()["detail"] == (
         "Failed to list CAD documents. Check the backend error logs."
     )
-
 
 
 def test_create_model_success(monkeypatch):
@@ -233,7 +237,6 @@ def test_create_model_handles_service_failure(monkeypatch):
     )
 
 
-
 def test_inspect_document_success(monkeypatch, tmp_path):
     from backend.app import api
 
@@ -320,9 +323,7 @@ def test_inspect_document_invalid_extension(monkeypatch):
     )
 
     assert response.status_code == 400
-    assert response.json()["detail"] == (
-        "Only .FCStd documents are supported."
-    )
+    assert response.json()["detail"] == ("Only .FCStd documents are supported.")
 
 
 def test_inspect_document_handles_service_failure(monkeypatch):
@@ -347,7 +348,6 @@ def test_inspect_document_handles_service_failure(monkeypatch):
     assert response.json()["detail"] == (
         "Document inspection failed. Check the backend error logs."
     )
-
 
 
 def test_append_pad_success(monkeypatch, tmp_path):
@@ -504,9 +504,7 @@ def test_append_pad_handles_invalid_document(monkeypatch):
     )
 
     assert response.status_code == 400
-    assert response.json()["detail"] == (
-        "Only .FCStd documents are supported."
-    )
+    assert response.json()["detail"] == ("Only .FCStd documents are supported.")
 
 
 def test_append_pad_handles_service_failure(monkeypatch):
@@ -690,9 +688,7 @@ def test_append_pocket_handles_invalid_document(monkeypatch):
     )
 
     assert response.status_code == 400
-    assert response.json()["detail"] == (
-        "Only .FCStd documents are supported."
-    )
+    assert response.json()["detail"] == ("Only .FCStd documents are supported.")
 
 
 def test_append_pocket_handles_service_failure(monkeypatch):

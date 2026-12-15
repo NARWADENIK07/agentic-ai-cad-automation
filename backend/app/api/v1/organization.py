@@ -25,5 +25,7 @@ def add_member(body: MemberAdd, organization: Organization) -> dict[str, Any]:
 
 
 @router.patch("/members/{user_id}")
-def set_member_role(user_id: str, body: MemberRole, organization: Organization) -> dict[str, Any]:
+def set_member_role(
+    user_id: str, body: MemberRole, organization: Organization
+) -> dict[str, Any]:
     return organization.set_role(user_id, body.role)

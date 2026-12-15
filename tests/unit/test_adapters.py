@@ -21,7 +21,13 @@ from common.errors import CADError, ErrorCode
 from common.results import ResultEnvelope
 
 ROOT = Path(__file__).resolve().parents[2]
-FULL = {"part": True, "sketcher": True, "partdesign": True, "techdraw": False, "assembly": False}
+FULL = {
+    "part": True,
+    "sketcher": True,
+    "partdesign": True,
+    "techdraw": False,
+    "assembly": False,
+}
 
 
 def probe_returning(data):
@@ -29,7 +35,9 @@ def probe_returning(data):
 
 
 def connected_freecad(modules, version="9.9.9") -> FreeCADAdapter:
-    adapter = FreeCADAdapter(probe=probe_returning({"freecad_version": version, "modules": modules}))
+    adapter = FreeCADAdapter(
+        probe=probe_returning({"freecad_version": version, "modules": modules})
+    )
     # an executor is needed by connect only when none is injected; fake the minimum
     adapter._executor = object()  # type: ignore[assignment]
     assert adapter.connect(AdapterConfig(workspace_root="unused")).ok
@@ -37,7 +45,9 @@ def connected_freecad(modules, version="9.9.9") -> FreeCADAdapter:
 
 
 def mock(adapter_id="mock", operations=None, simulated=False, **kw) -> MockAdapter:
-    m = MockAdapter(adapter_id=adapter_id, operations=operations, simulated=simulated, **kw)
+    m = MockAdapter(
+        adapter_id=adapter_id, operations=operations, simulated=simulated, **kw
+    )
     assert m.connect(AdapterConfig(workspace_root="memory")).ok
     return m
 
@@ -57,7 +67,9 @@ def test_registry_unknown_id_and_duplicate():
     reg.register_instance(mock("a"))
     with pytest.raises(CADError) as exc:
         reg.get("nope")
-    assert exc.value.code == ErrorCode.ADAPTER_NOT_FOUND and exc.value.details["available"] == ["a"]
+    assert exc.value.code == ErrorCode.ADAPTER_NOT_FOUND and exc.value.details[
+        "available"
+    ] == ["a"]
     with pytest.raises(CADError) as dup:
         reg.register_instance(mock("a"))
     assert dup.value.code == ErrorCode.CONFLICT
@@ -68,15 +80,28 @@ def test_registry_unknown_id_and_duplicate():
 def test_capabilities_come_from_the_probe_not_from_constants():
     full = connected_freecad(FULL, "1.2.3").get_capabilities().data
     assert full.cad_version == "1.2.3"
-    assert full.operations["add_pad"] == "native" and full.operations["create_box"] == "native"
+    assert (
+        full.operations["add_pad"] == "native"
+        and full.operations["create_box"] == "native"
+    )
     assert full.features == {
-        "sketch_constraints": True, "assembly": False, "assembly_joints": [], "drawing": False, "preview_mesh": True,
+        "sketch_constraints": True,
+        "assembly": False,
+        "assembly_joints": [],
+        "drawing": False,
+        "preview_mesh": True,
         "feature_recognition": True,
     }
 
     no_body = connected_freecad({**FULL, "partdesign": False}).get_capabilities().data
     assert no_body.operations["create_box"] == "native"
-    for op in ("create_sketch", "add_pad", "add_hole", "create_fillet", "inspect_document"):
+    for op in (
+        "create_sketch",
+        "add_pad",
+        "add_hole",
+        "create_fillet",
+        "inspect_document",
+    ):
         assert no_body.operations[op] == "unsupported" and no_body.reasons[op]
 
     nothing = build_capabilities({"freecad_version": "x", "modules": {}})
@@ -85,13 +110,19 @@ def test_capabilities_come_from_the_probe_not_from_constants():
 
 
 def test_workbench_detected_as_available_changes_features():
-    caps = connected_freecad({**FULL, "techdraw": True, "assembly": True}).get_capabilities().data
+    caps = (
+        connected_freecad({**FULL, "techdraw": True, "assembly": True})
+        .get_capabilities()
+        .data
+    )
     assert caps.features["drawing"] is True and caps.features["assembly"] is True
 
 
 def test_limited_and_translated_levels_are_stated_honestly():
     caps = build_capabilities({"freecad_version": "x", "modules": FULL})
-    assert caps.operations["export_document"] == "limited" and caps.formats["export"] == ["FCStd", "STEP", "IGES", "STL"]
+    assert caps.operations["export_document"] == "limited" and caps.formats[
+        "export"
+    ] == ["FCStd", "STEP", "IGES", "STL"]
     assert caps.formats["import"] == ["FCStd", "STEP", "IGES"]
     assert caps.operations["validate_document"] == "translated"
     assert caps.operations["save_document"] == "unsupported"
@@ -117,23 +148,36 @@ def test_export_of_unlisted_format_is_unsupported():
     from cad_adapters.base import DocumentRef, ExportRequest
 
     adapter = connected_freecad(FULL)
-    result = adapter.export_document(ExportRequest(document=DocumentRef(name="a"), target_format="OBJ"))
+    result = adapter.export_document(
+        ExportRequest(document=DocumentRef(name="a"), target_format="OBJ")
+    )
     assert not result.ok and result.error.code == ErrorCode.EXPORT_UNSUPPORTED
 
 
 def test_step_is_listed_only_when_the_part_module_exists():
     with_part = build_capabilities({"freecad_version": "x", "modules": FULL})
-    without = build_capabilities({"freecad_version": "x", "modules": {**FULL, "part": False}})
-    assert "STEP" in with_part.formats["export"] and "STEP" not in without.formats["export"]
-    assert without.formats["export"] == ["FCStd"] and without.formats["import"] == ["FCStd"]
+    without = build_capabilities(
+        {"freecad_version": "x", "modules": {**FULL, "part": False}}
+    )
+    assert (
+        "STEP" in with_part.formats["export"]
+        and "STEP" not in without.formats["export"]
+    )
+    assert without.formats["export"] == ["FCStd"] and without.formats["import"] == [
+        "FCStd"
+    ]
     assert without.features["feature_recognition"] is False
 
 
-def test_interchange_formats_need_the_part_module_and_unknown_import_is_refused(tmp_path):
+def test_interchange_formats_need_the_part_module_and_unknown_import_is_refused(
+    tmp_path,
+):
     from cad_adapters.base import DocumentRef, ExportRequest, GeometryImporter
 
     adapter = connected_freecad({**FULL, "part": False})
-    exported = adapter.export_document(ExportRequest(document=DocumentRef(name="a"), target_format="IGES"))
+    exported = adapter.export_document(
+        ExportRequest(document=DocumentRef(name="a"), target_format="IGES")
+    )
     assert not exported.ok and exported.error.code == ErrorCode.EXPORT_UNSUPPORTED
     assert isinstance(adapter, GeometryImporter)
     result = adapter.import_geometry("d", tmp_path / "x.step", "STEP")
@@ -151,14 +195,22 @@ def test_mock_import_geometry_is_history_free_and_checks_the_header(tmp_path):
     good.write_bytes(b"ISO-10303-21;\nHEADER;")
     bad = tmp_path / "b.step"
     bad.write_bytes(b"junk")
-    assert mock.import_geometry("one", bad, "STEP").error.code == ErrorCode.IMPORT_FAILED
+    assert (
+        mock.import_geometry("one", bad, "STEP").error.code == ErrorCode.IMPORT_FAILED
+    )
     assert "one" not in mock.documents
     ok = mock.import_geometry("one", good, "STEP")
     assert ok.ok and ok.data["feature_history"] == "none"
     inspected = mock.inspect_document(DocumentRef(name="one")).data
-    assert inspected["provenance"]["feature_history"] == "none" and inspected["features"] == []
+    assert (
+        inspected["provenance"]["feature_history"] == "none"
+        and inspected["features"] == []
+    )
     assert mock.import_geometry("one", good, "STEP").error.code == ErrorCode.CONFLICT
-    assert mock.import_geometry("two", good, "IGES").error.details["reason"] == "unsupported_format"
+    assert (
+        mock.import_geometry("two", good, "IGES").error.details["reason"]
+        == "unsupported_format"
+    )
 
 
 # ------------------------------------------------------------- routing
@@ -176,14 +228,19 @@ def ops(*unsupported):
 
 def test_select_requested_adapter_that_supports_everything():
     reg = registry_of(mock("cad_a", ops()))
-    d = select_adapter(RoutingRequest(requested_cad="cad_a", required_operations=["add_pad"]), reg)
+    d = select_adapter(
+        RoutingRequest(requested_cad="cad_a", required_operations=["add_pad"]), reg
+    )
     assert d.decision == "selected" and d.adapter_id == "cad_a"
 
 
 def test_select_rejects_missing_operation_and_never_substitutes():
     reg = registry_of(mock("cad_a", ops("add_hole")))
     d = select_adapter(
-        RoutingRequest(requested_cad="cad_a", required_operations=["add_pad", "add_hole"]), reg
+        RoutingRequest(
+            requested_cad="cad_a", required_operations=["add_pad", "add_hole"]
+        ),
+        reg,
     )
     assert d.decision == "rejected" and d.adapter_id == "cad_a"
     assert d.error_code == ErrorCode.CAPABILITY_UNSUPPORTED
@@ -205,7 +262,10 @@ def test_select_without_request_picks_only_candidate_or_asks():
     d = select_adapter(RoutingRequest(required_operations=["add_hole"]), one)
     assert d.decision == "selected" and d.adapter_id == "cad_b"
     both = registry_of(mock("cad_a", ops()), mock("cad_b", ops()))
-    assert select_adapter(RoutingRequest(required_operations=["add_hole"]), both).decision == "ask"
+    assert (
+        select_adapter(RoutingRequest(required_operations=["add_hole"]), both).decision
+        == "ask"
+    )
     none = registry_of(mock("cad_a", ops("add_hole")))
     r = select_adapter(RoutingRequest(required_operations=["add_hole"]), none)
     assert r.decision == "rejected" and r.missing_operations == ["add_hole"]
@@ -213,28 +273,43 @@ def test_select_without_request_picks_only_candidate_or_asks():
 
 def test_select_unknown_cad_and_empty_registry():
     reg = registry_of(mock("cad_a", ops()))
-    d = select_adapter(RoutingRequest(requested_cad="solidworks", required_operations=["add_pad"]), reg)
+    d = select_adapter(
+        RoutingRequest(requested_cad="solidworks", required_operations=["add_pad"]), reg
+    )
     assert d.decision == "rejected" and d.error_code == ErrorCode.ADAPTER_NOT_FOUND
     assert [a.adapter_id for a in d.alternatives] == ["cad_a"]  # offered, not chosen
-    empty = select_adapter(RoutingRequest(required_operations=["add_pad"]), AdapterRegistry())
-    assert empty.decision == "rejected" and empty.error_code == ErrorCode.ADAPTER_NOT_FOUND
+    empty = select_adapter(
+        RoutingRequest(required_operations=["add_pad"]), AdapterRegistry()
+    )
+    assert (
+        empty.decision == "rejected" and empty.error_code == ErrorCode.ADAPTER_NOT_FOUND
+    )
 
 
 def test_select_reports_limited_operations_and_unconnected_adapter():
     levels = {**ops(), "add_pad": "limited"}
     reg = registry_of(mock("cad_a", levels))
-    d = select_adapter(RoutingRequest(requested_cad="cad_a", required_operations=["add_pad"]), reg)
+    d = select_adapter(
+        RoutingRequest(requested_cad="cad_a", required_operations=["add_pad"]), reg
+    )
     assert d.decision == "selected" and d.limited_operations == ["add_pad"]
 
-    cold = MockAdapter(adapter_id="cold", simulated=False)  # never connected: capabilities fail
-    d2 = select_adapter(RoutingRequest(requested_cad="cold", required_operations=["add_pad"]), registry_of(cold))
+    cold = MockAdapter(
+        adapter_id="cold", simulated=False
+    )  # never connected: capabilities fail
+    d2 = select_adapter(
+        RoutingRequest(requested_cad="cold", required_operations=["add_pad"]),
+        registry_of(cold),
+    )
     assert d2.decision == "rejected" and d2.error_code == ErrorCode.SESSION_UNAVAILABLE
 
 
 def test_mock_is_not_proposed_as_an_alternative():
     real = mock("cad_a", ops("add_hole"))
     reg = registry_of(real, mock("mock", ops(), simulated=True))
-    d = select_adapter(RoutingRequest(requested_cad="cad_a", required_operations=["add_hole"]), reg)
+    d = select_adapter(
+        RoutingRequest(requested_cad="cad_a", required_operations=["add_hole"]), reg
+    )
     assert d.decision == "rejected" and d.alternatives == []
 
 
@@ -242,7 +317,11 @@ def test_mock_is_not_proposed_as_an_alternative():
 def test_mock_injection_records_and_replays():
     m = mock()
     m.inject_failure("create_box", ErrorCode.EXECUTION_FAILED, times=1)
-    box = {"length": {"value": 1, "unit": "mm"}, "width": {"value": 1, "unit": "mm"}, "height": {"value": 1, "unit": "mm"}}
+    box = {
+        "length": {"value": 1, "unit": "mm"},
+        "width": {"value": 1, "unit": "mm"},
+        "height": {"value": 1, "unit": "mm"},
+    }
     req = OperationRequest(operation="create_box", params=box, target_name="d1")
     assert m.execute_operation(req).error.code == ErrorCode.EXECUTION_FAILED
     assert m.execute_operation(req).ok  # injection used up
@@ -265,7 +344,15 @@ def _imports(path: Path) -> set[str]:
     return found
 
 
-VENDOR = {"FreeCAD", "FreeCADGui", "Part", "Sketcher", "PartDesign", "TechDraw", "Assembly"}
+VENDOR = {
+    "FreeCAD",
+    "FreeCADGui",
+    "Part",
+    "Sketcher",
+    "PartDesign",
+    "TechDraw",
+    "Assembly",
+}
 # Pure-pydantic schema modules are the only cad_engine code agent-side packages may use.
 ALLOWED_ENGINE = ("cad_engine.schemas", "cad_engine.validators.operation_validator")
 
@@ -284,9 +371,9 @@ def test_agent_side_packages_do_not_import_cad_internals_or_freecad(package):
             if top in ("cad_engine", "backend"):
                 assert module.startswith(ALLOWED_ENGINE), f"{file} imports {module}"
             if package != "cad_adapters/base":
-                assert not module.startswith(("cad_adapters.freecad", "cad_adapters.mock")), (
-                    f"{file} imports adapter {module}"
-                )
+                assert not module.startswith(
+                    ("cad_adapters.freecad", "cad_adapters.mock")
+                ), f"{file} imports adapter {module}"
 
 
 def test_importing_the_freecad_adapter_does_not_load_freecad():
@@ -296,7 +383,9 @@ def test_importing_the_freecad_adapter_does_not_load_freecad():
         "bad = {'FreeCAD','Part','Sketcher','PartDesign'} & set(sys.modules);"
         "print(sorted(bad)); sys.exit(1 if bad else 0)"
     )
-    done = subprocess.run([sys.executable, "-I", "-c", code], cwd=ROOT, capture_output=True, text=True)
+    done = subprocess.run(
+        [sys.executable, "-I", "-c", code], cwd=ROOT, capture_output=True, text=True
+    )
     assert done.returncode == 0, done.stdout + done.stderr
 
 
@@ -304,10 +393,14 @@ def test_importing_the_freecad_adapter_does_not_load_freecad():
 def test_matrix_renders_reports_and_failures():
     import importlib.util
 
-    spec = importlib.util.spec_from_file_location("gen_matrix", ROOT / "scripts" / "gen_capability_matrix.py")
+    spec = importlib.util.spec_from_file_location(
+        "gen_matrix", ROOT / "scripts" / "gen_capability_matrix.py"
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    report = build_capabilities({"freecad_version": "7.7.7", "modules": {**FULL, "partdesign": False}})
+    report = build_capabilities(
+        {"freecad_version": "7.7.7", "modules": {**FULL, "partdesign": False}}
+    )
     text = module.render([report], {"onshape": "not configured"})
     assert "freecad 0.1.0 (7.7.7)" in text
     assert "| `add_pad` | — |" in text and "| `create_box` | native |" in text

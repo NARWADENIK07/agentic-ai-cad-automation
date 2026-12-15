@@ -28,7 +28,9 @@ def numbers_in(text: str) -> list[float]:
     """All numbers written in ``text`` as digits or as the words one..twelve."""
     cleaned = _DECIMAL_COMMA.sub(r"\1.\2", text.lower())
     found = [float(m.group()) for m in _NUMBER.finditer(cleaned)]
-    found += [float(NUMBER_WORDS[w]) for w in _WORD.findall(cleaned) if w in NUMBER_WORDS]
+    found += [
+        float(NUMBER_WORDS[w]) for w in _WORD.findall(cleaned) if w in NUMBER_WORDS
+    ]
     return found
 
 
@@ -54,4 +56,6 @@ def parse_length_text(text: str) -> tuple[float, str | None] | None:
     match = _UNIT_RE.match(text.strip())
     if not match:
         return None
-    return float(match.group(1).replace(",", ".")), canonical_unit(match.group(2) or None)
+    return float(match.group(1).replace(",", ".")), canonical_unit(
+        match.group(2) or None
+    )

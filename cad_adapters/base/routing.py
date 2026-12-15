@@ -56,24 +56,33 @@ def _report(registry: AdapterRegistry, adapter_id: str) -> CapabilityReport | CA
         return exc
     if not envelope.ok or envelope.data is None:
         code = envelope.error.code if envelope.error else ErrorCode.INTERNAL_ERROR
-        message = envelope.error.message if envelope.error else "Capabilities unavailable."
+        message = (
+            envelope.error.message if envelope.error else "Capabilities unavailable."
+        )
         return CADError(ErrorCode(code), message)
     return envelope.data
 
 
-def _compare(report: CapabilityReport, required: list[str]) -> tuple[list[str], list[str]]:
+def _compare(
+    report: CapabilityReport, required: list[str]
+) -> tuple[list[str], list[str]]:
     missing = [op for op in required if not report.supports(op)]
     limited = [op for op in required if report.operations.get(op) == "limited"]
     return missing, limited
 
 
-def select_adapter(request: RoutingRequest, registry: AdapterRegistry) -> RoutingDecision:
+def select_adapter(
+    request: RoutingRequest, registry: AdapterRegistry
+) -> RoutingDecision:
     """Choose an adapter for the required operations. See the module docstring."""
     required = list(dict.fromkeys(request.required_operations))
     reports: dict[str, CapabilityReport] = {}
     failures: dict[str, CADError] = {}
     for adapter_id in registry.discover():
-        if getattr(registry.get(adapter_id), "simulated", False) and adapter_id != request.requested_cad:
+        if (
+            getattr(registry.get(adapter_id), "simulated", False)
+            and adapter_id != request.requested_cad
+        ):
             continue  # test doubles are never proposed as alternatives
         result = _report(registry, adapter_id)
         if isinstance(result, CADError):
@@ -88,14 +97,17 @@ def select_adapter(request: RoutingRequest, registry: AdapterRegistry) -> Routin
                 continue
             missing, limited = _compare(rep, required)
             if not missing:
-                found.append(Alternative(adapter_id=adapter_id, limited_operations=limited))
+                found.append(
+                    Alternative(adapter_id=adapter_id, limited_operations=limited)
+                )
         return found
 
     if request.requested_cad is not None:
         wanted = request.requested_cad
         if wanted in failures or wanted not in reports:
             err = failures.get(wanted) or CADError(
-                ErrorCode.ADAPTER_NOT_FOUND, f"No adapter is registered with id '{wanted}'."
+                ErrorCode.ADAPTER_NOT_FOUND,
+                f"No adapter is registered with id '{wanted}'.",
             )
             return RoutingDecision(
                 decision="rejected",
@@ -154,7 +166,9 @@ def select_adapter(request: RoutingRequest, registry: AdapterRegistry) -> Routin
     )
     return RoutingDecision(
         decision="rejected",
-        error_code=ErrorCode.CAPABILITY_UNSUPPORTED if reports else ErrorCode.ADAPTER_NOT_FOUND,
+        error_code=ErrorCode.CAPABILITY_UNSUPPORTED
+        if reports
+        else ErrorCode.ADAPTER_NOT_FOUND,
         message="No registered adapter supports every required operation."
         if reports
         else "No adapter is registered.",

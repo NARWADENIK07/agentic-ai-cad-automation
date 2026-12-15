@@ -17,7 +17,13 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from cad_engine.schemas.assembly import DocName
 from cad_engine.schemas.sketch import Ident, PositiveLength
-from engineering.drawing_engine.models import STANDARD_SCALES, DimensionKind, SheetName, Standard, ViewDirection
+from engineering.drawing_engine.models import (
+    STANDARD_SCALES,
+    DimensionKind,
+    SheetName,
+    Standard,
+    ViewDirection,
+)
 
 _STRICT = ConfigDict(extra="forbid", allow_inf_nan=False)
 MAX_SCALE = 100.0
@@ -88,7 +94,9 @@ class AddDimensionParams(BaseModel):
     def _kind_rules(self) -> AddDimensionParams:
         if self.kind == "length" and (self.axis is None or self.hole_index is not None):
             raise ValueError("a length dimension needs an axis and no hole_index")
-        if self.kind == "diameter" and (self.hole_index is None or self.axis is not None):
+        if self.kind == "diameter" and (
+            self.hole_index is None or self.axis is not None
+        ):
             raise ValueError("a diameter dimension needs a hole_index and no axis")
         if self.kind == "position" and (self.axis is None or self.hole_index is None):
             raise ValueError("a position dimension needs an axis and a hole_index")
@@ -123,11 +131,23 @@ def normalize_drawing_params(operation: str, params: dict[str, Any]) -> dict[str
         KeyError: ``operation`` is not a drawing operation.
         pydantic.ValidationError: any schema violation (missing sheet or scale, null position, ...).
     """
-    return DRAWING_PARAMS[operation].model_validate(params).model_dump(mode="json", exclude_none=True)
+    return (
+        DRAWING_PARAMS[operation]
+        .model_validate(params)
+        .model_dump(mode="json", exclude_none=True)
+    )
 
 
 __all__ = [
-    "DRAWING_NEW_DOCUMENT", "DRAWING_OPERATIONS", "DRAWING_PARAMS", "DRAWING_READ_ONLY", "STANDARD_SCALES",
-    "AddDimensionParams", "AddViewParams", "CreateDrawingParams", "ExportDrawingParams", "SheetPoint",
+    "DRAWING_NEW_DOCUMENT",
+    "DRAWING_OPERATIONS",
+    "DRAWING_PARAMS",
+    "DRAWING_READ_ONLY",
+    "STANDARD_SCALES",
+    "AddDimensionParams",
+    "AddViewParams",
+    "CreateDrawingParams",
+    "ExportDrawingParams",
+    "SheetPoint",
     "normalize_drawing_params",
 ]

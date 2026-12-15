@@ -16,5 +16,11 @@ from knowledge_engine.models import (
 )
 
 __all__ = [
-    "Citation", "DocumentFacts", "KnowledgeChunk", "LoadedBlock", "LoadedDocument", "ProjectScope", "RetrievalHit",
+    "Citation",
+    "DocumentFacts",
+    "KnowledgeChunk",
+    "LoadedBlock",
+    "LoadedDocument",
+    "ProjectScope",
+    "RetrievalHit",
 ]

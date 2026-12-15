@@ -20,7 +20,9 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 def alembic_config(url: str | None = None) -> Config:
     cfg = Config(str(PROJECT_ROOT / "alembic.ini"))
     cfg.set_main_option("script_location", str(PROJECT_ROOT / "migrations"))
-    cfg.set_main_option("sqlalchemy.url", (url or default_database_url()).replace("%", "%%"))
+    cfg.set_main_option(
+        "sqlalchemy.url", (url or default_database_url()).replace("%", "%%")
+    )
     return cfg
 
 

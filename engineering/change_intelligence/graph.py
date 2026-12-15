@@ -23,7 +23,10 @@ def feature_map(inspection: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
 def dependency_map(inspection: Mapping[str, Any]) -> dict[str, list[str]]:
     """``{feature id: [upstream ids]}``; upstream ids that are not features (datum planes) are dropped."""
     feats = feature_map(inspection)
-    return {fid: [u for u in f.get("upstream", []) if u in feats] for fid, f in feats.items()}
+    return {
+        fid: [u for u in f.get("upstream", []) if u in feats]
+        for fid, f in feats.items()
+    }
 
 
 def affected_by(inspection: Mapping[str, Any], feature_id: str) -> list[str]:
@@ -42,7 +45,9 @@ def affected_by(inspection: Mapping[str, Any], feature_id: str) -> list[str]:
     return [fid for fid in deps if fid in hit]
 
 
-def owner_of(inspection: Mapping[str, Any], feature_id: str, parameter: str) -> tuple[str, float | None]:
+def owner_of(
+    inspection: Mapping[str, Any], feature_id: str, parameter: str
+) -> tuple[str, float | None]:
     """The feature that really holds ``parameter`` and its current value (mm), as ``modify_parameter`` resolves it.
 
     A sketch holds its dimensional constraints. A pad or pocket holds ``length`` and otherwise
@@ -62,15 +67,24 @@ def owner_of(inspection: Mapping[str, Any], feature_id: str, parameter: str) -> 
         return feature_id, None if value is None else float(value)
     sketch = feat
     if ftype in ("pad", "pocket"):
-        upstream = [u for u in feat.get("upstream", []) if feats.get(u, {}).get("type") == "sketch"]
+        upstream = [
+            u
+            for u in feat.get("upstream", [])
+            if feats.get(u, {}).get("type") == "sketch"
+        ]
         if not upstream:
-            raise CADError(ErrorCode.INVALID_OPERATION, f"Feature {feature_id!r} has no profile sketch.")
+            raise CADError(
+                ErrorCode.INVALID_OPERATION,
+                f"Feature {feature_id!r} has no profile sketch.",
+            )
         sketch = feats[upstream[0]]
     if sketch.get("type") == "sketch":
         dims = (sketch.get("parameters") or {}).get("dimensions") or {}
         if parameter in dims:
             return sketch["id"], float(dims[parameter])
-    raise CADError(ErrorCode.NOT_FOUND, f"Feature {feature_id!r} has no parameter {parameter!r}.")
+    raise CADError(
+        ErrorCode.NOT_FOUND, f"Feature {feature_id!r} has no parameter {parameter!r}."
+    )
 
 
 def parameter_names(inspection: Mapping[str, Any]) -> dict[str, Sequence[str]]:
@@ -109,10 +123,26 @@ def addressable_parameters(inspection: Mapping[str, Any]) -> list[dict[str, Any]
         if feat.get("type") in _OWN_PARAMS:
             name, key = _OWN_PARAMS[feat["type"]]
             if params.get(key) is not None:
-                found.append({"feature_id": fid, "parameter": name, "value_mm": float(params[key]), "label": f"{fid}.{name}"})
-        for name, value in ((params.get("dimensions") or {}) if feat.get("type") == "sketch" else {}).items():
+                found.append(
+                    {
+                        "feature_id": fid,
+                        "parameter": name,
+                        "value_mm": float(params[key]),
+                        "label": f"{fid}.{name}",
+                    }
+                )
+        for name, value in (
+            (params.get("dimensions") or {}) if feat.get("type") == "sketch" else {}
+        ).items():
             used = f" (used by {users[fid]})" if fid in users else ""
-            found.append({"feature_id": fid, "parameter": name, "value_mm": float(value), "label": f"{fid}.{name}{used}"})
+            found.append(
+                {
+                    "feature_id": fid,
+                    "parameter": name,
+                    "value_mm": float(value),
+                    "label": f"{fid}.{name}{used}",
+                }
+            )
     return found
 
 
@@ -141,7 +171,10 @@ def find_parameter(inspection: Mapping[str, Any], name: str) -> list[dict[str, A
     wanted = _norm(name)
     every = addressable_parameters(inspection)
     for rule in (
-        lambda p: f"{p['feature_id']}.{p['parameter']}".lower() == name.split(" (", 1)[0].strip().lower(),
+        lambda p: (
+            f"{p['feature_id']}.{p['parameter']}".lower()
+            == name.split(" (", 1)[0].strip().lower()
+        ),
         lambda p: _norm(p["parameter"]) == wanted,
         lambda p: _qualified(wanted, p),
     ):

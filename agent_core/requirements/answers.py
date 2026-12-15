@@ -20,7 +20,9 @@ from agent_core.requirements.numbers import (
 from common.units import LENGTH_TO_MM
 
 MAX_TEXT_LENGTH = 120
-_PAIR = re.compile(r"\(\s*(" + NUMBER_PATTERN + r")\s*[,;]\s*(" + NUMBER_PATTERN + r")\s*\)")
+_PAIR = re.compile(
+    r"\(\s*(" + NUMBER_PATTERN + r")\s*[,;]\s*(" + NUMBER_PATTERN + r")\s*\)"
+)
 
 
 def _invalid(spec: FieldSpec, why: str) -> MissingItem:
@@ -32,7 +34,9 @@ def _invalid(spec: FieldSpec, why: str) -> MissingItem:
     )
 
 
-def _parse(spec: FieldSpec, raw: str) -> tuple[float | int | str | list[list[float]], str | None] | MissingItem:
+def _parse(
+    spec: FieldSpec, raw: str
+) -> tuple[float | int | str | list[list[float]], str | None] | MissingItem:
     text = raw.strip()
     if spec.kind is Kind.LENGTH:
         parsed = parse_length_text(text)
@@ -68,7 +72,13 @@ def _parse(spec: FieldSpec, raw: str) -> tuple[float | int | str | list[list[flo
     unit = canonical_unit(_PAIR.sub("", text).strip(" ,;"))
     if not pairs or unit is None:
         return _invalid(spec, "Give positions like (10, 10), (110, 10) mm.")
-    return [[float(a.replace(",", ".")) * LENGTH_TO_MM[unit], float(b.replace(",", ".")) * LENGTH_TO_MM[unit]] for a, b in pairs], "mm"
+    return [
+        [
+            float(a.replace(",", ".")) * LENGTH_TO_MM[unit],
+            float(b.replace(",", ".")) * LENGTH_TO_MM[unit],
+        ]
+        for a, b in pairs
+    ], "mm"
 
 
 def apply_answers(

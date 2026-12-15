@@ -12,7 +12,13 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from agent_core.graph import AgentResult, read_result, resume_approval, resume_request, start_request
+from agent_core.graph import (
+    AgentResult,
+    read_result,
+    resume_approval,
+    resume_request,
+    start_request,
+)
 from backend.app.core.runtime import ApiRuntime
 from backend.app.jobs.batch_run import drive_batch
 from backend.app.jobs.states import EventType, JobStatus
@@ -29,7 +35,12 @@ log = logging.getLogger("backend.jobs")
 
 
 def _error(code: ErrorCode, message: str, **details: Any) -> dict[str, Any]:
-    return {"code": code.value, "message": message, "retryable": is_retryable_by_default(code), "details": details}
+    return {
+        "code": code.value,
+        "message": message,
+        "retryable": is_retryable_by_default(code),
+        "details": details,
+    }
 
 
 class JobRunner:
@@ -54,22 +65,41 @@ class JobRunner:
             return
         except Exception as exc:  # noqa: BLE001 - a worker must never leave the job in `started`
             log.exception("job %s crashed", job_id)
-            self._fail(job_id, _error(ErrorCode.INTERNAL_ERROR, "The job stopped because of an internal error.",
-                                      reason="worker_exception", exception=type(exc).__name__))
+            self._fail(
+                job_id,
+                _error(
+                    ErrorCode.INTERNAL_ERROR,
+                    "The job stopped because of an internal error.",
+                    reason="worker_exception",
+                    exception=type(exc).__name__,
+                ),
+            )
             return
         self._settle(job_id, command, result)
 
     # ---- the graph ------------------------------------------------------------------
-    def _drive(self, job: Any, command: dict[str, Any], token: CancelToken) -> AgentResult:
-        if job.kind == "batch_run":  # F27: items run one after another; per-item results are stored on the batch
-            return drive_batch(self.runtime, self.store, job, command, self._guard(job.id, token))
-        if job.kind == "workflow_run":  # F27: same stages as an agent run, driven from a stored plan
-            return drive_workflow(self.runtime, job, command, self._observer(job.id, token))
+    def _drive(
+        self, job: Any, command: dict[str, Any], token: CancelToken
+    ) -> AgentResult:
+        if (
+            job.kind == "batch_run"
+        ):  # F27: items run one after another; per-item results are stored on the batch
+            return drive_batch(
+                self.runtime, self.store, job, command, self._guard(job.id, token)
+            )
+        if (
+            job.kind == "workflow_run"
+        ):  # F27: same stages as an agent run, driven from a stored plan
+            return drive_workflow(
+                self.runtime, job, command, self._observer(job.id, token)
+            )
         scope = Scope(job.created_by, job.project_id)
         action = command.get("action")
         adapter_id = command.get("adapter_id") or self.runtime.default_adapter
         rid = job.request_id
-        if action == "cancel":  # answer the pending question so the checkpoint ends cleanly; no CAD
+        if (
+            action == "cancel"
+        ):  # answer the pending question so the checkpoint ends cleanly; no CAD
             graph = build_request_graph(self.runtime, scope, adapter_id, connect=False)
             current = read_result(graph, rid)
             if current.approval is not None:
@@ -80,20 +110,45 @@ class JobRunner:
         graph = build_request_graph(self.runtime, scope, adapter_id, connect=True)
         observer = self._observer(job.id, token)
         if action == "start":
-            drawing = load_interpretation(self.runtime, scope, command["drawing_id"]) if command.get("drawing_id") else None
-            return start_request(graph, user_request=command["text"], user_id=job.created_by, project_id=job.project_id,
-                                 conversation_id=command["conversation_id"], request_id=rid, observer=observer, drawing=drawing)
+            drawing = (
+                load_interpretation(self.runtime, scope, command["drawing_id"])
+                if command.get("drawing_id")
+                else None
+            )
+            return start_request(
+                graph,
+                user_request=command["text"],
+                user_id=job.created_by,
+                project_id=job.project_id,
+                conversation_id=command["conversation_id"],
+                request_id=rid,
+                observer=observer,
+                drawing=drawing,
+            )
         if action == "confirm_drawing":
-            return resume_request(graph, rid, None, observer, confirmations=command.get("confirmations"),
-                                  drawing_unit=command.get("unit"))
+            return resume_request(
+                graph,
+                rid,
+                None,
+                observer,
+                confirmations=command.get("confirmations"),
+                drawing_unit=command.get("unit"),
+            )
         if action == "clarify":
             return resume_request(graph, rid, command.get("answers"), observer)
         if action == "decide":
-            return resume_approval(graph, rid, command["decision"], command.get("answers"), observer)
-        raise CADError(ErrorCode.INTERNAL_ERROR, "The job has no valid command.", details={"reason": "bad_command"})
+            return resume_approval(
+                graph, rid, command["decision"], command.get("answers"), observer
+            )
+        raise CADError(
+            ErrorCode.INTERNAL_ERROR,
+            "The job has no valid command.",
+            details={"reason": "bad_command"},
+        )
 
     def _guard(self, job_id: str, token: CancelToken):  # noqa: ANN202
         """Raise ``Stopped`` when the job was cancelled or timed out; add no event (a batch writes its own)."""
+
         def check() -> None:
             reason = token.stop_reason()
             if reason is None and self.store.get(job_id).cancel_requested:
@@ -112,61 +167,159 @@ class JobRunner:
                 reason = "cancelled"
             if reason is not None:
                 raise _Stopped(reason)
-            self.store.add_event(job_id, EventType.PROGRESS, {"node": node, "status": update.get("status")})
+            self.store.add_event(
+                job_id,
+                EventType.PROGRESS,
+                {"node": node, "status": update.get("status")},
+            )
             if node == "execute" and not update.get("step_error"):
                 self.store.add_event(job_id, EventType.VALIDATION_STARTED, {})
 
         return observe
 
     # ---- outcomes -------------------------------------------------------------------
-    def _settle(self, job_id: str, command: dict[str, Any], result: AgentResult) -> None:
+    def _settle(
+        self, job_id: str, command: dict[str, Any], result: AgentResult
+    ) -> None:
         store = self.store
         if command.get("action") == "cancel":
-            store.transition(job_id, JobStatus.CANCELLED, EventType.CANCELLED, {"reason": "cancelled_by_user"},
-                             result={"request_status": result.status})
+            store.transition(
+                job_id,
+                JobStatus.CANCELLED,
+                EventType.CANCELLED,
+                {"reason": "cancelled_by_user"},
+                result={"request_status": result.status},
+            )
         elif result.approval is not None:
             # A workflow job has no checkpoint to read the plan from, so the approval payload is kept on the job (F27).
-            extra = {"result": {"approval": scrub(result.approval)}} if command.get("plan") is not None else {}
-            store.transition(job_id, JobStatus.APPROVAL_REQUIRED, EventType.APPROVAL_REQUIRED,
-                             {"plan_hash": result.approval.get("plan_hash")}, **extra)
+            extra = (
+                {"result": {"approval": scrub(result.approval)}}
+                if command.get("plan") is not None
+                else {}
+            )
+            store.transition(
+                job_id,
+                JobStatus.APPROVAL_REQUIRED,
+                EventType.APPROVAL_REQUIRED,
+                {"plan_hash": result.approval.get("plan_hash")},
+                **extra,
+            )
         elif result.questions:
-            store.transition(job_id, JobStatus.NEEDS_CLARIFICATION, EventType.PROGRESS,
-                             {"phase": "clarification_required", "fields": [q.get("field") for q in result.questions]})
+            store.transition(
+                job_id,
+                JobStatus.NEEDS_CLARIFICATION,
+                EventType.PROGRESS,
+                {
+                    "phase": "clarification_required",
+                    "fields": [q.get("field") for q in result.questions],
+                },
+            )
         elif result.drawing_confirmation is not None:
-            pending = [p["item_id"] for p in result.drawing_confirmation.get("pending", [])]
-            store.transition(job_id, JobStatus.NEEDS_CLARIFICATION, EventType.PROGRESS,
-                             {"phase": "drawing_confirmation_required", "items": pending})
-        elif result.status == "completed" and command.get("batch_id"):  # F27: the batch itself holds the per-item results
+            pending = [
+                p["item_id"] for p in result.drawing_confirmation.get("pending", [])
+            ]
+            store.transition(
+                job_id,
+                JobStatus.NEEDS_CLARIFICATION,
+                EventType.PROGRESS,
+                {"phase": "drawing_confirmation_required", "items": pending},
+            )
+        elif result.status == "completed" and command.get(
+            "batch_id"
+        ):  # F27: the batch itself holds the per-item results
             batch = (result.report or {}).get("batch", {})
-            store.transition(job_id, JobStatus.COMPLETED, EventType.COMPLETED,
-                             {"request_status": "completed", "batch_id": batch.get("id"), "batch_status": batch.get("status")},
-                             result={"request_status": "completed", "batch_id": batch.get("id"), "batch_status": batch.get("status"),
-                                    "counts": batch.get("counts"), "total": batch.get("total")})
+            store.transition(
+                job_id,
+                JobStatus.COMPLETED,
+                EventType.COMPLETED,
+                {
+                    "request_status": "completed",
+                    "batch_id": batch.get("id"),
+                    "batch_status": batch.get("status"),
+                },
+                result={
+                    "request_status": "completed",
+                    "batch_id": batch.get("id"),
+                    "batch_status": batch.get("status"),
+                    "counts": batch.get("counts"),
+                    "total": batch.get("total"),
+                },
+            )
         elif result.status == "completed":
             validation = (result.revision or {}).get("validation_status")
-            summary = {"request_status": "completed", "validation_status": validation,
-                       "revision_id": (result.revision or {}).get("revision_id"), "artifact_count": len(result.artifacts)}
-            full = ({**summary, "document": (result.plan or {}).get("document_name"), "report": result.report,
-                     "revision": result.revision, "artifacts": result.artifacts}
-                    if command.get("plan") is not None else summary)  # F27: a workflow job has no checkpoint to read these from
-            store.transition(job_id, JobStatus.COMPLETED, EventType.COMPLETED, scrub(summary), result=scrub(full))
+            summary = {
+                "request_status": "completed",
+                "validation_status": validation,
+                "revision_id": (result.revision or {}).get("revision_id"),
+                "artifact_count": len(result.artifacts),
+            }
+            full = (
+                {
+                    **summary,
+                    "document": (result.plan or {}).get("document_name"),
+                    "report": result.report,
+                    "revision": result.revision,
+                    "artifacts": result.artifacts,
+                }
+                if command.get("plan") is not None
+                else summary
+            )  # F27: a workflow job has no checkpoint to read these from
+            store.transition(
+                job_id,
+                JobStatus.COMPLETED,
+                EventType.COMPLETED,
+                scrub(summary),
+                result=scrub(full),
+            )
         elif result.status in ("rejected",):
-            store.transition(job_id, JobStatus.COMPLETED, EventType.COMPLETED, {"outcome": "rejected"},
-                             result={"request_status": "rejected"})
+            store.transition(
+                job_id,
+                JobStatus.COMPLETED,
+                EventType.COMPLETED,
+                {"outcome": "rejected"},
+                result={"request_status": "rejected"},
+            )
         elif result.status == "cancelled":
-            store.transition(job_id, JobStatus.CANCELLED, EventType.CANCELLED, {"reason": "cancelled_by_user"},
-                             result={"request_status": "cancelled"})
+            store.transition(
+                job_id,
+                JobStatus.CANCELLED,
+                EventType.CANCELLED,
+                {"reason": "cancelled_by_user"},
+                result={"request_status": "cancelled"},
+            )
         else:
-            error = public_error(result.error) or _error(ErrorCode.INTERNAL_ERROR, "The request did not finish.",
-                                                         reason="unexpected_status", status=result.status)
+            error = public_error(result.error) or _error(
+                ErrorCode.INTERNAL_ERROR,
+                "The request did not finish.",
+                reason="unexpected_status",
+                status=result.status,
+            )
             self._fail(job_id, error, result={"request_status": result.status})
 
     def _stopped(self, job_id: str, reason: StopReason, timeout: float | None) -> None:
         if reason == "cancelled":
-            self.store.transition(job_id, JobStatus.CANCELLED, EventType.CANCELLED, {"reason": "cancelled_by_user"})
+            self.store.transition(
+                job_id,
+                JobStatus.CANCELLED,
+                EventType.CANCELLED,
+                {"reason": "cancelled_by_user"},
+            )
         else:
-            self._fail(job_id, _error(ErrorCode.EXECUTION_TIMEOUT, "The job exceeded its time limit and was stopped.",
-                                      timeout_seconds=timeout))
+            self._fail(
+                job_id,
+                _error(
+                    ErrorCode.EXECUTION_TIMEOUT,
+                    "The job exceeded its time limit and was stopped.",
+                    timeout_seconds=timeout,
+                ),
+            )
 
     def _fail(self, job_id: str, error: dict[str, Any], **fields: Any) -> None:
-        self.store.transition(job_id, JobStatus.FAILED, EventType.FAILED, {"error": error}, error=error, **fields)
+        self.store.transition(
+            job_id,
+            JobStatus.FAILED,
+            EventType.FAILED,
+            {"error": error},
+            error=error,
+            **fields,
+        )

@@ -1,4 +1,3 @@
-
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -12,6 +11,7 @@ from pydantic import (
 # ==========================================
 # BOX OPERATION
 # ==========================================
+
 
 class BoxParameters(BaseModel):
     """Dimensions required to create a rectangular solid."""
@@ -38,6 +38,7 @@ class CreateBoxOperation(BaseModel):
 # CYLINDER OPERATION
 # ==========================================
 
+
 class CylinderParameters(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -60,6 +61,7 @@ class CreateCylinderOperation(BaseModel):
 # SPHERE OPERATION
 # ==========================================
 
+
 class SphereParameters(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -80,6 +82,7 @@ class CreateSphereOperation(BaseModel):
 # ==========================================
 # CONE OPERATION
 # ==========================================
+
 
 class ConeParameters(BaseModel):
     model_config = ConfigDict(
@@ -103,6 +106,7 @@ class CreateConeOperation(BaseModel):
 # SKETCH GEOMETRY SCHEMAS
 # ==========================================
 
+
 class LineGeometry(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -119,13 +123,8 @@ class LineGeometry(BaseModel):
 
     @model_validator(mode="after")
     def validate_line(self):
-        if (
-            self.start_x == self.end_x
-            and self.start_y == self.end_y
-        ):
-            raise ValueError(
-                "Line start and end points cannot be identical."
-            )
+        if self.start_x == self.end_x and self.start_y == self.end_y:
+            raise ValueError("Line start and end points cannot be identical.")
         return self
 
 
@@ -161,6 +160,7 @@ class RectangleGeometry(BaseModel):
 # ==========================================
 # SKETCH CONSTRAINT SCHEMAS
 # ==========================================
+
 
 class HorizontalConstraint(BaseModel):
     model_config = ConfigDict(
@@ -253,6 +253,7 @@ SketchConstraint = Annotated[
 # SKETCH OPERATION
 # ==========================================
 
+
 class SketchParameters(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -268,9 +269,7 @@ class SketchParameters(BaseModel):
 
     plane: Literal["XY", "XZ", "YZ"] = "XY"
 
-    geometries: list[
-        LineGeometry | CircleGeometry | RectangleGeometry
-    ] = Field(
+    geometries: list[LineGeometry | CircleGeometry | RectangleGeometry] = Field(
         min_length=1,
         max_length=1000,
     )
@@ -291,6 +290,7 @@ class CreateSketchOperation(BaseModel):
 # ==========================================
 # PAD OPERATION
 # ==========================================
+
 
 class PadParameters(BaseModel):
     """Parameters required to extrude a rectangular sketch."""
@@ -338,10 +338,10 @@ class CreatePadOperation(BaseModel):
     parameters: PadParameters
 
 
-
 # ==========================================
 # POCKET OPERATION
 # ==========================================
+
 
 class PocketParameters(BaseModel):
     """Parameters required to cut a rectangular pocket into a Pad."""
@@ -407,19 +407,13 @@ class PocketParameters(BaseModel):
     @model_validator(mode="after")
     def validate_pocket_dimensions(self):
         if self.pocket_x + self.pocket_width > self.base_width:
-            raise ValueError(
-                "Pocket profile exceeds the base width."
-            )
+            raise ValueError("Pocket profile exceeds the base width.")
 
         if self.pocket_y + self.pocket_height > self.base_height:
-            raise ValueError(
-                "Pocket profile exceeds the base height."
-            )
+            raise ValueError("Pocket profile exceeds the base height.")
 
         if self.pocket_depth > self.base_pad_length:
-            raise ValueError(
-                "Pocket depth cannot exceed the base Pad length."
-            )
+            raise ValueError("Pocket depth cannot exceed the base Pad length.")
 
         return self
 
@@ -433,7 +427,6 @@ class CreatePocketOperation(BaseModel):
     parameters: PocketParameters
 
 
-
 class AppendPadOperation(BaseModel):
     """Validated request to append a Pad to an existing FreeCAD document."""
 
@@ -445,8 +438,6 @@ class AppendPadOperation(BaseModel):
     @model_validator(mode="after")
     def validate_append_pad(self):
         if self.parameters.plane != "XY":
-            raise ValueError(
-                "Append Pad currently supports only the XY plane."
-            )
+            raise ValueError("Append Pad currently supports only the XY plane.")
 
         return self

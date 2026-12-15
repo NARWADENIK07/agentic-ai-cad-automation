@@ -41,23 +41,53 @@ class Action(StrEnum):
     CHANGE_READ = "change.read"  # F21
     CHANGE_CREATE = "change.create"  # F21: start a change request (runs the dry run)
     CHANGE_DECIDE = "change.decide"  # F21: approve (and apply) or reject
-    KNOWLEDGE_READ = "knowledge.read"  # F26: search and list project knowledge and rule packs
+    KNOWLEDGE_READ = (
+        "knowledge.read"  # F26: search and list project knowledge and rule packs
+    )
     KNOWLEDGE_WRITE = "knowledge.write"  # F26: upload or delete knowledge, add or deactivate rule packs
     WORKFLOW_READ = "workflow.read"  # F27
     WORKFLOW_WRITE = "workflow.write"  # F27: create, edit, import, delete workflows
     WORKFLOW_RUN = "workflow.run"  # F27: dry run, run, create a batch
-    BATCH_CONFIRM = "batch.confirm"  # F27 (D-038 D-2): confirm a batch; engineers do not have it
+    BATCH_CONFIRM = (
+        "batch.confirm"  # F27 (D-038 D-2): confirm a batch; engineers do not have it
+    )
 
 
-_READ = frozenset({Action.PROJECT_READ, Action.DOCUMENT_READ, Action.DOCUMENT_DOWNLOAD, Action.REQUEST_READ,
-                   Action.ARTIFACT_DOWNLOAD, Action.JOB_READ, Action.MEMBER_READ, Action.CHANGE_READ,
-                   Action.KNOWLEDGE_READ, Action.WORKFLOW_READ})
-_REVIEW = _READ | {Action.REQUEST_APPROVE, Action.REQUEST_REJECT, Action.AUDIT_READ, Action.CHANGE_DECIDE,
-                   Action.BATCH_CONFIRM}
+_READ = frozenset(
+    {
+        Action.PROJECT_READ,
+        Action.DOCUMENT_READ,
+        Action.DOCUMENT_DOWNLOAD,
+        Action.REQUEST_READ,
+        Action.ARTIFACT_DOWNLOAD,
+        Action.JOB_READ,
+        Action.MEMBER_READ,
+        Action.CHANGE_READ,
+        Action.KNOWLEDGE_READ,
+        Action.WORKFLOW_READ,
+    }
+)
+_REVIEW = _READ | {
+    Action.REQUEST_APPROVE,
+    Action.REQUEST_REJECT,
+    Action.AUDIT_READ,
+    Action.CHANGE_DECIDE,
+    Action.BATCH_CONFIRM,
+}
 # An engineer starts batches but cannot confirm them (D-038 D-2); reviewer, admin and owner can.
-_ENGINEER = (_REVIEW - {Action.BATCH_CONFIRM}) | {Action.PROJECT_CREATE, Action.DOCUMENT_IMPORT, Action.REQUEST_CREATE, Action.REQUEST_CLARIFY,
-                       Action.REQUEST_EDIT, Action.JOB_CANCEL, Action.DOCUMENT_ROLLBACK, Action.CHANGE_CREATE,
-                       Action.KNOWLEDGE_WRITE, Action.WORKFLOW_WRITE, Action.WORKFLOW_RUN}
+_ENGINEER = (_REVIEW - {Action.BATCH_CONFIRM}) | {
+    Action.PROJECT_CREATE,
+    Action.DOCUMENT_IMPORT,
+    Action.REQUEST_CREATE,
+    Action.REQUEST_CLARIFY,
+    Action.REQUEST_EDIT,
+    Action.JOB_CANCEL,
+    Action.DOCUMENT_ROLLBACK,
+    Action.CHANGE_CREATE,
+    Action.KNOWLEDGE_WRITE,
+    Action.WORKFLOW_WRITE,
+    Action.WORKFLOW_RUN,
+}
 
 # Reviewer: reads and decides (approve / reject), changes nothing. Viewer: reads only.
 # Admin and owner have every action today; organization administration (members, billing) is later work.

@@ -34,7 +34,9 @@ def digest(path):
 
 
 def spec(feature, parameter, value):
-    return ChangeSpec(document="plate", feature_id=feature, parameter=parameter, new_value_mm=value)
+    return ChangeSpec(
+        document="plate", feature_id=feature, parameter=parameter, new_value_mm=value
+    )
 
 
 def test_hole_diameter_8_to_10_lists_hole_and_new_volume_source_untouched(plate_env):
@@ -44,10 +46,15 @@ def test_hole_diameter_8_to_10_lists_hole_and_new_volume_source_untouched(plate_
     report = dry.report
     assert report.outcome == "ok" and report.approvable and dry.document == "c1_chg"
     assert report.change.old_mm == 8.0 and report.change.new_mm == 10.0
-    assert [(f.id, f.relation) for f in report.affected_features] == [("mount_holes_sketch", "edited"), ("mount_holes", "downstream")]
+    assert [(f.id, f.relation) for f in report.affected_features] == [
+        ("mount_holes_sketch", "edited"),
+        ("mount_holes", "downstream"),
+    ]
     expected = -4 * math.pi * (5**2 - 4**2) * 10  # four holes through the 10 mm plate
     assert report.geometry.volume_mm3.delta == pytest.approx(expected, rel=1e-3)
-    assert [h.after.diameter_mm for h in report.geometry.holes] == pytest.approx([10.0] * 4, abs=0.01)
+    assert [h.after.diameter_mm for h in report.geometry.holes] == pytest.approx(
+        [10.0] * 4, abs=0.01
+    )
     assert all(h.flags == ["resized"] for h in report.geometry.holes)
     assert not report.geometry.bounding_box_mm.changed
     assert report.validation["status"] in ("pass", "warn")
@@ -57,9 +64,16 @@ def test_hole_diameter_8_to_10_lists_hole_and_new_volume_source_untouched(plate_
 def test_change_that_breaks_the_model_is_failed_in_the_dry_run(plate_env):
     adapter, base = plate_env
     dry = run_dry_run(adapter, base, spec("mount_holes", "diameter", 200.0), "c2")
-    assert dry.report.outcome == "failed" and not dry.report.approvable and dry.document is None
+    assert (
+        dry.report.outcome == "failed"
+        and not dry.report.approvable
+        and dry.document is None
+    )
     assert dry.report.error["code"] == "GEOMETRY_VALIDATION_FAILED"
-    assert [f.flags for f in dry.report.affected_features] == [["not_evaluated"], ["not_evaluated"]]
+    assert [f.flags for f in dry.report.affected_features] == [
+        ["not_evaluated"],
+        ["not_evaluated"],
+    ]
 
 
 def test_hole_moved_off_the_plate_is_reported_with_a_warning(plate_env):

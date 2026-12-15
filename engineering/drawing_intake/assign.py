@@ -48,10 +48,14 @@ def assign_roles(
     for prop in proposals:
         item = by_id.get(prop.item_id)
         if item is None or prop.field not in PLATE_FIELDS:
-            out.notes.append(f"Dropped a role proposal ({prop.item_id} -> {prop.field}): no such item or field.")
+            out.notes.append(
+                f"Dropped a role proposal ({prop.item_id} -> {prop.field}): no such item or field."
+            )
             continue
         if item.kind not in PLATE_FIELDS[prop.field]:
-            out.notes.append(f"Dropped a role proposal ({prop.item_id} -> {prop.field}): wrong kind {item.kind}.")
+            out.notes.append(
+                f"Dropped a role proposal ({prop.item_id} -> {prop.field}): wrong kind {item.kind}."
+            )
             continue
         if item.field is None:
             item.field = prop.field
@@ -68,18 +72,26 @@ def assign_roles(
 
 
 def _guess(out: DrawingInterpretation) -> None:
-    lengths = [i for i in out.items if i.kind == "length" and i.value_mm is not None and i.status != "conflict"]
+    lengths = [
+        i
+        for i in out.items
+        if i.kind == "length" and i.value_mm is not None and i.status != "conflict"
+    ]
     if lengths:
         top = max(i.value_mm or 0.0 for i in lengths)
         biggest = [i for i in lengths if i.value_mm == top]
         biggest[0].field = "plate_length"
         biggest[0].reasons.append("role_guess")
-    diameters = [i for i in out.items if i.kind == "diameter" and i.value_mm is not None]
+    diameters = [
+        i for i in out.items if i.kind == "diameter" and i.value_mm is not None
+    ]
     if diameters and len({i.value_mm for i in diameters}) == 1:
         diameters[0].field = "hole_diameter"
         diameters[0].reasons.append("role_guess")
     elif diameters:
-        out.notes.append("Several different hole diameters were found; none was assigned.")
+        out.notes.append(
+            "Several different hole diameters were found; none was assigned."
+        )
 
 
 def _flag_duplicate_roles(out: DrawingInterpretation) -> None:

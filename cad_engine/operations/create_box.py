@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -16,12 +15,7 @@ from backend.app.core.environment_check import (
 )
 
 
-MACRO_PATH = (
-    PROJECT_ROOT
-    / "cad_engine"
-    / "macros"
-    / "create_box.FCMacro"
-)
+MACRO_PATH = PROJECT_ROOT / "cad_engine" / "macros" / "create_box.FCMacro"
 
 
 class BoxCreationError(Exception):
@@ -40,14 +34,10 @@ def create_box(
         output_name,
         flags=re.IGNORECASE,
     ):
-        raise ValueError(
-            "Output name must be a simple .FCStd filename."
-        )
+        raise ValueError("Output name must be a simple .FCStd filename.")
 
     if not MACRO_PATH.is_file():
-        raise BoxCreationError(
-            f"FreeCAD macro not found: {MACRO_PATH}"
-        )
+        raise BoxCreationError(f"FreeCAD macro not found: {MACRO_PATH}")
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     request_dir = OUTPUT_DIR / "requests"
@@ -91,8 +81,7 @@ def create_box(
 
     if not report["success"]:
         raise BoxCreationError(
-            "FreeCAD execution failed. "
-            f"Check log: {report.get('log_file')}"
+            f"FreeCAD execution failed. Check log: {report.get('log_file')}"
         )
 
     marker = "CAD_RESULT_JSON:"
@@ -107,21 +96,15 @@ def create_box(
     )
 
     if result_line is None:
-        raise BoxCreationError(
-            "FreeCAD did not return a CAD result."
-        )
+        raise BoxCreationError("FreeCAD did not return a CAD result.")
 
     try:
         result = json.loads(result_line)
     except json.JSONDecodeError as exc:
-        raise BoxCreationError(
-            "FreeCAD returned invalid result JSON."
-        ) from exc
+        raise BoxCreationError("FreeCAD returned invalid result JSON.") from exc
 
     if not result.get("success"):
-        raise BoxCreationError(
-            result.get("error", "Unknown CAD error.")
-        )
+        raise BoxCreationError(result.get("error", "Unknown CAD error."))
 
     result["execution"] = {
         "duration_seconds": report["duration_seconds"],

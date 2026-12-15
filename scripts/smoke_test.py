@@ -1,4 +1,3 @@
-
 import sys
 
 from pathlib import Path
@@ -12,12 +11,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from cad_engine.executor.cad_executor import CADExecutor  # noqa: E402
 
-MACRO_PATH = (
-    PROJECT_ROOT
-    / "cad_engine"
-    / "macros"
-    / "smoke_test.FCMacro"
-)
+MACRO_PATH = PROJECT_ROOT / "cad_engine" / "macros" / "smoke_test.FCMacro"
 
 MODEL_PATH = PROJECT_ROOT / "output" / "smoke_test.FCStd"
 

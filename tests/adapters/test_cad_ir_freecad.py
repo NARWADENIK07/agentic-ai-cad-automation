@@ -14,7 +14,9 @@ from cad_ir import loads
 from cad_ir.translators.to_operations import translate_to_operations
 
 pytestmark = pytest.mark.freecad
-FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "cad_ir" / "mounting_plate.json"
+FIXTURE = (
+    Path(__file__).resolve().parents[1] / "fixtures" / "cad_ir" / "mounting_plate.json"
+)
 
 
 @pytest.fixture
@@ -33,7 +35,9 @@ def test_translated_plate_executes_and_measures_as_designed(workspace):
     source = None
     for step in report.operations:
         name = f"step{step.step}"
-        result = executor.execute(step.operation, step.params, document_name=name, source_document=source)
+        result = executor.execute(
+            step.operation, step.params, document_name=name, source_document=source
+        )
         assert result.ok, (step.feature_id, result.error)
         source = name
 
@@ -43,7 +47,9 @@ def test_translated_plate_executes_and_measures_as_designed(workspace):
     expected = 120 * 80 * 10 - 4 * math.pi * 4**2 * 10
     assert body["volume_mm3"] == pytest.approx(expected, rel=1e-4)
     assert body["bounding_box_mm"]["size"] == pytest.approx([120, 80, 10], abs=0.01)
-    assert sorted(h["diameter_mm"] for h in body["holes"]) == pytest.approx([8] * 4, abs=0.01)
+    assert sorted(h["diameter_mm"] for h in body["holes"]) == pytest.approx(
+        [8] * 4, abs=0.01
+    )
     ids = [f["id"] for f in inspected.data["features"]]
     assert ids[:3] == ["base_sketch", "base_pad", "mount_holes_sketch"]
     json.dumps(inspected.data)

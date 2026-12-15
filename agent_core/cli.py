@@ -31,30 +31,49 @@ from langgraph.checkpoint.memory import InMemorySaver
 from agent_core.audit import FileAuditSink
 from agent_core.execution import ExecutionDeps
 from agent_core.execution.report import render_report
-from agent_core.graph import AgentDeps, AgentResult, build_graph, resume_approval, resume_request, start_request
+from agent_core.graph import (
+    AgentDeps,
+    AgentResult,
+    build_graph,
+    resume_approval,
+    resume_request,
+    start_request,
+)
 from cad_adapters.base import AdapterConfig, CADAdapter
 from common.ids import IdPrefix, new_id
 from llm_gateway import LLMGateway, build_gateway
 from storage.revisions import FilesystemRevisionStore
 
 # adapter id -> (module, class). Loaded lazily by name: agent code never imports an adapter.
-ADAPTERS = {"freecad": ("cad_adapters.freecad", "FreeCADAdapter"), "mock": ("cad_adapters.mock", "MockAdapter")}
+ADAPTERS = {
+    "freecad": ("cad_adapters.freecad", "FreeCADAdapter"),
+    "mock": ("cad_adapters.mock", "MockAdapter"),
+}
 InputFn = Callable[[str], str]
 PrintFn = Callable[[str], None]
 
 
 def load_adapter(adapter_id: str) -> CADAdapter:
     if adapter_id not in ADAPTERS:
-        raise SystemExit(f"Unknown adapter {adapter_id!r}. Choose one of: {', '.join(sorted(ADAPTERS))}.")
+        raise SystemExit(
+            f"Unknown adapter {adapter_id!r}. Choose one of: {', '.join(sorted(ADAPTERS))}."
+        )
     module, cls = ADAPTERS[adapter_id]
     return getattr(importlib.import_module(module), cls)()
 
 
 def build_runtime(
-    *, adapter: CADAdapter, workspace: Path, gateway: LLMGateway, auto_run_low_risk: bool = False, actor: str = "usr_cli"
+    *,
+    adapter: CADAdapter,
+    workspace: Path,
+    gateway: LLMGateway,
+    auto_run_low_risk: bool = False,
+    actor: str = "usr_cli",
 ) -> tuple[Any, ExecutionDeps]:
     """Connect the adapter and wire the graph. Raises ``SystemExit`` if the CAD cannot be reached."""
-    connected = adapter.connect(AdapterConfig(workspace_root=str(workspace / "cad"), timeout_seconds=120))
+    connected = adapter.connect(
+        AdapterConfig(workspace_root=str(workspace / "cad"), timeout_seconds=120)
+    )
     if not connected.ok:
         message = connected.error.message if connected.error else "unknown error"
         raise SystemExit(f"Could not connect to the CAD adapter: {message}")
@@ -66,15 +85,23 @@ def build_runtime(
         actor=actor,
         auto_run_low_risk=auto_run_low_risk,
     )
-    return build_graph(AgentDeps(gateway=gateway, execution=execution), InMemorySaver()), execution
+    return build_graph(
+        AgentDeps(gateway=gateway, execution=execution), InMemorySaver()
+    ), execution
 
 
 def render_plan(approval: dict[str, Any]) -> str:
     plan = approval["plan"]
-    lines = [f"PLAN {plan['plan_id']}  risk: {plan['risk']}  hash: {approval['plan_hash'][:12]}", plan["summary"], "Parameters:"]
+    lines = [
+        f"PLAN {plan['plan_id']}  risk: {plan['risk']}  hash: {approval['plan_hash'][:12]}",
+        plan["summary"],
+        "Parameters:",
+    ]
     for p in plan["parameters"]:
         value = "unknown" if p["value"] is None else f"{p['value']:g} {p['unit']}"
-        lines.append(f"  - {p['name']}: {value} ({p['source']}{'' if p['confirmed'] else ', NOT confirmed'})")
+        lines.append(
+            f"  - {p['name']}: {value} ({p['source']}{'' if p['confirmed'] else ', NOT confirmed'})"
+        )
     lines.append("Steps:")
     lines += [f"  {s['step'] + 1}. {s['description']}" for s in plan["steps"]]
     lines.append("Expected:")
@@ -95,7 +122,9 @@ def _parse_edits(text: str) -> dict[str, str]:
 def render_drawing(payload: dict[str, Any]) -> str:
     """The interpretation next to where each value sits on the source sheet."""
     src = payload["source"]
-    lines = [f"DRAWING {src['name']}  sha256 {src['sha256'][:12]}  pages {src['pages']}  unit {src['unit'] or 'unknown'}"]
+    lines = [
+        f"DRAWING {src['name']}  sha256 {src['sha256'][:12]}  pages {src['pages']}  unit {src['unit'] or 'unknown'}"
+    ]
     lines += [f"Note: {n}" for n in payload.get("notes", [])]
     if payload.get("notice"):
         lines.append(f"Refused: {payload['notice']}")
@@ -146,7 +175,13 @@ def _ask_unit(payload: dict[str, Any], ask: InputFn, say: PrintFn) -> str | None
     if payload["source"]["unit"] is not None:
         return None
     while True:
-        reply = ask("The drawing does not state its unit. mm / in / Enter to leave unknown > ").strip().lower()
+        reply = (
+            ask(
+                "The drawing does not state its unit. mm / in / Enter to leave unknown > "
+            )
+            .strip()
+            .lower()
+        )
         if reply in ("mm", "in"):
             return reply
         if reply == "cancel":
@@ -156,13 +191,17 @@ def _ask_unit(payload: dict[str, Any], ask: InputFn, say: PrintFn) -> str | None
         say("Type mm, in, or press Enter.")
 
 
-def _ask_confirmations(payload: dict[str, Any], ask: InputFn, say: PrintFn) -> list[dict[str, Any]] | None:
+def _ask_confirmations(
+    payload: dict[str, Any], ask: InputFn, say: PrintFn
+) -> list[dict[str, Any]] | None:
     """One decision per pending item; None when the person cancels."""
     say(render_drawing(payload))
     decisions: list[dict[str, Any]] = []
     for p in payload["pending"]:
         while True:
-            reply = ask(f"{p['item_id']} a=accept r=reject c <mm>=correct (f=<field>) > ").strip()
+            reply = ask(
+                f"{p['item_id']} a=accept r=reject c <mm>=correct (f=<field>) > "
+            ).strip()
             if reply.lower() == "cancel":
                 return None
             decision = _parse_decision(reply, p["item_id"])
@@ -178,18 +217,29 @@ def _drive(graph: Any, result: AgentResult, ask: InputFn, say: PrintFn) -> Agent
     unit_asked: set[str] = set()
     while result.paused:
         if result.drawing_confirmation is not None:
-            if result.request_id not in unit_asked and result.drawing_confirmation["source"]["unit"] is None:
+            if (
+                result.request_id not in unit_asked
+                and result.drawing_confirmation["source"]["unit"] is None
+            ):
                 unit_asked.add(result.request_id)
                 unit = _ask_unit(result.drawing_confirmation, ask, say)
                 if unit == "cancel":
                     return resume_request(graph, result.request_id, None)
                 if unit:  # the sheet unit is stated: read the items again with it, then show them
-                    result = resume_request(graph, result.request_id, None, confirmations=[], drawing_unit=unit)
+                    result = resume_request(
+                        graph,
+                        result.request_id,
+                        None,
+                        confirmations=[],
+                        drawing_unit=unit,
+                    )
                     continue
             decisions = _ask_confirmations(result.drawing_confirmation, ask, say)
             if decisions is None:
                 return resume_request(graph, result.request_id, None)
-            result = resume_request(graph, result.request_id, None, confirmations=decisions)
+            result = resume_request(
+                graph, result.request_id, None, confirmations=decisions
+            )
             continue
         if result.approval is not None:
             say(render_plan(result.approval))
@@ -198,7 +248,11 @@ def _drive(graph: Any, result: AgentResult, ask: InputFn, say: PrintFn) -> Agent
                 edits = _parse_edits(ask("change (field=value; ...) > "))
                 result = resume_approval(graph, result.request_id, "edit", edits)
             else:
-                result = resume_approval(graph, result.request_id, "approve" if choice == "approve" else "reject")
+                result = resume_approval(
+                    graph,
+                    result.request_id,
+                    "approve" if choice == "approve" else "reject",
+                )
             continue
         answers: dict[str, str] = {}
         for q in result.questions:
@@ -211,8 +265,15 @@ def _drive(graph: Any, result: AgentResult, ask: InputFn, say: PrintFn) -> Agent
     return result
 
 
-def run_session(graph: Any, *, ask: InputFn = input, say: PrintFn = print, user_id: str = "usr_cli",
-                project_id: str = "proj_cli", drawing: dict[str, Any] | None = None) -> list[AgentResult]:
+def run_session(
+    graph: Any,
+    *,
+    ask: InputFn = input,
+    say: PrintFn = print,
+    user_id: str = "usr_cli",
+    project_id: str = "proj_cli",
+    drawing: dict[str, Any] | None = None,
+) -> list[AgentResult]:
     """Interactive loop. Returns every finished request (used by tests). ``drawing`` belongs to the first request."""
     finished: list[AgentResult] = []
     conversation = new_id(IdPrefix.CONVERSATION)
@@ -223,8 +284,14 @@ def run_session(graph: Any, *, ask: InputFn = input, say: PrintFn = print, user_
             break
         if not text or text.lower() in {"quit", "exit"}:
             break
-        result = start_request(graph, user_request=text, user_id=user_id, project_id=project_id,
-                               conversation_id=conversation, drawing=drawing)
+        result = start_request(
+            graph,
+            user_request=text,
+            user_id=user_id,
+            project_id=project_id,
+            conversation_id=conversation,
+            drawing=drawing,
+        )
         drawing = None
         result = _drive(graph, result, ask, say)
         finished.append(result)
@@ -245,31 +312,62 @@ def _load_drawing(path: Path, vision_gateway: LLMGateway | None) -> dict[str, An
 
     try:
         data = path.read_bytes()
-        proposer = make_vision_proposer(vision_gateway) if vision_gateway is not None else None
-        return read_drawing(data, name=path.name, proposer=proposer).model_dump(mode="json")
+        proposer = (
+            make_vision_proposer(vision_gateway) if vision_gateway is not None else None
+        )
+        return read_drawing(data, name=path.name, proposer=proposer).model_dump(
+            mode="json"
+        )
     except OSError as exc:
         raise SystemExit(f"Could not read {path}: {exc.strerror}") from exc
     except CADError as exc:
-        raise SystemExit(f"The drawing was not read: {exc.message} ({exc.details.get('reason', exc.code.value)})") from exc
+        raise SystemExit(
+            f"The drawing was not read: {exc.message} ({exc.details.get('reason', exc.code.value)})"
+        ) from exc
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m agent_core.cli", description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(
+        prog="python -m agent_core.cli", description=__doc__.split("\n\n")[0]
+    )
     parser.add_argument("--adapter", default="freecad", choices=sorted(ADAPTERS))
     parser.add_argument("--workspace", type=Path, default=Path("output/agent"))
-    parser.add_argument("--project", default="proj_cli", help="project name (letters, digits, _ and -)")
-    parser.add_argument("--provider", default=None, help="provider name from the providers config")
+    parser.add_argument(
+        "--project", default="proj_cli", help="project name (letters, digits, _ and -)"
+    )
+    parser.add_argument(
+        "--provider", default=None, help="provider name from the providers config"
+    )
     parser.add_argument("--providers-config", type=Path, default=None)
-    parser.add_argument("--drawing", type=Path, default=None, help="PDF, PNG or JPEG drawing for the first request (F25)")
-    parser.add_argument("--vision", action="store_true", help="let the model propose roles from a PNG/JPEG drawing")
-    parser.add_argument("--auto-run-low-risk", action="store_true", help="skip approval for low-risk plans (C12)")
+    parser.add_argument(
+        "--drawing",
+        type=Path,
+        default=None,
+        help="PDF, PNG or JPEG drawing for the first request (F25)",
+    )
+    parser.add_argument(
+        "--vision",
+        action="store_true",
+        help="let the model propose roles from a PNG/JPEG drawing",
+    )
+    parser.add_argument(
+        "--auto-run-low-risk",
+        action="store_true",
+        help="skip approval for low-risk plans (C12)",
+    )
     args = parser.parse_args(argv)
     gateway = build_gateway(args.providers_config, provider_name=args.provider)
     graph, _ = build_runtime(
-        adapter=load_adapter(args.adapter), workspace=args.workspace.resolve(), gateway=gateway,
+        adapter=load_adapter(args.adapter),
+        workspace=args.workspace.resolve(),
+        gateway=gateway,
         auto_run_low_risk=args.auto_run_low_risk,
     )
-    drawing = _load_drawing(args.drawing, gateway if args.vision else None) if args.drawing else None
+    drawing = (
+        _load_drawing(args.drawing, gateway if args.vision else None)
+        if args.drawing
+        else None
+    )
     run_session(graph, project_id=args.project, drawing=drawing)
     return 0
 

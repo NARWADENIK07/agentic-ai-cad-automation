@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import os
@@ -13,7 +12,6 @@ from typing import Any
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 OUTPUT_DIR = PROJECT_ROOT / "output"
-
 
 
 def find_freecad_cmd() -> Path | None:
@@ -36,9 +34,7 @@ def find_freecad_cmd() -> Path | None:
     program_files = Path(os.getenv("ProgramFiles", r"C:\Program Files"))
 
     if program_files.exists():
-        candidates.extend(
-            program_files.glob("FreeCAD*/bin/freecadcmd.exe")
-        )
+        candidates.extend(program_files.glob("FreeCAD*/bin/freecadcmd.exe"))
 
     checked: set[str] = set()
 
@@ -55,7 +51,6 @@ def find_freecad_cmd() -> Path | None:
             return Path(normalized)
 
     return None
-
 
 
 def check_python() -> dict[str, Any]:
@@ -175,10 +170,7 @@ def run_environment_check() -> dict[str, Any]:
         check_output_directory(),
     ]
 
-    failed = sum(
-        check["status"] == "FAIL"
-        for check in checks
-    )
+    failed = sum(check["status"] == "FAIL" for check in checks)
 
     return {
         "project": "Agentic AI CAD Automation",

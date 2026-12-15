@@ -1,4 +1,3 @@
-
 import pytest
 from pydantic import ValidationError
 
@@ -26,9 +25,7 @@ def make_request(constraints):
 
 
 def test_valid_horizontal_constraint():
-    request = make_request([
-        {"type": "horizontal", "geometry_index": 0}
-    ])
+    request = make_request([{"type": "horizontal", "geometry_index": 0}])
 
     operation = CreateSketchOperation.model_validate(request)
 
@@ -36,9 +33,7 @@ def test_valid_horizontal_constraint():
 
 
 def test_valid_vertical_constraint():
-    request = make_request([
-        {"type": "vertical", "geometry_index": 1}
-    ])
+    request = make_request([{"type": "vertical", "geometry_index": 1}])
 
     operation = CreateSketchOperation.model_validate(request)
 
@@ -46,15 +41,17 @@ def test_valid_vertical_constraint():
 
 
 def test_valid_coincident_constraint():
-    request = make_request([
-        {
-            "type": "coincident",
-            "geometry_index_1": 0,
-            "point_index_1": 2,
-            "geometry_index_2": 1,
-            "point_index_2": 1,
-        }
-    ])
+    request = make_request(
+        [
+            {
+                "type": "coincident",
+                "geometry_index_1": 0,
+                "point_index_1": 2,
+                "geometry_index_2": 1,
+                "point_index_2": 1,
+            }
+        ]
+    )
 
     operation = CreateSketchOperation.model_validate(request)
 
@@ -62,13 +59,15 @@ def test_valid_coincident_constraint():
 
 
 def test_valid_distance_constraint():
-    request = make_request([
-        {
-            "type": "distance",
-            "geometry_index": 0,
-            "value": 100.0,
-        }
-    ])
+    request = make_request(
+        [
+            {
+                "type": "distance",
+                "geometry_index": 0,
+                "value": 100.0,
+            }
+        ]
+    )
 
     operation = CreateSketchOperation.model_validate(request)
 
@@ -76,37 +75,39 @@ def test_valid_distance_constraint():
 
 
 def test_reject_negative_distance():
-    request = make_request([
-        {
-            "type": "distance",
-            "geometry_index": 0,
-            "value": -100.0,
-        }
-    ])
+    request = make_request(
+        [
+            {
+                "type": "distance",
+                "geometry_index": 0,
+                "value": -100.0,
+            }
+        ]
+    )
 
     with pytest.raises(ValidationError):
         CreateSketchOperation.model_validate(request)
 
 
 def test_reject_invalid_geometry_index():
-    request = make_request([
-        {"type": "horizontal", "geometry_index": -1}
-    ])
+    request = make_request([{"type": "horizontal", "geometry_index": -1}])
 
     with pytest.raises(ValidationError):
         CreateSketchOperation.model_validate(request)
 
 
 def test_reject_invalid_point_index():
-    request = make_request([
-        {
-            "type": "coincident",
-            "geometry_index_1": 0,
-            "point_index_1": 3,
-            "geometry_index_2": 1,
-            "point_index_2": 1,
-        }
-    ])
+    request = make_request(
+        [
+            {
+                "type": "coincident",
+                "geometry_index_1": 0,
+                "point_index_1": 3,
+                "geometry_index_2": 1,
+                "point_index_2": 1,
+            }
+        ]
+    )
 
     with pytest.raises(ValidationError):
         CreateSketchOperation.model_validate(request)

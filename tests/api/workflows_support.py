@@ -7,9 +7,20 @@ from typing import Any
 from api_support import V1, Api
 
 from agent_core.planning.plan import ExecutionPlan
-from tests.unit.workflow_support import ORIGINAL, plate_parameters, plate_replacements, plate_workflow
+from tests.unit.workflow_support import (
+    ORIGINAL,
+    plate_parameters,
+    plate_replacements,
+    plate_workflow,
+)
 
-NEW = {"plate_length": 150, "plate_width": 90, "plate_thickness": 12, "hole_diameter": 8, "edge_offset": 12}
+NEW = {
+    "plate_length": 150,
+    "plate_width": 90,
+    "plate_thickness": 12,
+    "hole_diameter": 8,
+    "edge_offset": 12,
+}
 
 
 def definition() -> dict[str, Any]:
@@ -39,9 +50,27 @@ def expectation_replacements(plan: ExecutionPlan) -> list[dict[str, Any]]:
         elif e.type == "hole_diameter":
             ref = {"param": "hole_diameter"}
         elif e.type == "hole_center_x":
-            ref = {"param": "edge_offset"} if k % 2 == 0 else {"terms": [{"param": "plate_length"}, {"param": "edge_offset", "scale": -1}]}
+            ref = (
+                {"param": "edge_offset"}
+                if k % 2 == 0
+                else {
+                    "terms": [
+                        {"param": "plate_length"},
+                        {"param": "edge_offset", "scale": -1},
+                    ]
+                }
+            )
         elif e.type == "hole_center_y":
-            ref = {"param": "edge_offset"} if k < 2 else {"terms": [{"param": "plate_width"}, {"param": "edge_offset", "scale": -1}]}
+            ref = (
+                {"param": "edge_offset"}
+                if k < 2
+                else {
+                    "terms": [
+                        {"param": "plate_width"},
+                        {"param": "edge_offset", "scale": -1},
+                    ]
+                }
+            )
         if ref is not None:
             out.append({"pointer": f"/expectations/{i}/expected", "ref": ref})
     return out
@@ -51,8 +80,18 @@ def body_from_request(api: Api, project: str, rid: str, **extra: Any) -> dict[st
     """Create-body that turns the flagship plan into the plate workflow (explicit places; nothing guessed)."""
     shown = api.client.get(f"{V1}/projects/{project}/requests/{rid}/plan").json()
     plan = ExecutionPlan.model_validate(shown["plan"])
-    replacements = [r.model_dump(mode="json") for r in plate_replacements() if not r.pointer.startswith("/expectations/")]
+    replacements = [
+        r.model_dump(mode="json")
+        for r in plate_replacements()
+        if not r.pointer.startswith("/expectations/")
+    ]
     replacements += expectation_replacements(plan)
-    return {"from_request_id": rid, "name": "Mounting plate", "description": "From the flagship run.",
-            "parameters": [p.model_dump(mode="json") for p in plate_parameters()], "replacements": replacements,
-            "original_values": ORIGINAL, **extra}
+    return {
+        "from_request_id": rid,
+        "name": "Mounting plate",
+        "description": "From the flagship run.",
+        "parameters": [p.model_dump(mode="json") for p in plate_parameters()],
+        "replacements": replacements,
+        "original_values": ORIGINAL,
+        **extra,
+    }

@@ -31,15 +31,21 @@ class CADAdapter(Protocol):
 
     def get_capabilities(self) -> ResultEnvelope[CapabilityReport]: ...
 
-    def inspect_document(self, document: DocumentRef) -> ResultEnvelope[dict[str, Any]]: ...
+    def inspect_document(
+        self, document: DocumentRef
+    ) -> ResultEnvelope[dict[str, Any]]: ...
 
     def execute_operation(
         self, operation: OperationRequest
     ) -> ResultEnvelope[dict[str, Any]]: ...
 
-    def validate_document(self, document: DocumentRef) -> ResultEnvelope[dict[str, Any]]: ...
+    def validate_document(
+        self, document: DocumentRef
+    ) -> ResultEnvelope[dict[str, Any]]: ...
 
-    def export_document(self, request: ExportRequest) -> ResultEnvelope[dict[str, Any]]: ...
+    def export_document(
+        self, request: ExportRequest
+    ) -> ResultEnvelope[dict[str, Any]]: ...
 
 
 @runtime_checkable
@@ -51,7 +57,9 @@ class DocumentImporter(Protocol):
     Adapters that cannot do this (the bridge) simply do not implement it.
     """
 
-    def import_document(self, name: str, file: Path) -> ResultEnvelope[dict[str, Any]]: ...
+    def import_document(
+        self, name: str, file: Path
+    ) -> ResultEnvelope[dict[str, Any]]: ...
 
 
 @runtime_checkable
@@ -65,4 +73,6 @@ class GeometryImporter(Protocol):
     do not implement it.
     """
 
-    def import_geometry(self, name: str, file: Path, source_format: str) -> ResultEnvelope[dict[str, Any]]: ...
+    def import_geometry(
+        self, name: str, file: Path, source_format: str
+    ) -> ResultEnvelope[dict[str, Any]]: ...

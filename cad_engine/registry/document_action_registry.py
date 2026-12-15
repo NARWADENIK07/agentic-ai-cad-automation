@@ -1,4 +1,3 @@
-
 from pathlib import Path
 from typing import Any
 
@@ -29,9 +28,7 @@ class DocumentActionRegistry:
         self,
         document_manager: DocumentManager | None = None,
     ) -> None:
-        self.document_manager = (
-            document_manager or DocumentManager()
-        )
+        self.document_manager = document_manager or DocumentManager()
 
         self._actions = {
             "inspect_document": self._inspect_document,
@@ -60,14 +57,10 @@ class DocumentActionRegistry:
     ) -> Path:
         """Validate the supplied document path."""
         if not isinstance(document_path, (str, Path)):
-            raise DocumentActionRegistryError(
-                "document_path must be a string or Path."
-            )
+            raise DocumentActionRegistryError("document_path must be a string or Path.")
 
         if not str(document_path).strip():
-            raise DocumentActionRegistryError(
-                "document_path cannot be empty."
-            )
+            raise DocumentActionRegistryError("document_path cannot be empty.")
 
         return Path(document_path).expanduser()
 
@@ -123,9 +116,7 @@ class DocumentActionRegistry:
                 "inspect_document does not accept an operation payload."
             )
 
-        return self.document_manager.inspect_document(
-            document_path
-        )
+        return self.document_manager.inspect_document(document_path)
 
     def _append_pad(
         self,

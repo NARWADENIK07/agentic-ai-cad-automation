@@ -35,35 +35,80 @@ PORT_FALLBACK_NOTICE = (
     "A different port is a different origin, so you need to sign in again. "
     "Your saved sign-in returns when port {preferred} is free."
 )
-HOP_BY_HOP = frozenset({"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers",
-                        "transfer-encoding", "upgrade", "host", "content-length", "accept-encoding", "origin", "referer"})
+HOP_BY_HOP = frozenset(
+    {
+        "connection",
+        "keep-alive",
+        "proxy-authenticate",
+        "proxy-authorization",
+        "te",
+        "trailers",
+        "transfer-encoding",
+        "upgrade",
+        "host",
+        "content-length",
+        "accept-encoding",
+        "origin",
+        "referer",
+    }
+)
 _RESPONSE_DROP = HOP_BY_HOP | {"content-encoding"}
 
 
 def _error(status: int, code: ErrorCode, message: str) -> JSONResponse:
     """C11 envelope; the message has no URL, host or path."""
-    return JSONResponse({"error": {"code": code.value, "message": message, "correlation_id": None, "retryable": True}},
-                        status_code=status)
+    return JSONResponse(
+        {
+            "error": {
+                "code": code.value,
+                "message": message,
+                "correlation_id": None,
+                "retryable": True,
+            }
+        },
+        status_code=status,
+    )
 
 
-def build_gateway_app(dist: Path, server_url: str, *, transport: httpx.AsyncBaseTransport | None = None) -> Starlette:
+def build_gateway_app(
+    dist: Path, server_url: str, *, transport: httpx.AsyncBaseTransport | None = None
+) -> Starlette:
     upstream = server_url.rstrip("/")
     root = dist.resolve()
-    client = httpx.AsyncClient(base_url=upstream, timeout=httpx.Timeout(60, connect=5), follow_redirects=False,
-                               transport=transport)
+    client = httpx.AsyncClient(
+        base_url=upstream,
+        timeout=httpx.Timeout(60, connect=5),
+        follow_redirects=False,
+        transport=transport,
+    )
 
     async def proxy(request: Request) -> Response:
-        headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP_BY_HOP}
+        headers = {
+            k: v for k, v in request.headers.items() if k.lower() not in HOP_BY_HOP
+        }
         headers["accept-encoding"] = "identity"
         try:
-            outgoing = client.build_request(request.method, "/api/" + request.path_params["path"],
-                                            params=request.query_params, headers=headers, content=request.stream())
+            outgoing = client.build_request(
+                request.method,
+                "/api/" + request.path_params["path"],
+                params=request.query_params,
+                headers=headers,
+                content=request.stream(),
+            )
             reply = await client.send(outgoing, stream=True)
         except httpx.HTTPError:
-            return _error(502, ErrorCode.SESSION_UNAVAILABLE, "The server could not be reached.")
-        out_headers = {k: v for k, v in reply.headers.items() if k.lower() not in _RESPONSE_DROP}
-        return StreamingResponse(reply.aiter_raw(), status_code=reply.status_code, headers=out_headers,
-                                 background=BackgroundTask(reply.aclose))
+            return _error(
+                502, ErrorCode.SESSION_UNAVAILABLE, "The server could not be reached."
+            )
+        out_headers = {
+            k: v for k, v in reply.headers.items() if k.lower() not in _RESPONSE_DROP
+        }
+        return StreamingResponse(
+            reply.aiter_raw(),
+            status_code=reply.status_code,
+            headers=out_headers,
+            background=BackgroundTask(reply.aclose),
+        )
 
     async def proxy_ws(ws: WebSocket) -> None:
         target = "ws" + upstream[4:] + "/api/" + ws.path_params["path"]
@@ -72,7 +117,9 @@ def build_gateway_app(dist: Path, server_url: str, *, transport: httpx.AsyncBase
         auth = ws.headers.get("authorization")
         extra = {"Authorization": auth} if auth else None
         try:
-            remote = await websockets.connect(target, additional_headers=extra, open_timeout=5, max_size=2**20)
+            remote = await websockets.connect(
+                target, additional_headers=extra, open_timeout=5, max_size=2**20
+            )
         except (OSError, websockets.WebSocketException, TimeoutError):
             await ws.close(code=1011)
             return
@@ -84,7 +131,11 @@ def build_gateway_app(dist: Path, server_url: str, *, transport: httpx.AsyncBase
                     message = await ws.receive()
                     if message["type"] == "websocket.disconnect":
                         return
-                    await remote.send(message["text"] if message.get("text") is not None else message["bytes"])
+                    await remote.send(
+                        message["text"]
+                        if message.get("text") is not None
+                        else message["bytes"]
+                    )
             except (WebSocketDisconnect, websockets.ConnectionClosed):
                 return
 
@@ -104,7 +155,11 @@ def build_gateway_app(dist: Path, server_url: str, *, transport: httpx.AsyncBase
             task.cancel()
         await remote.close()
         try:
-            await ws.close(code=remote.close_code if remote.close_code and 1000 <= remote.close_code < 5000 else 1000)
+            await ws.close(
+                code=remote.close_code
+                if remote.close_code and 1000 <= remote.close_code < 5000
+                else 1000
+            )
         except RuntimeError:
             pass
 
@@ -115,11 +170,21 @@ def build_gateway_app(dist: Path, server_url: str, *, transport: httpx.AsyncBase
         target = (root / relative).resolve() if relative else root / "index.html"
         inside = target == root or root in target.parents
         if inside and target.is_file():
-            cache = "no-cache" if target.name == "index.html" else "public, max-age=31536000, immutable"
-            return FileResponse(target, headers={"Cache-Control": cache, "X-Content-Type-Options": "nosniff"})
+            cache = (
+                "no-cache"
+                if target.name == "index.html"
+                else "public, max-age=31536000, immutable"
+            )
+            return FileResponse(
+                target,
+                headers={"Cache-Control": cache, "X-Content-Type-Options": "nosniff"},
+            )
         if "." in Path(relative).name:  # a missing asset is a 404, not the app shell
             return _error(404, ErrorCode.NOT_FOUND, "Not found.")
-        return FileResponse(root / "index.html", headers={"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"})
+        return FileResponse(
+            root / "index.html",
+            headers={"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"},
+        )
 
     @asynccontextmanager
     async def lifespan(_app: Starlette) -> AsyncIterator[None]:
@@ -128,7 +193,11 @@ def build_gateway_app(dist: Path, server_url: str, *, transport: httpx.AsyncBase
 
     return Starlette(
         routes=[
-            Route("/api/{path:path}", proxy, methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]),
+            Route(
+                "/api/{path:path}",
+                proxy,
+                methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
+            ),
             WebSocketRoute("/api/{path:path}", proxy_ws),
             Route("/{path:path}", static, methods=["GET", "HEAD"]),
         ],
@@ -148,7 +217,11 @@ class GatewayInfo:
 
     @property
     def notice(self) -> str | None:
-        return PORT_FALLBACK_NOTICE.format(preferred=self.preferred_port, actual=self.port) if self.fell_back else None
+        return (
+            PORT_FALLBACK_NOTICE.format(preferred=self.preferred_port, actual=self.port)
+            if self.fell_back
+            else None
+        )
 
 
 def bind_loopback(preferred: int) -> tuple[socket.socket, GatewayInfo]:
@@ -170,7 +243,14 @@ def bind_loopback(preferred: int) -> tuple[socket.socket, GatewayInfo]:
 class GatewayServer:
     """The gateway on a background thread. ``start()`` returns once it accepts connections."""
 
-    def __init__(self, dist: Path, server_url: str, preferred_port: int, *, transport: httpx.AsyncBaseTransport | None = None) -> None:
+    def __init__(
+        self,
+        dist: Path,
+        server_url: str,
+        preferred_port: int,
+        *,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
         if urlsplit(server_url).scheme not in ("http", "https"):
             raise ValueError("The server URL must be http or https.")
         self._app = build_gateway_app(dist, server_url, transport=transport)
@@ -181,9 +261,20 @@ class GatewayServer:
 
     def start(self, timeout: float = 10.0) -> GatewayInfo:
         sock, info = bind_loopback(self._preferred)
-        config = uvicorn.Config(self._app, log_level="warning", access_log=False, ws_max_size=2**20, lifespan="on")
+        config = uvicorn.Config(
+            self._app,
+            log_level="warning",
+            access_log=False,
+            ws_max_size=2**20,
+            lifespan="on",
+        )
         self._server = uvicorn.Server(config)
-        self._thread = threading.Thread(target=self._server.run, kwargs={"sockets": [sock]}, name="cadstudio-gateway", daemon=True)
+        self._thread = threading.Thread(
+            target=self._server.run,
+            kwargs={"sockets": [sock]},
+            name="cadstudio-gateway",
+            daemon=True,
+        )
         self._thread.start()
         deadline = time.monotonic() + timeout
         while not self._server.started:

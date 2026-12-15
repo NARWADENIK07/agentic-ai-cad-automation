@@ -23,14 +23,18 @@ def topological_order(deps: Mapping[str, Sequence[str]]) -> list[str]:
     for fid, parents in deps.items():
         for parent in parents:
             if parent not in deps:
-                raise FeatureGraphError("dangling", f"feature {fid!r} depends on unknown feature {parent!r}")
+                raise FeatureGraphError(
+                    "dangling", f"feature {fid!r} depends on unknown feature {parent!r}"
+                )
     remaining = {fid: set(parents) for fid, parents in deps.items()}
     order: list[str] = []
     while remaining:
         ready = [fid for fid, parents in remaining.items() if not parents]
         if not ready:
             loop = ", ".join(sorted(remaining))
-            raise FeatureGraphError("cycle", f"features form a dependency cycle: {loop}")
+            raise FeatureGraphError(
+                "cycle", f"features form a dependency cycle: {loop}"
+            )
         fid = ready[0]  # dict order = declaration order
         order.append(fid)
         del remaining[fid]

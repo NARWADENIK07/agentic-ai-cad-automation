@@ -30,7 +30,9 @@ def _wire(message: Message) -> dict[str, Any]:
     """The Ollama JSON for one message; ``images`` (base64) appears only when the message has any."""
     out: dict[str, Any] = {"role": message.role, "content": message.content}
     if message.images:
-        out["images"] = [base64.b64encode(i.data).decode("ascii") for i in message.images]
+        out["images"] = [
+            base64.b64encode(i.data).decode("ascii") for i in message.images
+        ]
     return out
 
 
@@ -76,28 +78,39 @@ class OllamaProvider:
         if json_schema is not None:
             body["format"] = json_schema
         try:
-            with httpx.Client(transport=self._transport, timeout=timeout_seconds) as client:
+            with httpx.Client(
+                transport=self._transport, timeout=timeout_seconds
+            ) as client:
                 response = client.post(f"{self._base_url}/api/chat", json=body)
         except (httpx.TimeoutException, httpx.TransportError) as exc:
             raise CADError(
                 ErrorCode.LLM_UNAVAILABLE,
                 "The local model server did not answer.",
                 retryable=True,
-                details={"provider": self._info.provider_id, "reason": type(exc).__name__},
+                details={
+                    "provider": self._info.provider_id,
+                    "reason": type(exc).__name__,
+                },
             ) from exc
         if response.status_code == 429 or response.status_code >= 500:
             raise CADError(
                 ErrorCode.LLM_UNAVAILABLE,
                 "The model server is temporarily unavailable.",
                 retryable=True,
-                details={"provider": self._info.provider_id, "status": response.status_code},
+                details={
+                    "provider": self._info.provider_id,
+                    "status": response.status_code,
+                },
             )
         if response.status_code != 200:
             raise CADError(
                 ErrorCode.LLM_UNAVAILABLE,
                 "The model server rejected the request (check the model name and settings).",
                 retryable=False,
-                details={"provider": self._info.provider_id, "status": response.status_code},
+                details={
+                    "provider": self._info.provider_id,
+                    "status": response.status_code,
+                },
             )
         try:
             payload = response.json()

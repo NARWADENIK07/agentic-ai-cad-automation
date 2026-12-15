@@ -52,7 +52,9 @@ def _content(prim: Primitives) -> bytes:
         size = t.size_mm * PT_PER_MM
         width = len(t.text) * size * _AVG_CHAR_EM
         shift = {"start": 0.0, "middle": width / 2, "end": width}[t.anchor]
-        ops.append(f"BT /F1 {_f(size)} Tf {_f(t.x * PT_PER_MM - shift)} {_f(t.y * PT_PER_MM)} Td ({pdf_text(t.text)}) Tj ET")
+        ops.append(
+            f"BT /F1 {_f(size)} Tf {_f(t.x * PT_PER_MM - shift)} {_f(t.y * PT_PER_MM)} Td ({pdf_text(t.text)}) Tj ET"
+        )
     return ("\n".join(ops) + "\n").encode("ascii")
 
 
@@ -67,7 +69,11 @@ def render_pdf(model: DrawingModel) -> bytes:
         f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {_f(w)} {_f(h)}] /Contents 5 0 R "
         "/Resources << /Font << /F1 4 0 R >> >> >>".encode("ascii"),
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
-        b"<< /Length " + str(len(content)).encode() + b" >>\nstream\n" + content + b"endstream",
+        b"<< /Length "
+        + str(len(content)).encode()
+        + b" >>\nstream\n"
+        + content
+        + b"endstream",
     ]
     out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
     offsets: list[int] = []
@@ -79,7 +85,13 @@ def render_pdf(model: DrawingModel) -> bytes:
     for off in offsets:
         out += f"{off:010d} 00000 n \n".encode()
     title = pdf_text(model.title).encode("ascii")
-    out += b"trailer\n<< /Size " + str(len(objects) + 1).encode() + b" /Root 1 0 R /Info << /Title (" + title + b") >> >>\n"
+    out += (
+        b"trailer\n<< /Size "
+        + str(len(objects) + 1).encode()
+        + b" /Root 1 0 R /Info << /Title ("
+        + title
+        + b") >> >>\n"
+    )
     out += f"startxref\n{xref}\n%%EOF\n".encode()
     return bytes(out)
 
@@ -95,8 +107,14 @@ def read_pdf(data: bytes) -> dict[str, Any]:
     m = re.search(rb"startxref\s+(\d+)\s+%%EOF\s*$", tail)
     xref_ok = bool(m) and data[int(m.group(1)) : int(m.group(1)) + 4] == b"xref"
     pages = len(re.findall(rb"/Type\s*/Page(?![A-Za-z])", data))
-    strings = [s.decode("latin-1") for s in re.findall(rb"\(((?:[^()\\]|\\.)*)\)\s*Tj", data)]
+    strings = [
+        s.decode("latin-1") for s in re.findall(rb"\(((?:[^()\\]|\\.)*)\)\s*Tj", data)
+    ]
     return {
-        "size_bytes": len(data), "header_ok": data.startswith(b"%PDF-"),
-        "eof_ok": data.rstrip().endswith(b"%%EOF"), "xref_ok": xref_ok, "pages": pages, "text": strings,
+        "size_bytes": len(data),
+        "header_ok": data.startswith(b"%PDF-"),
+        "eof_ok": data.rstrip().endswith(b"%%EOF"),
+        "xref_ok": xref_ok,
+        "pages": pages,
+        "text": strings,
     }

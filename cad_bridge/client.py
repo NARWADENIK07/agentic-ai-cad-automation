@@ -32,10 +32,19 @@ class Fatal(Exception):
 
 
 class BridgeClient:
-    def __init__(self, credentials: Credentials, executor: BridgeExecutor, *, status: dict[str, Any] | None = None,
-                 on_state: Callable[[str], None] | None = None, ws_options: dict[str, Any] | None = None) -> None:
+    def __init__(
+        self,
+        credentials: Credentials,
+        executor: BridgeExecutor,
+        *,
+        status: dict[str, Any] | None = None,
+        on_state: Callable[[str], None] | None = None,
+        ws_options: dict[str, Any] | None = None,
+    ) -> None:
         self.credentials, self.executor = credentials, executor
-        self.url = websocket_url(credentials.server)  # refuses plain ws:// to a non-loopback host
+        self.url = websocket_url(
+            credentials.server
+        )  # refuses plain ws:// to a non-loopback host
         self.status = status if status is not None else {}
         self._on_state = on_state
         self._ws_options = ws_options or {}
@@ -78,15 +87,31 @@ class BridgeClient:
         """One connection. Returns True when it got as far as ``welcome``."""
         stop = stop or asyncio.Event()
         self._send_lock = asyncio.Lock()
-        async with websockets.connect(self.url, max_size=proto.MAX_FRAME_BYTES, open_timeout=15,
-                                      **self._ws_options) as ws:
+        async with websockets.connect(
+            self.url,
+            max_size=proto.MAX_FRAME_BYTES,
+            open_timeout=15,
+            **self._ws_options,
+        ) as ws:
             info = await asyncio.to_thread(self.executor.describe)
-            await self._send(ws, proto.Hello(device_secret=self.credentials.device_secret, bridge_version=__version__,
-                                             protocol_versions=list(proto.SUPPORTED_VERSIONS), adapter_id=info["adapter_id"],
-                                             cad_version=info.get("cad_version"), operations=info.get("operations", [])[:64]))
+            await self._send(
+                ws,
+                proto.Hello(
+                    device_secret=self.credentials.device_secret,
+                    bridge_version=__version__,
+                    protocol_versions=list(proto.SUPPORTED_VERSIONS),
+                    adapter_id=info["adapter_id"],
+                    cad_version=info.get("cad_version"),
+                    operations=info.get("operations", [])[:64],
+                ),
+            )
             welcome = await self._welcome(ws)
-            self.executor.bind(welcome.session_id, welcome.grant_key, welcome.max_file_bytes)
-            self.status.update(session_id=welcome.session_id, adapter_id=info["adapter_id"])
+            self.executor.bind(
+                welcome.session_id, welcome.grant_key, welcome.max_file_bytes
+            )
+            self.status.update(
+                session_id=welcome.session_id, adapter_id=info["adapter_id"]
+            )
             self._state("connected")
             beat = asyncio.create_task(self._heartbeat(ws, welcome.heartbeat_seconds))
             stopper = asyncio.create_task(self._close_on_stop(ws, stop))
@@ -107,7 +132,9 @@ class BridgeClient:
                         if token is not None:
                             token.cancel()
                     elif isinstance(frame, proto.Revoked):
-                        raise Fatal("This computer was revoked on the server. Pair it again to use it.")
+                        raise Fatal(
+                            "This computer was revoked on the server. Pair it again to use it."
+                        )
                     elif isinstance(frame, proto.ErrorFrame):
                         log.warning("server error: %s", frame.code)
             finally:
@@ -136,7 +163,9 @@ class BridgeClient:
         if isinstance(frame, proto.Welcome):
             return frame
         if isinstance(frame, proto.ErrorFrame):
-            raise Fatal(f"The server refused this bridge ({frame.code}). If it was revoked or expired, pair it again.")
+            raise Fatal(
+                f"The server refused this bridge ({frame.code}). If it was revoked or expired, pair it again."
+            )
         raise Fatal("Unexpected answer from the server.")
 
     async def _heartbeat(self, ws: ClientConnection, seconds: float) -> None:
@@ -149,7 +178,9 @@ class BridgeClient:
         token = CancelToken(None)
         self._tokens[frame.id] = token
         try:
-            outcome: Outcome = await asyncio.to_thread(self.executor.execute, frame, token)
+            outcome: Outcome = await asyncio.to_thread(
+                self.executor.execute, frame, token
+            )
             if outcome.file is not None:
                 await self._send_file(ws, frame.id, outcome)
             await self._send(ws, proto.Result(id=frame.id, envelope=outcome.envelope))
@@ -158,13 +189,27 @@ class BridgeClient:
         finally:
             self._tokens.pop(frame.id, None)
 
-    async def _send_file(self, ws: ClientConnection, command_id: str, outcome: Outcome) -> None:
+    async def _send_file(
+        self, ws: ClientConnection, command_id: str, outcome: Outcome
+    ) -> None:
         assert outcome.file is not None
         size = outcome.file.stat().st_size
-        await self._send(ws, proto.FileBegin(id=command_id, name=outcome.file_name, size=size, sha256=outcome.sha256))
+        await self._send(
+            ws,
+            proto.FileBegin(
+                id=command_id, name=outcome.file_name, size=size, sha256=outcome.sha256
+            ),
+        )
         seq = 0
         with outcome.file.open("rb") as handle:
             while block := await asyncio.to_thread(handle.read, proto.CHUNK_BYTES):
-                await self._send(ws, proto.FileChunk(id=command_id, seq=seq, data=base64.b64encode(block).decode("ascii")))
+                await self._send(
+                    ws,
+                    proto.FileChunk(
+                        id=command_id,
+                        seq=seq,
+                        data=base64.b64encode(block).decode("ascii"),
+                    ),
+                )
                 seq += 1
         await self._send(ws, proto.FileEnd(id=command_id))

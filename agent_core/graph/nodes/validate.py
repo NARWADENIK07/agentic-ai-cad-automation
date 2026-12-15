@@ -13,7 +13,9 @@ from agent_core.requirements import find_missing
 def make_validate_requirements(deps: AgentDeps):  # noqa: ARG001 - same factory shape as the others
     def validate_requirements(state: AgentState) -> dict[str, Any]:
         missing = find_missing(
-            state["intent"]["name"], load_requirements(state), load_items(state.get("extraction_issues"))
+            state["intent"]["name"],
+            load_requirements(state),
+            load_items(state.get("extraction_issues")),
         )
         return {
             "missing_information": dump_items(missing),

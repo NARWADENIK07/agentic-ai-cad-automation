@@ -78,9 +78,13 @@ class FakeProvider:
         temperature: float = 0.0,
         timeout_seconds: float = 60.0,
     ) -> ChatResult:
-        self.calls.append(RecordedCall(list(messages), json_schema, temperature, timeout_seconds))
+        self.calls.append(
+            RecordedCall(list(messages), json_schema, temperature, timeout_seconds)
+        )
         if not self._queue:
-            raise FakeProviderExhausted(f"FakeProvider has no response for call {len(self.calls)}")
+            raise FakeProviderExhausted(
+                f"FakeProvider has no response for call {len(self.calls)}"
+            )
         item = self._queue.popleft()
         if callable(item) and not isinstance(item, BaseModel):
             item = item(messages)

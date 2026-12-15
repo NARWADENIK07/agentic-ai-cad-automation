@@ -8,7 +8,18 @@ from pathlib import Path
 import pytest
 
 COMMON_DIR = Path(__file__).resolve().parents[2] / "common"
-FORBIDDEN_ROOTS = {"FreeCAD", "freecad", "fastapi", "starlette", "sqlalchemy", "alembic", "sqlite3", "psycopg", "psycopg2", "asyncpg"}
+FORBIDDEN_ROOTS = {
+    "FreeCAD",
+    "freecad",
+    "fastapi",
+    "starlette",
+    "sqlalchemy",
+    "alembic",
+    "sqlite3",
+    "psycopg",
+    "psycopg2",
+    "asyncpg",
+}
 
 
 def _imported_roots(path: Path) -> set[str]:

@@ -20,8 +20,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from backend.app.api.deps import Actor, Runtime, client_host
 
 router = APIRouter(prefix="/bridge", tags=["Bridge"])
-public = APIRouter(prefix="/bridge", tags=["Bridge"])  # pair only: the code is the credential
-sockets = APIRouter(prefix="/bridge", tags=["Bridge"])  # authenticates itself with the first frame
+public = APIRouter(
+    prefix="/bridge", tags=["Bridge"]
+)  # pair only: the code is the credential
+sockets = APIRouter(
+    prefix="/bridge", tags=["Bridge"]
+)  # authenticates itself with the first frame
 
 
 class PairBody(BaseModel):
@@ -33,24 +37,33 @@ class PairBody(BaseModel):
 
 
 @router.post("/pairings", status_code=201)
-def create_pairing(actor: Actor, runtime: Runtime, request: Request, response: Response) -> dict[str, Any]:
+def create_pairing(
+    actor: Actor, runtime: Runtime, request: Request, response: Response
+) -> dict[str, Any]:
     """A one-time pairing code, valid 10 minutes. Shown once; type it into `python -m cad_bridge pair`."""
     response.headers["Cache-Control"] = "no-store"
     return runtime.bridge().service.create_pairing(actor, client_host(request))
 
 
 @public.post("/pair", status_code=201)
-def pair(body: PairBody, runtime: Runtime, request: Request, response: Response) -> dict[str, Any]:
+def pair(
+    body: PairBody, runtime: Runtime, request: Request, response: Response
+) -> dict[str, Any]:
     """Exchange a pairing code for the device secret. The code works once; the secret is shown once."""
     response.headers["Cache-Control"] = "no-store"
-    return runtime.bridge().service.pair(body.code, body.name, body.platform, client_host(request))
+    return runtime.bridge().service.pair(
+        body.code, body.name, body.platform, client_host(request)
+    )
 
 
 @router.get("/devices")
 def list_devices(actor: Actor, runtime: Runtime) -> dict[str, Any]:
     """Your paired computers: status `online`, `offline`, `revoked` or `expired`."""
     hub = runtime.bridge()
-    return {"items": hub.service.list_devices(actor, hub.online_devices(actor)), "next_cursor": None}
+    return {
+        "items": hub.service.list_devices(actor, hub.online_devices(actor)),
+        "next_cursor": None,
+    }
 
 
 @router.delete("/devices/{device_id}", status_code=204)

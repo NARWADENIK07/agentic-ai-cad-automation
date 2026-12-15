@@ -1,5 +1,3 @@
-
-
 from pathlib import Path
 
 import pytest
@@ -16,25 +14,27 @@ from cad_engine.schemas.operation import (
 def create_source_pad(output_name):
     """Create a 100 x 60 x 20 mm source document."""
 
-    operation = CreatePadOperation.model_validate({
-        "operation": "create_pad",
-        "parameters": {
-            "name": "BasePad",
-            "plane": "XY",
-            "geometries": [
-                {
-                    "type": "rectangle",
-                    "x": 0.0,
-                    "y": 0.0,
-                    "width": 100.0,
-                    "height": 60.0,
-                }
-            ],
-            "constraints": [],
-            "length": 20.0,
-            "reversed": False,
-        },
-    })
+    operation = CreatePadOperation.model_validate(
+        {
+            "operation": "create_pad",
+            "parameters": {
+                "name": "BasePad",
+                "plane": "XY",
+                "geometries": [
+                    {
+                        "type": "rectangle",
+                        "x": 0.0,
+                        "y": 0.0,
+                        "width": 100.0,
+                        "height": 60.0,
+                    }
+                ],
+                "constraints": [],
+                "length": 20.0,
+                "reversed": False,
+            },
+        }
+    )
 
     result = create_pad(
         operation,
@@ -49,34 +49,34 @@ def create_source_pad(output_name):
 def make_append_pad_operation(x=20.0):
     """Create a validated Append Pad operation."""
 
-    return AppendPadOperation.model_validate({
-        "operation": "append_pad",
-        "parameters": {
-            "name": "AppendedPad",
-            "plane": "XY",
-            "geometries": [
-                {
-                    "type": "rectangle",
-                    "x": x,
-                    "y": 20.0,
-                    "width": 30.0,
-                    "height": 20.0,
-                }
-            ],
-            "constraints": [],
-            "length": 15.0,
-            "reversed": False,
-        },
-    })
+    return AppendPadOperation.model_validate(
+        {
+            "operation": "append_pad",
+            "parameters": {
+                "name": "AppendedPad",
+                "plane": "XY",
+                "geometries": [
+                    {
+                        "type": "rectangle",
+                        "x": x,
+                        "y": 20.0,
+                        "width": 30.0,
+                        "height": 20.0,
+                    }
+                ],
+                "constraints": [],
+                "length": 15.0,
+                "reversed": False,
+            },
+        }
+    )
 
 
 @pytest.mark.freecad
 def test_append_pad_to_existing_document():
     """Verify that a Pad is successfully appended."""
 
-    source_path = create_source_pad(
-        "test_append_pad_source.FCStd"
-    )
+    source_path = create_source_pad("test_append_pad_source.FCStd")
     step_path = source_path.with_suffix(".STEP")
     original_step_content = step_path.read_bytes()
 
@@ -125,9 +125,7 @@ def test_append_pad_to_existing_document():
 def test_failed_pad_preserves_original_document():
     """Verify that an invalid Pad does not modify the source document."""
 
-    source_path = create_source_pad(
-        "test_failed_append_pad_source.FCStd"
-    )
+    source_path = create_source_pad("test_failed_append_pad_source.FCStd")
 
     manager = DocumentManager()
 
@@ -149,14 +147,8 @@ def test_failed_pad_preserves_original_document():
     print("\nDOCUMENT INSPECTION RESULT:")
     print(inspection)
 
-    assert (
-        inspection["document"]["bodies"][0]["volume"]
-        == pytest.approx(120000.0)
-    )
+    assert inspection["document"]["bodies"][0]["volume"] == pytest.approx(120000.0)
 
-    assert (
-        inspection["document"]["bodies"][0]["tip"]["name"]
-        == "Pad"
-    )
+    assert inspection["document"]["bodies"][0]["tip"]["name"] == "Pad"
 
     assert inspection["document"]["bodies"][0]["shape_valid"] is True

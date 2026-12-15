@@ -1,4 +1,3 @@
-
 import pytest
 
 from cad_engine.schemas.operation import CreateSketchOperation
@@ -91,12 +90,8 @@ def test_reject_empty_sketch():
     with pytest.raises(ValueError):
         CreateSketchOperation(
             operation="create_sketch",
-            parameters={
-                "geometries": []
-            },
+            parameters={"geometries": []},
         )
-
-
 
 
 def test_valid_rectangle():

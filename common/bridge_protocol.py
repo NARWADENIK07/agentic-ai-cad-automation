@@ -32,9 +32,18 @@ GRANT_SKEW_SECONDS: Final = 30
 HEARTBEAT_SECONDS: Final = 10.0
 
 # The only commands a server may send; each maps to one typed adapter method on the bridge (C7).
-COMMANDS: Final = ("connect", "health_check", "get_capabilities", "inspect_document", "execute_operation",
-                   "validate_document", "export_document")
-NAME_RE: Final = re.compile(r"^[A-Za-z0-9_-]{1,80}$")  # a bare document name, as ``DocumentRef``
+COMMANDS: Final = (
+    "connect",
+    "health_check",
+    "get_capabilities",
+    "inspect_document",
+    "execute_operation",
+    "validate_document",
+    "export_document",
+)
+NAME_RE: Final = re.compile(
+    r"^[A-Za-z0-9_-]{1,80}$"
+)  # a bare document name, as ``DocumentRef``
 SCOPE_ID_RE: Final = re.compile(r"^[A-Za-z0-9_-]{1,64}$")  # project and user ids
 FILE_NAME_RE: Final = re.compile(r"^[A-Za-z0-9_-]{1,80}\.[A-Za-z0-9]{1,8}$")
 
@@ -140,9 +149,16 @@ class ErrorFrame(_Frame):
     message: str = Field(max_length=300)
 
 
-BridgeFrame = Annotated[Hello | Result | FileBegin | FileChunk | FileEnd | Heartbeat | Bye, Field(discriminator="type")]
-ServerFrame = Annotated[Welcome | Command | Cancel | Revoked | ErrorFrame, Field(discriminator="type")]
-BRIDGE_TYPES: Final = frozenset({"hello", "result", "file_begin", "file_chunk", "file_end", "heartbeat", "bye"})
+BridgeFrame = Annotated[
+    Hello | Result | FileBegin | FileChunk | FileEnd | Heartbeat | Bye,
+    Field(discriminator="type"),
+]
+ServerFrame = Annotated[
+    Welcome | Command | Cancel | Revoked | ErrorFrame, Field(discriminator="type")
+]
+BRIDGE_TYPES: Final = frozenset(
+    {"hello", "result", "file_begin", "file_chunk", "file_end", "heartbeat", "bye"}
+)
 SERVER_TYPES: Final = frozenset({"welcome", "command", "cancel", "revoked", "error"})
 _BRIDGE = TypeAdapter(BridgeFrame)
 _SERVER = TypeAdapter(ServerFrame)
@@ -157,7 +173,9 @@ class FrameError(ValueError):
         self.type_name = type_name[:40]
 
 
-def _parse(adapter: TypeAdapter[Any], allowed: frozenset[str], raw: str | bytes, limit: int) -> Any:
+def _parse(
+    adapter: TypeAdapter[Any], allowed: frozenset[str], raw: str | bytes, limit: int
+) -> Any:
     size = len(raw)
     if size > limit:
         raise FrameError("frame_too_large")
@@ -198,8 +216,14 @@ def new_grant_key() -> str:
 
 
 def _mac(key: str, grant: dict[str, Any]) -> str:
-    payload = json.dumps({k: grant[k] for k in sorted(grant) if k != "mac"}, separators=(",", ":"), sort_keys=True)
-    return hmac.new(base64.urlsafe_b64decode(key.encode()), payload.encode(), hashlib.sha256).hexdigest()
+    payload = json.dumps(
+        {k: grant[k] for k in sorted(grant) if k != "mac"},
+        separators=(",", ":"),
+        sort_keys=True,
+    )
+    return hmac.new(
+        base64.urlsafe_b64decode(key.encode()), payload.encode(), hashlib.sha256
+    ).hexdigest()
 
 
 def documents_in(command: str, body: dict[str, Any]) -> list[str]:
@@ -230,12 +254,25 @@ def documents_in(command: str, body: dict[str, Any]) -> list[str]:
     return sorted(names)
 
 
-def sign_grant(key: str, *, session_id: str, user_id: str, project_id: str, command: str, body: dict[str, Any],
-               now: float | None = None, ttl_seconds: int = GRANT_TTL_SECONDS) -> Grant:
+def sign_grant(
+    key: str,
+    *,
+    session_id: str,
+    user_id: str,
+    project_id: str,
+    command: str,
+    body: dict[str, Any],
+    now: float | None = None,
+    ttl_seconds: int = GRANT_TTL_SECONDS,
+) -> Grant:
     """Grant for exactly this command and the documents its body names. Raises ``ValueError`` for a bad body."""
     fields: dict[str, Any] = {
-        "session_id": session_id, "user_id": user_id, "project_id": project_id, "command": command,
-        "documents": documents_in(command, body), "nonce": secrets.token_hex(16),
+        "session_id": session_id,
+        "user_id": user_id,
+        "project_id": project_id,
+        "command": command,
+        "documents": documents_in(command, body),
+        "nonce": secrets.token_hex(16),
         "exp": int((now if now is not None else time.time()) + ttl_seconds),
     }
     return Grant(**fields, mac=_mac(key, fields))
@@ -247,8 +284,16 @@ class GrantError(ValueError):
         self.reason = reason
 
 
-def verify_grant(key: str, grant: Grant, *, session_id: str, command: str, body: dict[str, Any],
-                 seen_nonces: dict[str, int], now: float | None = None) -> None:
+def verify_grant(
+    key: str,
+    grant: Grant,
+    *,
+    session_id: str,
+    command: str,
+    body: dict[str, Any],
+    seen_nonces: dict[str, int],
+    now: float | None = None,
+) -> None:
     """Raise ``GrantError`` unless the grant is genuine, fresh, unused, for this session, command and documents.
 
     ``seen_nonces`` maps nonce -> expiry and is updated here (and pruned) so a replayed grant fails.
@@ -259,7 +304,10 @@ def verify_grant(key: str, grant: Grant, *, session_id: str, command: str, body:
         raise GrantError("bad_mac")
     if grant.session_id != session_id:
         raise GrantError("wrong_session")
-    if grant.exp + GRANT_SKEW_SECONDS < moment or grant.exp - GRANT_TTL_SECONDS - GRANT_SKEW_SECONDS > moment:
+    if (
+        grant.exp + GRANT_SKEW_SECONDS < moment
+        or grant.exp - GRANT_TTL_SECONDS - GRANT_SKEW_SECONDS > moment
+    ):
         raise GrantError("expired")
     if grant.command != command or command not in COMMANDS:
         raise GrantError("wrong_command")

@@ -1,7 +1,7 @@
 """Write the API's OpenAPI schema to ``docs/openapi.json`` (consumed by F15).
 
-    python scripts/export_openapi.py            # write
-    python scripts/export_openapi.py --check    # exit 1 if the committed file is stale
+python scripts/export_openapi.py            # write
+python scripts/export_openapi.py --check    # exit 1 if the committed file is stale
 """
 
 from __future__ import annotations
@@ -18,7 +18,10 @@ def render() -> str:
     sys.path.insert(0, str(ROOT))
     from backend.app.api import create_app
 
-    return json.dumps(create_app().openapi(), indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+    return (
+        json.dumps(create_app().openapi(), indent=2, sort_keys=True, ensure_ascii=False)
+        + "\n"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:

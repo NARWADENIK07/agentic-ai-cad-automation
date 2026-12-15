@@ -28,17 +28,26 @@ def check_key(key: str | None) -> str | None:
     if key is None:
         return None
     if not KEY_RE.fullmatch(key):
-        raise CADError(ErrorCode.INVALID_PARAMETERS, "Idempotency-Key must be 1-128 letters, digits or . _ : -",
-                       details={"field": "Idempotency-Key"})
+        raise CADError(
+            ErrorCode.INVALID_PARAMETERS,
+            "Idempotency-Key must be 1-128 letters, digits or . _ : -",
+            details={"field": "Idempotency-Key"},
+        )
     return key
 
 
 def fingerprint(*parts: Any) -> str:
-    return hashlib.sha256(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()
+    return hashlib.sha256(
+        json.dumps(parts, sort_keys=True, default=str).encode()
+    ).hexdigest()
 
 
 def run_once(
-    factory: sessionmaker[Session], project_id: str, scope: str, key: str | None, body: Any,
+    factory: sessionmaker[Session],
+    project_id: str,
+    scope: str,
+    key: str | None,
+    body: Any,
     create: Callable[[], tuple[str, dict[str, Any]]],
 ) -> tuple[dict[str, Any], bool]:
     """Return ``(response, replayed)``. ``create`` returns ``(resource_id, response)``."""
@@ -49,13 +58,20 @@ def run_once(
 
     def stored() -> IdempotencyRecord | None:
         with factory() as session:
-            return session.scalars(select(IdempotencyRecord).where(
-                IdempotencyRecord.project_id == project_id, IdempotencyRecord.scope == scope,
-                IdempotencyRecord.key == key)).first()
+            return session.scalars(
+                select(IdempotencyRecord).where(
+                    IdempotencyRecord.project_id == project_id,
+                    IdempotencyRecord.scope == scope,
+                    IdempotencyRecord.key == key,
+                )
+            ).first()
 
     def replay(row: IdempotencyRecord) -> tuple[dict[str, Any], bool]:
         if row.fingerprint != fp:
-            raise CADError(ErrorCode.CONFLICT, "This Idempotency-Key was already used with a different request.")
+            raise CADError(
+                ErrorCode.CONFLICT,
+                "This Idempotency-Key was already used with a different request.",
+            )
         return row.response, True
 
     if (row := stored()) is not None:
@@ -63,8 +79,16 @@ def run_once(
     resource_id, response = create()
     try:
         with factory.begin() as session:
-            session.add(IdempotencyRecord(project_id=project_id, scope=scope, key=key, fingerprint=fp,
-                                          resource_id=resource_id, response=response))
+            session.add(
+                IdempotencyRecord(
+                    project_id=project_id,
+                    scope=scope,
+                    key=key,
+                    fingerprint=fp,
+                    resource_id=resource_id,
+                    response=response,
+                )
+            )
     except IntegrityError:  # a concurrent call with the same key won the race
         if (row := stored()) is not None:
             return replay(row)

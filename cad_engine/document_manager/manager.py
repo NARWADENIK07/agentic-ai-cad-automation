@@ -10,30 +10,15 @@ from cad_engine.executor.cad_executor import CADExecutor
 from backend.app.core.environment_check import PROJECT_ROOT, OUTPUT_DIR
 
 
-
-MACRO_PATH = (
-    PROJECT_ROOT
-    / "cad_engine"
-    / "macros"
-    / "manage_document.FCMacro"
-)
+MACRO_PATH = PROJECT_ROOT / "cad_engine" / "macros" / "manage_document.FCMacro"
 
 
-APPEND_POCKET_MACRO = (
-    PROJECT_ROOT
-    / "cad_engine"
-    / "macros"
-    / "append_pocket.FCMacro"
-)
+APPEND_POCKET_MACRO = PROJECT_ROOT / "cad_engine" / "macros" / "append_pocket.FCMacro"
 
-APPEND_PAD_MACRO = (
-    PROJECT_ROOT
-    / "cad_engine"
-    / "macros"
-    / "append_pad.FCMacro"
-)
+APPEND_PAD_MACRO = PROJECT_ROOT / "cad_engine" / "macros" / "append_pad.FCMacro"
 
 REQUEST_DIR = PROJECT_ROOT / "output" / "requests"
+
 
 def _confine(document_path: str | Path) -> Path:
     """Resolve ``document_path`` (following links) and require it to be inside the output folder (F30-04).
@@ -67,7 +52,6 @@ class DocumentManager:
         documents = []
 
         for file_path in OUTPUT_DIR.iterdir():
-
             if not file_path.is_file():
                 continue
 
@@ -83,19 +67,19 @@ class DocumentManager:
 
             file_stat = file_path.stat()
 
-            documents.append({
-                "name": file_path.stem,
-                "filename": file_path.name,
-                "format": file_path.suffix.lstrip(".").upper(),
-                "size_bytes": file_stat.st_size,
-                "modified_at": datetime.fromtimestamp(
-                    file_stat.st_mtime
-                ).astimezone().isoformat(),
-            })
+            documents.append(
+                {
+                    "name": file_path.stem,
+                    "filename": file_path.name,
+                    "format": file_path.suffix.lstrip(".").upper(),
+                    "size_bytes": file_stat.st_size,
+                    "modified_at": datetime.fromtimestamp(file_stat.st_mtime)
+                    .astimezone()
+                    .isoformat(),
+                }
+            )
 
-        documents.sort(
-            key=lambda document: document["filename"].lower()
-        )
+        documents.sort(key=lambda document: document["filename"].lower())
 
         return documents
 
@@ -108,14 +92,10 @@ class DocumentManager:
             raise ValueError("Only .FCStd documents are supported.")
 
         if not source_path.is_file():
-            raise FileNotFoundError(
-                f"FreeCAD document not found: {source_path}"
-            )
+            raise FileNotFoundError(f"FreeCAD document not found: {source_path}")
 
         if not MACRO_PATH.is_file():
-            raise FileNotFoundError(
-                f"Document manager macro not found: {MACRO_PATH}"
-            )
+            raise FileNotFoundError(f"Document manager macro not found: {MACRO_PATH}")
 
         request = {
             "operation": "inspect_document",
@@ -147,8 +127,7 @@ class DocumentManager:
 
             if not report["success"]:
                 raise DocumentManagerError(
-                    "FreeCAD execution failed: "
-                    + report.get("stderr", "")
+                    "FreeCAD execution failed: " + report.get("stderr", "")
                 )
 
             # Extract structured JSON response.
@@ -173,9 +152,7 @@ class DocumentManager:
                     result.get("error", "Document inspection failed.")
                 )
 
-            result["execution_duration_seconds"] = (
-                report["duration_seconds"]
-            )
+            result["execution_duration_seconds"] = report["duration_seconds"]
 
             return result
 
@@ -183,10 +160,6 @@ class DocumentManager:
             if request_path and request_path.exists():
                 request_path.unlink()
 
-
-
-
-    
     def apply_pocket(self, document_path, operation):
         """Append a Pocket and synchronize FCStd and STEP files."""
 
@@ -196,9 +169,7 @@ class DocumentManager:
             raise ValueError("Only .FCStd documents are supported.")
 
         if not source_path.is_file():
-            raise FileNotFoundError(
-                f"FreeCAD document not found: {source_path}"
-            )
+            raise FileNotFoundError(f"FreeCAD document not found: {source_path}")
 
         if not APPEND_POCKET_MACRO.is_file():
             raise FileNotFoundError(
@@ -271,8 +242,7 @@ class DocumentManager:
 
             if not report["success"]:
                 raise DocumentManagerError(
-                    "FreeCAD execution failed: "
-                    + report.get("stderr", "")
+                    "FreeCAD execution failed: " + report.get("stderr", "")
                 )
 
             # 5. Extract macro result.
@@ -298,22 +268,14 @@ class DocumentManager:
                 )
 
             # 6. Validate staged FCStd.
-            if (
-                not staging_path.is_file()
-                or staging_path.stat().st_size == 0
-            ):
+            if not staging_path.is_file() or staging_path.stat().st_size == 0:
                 raise DocumentManagerError(
                     "Staging FCStd document is missing or empty."
                 )
 
             # 7. Validate staged STEP.
-            if (
-                not step_staging_path.is_file()
-                or step_staging_path.stat().st_size == 0
-            ):
-                raise DocumentManagerError(
-                    "Staging STEP file is missing or empty."
-                )
+            if not step_staging_path.is_file() or step_staging_path.stat().st_size == 0:
+                raise DocumentManagerError("Staging STEP file is missing or empty.")
 
             # 8. Replace both original files.
             os.replace(staging_path, source_path)
@@ -326,9 +288,7 @@ class DocumentManager:
             result["backup_path"] = str(backup_path)
             result["step_path"] = str(step_path)
             result["step_backup_path"] = str(step_backup_path)
-            result["execution_duration_seconds"] = (
-                report["duration_seconds"]
-            )
+            result["execution_duration_seconds"] = report["duration_seconds"]
 
             return result
 
@@ -356,8 +316,6 @@ class DocumentManager:
                 if temporary_path.exists():
                     temporary_path.unlink()
 
-
-    
     def apply_pad(self, document_path, operation):
         """Append a Pad and synchronize the FCStd and STEP files."""
 
@@ -367,14 +325,10 @@ class DocumentManager:
             raise ValueError("Only .FCStd documents are supported.")
 
         if not source_path.is_file():
-            raise FileNotFoundError(
-                f"FreeCAD document not found: {source_path}"
-            )
+            raise FileNotFoundError(f"FreeCAD document not found: {source_path}")
 
         if not APPEND_PAD_MACRO.is_file():
-            raise FileNotFoundError(
-                f"Append Pad macro not found: {APPEND_PAD_MACRO}"
-            )
+            raise FileNotFoundError(f"Append Pad macro not found: {APPEND_PAD_MACRO}")
 
         if operation.operation != "append_pad":
             raise ValueError("Expected an AppendPadOperation.")
@@ -442,8 +396,7 @@ class DocumentManager:
 
             if not report["success"]:
                 raise DocumentManagerError(
-                    "FreeCAD execution failed: "
-                    + report.get("stderr", "")
+                    "FreeCAD execution failed: " + report.get("stderr", "")
                 )
 
             # 5. Extract macro result.
@@ -475,13 +428,8 @@ class DocumentManager:
                 )
 
             # 7. Validate staged STEP.
-            if (
-                not step_staging_path.is_file()
-                or step_staging_path.stat().st_size == 0
-            ):
-                raise DocumentManagerError(
-                    "Staging STEP file is missing or empty."
-                )
+            if not step_staging_path.is_file() or step_staging_path.stat().st_size == 0:
+                raise DocumentManagerError("Staging STEP file is missing or empty.")
 
             # 8. Replace both original files.
             os.replace(staging_path, source_path)
@@ -494,9 +442,7 @@ class DocumentManager:
             result["backup_path"] = str(backup_path)
             result["step_path"] = str(step_path)
             result["step_backup_path"] = str(step_backup_path)
-            result["execution_duration_seconds"] = (
-                report["duration_seconds"]
-            )
+            result["execution_duration_seconds"] = report["duration_seconds"]
 
             return result
 

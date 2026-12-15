@@ -11,7 +11,11 @@ from typing import Any
 
 
 def is_ref(value: Any) -> bool:
-    return isinstance(value, dict) and set(value) == {"ref"} and isinstance(value["ref"], str)
+    return (
+        isinstance(value, dict)
+        and set(value) == {"ref"}
+        and isinstance(value["ref"], str)
+    )
 
 
 def collect_refs(value: Any) -> set[str]:
@@ -19,7 +23,9 @@ def collect_refs(value: Any) -> set[str]:
     if is_ref(value):
         return {value["ref"]}
     if isinstance(value, dict):
-        return set().union(*(collect_refs(v) for v in value.values())) if value else set()
+        return (
+            set().union(*(collect_refs(v) for v in value.values())) if value else set()
+        )
     if isinstance(value, list):
         return set().union(*(collect_refs(v) for v in value)) if value else set()
     return set()

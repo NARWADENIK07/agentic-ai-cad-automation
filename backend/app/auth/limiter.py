@@ -24,6 +24,10 @@ class RateLimiter:
                 return max(self.window - (now - hits[0]), 0.0)
             hits.append(now)
             if len(self._hits) > 10_000:  # bound memory: drop idle keys
-                for k in [k for k, v in self._hits.items() if not v or now - v[-1] >= self.window]:
+                for k in [
+                    k
+                    for k, v in self._hits.items()
+                    if not v or now - v[-1] >= self.window
+                ]:
                     del self._hits[k]
             return None

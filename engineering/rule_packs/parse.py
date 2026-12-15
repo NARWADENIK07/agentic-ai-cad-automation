@@ -31,7 +31,9 @@ class _StrictLoader(yaml.SafeLoader):
 
 
 def _refuse(why: str, message: str, **extra: object) -> CADError:
-    return CADError(ErrorCode.INVALID_PARAMETERS, message, details={"reason": why, **extra})
+    return CADError(
+        ErrorCode.INVALID_PARAMETERS, message, details={"reason": why, **extra}
+    )
 
 
 def parse_pack(source: str | bytes) -> RulePack:
@@ -39,7 +41,9 @@ def parse_pack(source: str | bytes) -> RulePack:
     ``bad_pack`` with ``problems``). Nothing is evaluated or imported from the text."""
     raw = source.encode("utf-8") if isinstance(source, str) else source
     if len(raw) > MAX_PACK_BYTES:
-        raise _refuse("too_large", f"A rule pack may be at most {MAX_PACK_BYTES} bytes.")
+        raise _refuse(
+            "too_large", f"A rule pack may be at most {MAX_PACK_BYTES} bytes."
+        )
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError as exc:
@@ -47,11 +51,20 @@ def parse_pack(source: str | bytes) -> RulePack:
     try:
         data = yaml.load(text, Loader=_StrictLoader)  # noqa: S506 - SafeLoader subclass
     except yaml.YAMLError as exc:
-        raise _refuse("bad_yaml", "The rule pack is not valid YAML for this format.") from exc
+        raise _refuse(
+            "bad_yaml", "The rule pack is not valid YAML for this format."
+        ) from exc
     if not isinstance(data, dict):
-        raise _refuse("bad_pack", "A rule pack is a mapping with `pack` and `rules`.", problems=[])
+        raise _refuse(
+            "bad_pack", "A rule pack is a mapping with `pack` and `rules`.", problems=[]
+        )
     try:
         return RulePack.model_validate(data)
     except ValidationError as exc:
-        problems = [{"where": ".".join(str(p) for p in e["loc"]), "problem": e["msg"]} for e in exc.errors()[:20]]
-        raise _refuse("bad_pack", "The rule pack does not follow the format.", problems=problems) from exc
+        problems = [
+            {"where": ".".join(str(p) for p in e["loc"]), "problem": e["msg"]}
+            for e in exc.errors()[:20]
+        ]
+        raise _refuse(
+            "bad_pack", "The rule pack does not follow the format.", problems=problems
+        ) from exc

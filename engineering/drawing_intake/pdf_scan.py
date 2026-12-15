@@ -20,7 +20,8 @@ MAX_IMAGES_LOOKED_AT = 8
 
 def _missing() -> CADError:
     return CADError(
-        ErrorCode.CAPABILITY_UNSUPPORTED, "Reading a scanned PDF needs the optional packages in requirements-vision.txt.",
+        ErrorCode.CAPABILITY_UNSUPPORTED,
+        "Reading a scanned PDF needs the optional packages in requirements-vision.txt.",
         details={"reason": "engine_missing"},
     )
 
@@ -30,7 +31,9 @@ def is_page_sized(px_w: int, px_h: int, page_w: float, page_h: float) -> bool:
     if max(px_w, px_h) < MIN_LONG_SIDE_PX or min(px_w, px_h, page_w, page_h) <= 0:
         return False
     image_aspect, page_aspect = px_w / px_h, page_w / page_h
-    if (image_aspect > 1) != (page_aspect > 1):  # the page is shown rotated: compare the other way round
+    if (image_aspect > 1) != (
+        page_aspect > 1
+    ):  # the page is shown rotated: compare the other way round
         image_aspect = 1 / image_aspect
     return abs(image_aspect - page_aspect) / page_aspect <= ASPECT_TOLERANCE
 
@@ -62,5 +65,8 @@ def embedded_page_image(data: bytes) -> bytes | None:
     except CADError:
         raise
     except Exception as exc:  # damaged streams, unsupported filters
-        raise CADError(ErrorCode.INVALID_PARAMETERS, "The page image in the PDF could not be read.",
-                       details={"reason": "unreadable"}) from exc
+        raise CADError(
+            ErrorCode.INVALID_PARAMETERS,
+            "The page image in the PDF could not be read.",
+            details={"reason": "unreadable"},
+        ) from exc

@@ -26,7 +26,9 @@ class DesktopSettings(BaseModel):
 
     server_url: str = DEFAULT_SERVER_URL
     gateway_port: int = Field(DEFAULT_GATEWAY_PORT, ge=1024, le=65535)
-    bridge_status_url: str | None = None  # e.g. http://127.0.0.1:47900/status (loopback only)
+    bridge_status_url: str | None = (
+        None  # e.g. http://127.0.0.1:47900/status (loopback only)
+    )
     bridge_status_token: SecretStr | None = None
     downloads_dir: Path | None = None  # `revealInFolder` roots
     workspace_dir: Path | None = None

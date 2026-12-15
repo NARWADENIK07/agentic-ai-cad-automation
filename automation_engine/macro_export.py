@@ -25,9 +25,14 @@ from automation_engine.workflows.refs import resolve
 from cad_engine.executor.primitives import validate_params
 from common.errors import CADError, ErrorCode
 
-RUNTIME_FILE = Path(__file__).resolve().parents[1] / "cad_engine" / "runtime" / "freecad_runtime.py"
+RUNTIME_FILE = (
+    Path(__file__).resolve().parents[1]
+    / "cad_engine"
+    / "runtime"
+    / "freecad_runtime.py"
+)
 
-_DRIVER = '''
+_DRIVER = """
 # ---------------------------------------------------------------- driver (fixed text)
 OUTPUT_FILE = os.path.join(os.path.expanduser("~"), "%(output)s")
 STEPS = json.loads(%(steps)s)
@@ -65,7 +70,7 @@ def main():
 
 
 main()
-'''
+"""
 
 
 def _top_level(tree: ast.Module, text: str) -> list[tuple[str, ast.stmt, str]]:
@@ -89,11 +94,20 @@ def _top_level(tree: ast.Module, text: str) -> list[tuple[str, ast.stmt, str]]:
 
 def _table(tree: ast.Module, variable: str) -> dict[str, str]:
     for node in tree.body:
-        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == variable for t in node.targets):
+        if isinstance(node, ast.Assign) and any(
+            isinstance(t, ast.Name) and t.id == variable for t in node.targets
+        ):
             assert isinstance(node.value, ast.Dict)
-            return {k.value: v.id for k, v in zip(node.value.keys, node.value.values, strict=True)
-                    if isinstance(k, ast.Constant) and isinstance(v, ast.Name)}
-    raise CADError(ErrorCode.INTERNAL_ERROR, "The runtime has no handler table.", details={"table": variable})
+            return {
+                k.value: v.id
+                for k, v in zip(node.value.keys, node.value.values, strict=True)
+                if isinstance(k, ast.Constant) and isinstance(v, ast.Name)
+            }
+    raise CADError(
+        ErrorCode.INTERNAL_ERROR,
+        "The runtime has no handler table.",
+        details={"table": variable},
+    )
 
 
 def runtime_extract(operations: list[str]) -> tuple[str, str]:
@@ -101,11 +115,20 @@ def runtime_extract(operations: list[str]) -> tuple[str, str]:
     text = RUNTIME_FILE.read_text(encoding="utf-8")
     tree = ast.parse(text)
     handlers, model_handlers = _table(tree, "HANDLERS"), _table(tree, "MODEL_HANDLERS")
-    roots = {"validate_object", "_Failure", "DEFAULT_LINEAR_TOL_MM", "DEFAULT_VOLUME_REL_TOL"}
+    roots = {
+        "validate_object",
+        "_Failure",
+        "DEFAULT_LINEAR_TOL_MM",
+        "DEFAULT_VOLUME_REL_TOL",
+    }
     for op in operations:
         function = handlers.get(op) or model_handlers.get(op)
         if function is None:
-            raise CADError(ErrorCode.EXPORT_UNSUPPORTED, "This operation has no macro form.", details={"operation": op})
+            raise CADError(
+                ErrorCode.EXPORT_UNSUPPORTED,
+                "This operation has no macro form.",
+                details={"operation": op},
+            )
         roots.add(function)
     items = _top_level(tree, text)
     by_name = {name: node for name, node, _ in items if name != "<import>"}
@@ -117,31 +140,59 @@ def runtime_extract(operations: list[str]) -> tuple[str, str]:
         needed.add(name)
         queue.extend(n.id for n in ast.walk(by_name[name]) if isinstance(n, ast.Name))
     parts = [seg for name, _, seg in items if name == "<import>" or name in needed]
-    tables = ["HANDLERS = {" + ", ".join(f'"{k}": {v}' for k, v in handlers.items() if v in needed) + "}",
-              "MODEL_HANDLERS = {" + ", ".join(f'"{k}": {v}' for k, v in model_handlers.items() if v in needed) + "}"]
+    tables = [
+        "HANDLERS = {"
+        + ", ".join(f'"{k}": {v}' for k, v in handlers.items() if v in needed)
+        + "}",
+        "MODEL_HANDLERS = {"
+        + ", ".join(f'"{k}": {v}' for k, v in model_handlers.items() if v in needed)
+        + "}",
+    ]
     return "\n\n\n".join([*parts, *tables]), hashlib.sha256(text.encode()).hexdigest()
 
 
-def render_macro(defn: WorkflowDefinition, supplied: Mapping[str, Any], *, document_name: str) -> str:
+def render_macro(
+    defn: WorkflowDefinition, supplied: Mapping[str, Any], *, document_name: str
+) -> str:
     """Deterministic macro text for ``defn`` with ``supplied`` values. Raises ``CADError``; runs nothing."""
-    if not document_name.replace("_", "").replace("-", "").isalnum() or len(document_name) > 80:
-        raise CADError(ErrorCode.INVALID_PARAMETERS, "The document name is not allowed.", details={"parameter": "document_name"})
+    if (
+        not document_name.replace("_", "").replace("-", "").isalnum()
+        or len(document_name) > 80
+    ):
+        raise CADError(
+            ErrorCode.INVALID_PARAMETERS,
+            "The document name is not allowed.",
+            details={"parameter": "document_name"},
+        )
     values, sources = resolve_values(defn, supplied)
     steps = []
     for i, step in enumerate(defn.steps):
-        steps.append({"operation": step.operation, "params": validate_params(step.operation, resolve(step.params, values, f"/steps/{i}/params"))})
+        steps.append(
+            {
+                "operation": step.operation,
+                "params": validate_params(
+                    step.operation, resolve(step.params, values, f"/steps/{i}/params")
+                ),
+            }
+        )
     code, runtime_hash = runtime_extract([s["operation"] for s in steps])
-    header = "\n".join([
-        '"""Generated by Agentic CAD Studio. Do not edit; generate it again instead.',
-        f"Workflow: {defn.name}",
-        f"Workflow content hash: {content_hash(defn)}",
-        f"Runtime code copied from freecad_runtime.py (sha256 {runtime_hash})",
-        "Values (mm): " + ", ".join(f"{k}={values[k]:g} ({sources[k]})" for k in sorted(values)),
-        "",
-        "This macro rebuilds the geometry with the same code the app uses. It does not include the app's approval,",
-        "independent re-inspection of the saved file, revision history or rule-pack checks. Run it only if you trust it;",
-        "the app never runs a macro. It refuses to overwrite an existing file.",
-        '"""',
-    ])
-    driver = _DRIVER % {"output": f"{document_name}.FCStd", "steps": repr(json.dumps(steps, sort_keys=True, separators=(",", ":")))}
+    header = "\n".join(
+        [
+            '"""Generated by Agentic CAD Studio. Do not edit; generate it again instead.',
+            f"Workflow: {defn.name}",
+            f"Workflow content hash: {content_hash(defn)}",
+            f"Runtime code copied from freecad_runtime.py (sha256 {runtime_hash})",
+            "Values (mm): "
+            + ", ".join(f"{k}={values[k]:g} ({sources[k]})" for k in sorted(values)),
+            "",
+            "This macro rebuilds the geometry with the same code the app uses. It does not include the app's approval,",
+            "independent re-inspection of the saved file, revision history or rule-pack checks. Run it only if you trust it;",
+            "the app never runs a macro. It refuses to overwrite an existing file.",
+            '"""',
+        ]
+    )
+    driver = _DRIVER % {
+        "output": f"{document_name}.FCStd",
+        "steps": repr(json.dumps(steps, sort_keys=True, separators=(",", ":"))),
+    }
     return f"{header}\n\n{code}\n{driver}"

@@ -1,4 +1,3 @@
-
 import pytest
 
 from pathlib import Path
@@ -61,9 +60,7 @@ def manager():
 
 @pytest.fixture
 def registry(manager):
-    return DocumentActionRegistry(
-        document_manager=manager
-    )
+    return DocumentActionRegistry(document_manager=manager)
 
 
 def make_pad_payload():

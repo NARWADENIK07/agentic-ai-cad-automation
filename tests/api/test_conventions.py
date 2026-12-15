@@ -28,7 +28,12 @@ def routes(project: str) -> list[tuple[str, str, dict | None, int]]:
         ("GET", f"{p}/documents/missing/inspect", None, 404),
         ("GET", f"{p}/documents/bad.name", None, 422),
         ("POST", f"{p}/documents/missing/export", {"format": "FCStd"}, 404),
-        ("POST", f"{p}/documents/missing/export", {"format": "STL"}, 404),  # F22: STL is a real format now
+        (
+            "POST",
+            f"{p}/documents/missing/export",
+            {"format": "STL"},
+            404,
+        ),  # F22: STL is a real format now
         ("POST", f"{p}/documents/missing/export", {"format": "OBJ"}, 422),
         ("GET", f"{p}/documents/missing/exports/art_{'0' * 32}/download", None, 404),
         ("POST", f"{p}/requests", {"text": ""}, 422),
@@ -59,20 +64,31 @@ def test_every_error_response_matches_the_envelope(api: Api, tmp_path):
         response = api.client.request(method, path, json=body)
         assert response.status_code == status, (method, path, response.text)
         payload = response.json()
-        assert set(payload) == {"error"} and set(payload["error"]) == ENVELOPE_KEYS, (method, path, payload)
+        assert set(payload) == {"error"} and set(payload["error"]) == ENVELOPE_KEYS, (
+            method,
+            path,
+            payload,
+        )
         assert payload["error"]["code"] in {c.value for c in ErrorCode}
-        assert payload["error"]["correlation_id"] == response.headers["x-correlation-id"]
+        assert (
+            payload["error"]["correlation_id"] == response.headers["x-correlation-id"]
+        )
         assert isinstance(payload["error"]["retryable"], bool)
         assert str(tmp_path) not in response.text and "Traceback" not in response.text
 
 
 def test_unknown_project_and_foreign_project_ids_look_the_same(api: Api):
     response = api.client.get(f"{V1}/projects/proj_{'1' * 32}/requests")
-    assert response.status_code == 404 and response.json()["error"]["code"] == "NOT_FOUND"
+    assert (
+        response.status_code == 404 and response.json()["error"]["code"] == "NOT_FOUND"
+    )
 
 
 def test_validation_errors_do_not_echo_submitted_values(api: Api):
-    response = api.client.post(f"{V1}/projects", json={"name": "ok", "description": "x" * 5000, "secret": "hunter2"})
+    response = api.client.post(
+        f"{V1}/projects",
+        json={"name": "ok", "description": "x" * 5000, "secret": "hunter2"},
+    )
     assert response.status_code == 422 and "hunter2" not in response.text
 
 
@@ -88,11 +104,20 @@ def test_unexpected_errors_are_a_safe_500(api: Api, monkeypatch):
 
 
 def test_correlation_id_is_echoed_or_generated(api: Api):
-    ok = api.client.get(f"{V1}/health", headers={"X-Correlation-ID": "client-abc-12345"})
+    ok = api.client.get(
+        f"{V1}/health", headers={"X-Correlation-ID": "client-abc-12345"}
+    )
     assert ok.headers["x-correlation-id"] == "client-abc-12345"
-    bad = api.client.get(f"{V1}/health", headers={"X-Correlation-ID": "bad value\twith spaces"})
-    assert bad.headers["x-correlation-id"] != "bad value\twith spaces" and len(bad.headers["x-correlation-id"]) == 36
-    err = api.client.get(f"{V1}/nothing", headers={"X-Correlation-ID": "client-abc-12345"})
+    bad = api.client.get(
+        f"{V1}/health", headers={"X-Correlation-ID": "bad value\twith spaces"}
+    )
+    assert (
+        bad.headers["x-correlation-id"] != "bad value\twith spaces"
+        and len(bad.headers["x-correlation-id"]) == 36
+    )
+    err = api.client.get(
+        f"{V1}/nothing", headers={"X-Correlation-ID": "client-abc-12345"}
+    )
     assert err.json()["error"]["correlation_id"] == "client-abc-12345"
 
 
@@ -100,18 +125,24 @@ def test_idempotency_key_returns_the_same_request(api: Api):
     project = api.project()
     first = api.submit(project, **{"Idempotency-Key": "k-1"})
     assert first.status_code == 202
-    second = api.submit(project, script=False, **{"Idempotency-Key": "k-1"})  # no script left: a rerun would fail
+    second = api.submit(
+        project, script=False, **{"Idempotency-Key": "k-1"}
+    )  # no script left: a rerun would fail
     assert second.status_code == 200 and second.headers["idempotent-replay"] == "true"
     assert second.json()["id"] == first.json()["id"]
     assert len(api.client.get(f"{V1}/projects/{project}/requests").json()["items"]) == 1
-    api.settle(project, first.json()["id"])  # the worker consumes the script in the background; wait for it
+    api.settle(
+        project, first.json()["id"]
+    )  # the worker consumes the script in the background; wait for it
     assert api.provider.remaining == 0
 
 
 def test_idempotency_key_with_another_body_is_a_conflict(api: Api):
     project = api.project()
     api.submit(project, **{"Idempotency-Key": "k-2"})
-    other = api.submit(project, text="Create a box 10 x 10 x 10 mm", **{"Idempotency-Key": "k-2"})
+    other = api.submit(
+        project, text="Create a box 10 x 10 x 10 mm", **{"Idempotency-Key": "k-2"}
+    )
     assert other.status_code == 409 and other.json()["error"]["code"] == "CONFLICT"
 
 
@@ -128,12 +159,26 @@ def test_job_creation_is_idempotent_and_the_key_is_checked(api: Api):
     project = api.project()
     body = {"text": FLAGSHIP}
     api.provider.queue(*flagship_script())
-    first = api.client.post(f"{V1}/projects/{project}/jobs", json=body, headers={"Idempotency-Key": "j1"})
-    second = api.client.post(f"{V1}/projects/{project}/jobs", json=body, headers={"Idempotency-Key": "j1"})
-    assert first.status_code == 202 and second.status_code == 200 and first.json()["id"] == second.json()["id"]
+    first = api.client.post(
+        f"{V1}/projects/{project}/jobs", json=body, headers={"Idempotency-Key": "j1"}
+    )
+    second = api.client.post(
+        f"{V1}/projects/{project}/jobs", json=body, headers={"Idempotency-Key": "j1"}
+    )
+    assert (
+        first.status_code == 202
+        and second.status_code == 200
+        and first.json()["id"] == second.json()["id"]
+    )
     assert len(api.client.get(f"{V1}/projects/{project}/jobs").json()["items"]) == 1
-    bad = api.client.post(f"{V1}/projects/{project}/jobs", json=body, headers={"Idempotency-Key": "no spaces allowed"})
-    assert bad.status_code == 422 and bad.json()["error"]["code"] == "INVALID_PARAMETERS"
+    bad = api.client.post(
+        f"{V1}/projects/{project}/jobs",
+        json=body,
+        headers={"Idempotency-Key": "no spaces allowed"},
+    )
+    assert (
+        bad.status_code == 422 and bad.json()["error"]["code"] == "INVALID_PARAMETERS"
+    )
 
 
 def test_legacy_routes_keep_their_shape_and_error_bodies(api: Api):

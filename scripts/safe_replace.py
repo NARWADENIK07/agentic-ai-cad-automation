@@ -22,13 +22,17 @@ class EditRefused(ValueError):
 
 def replace_once(text: str, old: str, new: str, *, max_growth: int = MAX_GROWTH) -> str:
     if old == "":
-        raise EditRefused("old text is empty; an empty pattern matches between every character")
+        raise EditRefused(
+            "old text is empty; an empty pattern matches between every character"
+        )
     count = text.count(old)
     if count != 1:
         raise EditRefused(f"old text occurs {count} times; it must occur exactly once")
     result = text.replace(old, new, 1)
     if len(result) - len(text) > max_growth:
-        raise EditRefused(f"the edit grows the file by {len(result) - len(text)} characters (limit {max_growth})")
+        raise EditRefused(
+            f"the edit grows the file by {len(result) - len(text)} characters (limit {max_growth})"
+        )
     return result
 
 

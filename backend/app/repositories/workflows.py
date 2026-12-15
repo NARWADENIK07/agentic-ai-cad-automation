@@ -16,27 +16,49 @@ class WorkflowRepository(ScopedRepository[WorkflowRow]):
 
     def current(self, workflow_id: str) -> WorkflowRow:
         """The highest version that exists."""
-        row = self.session.scalars(self._select().where(WorkflowRow.id == workflow_id)
-                                   .order_by(WorkflowRow.version.desc())).first()
+        row = self.session.scalars(
+            self._select()
+            .where(WorkflowRow.id == workflow_id)
+            .order_by(WorkflowRow.version.desc())
+        ).first()
         if row is None:
             raise not_found("workflow", id=workflow_id)
         return row
 
     def version(self, workflow_id: str, version: int) -> WorkflowRow:
-        row = self.session.scalars(self._select().where(WorkflowRow.id == workflow_id, WorkflowRow.version == version)).first()
+        row = self.session.scalars(
+            self._select().where(
+                WorkflowRow.id == workflow_id, WorkflowRow.version == version
+            )
+        ).first()
         if row is None:
             raise not_found("workflow version", id=workflow_id, version=version)
         return row
 
     def latest_of_each(self) -> list[WorkflowRow]:
-        newest = (select(WorkflowRow.id, func.max(WorkflowRow.version).label("v"))
-                  .where(WorkflowRow.project_id == self.scope.project_id, WorkflowRow.deleted_at.is_(None))
-                  .group_by(WorkflowRow.id).subquery())
-        query = self._select().join(newest, (WorkflowRow.id == newest.c.id) & (WorkflowRow.version == newest.c.v))
+        newest = (
+            select(WorkflowRow.id, func.max(WorkflowRow.version).label("v"))
+            .where(
+                WorkflowRow.project_id == self.scope.project_id,
+                WorkflowRow.deleted_at.is_(None),
+            )
+            .group_by(WorkflowRow.id)
+            .subquery()
+        )
+        query = self._select().join(
+            newest,
+            (WorkflowRow.id == newest.c.id) & (WorkflowRow.version == newest.c.v),
+        )
         return list(self.session.scalars(query.order_by(WorkflowRow.id)))
 
     def history(self, workflow_id: str) -> list[WorkflowRow]:
-        return list(self.session.scalars(self._select().where(WorkflowRow.id == workflow_id).order_by(WorkflowRow.version)))
+        return list(
+            self.session.scalars(
+                self._select()
+                .where(WorkflowRow.id == workflow_id)
+                .order_by(WorkflowRow.version)
+            )
+        )
 
     def delete_all_versions(self, workflow_id: str) -> None:
         self.current(workflow_id)
@@ -52,10 +74,20 @@ class BatchRepository(ScopedRepository[BatchRun]):
         return list(self.session.scalars(self._select().order_by(BatchRun.id)))
 
     def items(self, batch_id: str) -> list[BatchItem]:
-        return list(self.session.scalars(select(BatchItem).where(BatchItem.project_id == self.scope.project_id,
-                                                                 BatchItem.batch_id == batch_id).order_by(BatchItem.idx)))
+        return list(
+            self.session.scalars(
+                select(BatchItem)
+                .where(
+                    BatchItem.project_id == self.scope.project_id,
+                    BatchItem.batch_id == batch_id,
+                )
+                .order_by(BatchItem.idx)
+            )
+        )
 
     def add_items(self, batch_id: str, items: list[dict[str, Any]]) -> None:
         for item in items:
-            self.session.add(BatchItem(project_id=self.scope.project_id, batch_id=batch_id, **item))
+            self.session.add(
+                BatchItem(project_id=self.scope.project_id, batch_id=batch_id, **item)
+            )
         self.session.flush()

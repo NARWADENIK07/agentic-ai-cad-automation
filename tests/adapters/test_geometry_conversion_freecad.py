@@ -49,7 +49,10 @@ def test_flagship_plate_round_trips_within_tolerance(ex, holed, fmt):
             assert abs(got - want) <= 0.01
     assert abs(rt["before"]["volume_mm3"] - PLATE_VOLUME) <= PLATE_VOLUME * 1e-4
     tol = 0.005 if fmt == "STL" else 1e-4
-    assert abs(rt["after"]["volume_mm3"] - rt["before"]["volume_mm3"]) <= rt["before"]["volume_mm3"] * tol
+    assert (
+        abs(rt["after"]["volume_mm3"] - rt["before"]["volume_mm3"])
+        <= rt["before"]["volume_mm3"] * tol
+    )
     assert result.data["size_bytes"] > 0
 
 
@@ -63,7 +66,9 @@ def test_export_never_overwrites_and_rejects_unknown_format(ex, holed):
 
 def test_step_export_still_works_through_the_old_method(ex, holed):
     result = ex.export_step(holed, "legacy")
-    assert result.ok and result.data["volume_mm3"] > 0 and result.data["solid_count"] == 1
+    assert (
+        result.ok and result.data["volume_mm3"] > 0 and result.data["solid_count"] == 1
+    )
 
 
 @pytest.mark.parametrize("fmt", ["STEP", "IGES"])
@@ -72,10 +77,15 @@ def test_imported_file_is_a_history_free_document(ex, holed, fmt):
     assert exported.ok
     result = ex.import_geometry(exported.data["file"], "imp", fmt)
     assert result.ok, result.error
-    assert result.data["feature_history"] == "none" and result.data["source_format"] == fmt
+    assert (
+        result.data["feature_history"] == "none" and result.data["source_format"] == fmt
+    )
     assert result.data["object_name"] == "ImportedShape"
     geo = result.data["geometry"]
-    assert geo["solid_count"] == 1 and abs(geo["volume_mm3"] - PLATE_VOLUME) <= PLATE_VOLUME * 1e-4
+    assert (
+        geo["solid_count"] == 1
+        and abs(geo["volume_mm3"] - PLATE_VOLUME) <= PLATE_VOLUME * 1e-4
+    )
     assert len(result.data["source_sha256"]) == 64
     if fmt == "IGES":
         assert any(w.code == "IGES_SOLID_RECOVERED" for w in result.warnings)
@@ -91,14 +101,20 @@ def test_imported_file_is_a_history_free_document(ex, holed, fmt):
         (b"ISO-10303-21;\nHEADER;\nthis is truncated", "unreadable"),
     ],
 )
-def test_corrupt_step_is_import_failed_and_leaves_no_document(ex, workspace, content, reason):
+def test_corrupt_step_is_import_failed_and_leaves_no_document(
+    ex, workspace, content, reason
+):
     bad = workspace / "bad.step"
     bad.write_bytes(content)
     result = ex.import_geometry(bad, "broken", "STEP")
     assert not result.ok and result.error.code == ErrorCode.IMPORT_FAILED
     assert result.error.details["reason"] in (reason, "no_solid")
     assert not (ex.workspace_root / "documents" / "broken.FCStd").exists()
-    assert not list((ex.workspace_root / "imports").glob("*")) if (ex.workspace_root / "imports").exists() else True
+    assert (
+        not list((ex.workspace_root / "imports").glob("*"))
+        if (ex.workspace_root / "imports").exists()
+        else True
+    )
 
 
 def test_import_never_overwrites_an_existing_document(ex, holed):

@@ -13,7 +13,12 @@ from agent_core.requirements.models import MissingItem, Requirement
 
 def _missing(field: str) -> MissingItem:
     spec = FIELDS[field]
-    return MissingItem(field=field, reason="missing", question=spec.question, choices=list(spec.choices))
+    return MissingItem(
+        field=field,
+        reason="missing",
+        question=spec.question,
+        choices=list(spec.choices),
+    )
 
 
 def find_missing(
@@ -43,7 +48,9 @@ def find_missing(
         if any(all(f in requirements for f in alt) for alt in group.alternatives):
             continue
         # Ask for the rest of the alternative that is closest to complete.
-        best = max(group.alternatives, key=lambda alt: sum(f in requirements for f in alt))
+        best = max(
+            group.alternatives, key=lambda alt: sum(f in requirements for f in alt)
+        )
         if not any(f in requirements for f in best):
             best = (group.ask_field,)
         for field in best:
@@ -53,7 +60,12 @@ def find_missing(
     # so they are caught by ``need``); consistency across fields is checked here.
     positions = requirements.get("hole_positions")
     count = requirements.get("hole_count")
-    if positions and count and isinstance(positions.value, list) and len(positions.value) != count.value:
+    if (
+        positions
+        and count
+        and isinstance(positions.value, list)
+        and len(positions.value) != count.value
+    ):
         out["hole_count"] = MissingItem(
             field="hole_count",
             reason="conflict",

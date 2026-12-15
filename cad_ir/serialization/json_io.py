@@ -19,12 +19,20 @@ def parse_cad_ir(data: Any) -> CADIR | AssemblyIR:
         CADError: ``CAD_IR_INVALID`` with ``details.problems`` (path and reason per problem;
             no input values are echoed).
     """
-    model = AssemblyIR if isinstance(data, dict) and data.get("schema_version") == ASSEMBLY_SCHEMA_VERSION else CADIR
+    model = (
+        AssemblyIR
+        if isinstance(data, dict)
+        and data.get("schema_version") == ASSEMBLY_SCHEMA_VERSION
+        else CADIR
+    )
     try:
         return model.model_validate(data)
     except ValidationError as exc:
         problems = [
-            {"path": ".".join(str(p) for p in e["loc"]), "reason": e["msg"].removeprefix("Value error, ")}
+            {
+                "path": ".".join(str(p) for p in e["loc"]),
+                "reason": e["msg"].removeprefix("Value error, "),
+            }
             for e in exc.errors()
         ]
         raise CADError(
@@ -38,7 +46,9 @@ def loads(text: str | bytes) -> CADIR | AssemblyIR:
     try:
         data = json.loads(text)
     except ValueError as exc:
-        raise CADError(ErrorCode.CAD_IR_INVALID, "The CAD-IR is not valid JSON.") from exc
+        raise CADError(
+            ErrorCode.CAD_IR_INVALID, "The CAD-IR is not valid JSON."
+        ) from exc
     return parse_cad_ir(data)
 
 

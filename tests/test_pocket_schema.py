@@ -1,4 +1,3 @@
-
 import pytest
 from pydantic import ValidationError
 
@@ -23,9 +22,7 @@ def valid_pocket_request():
 
 
 def test_valid_pocket_schema():
-    operation = CreatePocketOperation.model_validate(
-        valid_pocket_request()
-    )
+    operation = CreatePocketOperation.model_validate(valid_pocket_request())
 
     assert operation.operation == "create_pocket"
     assert operation.parameters.base_width == 100.0

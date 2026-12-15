@@ -35,25 +35,45 @@ def make_clarify(deps: AgentDeps):
                     ErrorCode.CLARIFICATION_REQUIRED,
                     "Some required information is still missing after several questions.",
                     rounds=round_no,
-                    missing=[m["field"] for m in state.get("missing_information") or []],
+                    missing=[
+                        m["field"] for m in state.get("missing_information") or []
+                    ],
                 )
             )
         questions = [
-            {"field": m["field"], "question": m["question"], "choices": m.get("choices", [])}
+            {
+                "field": m["field"],
+                "question": m["question"],
+                "choices": m.get("choices", []),
+            }
             for m in state.get("missing_information") or []
         ]
-        questions = add_hints(questions, deps.knowledge, deps.hint_floor)  # display only, never read back
-        reply = interrupt({"type": "clarification", "request_id": state.get("request_id"), "questions": questions})
+        questions = add_hints(
+            questions, deps.knowledge, deps.hint_floor
+        )  # display only, never read back
+        reply = interrupt(
+            {
+                "type": "clarification",
+                "request_id": state.get("request_id"),
+                "questions": questions,
+            }
+        )
         if not isinstance(reply, dict) or reply.get("cancel"):
             return {"status": "cancelled", "error": None}
         answers = reply.get("answers")
         if not isinstance(answers, dict):
             answers = {}
         requirements, issues = apply_answers(
-            state["intent"]["name"], load_requirements(state), {str(k): v for k, v in answers.items()}
+            state["intent"]["name"],
+            load_requirements(state),
+            {str(k): v for k, v in answers.items()},
         )
         # Earlier issues are re-derived: answered fields now exist, others stay asked.
-        old = [i for i in load_items(state.get("extraction_issues")) if i.field not in requirements]
+        old = [
+            i
+            for i in load_items(state.get("extraction_issues"))
+            if i.field not in requirements
+        ]
         kept = {i.field: i for i in old}
         kept.update({i.field: i for i in issues})
         return {

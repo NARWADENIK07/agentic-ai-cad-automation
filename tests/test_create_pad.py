@@ -1,4 +1,3 @@
-
 import pytest
 
 from cad_engine.schemas.operation import CreatePadOperation
@@ -51,12 +50,8 @@ def test_create_pad_with_freecad():
         rel=1e-6,
     )
 
-    assert result["output_path"].endswith(
-        "test_rectangular_pad.FCStd"
-    )
+    assert result["output_path"].endswith("test_rectangular_pad.FCStd")
 
-    assert result["step_path"].endswith(
-        "test_rectangular_pad.STEP"
-    )
+    assert result["step_path"].endswith("test_rectangular_pad.STEP")
 
     assert result["execution_duration_seconds"] > 0

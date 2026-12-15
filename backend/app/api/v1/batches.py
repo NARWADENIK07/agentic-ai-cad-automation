@@ -19,11 +19,18 @@ router = APIRouter(prefix="/projects/{project_id}/batches", tags=["Batches"])
 
 
 @router.post("", status_code=201)
-async def create_batch(project_id: str, body: BatchCreate, batches: Batches, response: Response,
-                       idempotency_key: IdempotencyKey = None) -> dict[str, Any]:
+async def create_batch(
+    project_id: str,
+    body: BatchCreate,
+    batches: Batches,
+    response: Response,
+    idempotency_key: IdempotencyKey = None,
+) -> dict[str, Any]:
     """Expand the items into plans and store the batch `awaiting_confirmation`. Any invalid item refuses the whole batch
     (`details.item_index` names it) and nothing is stored. Nothing runs yet."""
-    view, replayed = await run_in_threadpool(batches.create, project_id, body.model_dump(), idempotency_key)
+    view, replayed = await run_in_threadpool(
+        batches.create, project_id, body.model_dump(), idempotency_key
+    )
     if replayed:
         response.status_code = 200
         response.headers["Idempotent-Replay"] = "true"
@@ -31,7 +38,12 @@ async def create_batch(project_id: str, body: BatchCreate, batches: Batches, res
 
 
 @router.get("")
-def list_batches(project_id: str, batches: Batches, limit: Limit = DEFAULT_PAGE, cursor: Cursor = None) -> dict[str, Any]:
+def list_batches(
+    project_id: str,
+    batches: Batches,
+    limit: Limit = DEFAULT_PAGE,
+    cursor: Cursor = None,
+) -> dict[str, Any]:
     return batches.list(project_id, limit, cursor).model_dump()
 
 
@@ -42,13 +54,19 @@ def get_batch(project_id: str, batch_id: str, batches: Batches) -> dict[str, Any
 
 
 @router.post("/{batch_id}/confirm", status_code=202)
-async def confirm_batch(project_id: str, batch_id: str, body: BatchConfirm, batches: Batches) -> dict[str, Any]:
+async def confirm_batch(
+    project_id: str, batch_id: str, body: BatchConfirm, batches: Batches
+) -> dict[str, Any]:
     """Confirm with the `batch_hash` and the exact item count. A different hash is `APPROVAL_REQUIRED`, a different
     count `INVALID_PARAMETERS`; either way nothing runs. Engineers cannot confirm; reviewers, admins and owners can."""
-    return await run_in_threadpool(batches.confirm, project_id, batch_id, body.batch_hash, body.confirm_item_count)
+    return await run_in_threadpool(
+        batches.confirm, project_id, batch_id, body.batch_hash, body.confirm_item_count
+    )
 
 
 @router.post("/{batch_id}/cancel")
-async def cancel_batch(project_id: str, batch_id: str, batches: Batches) -> dict[str, Any]:
+async def cancel_batch(
+    project_id: str, batch_id: str, batches: Batches
+) -> dict[str, Any]:
     """Stop the batch. The running item's CAD process is killed, finished items keep their revisions, the rest are `cancelled`."""
     return await run_in_threadpool(batches.cancel, project_id, batch_id)

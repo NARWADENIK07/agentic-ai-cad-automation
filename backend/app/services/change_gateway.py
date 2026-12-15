@@ -18,14 +18,27 @@ class ServiceChangeGateway:
     def resolve(self, document: str, parameter_name: str) -> dict[str, Any]:
         return self._service.resolve(self._project, document, parameter_name)
 
-    def analyze(self, document: str, feature_id: str, parameter: str, new_value_mm: float) -> dict[str, Any]:
-        view, _ = self._service.create(self._project, {
-            "document": document, "feature_id": feature_id, "parameter": parameter,
-            "new_value": {"value": new_value_mm, "unit": "mm"}})
+    def analyze(
+        self, document: str, feature_id: str, parameter: str, new_value_mm: float
+    ) -> dict[str, Any]:
+        view, _ = self._service.create(
+            self._project,
+            {
+                "document": document,
+                "feature_id": feature_id,
+                "parameter": parameter,
+                "new_value": {"value": new_value_mm, "unit": "mm"},
+            },
+        )
         return view
 
-    def decide(self, change_id: str, decision: Literal["approve", "reject"], report_hash: str | None = None,
-               reason: str | None = None) -> dict[str, Any]:
+    def decide(
+        self,
+        change_id: str,
+        decision: Literal["approve", "reject"],
+        report_hash: str | None = None,
+        reason: str | None = None,
+    ) -> dict[str, Any]:
         if decision == "approve":
             return self._service.approve(self._project, change_id, report_hash)
         return self._service.reject(self._project, change_id, reason)

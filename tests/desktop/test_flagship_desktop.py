@@ -21,7 +21,9 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--no-sandbox --disable-gpu")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "api"))
 
-pytest.importorskip("PySide6.QtWebEngineWidgets", reason="PySide6 with QtWebEngine is not installed")
+pytest.importorskip(
+    "PySide6.QtWebEngineWidgets", reason="PySide6 with QtWebEngine is not installed"
+)
 from PySide6.QtCore import QUrl  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 from sqlalchemy import select  # noqa: E402
@@ -36,7 +38,12 @@ from backend.app.database.models import CadRevision  # noqa: E402
 from cad_adapters.freecad import FreeCADAdapter  # noqa: E402
 from tests.desktop.support import serve  # noqa: E402
 
-pytestmark = [pytest.mark.freecad, pytest.mark.skipif(not (DEFAULT_DIST / "index.html").is_file(), reason="apps/web is not built")]
+pytestmark = [
+    pytest.mark.freecad,
+    pytest.mark.skipif(
+        not (DEFAULT_DIST / "index.html").is_file(), reason="apps/web is not built"
+    ),
+]
 
 HELPERS = """
 window.__t = {
@@ -88,15 +95,25 @@ def js(app: QApplication, window: MainWindow, code: str, seconds: float = 10.0):
     return box[0]
 
 
-def until_js(app: QApplication, window: MainWindow, expression: str, seconds: float = 60.0) -> None:
+def until_js(
+    app: QApplication, window: MainWindow, expression: str, seconds: float = 60.0
+) -> None:
     if not pump(app, lambda: js(app, window, f"!!({expression})") is True, seconds):
-        page_text = js(app, window, "document.body.innerText.slice(0, 1500) + ' | errors: ' + JSON.stringify(window.__t.errors) + ' | webgl: ' + !!document.createElement('canvas').getContext('webgl')")  # what the user would see, for the failure message
-        raise AssertionError(f"timed out waiting for: {expression}\n--- page ---\n{page_text}")
+        page_text = js(
+            app,
+            window,
+            "document.body.innerText.slice(0, 1500) + ' | errors: ' + JSON.stringify(window.__t.errors) + ' | webgl: ' + !!document.createElement('canvas').getContext('webgl')",
+        )  # what the user would see, for the failure message
+        raise AssertionError(
+            f"timed out waiting for: {expression}\n--- page ---\n{page_text}"
+        )
 
 
 def test_flagship_plate_flow_in_the_desktop_shell_on_freecad() -> None:
     app = QApplication.instance() or QApplication(["cadstudio-test"])
-    root = OUTPUT_DIR / "test_workspaces" / uuid.uuid4().hex  # the Snap FreeCAD cannot read /tmp
+    root = (
+        OUTPUT_DIR / "test_workspaces" / uuid.uuid4().hex
+    )  # the Snap FreeCAD cannot read /tmp
     root.mkdir(parents=True)
     api = Api(root, adapter=FreeCADAdapter(), default_adapter="freecad")
     api.provider.queue(*flagship_script())
@@ -105,31 +122,77 @@ def test_flagship_plate_flow_in_the_desktop_shell_on_freecad() -> None:
         with serve(api.app) as upstream:
             gateway = GatewayServer(DEFAULT_DIST, upstream, 0)
             info = gateway.start()
-            window = MainWindow(DesktopSettings(server_url=upstream), info.origin, root / "home")
+            window = MainWindow(
+                DesktopSettings(server_url=upstream), info.origin, root / "home"
+            )
             window.show()
             window.view.load(QUrl(info.origin + "/register"))
             assert pump(app, lambda: window.page.url().path() == "/register", 20)
             until_js(app, window, "document.querySelector('input')")
             js(app, window, HELPERS)
-            for label, value in (("Name", "Ada"), ("Email", f"ada{uuid.uuid4().hex[:8]}@example.com"), ("Password", "correct horse battery")):
-                assert js(app, window, f"window.__t.fill({json.dumps(label)}, {json.dumps(value)})") is True, label
-            assert js(app, window, "window.__t.click('create account|register|sign up')") is True
+            for label, value in (
+                ("Name", "Ada"),
+                ("Email", f"ada{uuid.uuid4().hex[:8]}@example.com"),
+                ("Password", "correct horse battery"),
+            ):
+                assert (
+                    js(
+                        app,
+                        window,
+                        f"window.__t.fill({json.dumps(label)}, {json.dumps(value)})",
+                    )
+                    is True
+                ), label
+            assert (
+                js(app, window, "window.__t.click('create account|register|sign up')")
+                is True
+            )
             until_js(app, window, "window.__t.has('What are we designing today?')", 30)
 
-            assert js(app, window, f"window.__t.fill('Describe a part or a change', {json.dumps(FLAGSHIP)})") is True
-            assert js(app, window, "window.__t.enter('Describe a part or a change')") is True
-            until_js(app, window, "document.querySelector('[role=group][aria-label=Question]')", 60)
+            assert (
+                js(
+                    app,
+                    window,
+                    f"window.__t.fill('Describe a part or a change', {json.dumps(FLAGSHIP)})",
+                )
+                is True
+            )
+            assert (
+                js(app, window, "window.__t.enter('Describe a part or a change')")
+                is True
+            )
+            until_js(
+                app,
+                window,
+                "document.querySelector('[role=group][aria-label=Question]')",
+                60,
+            )
             assert js(app, window, "window.__t.click('^Plate corner')") is True
-            assert js(app, window, f"window.__t.fill('How far from the plate edges', {json.dumps(ANSWERS['hole_edge_offset'])})") is True
+            assert (
+                js(
+                    app,
+                    window,
+                    f"window.__t.fill('How far from the plate edges', {json.dumps(ANSWERS['hole_edge_offset'])})",
+                )
+                is True
+            )
             assert js(app, window, "window.__t.click('^Answer$')") is True
-            until_js(app, window, "document.querySelector('[role=region][aria-label=Plan]')", 60)
+            until_js(
+                app,
+                window,
+                "document.querySelector('[role=region][aria-label=Plan]')",
+                60,
+            )
             assert js(app, window, "window.__t.click('Approve and run')") is True
             until_js(app, window, "window.__t.has('Completed and validated.')", 180)
             assert js(app, window, "window.__t.has('Completed and validated.')") is True
 
             with api.runtime.session_factory() as session:
                 revisions = list(session.scalars(select(CadRevision)))
-            assert len(revisions) == 1 and revisions[0].validation_status in ("pass", "warn")
+            assert len(revisions) == 1 and revisions[0].validation_status in (
+                "pass",
+                "warn",
+            )
     finally:
         if window is not None:
             window.close()

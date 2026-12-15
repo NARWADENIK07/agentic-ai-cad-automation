@@ -56,8 +56,10 @@ class _CloudStub:
     ) -> ChatResult:
         if any(m.images for m in messages):
             raise CADError(
-                ErrorCode.CAPABILITY_UNSUPPORTED, f"{self.provider_id} does not read images here.",
-                retryable=False, details={"provider": self.provider_id, "reason": "images_unsupported"},
+                ErrorCode.CAPABILITY_UNSUPPORTED,
+                f"{self.provider_id} does not read images here.",
+                retryable=False,
+                details={"provider": self.provider_id, "reason": "images_unsupported"},
             )
         if not self.configured:
             raise CADError(

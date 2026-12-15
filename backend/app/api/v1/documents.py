@@ -8,7 +8,14 @@ from fastapi import APIRouter, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 
-from backend.app.api.deps import DEFAULT_PAGE, Cursor, Documents, IdempotencyKey, Limit, Runtime
+from backend.app.api.deps import (
+    DEFAULT_PAGE,
+    Cursor,
+    Documents,
+    IdempotencyKey,
+    Limit,
+    Runtime,
+)
 from backend.app.api.v1.schemas import ExportBody, RollbackBody
 from backend.app.services.conversion import ConversionService
 from backend.app.services.uploads import save_stream
@@ -17,7 +24,12 @@ router = APIRouter(prefix="/projects/{project_id}/documents", tags=["Documents"]
 
 
 @router.get("")
-def list_documents(project_id: str, documents: Documents, limit: Limit = DEFAULT_PAGE, cursor: Cursor = None) -> dict[str, Any]:
+def list_documents(
+    project_id: str,
+    documents: Documents,
+    limit: Limit = DEFAULT_PAGE,
+    cursor: Cursor = None,
+) -> dict[str, Any]:
     return documents.list(project_id, limit, cursor).model_dump()
 
 
@@ -28,9 +40,15 @@ def get_document(project_id: str, name: str, documents: Documents) -> dict[str, 
 
 @router.post("/{name}/import", status_code=201)
 async def import_document(
-    project_id: str, name: str, request: Request, documents: Documents, runtime: Runtime,
+    project_id: str,
+    name: str,
+    request: Request,
+    documents: Documents,
+    runtime: Runtime,
     adapter_id: Annotated[str | None, Query(max_length=64)] = None,
-    format: Annotated[Literal["fcstd", "step", "stp", "iges", "igs"], Query()] = "fcstd",  # noqa: A002 - public query name
+    format: Annotated[
+        Literal["fcstd", "step", "stp", "iges", "igs"], Query()
+    ] = "fcstd",  # noqa: A002 - public query name
 ) -> dict[str, Any]:
     """Import a document as revision 1. The body is the raw file
     (`Content-Type: application/octet-stream`); size and content are checked, and the
@@ -38,38 +56,71 @@ async def import_document(
     history. `step` and `iges` import geometry only: the document has no feature history
     (`provenance.feature_history: "none"`), and recognized features are labelled as recognized, not original."""
     length = request.headers.get("content-length")
-    uploaded = await save_stream(runtime, request.stream(), int(length) if length and length.isdigit() else None)
+    uploaded = await save_stream(
+        runtime, request.stream(), int(length) if length and length.isdigit() else None
+    )
     if format == "fcstd":
-        return await run_in_threadpool(documents.import_file, project_id, name, uploaded, adapter_id)
+        return await run_in_threadpool(
+            documents.import_file, project_id, name, uploaded, adapter_id
+        )
     return await run_in_threadpool(
-        ConversionService(runtime, documents.actor).import_geometry, project_id, name, uploaded, format, adapter_id)
+        ConversionService(runtime, documents.actor).import_geometry,
+        project_id,
+        name,
+        uploaded,
+        format,
+        adapter_id,
+    )
 
 
 @router.get("/{name}/inspect")
-def inspect_document(project_id: str, name: str, documents: Documents,
-                     revision_id: Annotated[str | None, Query(max_length=48)] = None) -> dict[str, Any]:
+def inspect_document(
+    project_id: str,
+    name: str,
+    documents: Documents,
+    revision_id: Annotated[str | None, Query(max_length=48)] = None,
+) -> dict[str, Any]:
     """Stored facts of a revision (default: the head) with its checksum re-verified."""
     return documents.inspect(project_id, name, revision_id)
 
 
 @router.get("/{name}/revisions")
-def list_revisions(project_id: str, name: str, documents: Documents, limit: Limit = DEFAULT_PAGE, cursor: Cursor = None) -> dict[str, Any]:
+def list_revisions(
+    project_id: str,
+    name: str,
+    documents: Documents,
+    limit: Limit = DEFAULT_PAGE,
+    cursor: Cursor = None,
+) -> dict[str, Any]:
     return documents.revisions(project_id, name, limit, cursor).model_dump()
 
 
 @router.get("/{name}/revisions/diff")
-def diff_revisions(project_id: str, name: str, documents: Documents,
-                   from_revision: Annotated[str | None, Query(alias="from", max_length=48)] = None,
-                   to_revision: Annotated[str | None, Query(alias="to", max_length=48)] = None) -> dict[str, Any]:
+def diff_revisions(
+    project_id: str,
+    name: str,
+    documents: Documents,
+    from_revision: Annotated[str | None, Query(alias="from", max_length=48)] = None,
+    to_revision: Annotated[str | None, Query(alias="to", max_length=48)] = None,
+) -> dict[str, Any]:
     """Compare two revisions from stored metadata and validation reports (no CAD call)."""
     return documents.diff(project_id, name, from_revision, to_revision)
 
 
 @router.post("/{name}/revisions/{revision_id}/rollback", status_code=201)
-def rollback_revision(project_id: str, name: str, revision_id: str, body: RollbackBody, documents: Documents,
-                      response: Response, idempotency_key: IdempotencyKey = None) -> dict[str, Any]:
+def rollback_revision(
+    project_id: str,
+    name: str,
+    revision_id: str,
+    body: RollbackBody,
+    documents: Documents,
+    response: Response,
+    idempotency_key: IdempotencyKey = None,
+) -> dict[str, Any]:
     """Create a new revision with the content of an older one. The body must repeat the document name."""
-    view, replayed = documents.rollback(project_id, name, revision_id, body.confirm_name, idempotency_key)
+    view, replayed = documents.rollback(
+        project_id, name, revision_id, body.confirm_name, idempotency_key
+    )
     if replayed:
         response.status_code = 200
         response.headers["Idempotent-Replay"] = "true"
@@ -77,21 +128,35 @@ def rollback_revision(project_id: str, name: str, revision_id: str, body: Rollba
 
 
 @router.get("/{name}/revisions/{revision_id}/download")
-def download_revision(project_id: str, name: str, revision_id: str, documents: Documents) -> FileResponse:
+def download_revision(
+    project_id: str, name: str, revision_id: str, documents: Documents
+) -> FileResponse:
     """Authorized download of one revision file (checksum verified first)."""
     path, view = documents.revision_file(project_id, name, revision_id)
-    return FileResponse(path, media_type="application/octet-stream", filename=f"{name}_r{view['number']:04d}.FCStd")
+    return FileResponse(
+        path,
+        media_type="application/octet-stream",
+        filename=f"{name}_r{view['number']:04d}.FCStd",
+    )
 
 
 @router.post("/{name}/export")
-def export_document(project_id: str, name: str, body: ExportBody, documents: Documents) -> dict[str, Any]:
+def export_document(
+    project_id: str, name: str, body: ExportBody, documents: Documents
+) -> dict[str, Any]:
     """Export a stored revision. `FCStd` describes a copy of the revision. `STEP`, `IGES` and `STL` run the adapter,
     re-read the file and return the round-trip report (bounding box, volume, solid count) and the format's limits."""
     return documents.export(project_id, name, body.format, body.revision_id)
 
 
 @router.get("/{name}/exports/{export_id}/download")
-def download_export(project_id: str, name: str, export_id: str, documents: Documents, runtime: Runtime) -> FileResponse:
+def download_export(
+    project_id: str, name: str, export_id: str, documents: Documents, runtime: Runtime
+) -> FileResponse:
     """Authorized download of a converted export (checksum verified first)."""
-    path, meta = ConversionService(runtime, documents.actor).export_file(project_id, name, export_id)
-    return FileResponse(path, media_type="application/octet-stream", filename=f"{name}{path.suffix}")
+    path, meta = ConversionService(runtime, documents.actor).export_file(
+        project_id, name, export_id
+    )
+    return FileResponse(
+        path, media_type="application/octet-stream", filename=f"{name}{path.suffix}"
+    )

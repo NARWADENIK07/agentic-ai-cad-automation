@@ -35,21 +35,41 @@ def parse_run_at(value: str | None) -> str | None:
     try:
         when = datetime.fromisoformat(value)
     except ValueError as exc:
-        raise CADError(ErrorCode.INVALID_PARAMETERS, "run_at must be an ISO-8601 time.", details={"field": "run_at"}) from exc
+        raise CADError(
+            ErrorCode.INVALID_PARAMETERS,
+            "run_at must be an ISO-8601 time.",
+            details={"field": "run_at"},
+        ) from exc
     if when.tzinfo is None:
-        raise CADError(ErrorCode.INVALID_PARAMETERS, "run_at needs a time zone (use UTC).", details={"field": "run_at"})
+        raise CADError(
+            ErrorCode.INVALID_PARAMETERS,
+            "run_at needs a time zone (use UTC).",
+            details={"field": "run_at"},
+        )
     when = when.astimezone(UTC)
     if when > datetime.now(UTC) + MAX_DEFER:
-        raise CADError(ErrorCode.INVALID_PARAMETERS, "run_at is more than 30 days ahead.", details={"field": "run_at"})
+        raise CADError(
+            ErrorCode.INVALID_PARAMETERS,
+            "run_at is more than 30 days ahead.",
+            details={"field": "run_at"},
+        )
     return when.isoformat()
 
 
 def run_view(row: ExecutionJob) -> dict[str, Any]:
     view = job_view(row)
     command = row.command or {}
-    view.update(workflow_id=command.get("workflow_id"), workflow_version=command.get("workflow_version"),
-                document=(command.get("plan") or {}).get("document_name"), not_before=row.not_before)
-    view["approval"] = (row.result or {}).get("approval") if row.status == JobStatus.APPROVAL_REQUIRED.value else None
+    view.update(
+        workflow_id=command.get("workflow_id"),
+        workflow_version=command.get("workflow_version"),
+        document=(command.get("plan") or {}).get("document_name"),
+        not_before=row.not_before,
+    )
+    view["approval"] = (
+        (row.result or {}).get("approval")
+        if row.status == JobStatus.APPROVAL_REQUIRED.value
+        else None
+    )
     return view
 
 
@@ -60,32 +80,83 @@ class WorkflowRunService:
         self.workflows = WorkflowService(runtime, actor)
         self.store = JobStore(runtime.session_factory)
 
-    def start(self, project_id: str, workflow_id: str, body: dict[str, Any], idempotency_key: str | None = None) -> tuple[dict[str, Any], bool]:
+    def start(
+        self,
+        project_id: str,
+        workflow_id: str,
+        body: dict[str, Any],
+        idempotency_key: str | None = None,
+    ) -> tuple[dict[str, Any], bool]:
         scope = self.projects.scope(project_id, Action.WORKFLOW_RUN)
 
         def create() -> tuple[str, dict[str, Any]]:
-            timeout, not_before = check_timeout(body.get("timeout_seconds")), parse_run_at(body.get("run_at"))
-            row, defn, plan = self.workflows.plan_for(scope, workflow_id, body.get("values") or {}, body.get("document_name"),
-                                                      body.get("version"))
+            timeout, not_before = (
+                check_timeout(body.get("timeout_seconds")),
+                parse_run_at(body.get("run_at")),
+            )
+            row, defn, plan = self.workflows.plan_for(
+                scope,
+                workflow_id,
+                body.get("values") or {},
+                body.get("document_name"),
+                body.get("version"),
+            )
             adapter = body.get("adapter_id") or self.runtime.default_adapter
-            command = {"action": "start", "workflow_id": row.id, "workflow_version": row.version, "workflow_name": defn.name,
-                       "adapter_id": adapter, "plan": plan.model_dump(mode="json"), "plan_hash": plan_hash(plan)}
-            job = self.store.create(scope, request_id=None, command=command, timeout_seconds=timeout, kind="workflow_run",
-                                    not_before=not_before)
-            self.workflows._audit(scope, "workflow_run", workflow_id=row.id, version=row.version, job_id=job.id,
-                                  document=plan.document_name, plan_hash=command["plan_hash"])
+            command = {
+                "action": "start",
+                "workflow_id": row.id,
+                "workflow_version": row.version,
+                "workflow_name": defn.name,
+                "adapter_id": adapter,
+                "plan": plan.model_dump(mode="json"),
+                "plan_hash": plan_hash(plan),
+            }
+            job = self.store.create(
+                scope,
+                request_id=None,
+                command=command,
+                timeout_seconds=timeout,
+                kind="workflow_run",
+                not_before=not_before,
+            )
+            self.workflows._audit(
+                scope,
+                "workflow_run",
+                workflow_id=row.id,
+                version=row.version,
+                job_id=job.id,
+                document=plan.document_name,
+                plan_hash=command["plan_hash"],
+            )
             self.runtime.job_queue().submit(job.id)
-            return job.id, {"job_id": job.id, "workflow_id": row.id, "workflow_version": row.version,
-                            "document": plan.document_name, "plan_hash": command["plan_hash"], "not_before": not_before}
+            return job.id, {
+                "job_id": job.id,
+                "workflow_id": row.id,
+                "workflow_version": row.version,
+                "document": plan.document_name,
+                "plan_hash": command["plan_hash"],
+                "not_before": not_before,
+            }
 
-        return idempotency.run_once(self.runtime.session_factory, project_id, "workflow_run", idempotency_key, body, create)
+        return idempotency.run_once(
+            self.runtime.session_factory,
+            project_id,
+            "workflow_run",
+            idempotency_key,
+            body,
+            create,
+        )
 
     def _job(self, scope: Scope, job_id: str) -> ExecutionJob:
         parse_id(job_id, IdPrefix.JOB)
         with self.runtime.session_factory() as session:
             row = JobRepository(session, scope).get(job_id)
             if row.kind != "workflow_run":
-                raise CADError(ErrorCode.NOT_FOUND, "The workflow run does not exist in this project.", details={"id": job_id})
+                raise CADError(
+                    ErrorCode.NOT_FOUND,
+                    "The workflow run does not exist in this project.",
+                    details={"id": job_id},
+                )
             session.expunge(row)
             return row
 
@@ -93,18 +164,41 @@ class WorkflowRunService:
         scope = self.projects.scope(project_id, Action.JOB_READ)
         return run_view(self._job(scope, job_id))
 
-    def decide(self, project_id: str, job_id: str, decision: str, plan_hash_seen: str | None) -> dict[str, Any]:
-        scope = self.projects.scope(project_id, Action.REQUEST_APPROVE if decision == "approve" else Action.REQUEST_REJECT)
+    def decide(
+        self, project_id: str, job_id: str, decision: str, plan_hash_seen: str | None
+    ) -> dict[str, Any]:
+        scope = self.projects.scope(
+            project_id,
+            Action.REQUEST_APPROVE if decision == "approve" else Action.REQUEST_REJECT,
+        )
         row = self._job(scope, job_id)
         if row.status != JobStatus.APPROVAL_REQUIRED.value:
-            raise CADError(ErrorCode.CONFLICT, "The run is not waiting for approval.", details={"status": row.status})
+            raise CADError(
+                ErrorCode.CONFLICT,
+                "The run is not waiting for approval.",
+                details={"status": row.status},
+            )
         shown = ((row.result or {}).get("approval") or {}).get("plan_hash")
         if decision == "approve" and plan_hash_seen != shown:
-            raise CADError(ErrorCode.APPROVAL_REQUIRED, "The plan changed since you saw it; review the current plan.",
-                           details={"plan_hash": shown})
-        command = {**row.command, "action": "decide", "decision": decision, "plan_hash": shown}
+            raise CADError(
+                ErrorCode.APPROVAL_REQUIRED,
+                "The plan changed since you saw it; review the current plan.",
+                details={"plan_hash": shown},
+            )
+        command = {
+            **row.command,
+            "action": "decide",
+            "decision": decision,
+            "plan_hash": shown,
+        }
         if not self.store.resume(job_id, command):
-            raise CADError(ErrorCode.CONFLICT, "The job changed state; read it again.", details={"job_id": job_id})
-        self.workflows._audit(scope, f"workflow_run_{decision}", job_id=job_id, plan_hash=shown)
+            raise CADError(
+                ErrorCode.CONFLICT,
+                "The job changed state; read it again.",
+                details={"job_id": job_id},
+            )
+        self.workflows._audit(
+            scope, f"workflow_run_{decision}", job_id=job_id, plan_hash=shown
+        )
         self.runtime.job_queue().submit(job_id)
         return run_view(self._job(scope, job_id))

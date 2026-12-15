@@ -21,16 +21,30 @@ from backend.app.core.runtime import ApiRuntime, runtime_from_environment
 def create_app(runtime: ApiRuntime | Callable[[], ApiRuntime] | None = None) -> FastAPI:
     """Build the app. ``runtime`` may be an instance (tests) or a factory; the default factory
     reads the environment on the first request that needs it (nothing happens at import)."""
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         yield
-        if cache:  # stop the job queue: running segments finish, queued jobs stay queued
+        if (
+            cache
+        ):  # stop the job queue: running segments finish, queued jobs stay queued
             cache[0].close()
 
-    app = FastAPI(title="Agentic AI CAD Automation API", description="API for CAD automation using FreeCAD.",
-                  version="0.2.0", lifespan=lifespan)
+    app = FastAPI(
+        title="Agentic AI CAD Automation API",
+        description="API for CAD automation using FreeCAD.",
+        version="0.2.0",
+        lifespan=lifespan,
+    )
     cache: list[ApiRuntime] = []
-    provider = runtime if callable(runtime) else (lambda: runtime) if runtime is not None else runtime_from_environment
+    provider = (
+        runtime
+        if callable(runtime)
+        else (lambda: runtime)
+        if runtime is not None
+        else runtime_from_environment
+    )
+
     def get_runtime() -> ApiRuntime:
         if not cache:
             cache.append(provider())  # type: ignore[operator]

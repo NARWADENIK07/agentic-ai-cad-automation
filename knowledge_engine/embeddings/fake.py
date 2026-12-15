@@ -4,7 +4,13 @@ from __future__ import annotations
 
 
 class FakeEmbedder:
-    def __init__(self, vectors: dict[str, list[float]] | None = None, *, dimension: int = 4, id: str = "fake-v1") -> None:  # noqa: A002
+    def __init__(
+        self,
+        vectors: dict[str, list[float]] | None = None,
+        *,
+        dimension: int = 4,
+        id: str = "fake-v1",
+    ) -> None:  # noqa: A002
         self.id, self.dimension = id, dimension
         self.vectors = dict(vectors or {})
         self.calls: list[tuple[str, list[str]]] = []

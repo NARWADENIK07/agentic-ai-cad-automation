@@ -1,4 +1,3 @@
-
 import pytest
 
 from cad_engine.operations.create_box import create_box

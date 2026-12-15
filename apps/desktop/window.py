@@ -14,11 +14,37 @@ from typing import Any
 
 import httpx
 from PySide6.QtCore import QFile, QIODevice, QObject, Qt, QUrl, Signal, Slot
-from PySide6.QtGui import QAction, QColor, QDesktopServices, QIcon, QKeySequence, QPainter, QPixmap
+from PySide6.QtGui import (
+    QAction,
+    QColor,
+    QDesktopServices,
+    QIcon,
+    QKeySequence,
+    QPainter,
+    QPixmap,
+)
 from PySide6.QtWebChannel import QWebChannel
-from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineScript, QWebEngineSettings
-from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QMainWindow, QMessageBox,
-                               QPushButton, QStackedWidget, QSystemTrayIcon, QVBoxLayout, QWidget, QMenu)
+from PySide6.QtWebEngineCore import (
+    QWebEnginePage,
+    QWebEngineProfile,
+    QWebEngineScript,
+    QWebEngineSettings,
+)
+from PySide6.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QHBoxLayout,
+    QInputDialog,
+    QLabel,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+    QStackedWidget,
+    QSystemTrayIcon,
+    QVBoxLayout,
+    QWidget,
+    QMenu,
+)
 
 from apps.desktop.bridge_status import read_bridge_status
 from apps.desktop.channel import BridgeStatus, ChannelPolicy
@@ -27,8 +53,17 @@ from apps.desktop.settings import DesktopSettings
 
 APP_NAME = "CAD Studio"
 POLL_SECONDS = 3.0
-STATE_COLORS = {"online": "#3f8f5a", "connecting": "#c58a2b", "offline": "#8a8a85", "unknown": "#8a8a85"}
-FILE_FILTERS = {"fcstd": "FreeCAD files (*.FCStd *.fcstd)", "step": "STEP files (*.step *.stp)", "any": "CAD files (*.FCStd *.fcstd *.step *.stp)"}
+STATE_COLORS = {
+    "online": "#3f8f5a",
+    "connecting": "#c58a2b",
+    "offline": "#8a8a85",
+    "unknown": "#8a8a85",
+}
+FILE_FILTERS = {
+    "fcstd": "FreeCAD files (*.FCStd *.fcstd)",
+    "step": "STEP files (*.step *.stp)",
+    "any": "CAD files (*.FCStd *.fcstd *.step *.stp)",
+}
 
 
 class DesktopChannel(QObject):
@@ -41,7 +76,12 @@ class DesktopChannel(QObject):
 
     bridgeStatusChanged = Signal(str)  # noqa: N815 - JS-facing name
 
-    def __init__(self, policy: ChannelPolicy, current_origin: Callable[[], str], parent: QObject | None = None) -> None:
+    def __init__(
+        self,
+        policy: ChannelPolicy,
+        current_origin: Callable[[], str],
+        parent: QObject | None = None,
+    ) -> None:
         super().__init__(parent)
         self._policy, self._origin = policy, current_origin
         self.setObjectName("desktop")
@@ -65,11 +105,18 @@ class DesktopChannel(QObject):
 class GuardedPage(QWebEnginePage):
     """Loads only the gateway origin; other web links open in the system browser; new windows never open."""
 
-    def __init__(self, profile: QWebEngineProfile, guard: NavigationGuard, parent: QObject | None = None) -> None:
+    def __init__(
+        self,
+        profile: QWebEngineProfile,
+        guard: NavigationGuard,
+        parent: QObject | None = None,
+    ) -> None:
         super().__init__(profile, parent)
         self._guard = guard
 
-    def acceptNavigationRequest(self, url: QUrl, nav_type: QWebEnginePage.NavigationType, is_main_frame: bool) -> bool:  # noqa: N802
+    def acceptNavigationRequest(
+        self, url: QUrl, nav_type: QWebEnginePage.NavigationType, is_main_frame: bool
+    ) -> bool:  # noqa: N802
         decision = self._guard.decide(url.toString())
         if decision == "allow":
             return True
@@ -77,16 +124,24 @@ class GuardedPage(QWebEnginePage):
             QDesktopServices.openUrl(url)
         return False
 
-    def createWindow(self, _type: QWebEnginePage.WebWindowType) -> QWebEnginePage | None:  # noqa: N802
+    def createWindow(
+        self, _type: QWebEnginePage.WebWindowType
+    ) -> QWebEnginePage | None:  # noqa: N802
         return None
 
-    def javaScriptConsoleMessage(self, level: Any, message: str, line: int, source: str) -> None:  # noqa: N802
+    def javaScriptConsoleMessage(
+        self, level: Any, message: str, line: int, source: str
+    ) -> None:  # noqa: N802
         return  # page console output is never logged: it can hold tokens or document data
 
 
 def origin_of(url: QUrl) -> str:
     """``scheme://host:port`` of a URL, the form ``ChannelPolicy`` compares."""
-    return f"{url.scheme()}://{url.host()}:{url.port()}" if url.port() > 0 else f"{url.scheme()}://{url.host()}"
+    return (
+        f"{url.scheme()}://{url.host()}:{url.port()}"
+        if url.port() > 0
+        else f"{url.scheme()}://{url.host()}"
+    )
 
 
 def _dot(color: str) -> QIcon:
@@ -104,7 +159,9 @@ def _dot(color: str) -> QIcon:
 def strip_text(bridge: BridgeStatus, model: str | None) -> str:
     """The native status line. Pure text; tested without a display."""
     if bridge.state == "online":
-        cad = f"CAD: {bridge.adapter_id or 'connected'}" + (f" {bridge.cad_version}" if bridge.cad_version else "")
+        cad = f"CAD: {bridge.adapter_id or 'connected'}" + (
+            f" {bridge.cad_version}" if bridge.cad_version else ""
+        )
         cad += f" via bridge {bridge.device}" if bridge.device else " via bridge"
     elif bridge.state == "connecting":
         cad = "CAD: bridge connecting"
@@ -118,14 +175,23 @@ def strip_text(bridge: BridgeStatus, model: str | None) -> str:
 class Poller(QObject):
     """Reads the bridge status port, the server health and the model kind every few seconds, off the UI thread."""
 
-    updated = Signal(object, bool, object)  # BridgeStatus, server_ok, model text or None
+    updated = Signal(
+        object, bool, object
+    )  # BridgeStatus, server_ok, model text or None
 
-    def __init__(self, settings: DesktopSettings, gateway_origin: str, parent: QObject | None = None) -> None:
+    def __init__(
+        self,
+        settings: DesktopSettings,
+        gateway_origin: str,
+        parent: QObject | None = None,
+    ) -> None:
         super().__init__(parent)
         self._settings, self._origin = settings, gateway_origin
         self._stop = threading.Event()
         self._wake = threading.Event()
-        self._thread = threading.Thread(target=self._loop, name="cadstudio-poller", daemon=True)
+        self._thread = threading.Thread(
+            target=self._loop, name="cadstudio-poller", daemon=True
+        )
 
     def start(self) -> None:
         self._thread.start()
@@ -139,7 +205,11 @@ class Poller(QObject):
 
     def _loop(self) -> None:
         while not self._stop.is_set():
-            token = self._settings.bridge_status_token.get_secret_value() if self._settings.bridge_status_token else None
+            token = (
+                self._settings.bridge_status_token.get_secret_value()
+                if self._settings.bridge_status_token
+                else None
+            )
             bridge = read_bridge_status(self._settings.bridge_status_url, token)
             server_ok, model = self._probe_server()
             self.updated.emit(bridge, server_ok, model)
@@ -155,15 +225,25 @@ class Poller(QObject):
             if diag.status_code == 200:
                 model = (diag.json() or {}).get("model") or {}
                 if model:
-                    return True, "Model: local (runs on this computer)" if model.get("is_local") else "Model: cloud (requests leave this computer)"
+                    return True, "Model: local (runs on this computer)" if model.get(
+                        "is_local"
+                    ) else "Model: cloud (requests leave this computer)"
             return True, None
         except (httpx.HTTPError, ValueError):
             return False, None
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, settings: DesktopSettings, origin: str, home: Path, *, notice: str | None = None,
-                 on_server_change: Callable[[str], str] | None = None, devtools: bool = False) -> None:
+    def __init__(
+        self,
+        settings: DesktopSettings,
+        origin: str,
+        home: Path,
+        *,
+        notice: str | None = None,
+        on_server_change: Callable[[str], str] | None = None,
+        devtools: bool = False,
+    ) -> None:
         super().__init__()
         self.settings, self.origin, self.home = settings, origin, home
         self._on_server_change = on_server_change
@@ -173,24 +253,43 @@ class MainWindow(QMainWindow):
         self.profile = QWebEngineProfile("cadstudio", self)
         self.profile.setPersistentStoragePath(str(home / "webdata"))
         self.profile.setCachePath(str(home / "webcache"))
-        self.profile.setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.ForcePersistentCookies)
+        self.profile.setPersistentCookiesPolicy(
+            QWebEngineProfile.PersistentCookiesPolicy.ForcePersistentCookies
+        )
         self.page = GuardedPage(self.profile, NavigationGuard(origin), self)
         web_settings = self.page.settings()
-        web_settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, False)
-        web_settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False)
-        web_settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptCanOpenWindows, False)
-        web_settings.setAttribute(QWebEngineSettings.WebAttribute.AllowRunningInsecureContent, False)
+        web_settings.setAttribute(
+            QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, False
+        )
+        web_settings.setAttribute(
+            QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False
+        )
+        web_settings.setAttribute(
+            QWebEngineSettings.WebAttribute.JavascriptCanOpenWindows, False
+        )
+        web_settings.setAttribute(
+            QWebEngineSettings.WebAttribute.AllowRunningInsecureContent, False
+        )
 
         from PySide6.QtWebEngineWidgets import QWebEngineView
+
         self.view = QWebEngineView(self)
         self.view.setPage(self.page)
         if not devtools:
             self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
 
-        self.policy = ChannelPolicy(origin, reveal_roots=settings.reveal_roots(), pick_file=self._pick_file,
-                                    reveal=lambda p: QDesktopServices.openUrl(QUrl.fromLocalFile(str(p if p.is_dir() else p.parent))),
-                                    bridge_status=lambda: self.bridge)
-        self.channel = DesktopChannel(self.policy, lambda: origin_of(self.page.url()), self)
+        self.policy = ChannelPolicy(
+            origin,
+            reveal_roots=settings.reveal_roots(),
+            pick_file=self._pick_file,
+            reveal=lambda p: QDesktopServices.openUrl(
+                QUrl.fromLocalFile(str(p if p.is_dir() else p.parent))
+            ),
+            bridge_status=lambda: self.bridge,
+        )
+        self.channel = DesktopChannel(
+            self.policy, lambda: origin_of(self.page.url()), self
+        )
         self.web_channel = QWebChannel(self)
         self.web_channel.registerObject("desktop", self.channel)
         self.page.setWebChannel(self.web_channel)
@@ -245,8 +344,11 @@ class MainWindow(QMainWindow):
         script.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
         script.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld)
         script.setRunsOnSubFrames(False)
-        script.setSourceCode(lib + "\nnew QWebChannel(qt.webChannelTransport, function (c) { window.cadDesktop = c.objects.desktop; "
-                                   "window.dispatchEvent(new Event('desktop:ready')); });")
+        script.setSourceCode(
+            lib
+            + "\nnew QWebChannel(qt.webChannelTransport, function (c) { window.cadDesktop = c.objects.desktop; "
+            "window.dispatchEvent(new Event('desktop:ready')); });"
+        )
         self.page.scripts().insert(script)
 
     def _error_panel(self) -> QWidget:
@@ -285,10 +387,12 @@ class MainWindow(QMainWindow):
         quit_action.triggered.connect(self.quit_app)
         file_menu.addActions([open_action, quit_action])
         view_menu = bar.addMenu("&View")
-        for text, shortcut, slot in (("Reload", QKeySequence.StandardKey.Refresh, self.view.reload),
-                                     ("Zoom in", QKeySequence.StandardKey.ZoomIn, lambda: self._zoom(0.1)),
-                                     ("Zoom out", QKeySequence.StandardKey.ZoomOut, lambda: self._zoom(-0.1)),
-                                     ("Actual size", None, lambda: self.view.setZoomFactor(1.0))):
+        for text, shortcut, slot in (
+            ("Reload", QKeySequence.StandardKey.Refresh, self.view.reload),
+            ("Zoom in", QKeySequence.StandardKey.ZoomIn, lambda: self._zoom(0.1)),
+            ("Zoom out", QKeySequence.StandardKey.ZoomOut, lambda: self._zoom(-0.1)),
+            ("Actual size", None, lambda: self.view.setZoomFactor(1.0)),
+        ):
             action = QAction(text, self)
             if shortcut:
                 action.setShortcut(shortcut)
@@ -296,7 +400,13 @@ class MainWindow(QMainWindow):
             view_menu.addAction(action)
         help_menu = bar.addMenu("&Help")
         about = QAction("About", self)
-        about.triggered.connect(lambda: QMessageBox.about(self, APP_NAME, f"{APP_NAME} desktop shell\nServer: {self.settings.server_url}\nThe interface is the same as the web app."))
+        about.triggered.connect(
+            lambda: QMessageBox.about(
+                self,
+                APP_NAME,
+                f"{APP_NAME} desktop shell\nServer: {self.settings.server_url}\nThe interface is the same as the web app.",
+            )
+        )
         logs = QAction("Open logs folder", self)
         logs.triggered.connect(self.open_logs)
         help_menu.addActions([about, logs])
@@ -315,7 +425,13 @@ class MainWindow(QMainWindow):
         menu.addActions([self.tray_status, show, quit_action])
         tray.setContextMenu(menu)
         tray.setToolTip(APP_NAME)
-        tray.activated.connect(lambda reason: self.bring_to_front() if reason == QSystemTrayIcon.ActivationReason.Trigger else None)
+        tray.activated.connect(
+            lambda reason: (
+                self.bring_to_front()
+                if reason == QSystemTrayIcon.ActivationReason.Trigger
+                else None
+            )
+        )
         tray._menu = menu  # keep alive
         tray.show()
         return tray
@@ -325,7 +441,12 @@ class MainWindow(QMainWindow):
         self.view.setZoomFactor(max(0.5, min(3.0, self.view.zoomFactor() + delta)))
 
     def _pick_file(self, kind: str) -> Path | None:
-        name, _ = QFileDialog.getOpenFileName(self, "Open CAD file", str(Path.home()), FILE_FILTERS.get(kind, FILE_FILTERS["any"]))
+        name, _ = QFileDialog.getOpenFileName(
+            self,
+            "Open CAD file",
+            str(Path.home()),
+            FILE_FILTERS.get(kind, FILE_FILTERS["any"]),
+        )
         return Path(name) if name else None
 
     def open_cad_file(self) -> None:
@@ -341,8 +462,14 @@ class MainWindow(QMainWindow):
         self.page.runJavaScript(js, 0, self._after_dispatch)
 
     def _after_dispatch(self, not_handled: Any) -> None:
-        if not_handled:  # nobody called preventDefault: the current screen cannot take a file
-            QMessageBox.information(self, APP_NAME, "Open a project page first, then choose File > Open CAD file.")
+        if (
+            not_handled
+        ):  # nobody called preventDefault: the current screen cannot take a file
+            QMessageBox.information(
+                self,
+                APP_NAME,
+                "Open a project page first, then choose File > Open CAD file.",
+            )
 
     def open_logs(self) -> None:
         folder = self.home / "logs"
@@ -356,7 +483,12 @@ class MainWindow(QMainWindow):
     def change_server(self) -> None:
         if self._on_server_change is None:
             return
-        url, ok = QInputDialog.getText(self, "Change server", "Server address (http:// or https://):", text=self.settings.server_url)
+        url, ok = QInputDialog.getText(
+            self,
+            "Change server",
+            "Server address (http:// or https://):",
+            text=self.settings.server_url,
+        )
         if ok and url.strip():
             problem = self._on_server_change(url.strip())
             if problem:
@@ -364,11 +496,15 @@ class MainWindow(QMainWindow):
             else:
                 self.view.reload()
 
-    def _on_poll(self, bridge: BridgeStatus, server_ok: bool, model: str | None) -> None:
+    def _on_poll(
+        self, bridge: BridgeStatus, server_ok: bool, model: str | None
+    ) -> None:
         self.bridge, self.model_text, self.server_ok = bridge, model, server_ok
         self._render_status()
         if not server_ok:
-            self.error_text.setText(f"The server at {self.settings.server_url} did not answer. Check that it is running, then retry.")
+            self.error_text.setText(
+                f"The server at {self.settings.server_url} did not answer. Check that it is running, then retry."
+            )
         self.stack.setCurrentWidget(self.view if server_ok else self.panel)
 
     def _render_status(self) -> None:
@@ -378,7 +514,9 @@ class MainWindow(QMainWindow):
             self.tray.setIcon(_dot(STATE_COLORS[self.bridge.state]))
             self.tray_status.setText(f"Bridge: {self.bridge.state}")
             self.tray.setToolTip(f"{APP_NAME} · bridge {self.bridge.state}")
-        self.channel.bridgeStatusChanged.emit(json.dumps(self.bridge.model_dump(mode="json")))
+        self.channel.bridgeStatusChanged.emit(
+            json.dumps(self.bridge.model_dump(mode="json"))
+        )
 
     def bring_to_front(self) -> None:
         self.showNormal()

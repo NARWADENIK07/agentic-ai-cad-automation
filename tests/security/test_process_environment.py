@@ -13,7 +13,11 @@ from pathlib import Path
 import pytest
 
 from cad_engine.executor.primitives import REQUEST_ENV_VAR, PrimitiveExecutor
-from cad_engine.executor.process import LaunchResult, SubprocessLauncher, cad_process_environment
+from cad_engine.executor.process import (
+    LaunchResult,
+    SubprocessLauncher,
+    cad_process_environment,
+)
 
 SECRETS = {
     "CADSTUDIO_AUTH_SECRET": "sig-secret-value",
@@ -66,16 +70,24 @@ def test_the_cad_process_still_gets_what_it_needs(tmp_path, monkeypatch):
     env = spy.env
     assert env["PATH"] == "/usr/bin:/bin"
     assert env["HOME"] == str(tmp_path)
-    assert spy.request["operation"] == "create_sphere"  # the request file named in the environment was readable
+    assert (
+        spy.request["operation"] == "create_sphere"
+    )  # the request file named in the environment was readable
 
 
 def test_a_real_child_process_sees_no_secret(tmp_path, monkeypatch):
     """Through the real launcher: a child started with the CAD environment cannot read the secrets."""
     for key, value in SECRETS.items():
         monkeypatch.setenv(key, value)
-    code = "import os, json; print(json.dumps(sorted(k for k in os.environ if k in %r)))" % (sorted(SECRETS),)
+    code = (
+        "import os, json; print(json.dumps(sorted(k for k in os.environ if k in %r)))"
+        % (sorted(SECRETS),)
+    )
     result = SubprocessLauncher().launch(
-        [sys.executable, "-I", "-c", code], env=cad_process_environment(), cwd=tmp_path, timeout_seconds=30
+        [sys.executable, "-I", "-c", code],
+        env=cad_process_environment(),
+        cwd=tmp_path,
+        timeout_seconds=30,
     )
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == []

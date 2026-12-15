@@ -16,8 +16,16 @@ HISTORY_FREE_LIMITATION = (
 CONVERSION_LIMITS: dict[str, dict[str, Any]] = {
     "STEP": {
         "label": "STEP (ISO 10303)",
-        "keeps": ["exact boundary geometry (solid faces, edges)", "units (millimetres here)"],
-        "loses": ["feature history", "sketches and constraints", "parameters and names", "colors, layers and PMI (not exported)"],
+        "keeps": [
+            "exact boundary geometry (solid faces, edges)",
+            "units (millimetres here)",
+        ],
+        "loses": [
+            "feature history",
+            "sketches and constraints",
+            "parameters and names",
+            "colors, layers and PMI (not exported)",
+        ],
         "exact": True,
         "mesh": False,
         "summary": "Exact solid geometry, no feature history.",
@@ -25,7 +33,12 @@ CONVERSION_LIMITS: dict[str, dict[str, Any]] = {
     "IGES": {
         "label": "IGES",
         "keeps": ["boundary surfaces; the solid is closed again from them on re-read"],
-        "loses": ["feature history", "sketches and constraints", "parameters and names", "a guaranteed solid (an open shell cannot be imported)"],
+        "loses": [
+            "feature history",
+            "sketches and constraints",
+            "parameters and names",
+            "a guaranteed solid (an open shell cannot be imported)",
+        ],
         "exact": True,
         "mesh": False,
         "summary": "Surfaces rather than a solid, no feature history; older format, prefer STEP.",
@@ -33,7 +46,12 @@ CONVERSION_LIMITS: dict[str, dict[str, Any]] = {
     "STL": {
         "label": "STL (triangle mesh)",
         "keeps": ["an approximate surface made of triangles"],
-        "loses": ["exact curved surfaces (they become triangles)", "feature history", "units", "any possibility of editing the model"],
+        "loses": [
+            "exact curved surfaces (they become triangles)",
+            "feature history",
+            "units",
+            "any possibility of editing the model",
+        ],
         "exact": False,
         "mesh": True,
         "summary": "Approximate triangle mesh; volume is only approximately preserved. Export only.",
@@ -55,7 +73,14 @@ IMPORT_FORMATS = ("STEP", "IGES")
 def normalize_format(name: str) -> str:
     """Canonical spelling (``step``, ``stp`` -> ``STEP``; ``igs`` -> ``IGES``; ``fcstd`` -> ``FCStd``). Unknown stays upper-case."""
     key = name.strip().lstrip(".").lower()
-    aliases = {"step": "STEP", "stp": "STEP", "iges": "IGES", "igs": "IGES", "stl": "STL", "fcstd": "FCStd"}
+    aliases = {
+        "step": "STEP",
+        "stp": "STEP",
+        "iges": "IGES",
+        "igs": "IGES",
+        "stl": "STL",
+        "fcstd": "FCStd",
+    }
     return aliases.get(key, key.upper())
 
 
@@ -64,5 +89,11 @@ def limits_for(fmt: str) -> dict[str, Any]:
     entry = CONVERSION_LIMITS.get(normalize_format(fmt))
     if entry is not None:
         return dict(entry)
-    return {"label": fmt, "keeps": [], "loses": ["unknown"], "exact": False, "mesh": False,
-            "summary": "Unknown format; nothing is promised."}
+    return {
+        "label": fmt,
+        "keeps": [],
+        "loses": ["unknown"],
+        "exact": False,
+        "mesh": False,
+        "summary": "Unknown format; nothing is promised.",
+    }

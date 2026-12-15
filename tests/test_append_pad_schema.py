@@ -1,4 +1,3 @@
-
 import pytest
 from pydantic import ValidationError
 
@@ -28,9 +27,7 @@ def make_append_pad_request():
 
 
 def test_valid_append_pad_schema():
-    operation = AppendPadOperation.model_validate(
-        make_append_pad_request()
-    )
+    operation = AppendPadOperation.model_validate(make_append_pad_request())
 
     assert operation.operation == "append_pad"
     assert operation.parameters.length == 15.0

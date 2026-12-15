@@ -21,7 +21,10 @@ BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
 
 def _model() -> str | None:
     try:
-        names = [m["name"] for m in httpx.get(f"{BASE_URL}/api/tags", timeout=2).json()["models"]]
+        names = [
+            m["name"]
+            for m in httpx.get(f"{BASE_URL}/api/tags", timeout=2).json()["models"]
+        ]
         names = [n for n in names if "embed" not in n]
         return os.environ.get("OLLAMA_MODEL") or names[0]
     except (httpx.HTTPError, KeyError, IndexError, ValueError):
@@ -32,18 +35,34 @@ def test_print_pass_rate_on_the_golden_set(capsys):
     model = _model()
     if model is None:
         pytest.skip("no Ollama server with a model at " + BASE_URL)
-    graph = build_graph(AgentDeps(gateway=LLMGateway(OllamaProvider(base_url=BASE_URL, model=model), timeout_seconds=180)))
+    graph = build_graph(
+        AgentDeps(
+            gateway=LLMGateway(
+                OllamaProvider(base_url=BASE_URL, model=model), timeout_seconds=180
+            )
+        )
+    )
     passed, lines = 0, []
     cases = load_cases()
     for case in cases:
-        result = start_request(graph, user_request=case["request"], attachments=case.get("attachments"), **IDS)
+        result = start_request(
+            graph,
+            user_request=case["request"],
+            attachments=case.get("attachments"),
+            **IDS,
+        )
         exp = case["expect"]
         ok = result.status == exp["status"] and (
             "missing" not in exp
-            or sorted(m["field"] for m in result.missing_information) == sorted(exp["missing"])
+            or sorted(m["field"] for m in result.missing_information)
+            == sorted(exp["missing"])
         )
         passed += ok
-        lines.append(f"{'PASS' if ok else 'FAIL'} {case['id']} (status={result.status})")
+        lines.append(
+            f"{'PASS' if ok else 'FAIL'} {case['id']} (status={result.status})"
+        )
     with capsys.disabled():
-        print(f"\nF09 golden set with {model}: {passed}/{len(cases)} passed ({100 * passed // len(cases)}%)")
+        print(
+            f"\nF09 golden set with {model}: {passed}/{len(cases)} passed ({100 * passed // len(cases)}%)"
+        )
         print("\n".join(lines))

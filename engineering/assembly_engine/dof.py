@@ -41,8 +41,11 @@ def compute_dof(
     grounded = {i for i, c in comps.items() if c.get("grounded")}
     free = [i for i in comps if i not in grounded]
     active = [
-        j for j in joints
-        if not j.get("suppressed") and j["component_a"] in comps and j["component_b"] in comps
+        j
+        for j in joints
+        if not j.get("suppressed")
+        and j["component_a"] in comps
+        and j["component_b"] in comps
     ]
     removed = 0
     redundant = 0
@@ -54,7 +57,9 @@ def compute_dof(
             redundant += rows
         else:
             removed += rows
-        per_joint.append({"id": j["id"], "type": j["type"], "rows": rows, "redundant": both_ground})
+        per_joint.append(
+            {"id": j["id"], "type": j["type"], "rows": rows, "redundant": both_ground}
+        )
     raw = 6 * len(free) - removed
     # connectivity to ground through joints
     graph: dict[str, set[str]] = {i: set() for i in comps}

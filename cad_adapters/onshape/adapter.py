@@ -34,7 +34,11 @@ from cad_adapters.onshape.client import (
     OnshapeClient,
     credentials_from_environment,
 )
-from cad_engine.executor.primitives import MODELING_OPERATIONS, PRIMITIVE_OPERATIONS, validate_params
+from cad_engine.executor.primitives import (
+    MODELING_OPERATIONS,
+    PRIMITIVE_OPERATIONS,
+    validate_params,
+)
 from cad_engine.schemas.assembly import ASSEMBLY_OPERATIONS
 from cad_engine.schemas.drawing import DRAWING_OPERATIONS
 from common.errors import CADError, ErrorCode
@@ -45,30 +49,82 @@ from common.results import Diagnostics, ResultEnvelope
 ADAPTER_ID = "onshape"
 ADAPTER_VERSION = "0.1.0"
 CAD_VERSION = "Onshape cloud (REST API v9 features, v10 documents, v11 export)"
-ALL_OPERATIONS = PRIMITIVE_OPERATIONS + tuple(MODELING_OPERATIONS) + ASSEMBLY_OPERATIONS + DRAWING_OPERATIONS
+ALL_OPERATIONS = (
+    PRIMITIVE_OPERATIONS
+    + tuple(MODELING_OPERATIONS)
+    + ASSEMBLY_OPERATIONS
+    + DRAWING_OPERATIONS
+)
 EXPORT_POLL_SECONDS = 1.0
 EXPORT_POLL_LIMIT = 30
-VOLUME_M3_TO_MM3 = 1e9  # mass properties are assumed to be SI (m^3); unverified without a live run
+VOLUME_M3_TO_MM3 = (
+    1e9  # mass properties are assumed to be SI (m^3); unverified without a live run
+)
 
 logger = get_logger(__name__)
 
 _UNVERIFIED = "Feature JSON follows the public docs' pattern but was not verified on a live Onshape account."
 _OPERATIONS: dict[str, tuple[Support, str]] = {
-    "create_box": ("limited", f"Built as a rectangle sketch plus extrude. {_UNVERIFIED} The docs show only a circle sketch."),
-    "create_cylinder": ("translated", "Built as a circle sketch plus extrude (both shapes appear in the public docs)."),
-    "create_sphere": ("unsupported", "A revolve feature is not documented in the public Onshape API pages."),
-    "create_cone": ("unsupported", "A revolve feature is not documented in the public Onshape API pages."),
-    "create_sketch": ("limited", f"Rectangles and circles on the origin planes only, no constraints or offsets. {_UNVERIFIED}"),
-    "add_pad": ("native", "Blind, one-sided extrude (new body). Reversed, mid-plane and through-all are refused."),
-    "add_pocket": ("limited", f"Extrude with operation REMOVE. {_UNVERIFIED} Same option limits as add_pad."),
-    "add_hole": ("unsupported", "No hole feature request is documented in the public Onshape API pages."),
-    "create_fillet": ("unsupported", "No fillet request is documented in the public Onshape API pages."),
-    "create_chamfer": ("unsupported", "No chamfer request is documented in the public Onshape API pages."),
-    "modify_parameter": ("unsupported", "Editing an existing feature is not implemented for Onshape."),
-    "inspect_document": ("limited", "Feature status and volume are read; no bounding box endpoint is documented, so it is reported as unmeasured."),
-    "validate_document": ("limited", "Checks feature status and volume; geometry checks that need a bounding box are unmeasured."),
-    "export_document": ("limited", "STEP only, through the asynchronous translation endpoint."),
-    "save_document": ("unsupported", "Onshape saves continuously; there is no save operation."),
+    "create_box": (
+        "limited",
+        f"Built as a rectangle sketch plus extrude. {_UNVERIFIED} The docs show only a circle sketch.",
+    ),
+    "create_cylinder": (
+        "translated",
+        "Built as a circle sketch plus extrude (both shapes appear in the public docs).",
+    ),
+    "create_sphere": (
+        "unsupported",
+        "A revolve feature is not documented in the public Onshape API pages.",
+    ),
+    "create_cone": (
+        "unsupported",
+        "A revolve feature is not documented in the public Onshape API pages.",
+    ),
+    "create_sketch": (
+        "limited",
+        f"Rectangles and circles on the origin planes only, no constraints or offsets. {_UNVERIFIED}",
+    ),
+    "add_pad": (
+        "native",
+        "Blind, one-sided extrude (new body). Reversed, mid-plane and through-all are refused.",
+    ),
+    "add_pocket": (
+        "limited",
+        f"Extrude with operation REMOVE. {_UNVERIFIED} Same option limits as add_pad.",
+    ),
+    "add_hole": (
+        "unsupported",
+        "No hole feature request is documented in the public Onshape API pages.",
+    ),
+    "create_fillet": (
+        "unsupported",
+        "No fillet request is documented in the public Onshape API pages.",
+    ),
+    "create_chamfer": (
+        "unsupported",
+        "No chamfer request is documented in the public Onshape API pages.",
+    ),
+    "modify_parameter": (
+        "unsupported",
+        "Editing an existing feature is not implemented for Onshape.",
+    ),
+    "inspect_document": (
+        "limited",
+        "Feature status and volume are read; no bounding box endpoint is documented, so it is reported as unmeasured.",
+    ),
+    "validate_document": (
+        "limited",
+        "Checks feature status and volume; geometry checks that need a bounding box are unmeasured.",
+    ),
+    "export_document": (
+        "limited",
+        "STEP only, through the asynchronous translation endpoint.",
+    ),
+    "save_document": (
+        "unsupported",
+        "Onshape saves continuously; there is no save operation.",
+    ),
 }
 
 
@@ -76,7 +132,13 @@ def build_capabilities() -> CapabilityReport:
     operations: dict[str, Support] = {}
     reasons: dict[str, str] = {}
     for name in ALL_OPERATIONS:
-        level, reason = _OPERATIONS.get(name, ("unsupported", "Assemblies and drawings are out of scope for the Onshape adapter."))
+        level, reason = _OPERATIONS.get(
+            name,
+            (
+                "unsupported",
+                "Assemblies and drawings are out of scope for the Onshape adapter.",
+            ),
+        )
         operations[name] = level
         if level != "native":
             reasons[name] = reason
@@ -89,8 +151,15 @@ def build_capabilities() -> CapabilityReport:
         adapter_version=ADAPTER_VERSION,
         cad_version=CAD_VERSION,
         operations=operations,
-        features={"cloud": True, "sketch_constraints": False, "assembly": False, "drawing": False, "preview_mesh": False,
-                  "bounding_box": False, "feature_recognition": False},
+        features={
+            "cloud": True,
+            "sketch_constraints": False,
+            "assembly": False,
+            "drawing": False,
+            "preview_mesh": False,
+            "bounding_box": False,
+            "feature_recognition": False,
+        },
         formats={"export": ["STEP"], "import": []},
         reasons=reasons,
     )
@@ -106,7 +175,9 @@ class OnshapeAdapter:
         credentials: Credentials | None = None,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
-        self._client_factory = client_factory or (lambda creds, timeout: OnshapeClient(creds, timeout_seconds=timeout))
+        self._client_factory = client_factory or (
+            lambda creds, timeout: OnshapeClient(creds, timeout_seconds=timeout)
+        )
         self._credentials = credentials
         self._sleep = sleep
         self._client: OnshapeClient | None = None
@@ -117,11 +188,17 @@ class OnshapeAdapter:
     # ------------------------------------------------------------ helpers
     @staticmethod
     def _diag(started: float, op_id: str | None = None) -> Diagnostics:
-        return Diagnostics(operation_id=op_id, adapter_id=ADAPTER_ID, duration_ms=int((time.perf_counter() - started) * 1000))
+        return Diagnostics(
+            operation_id=op_id,
+            adapter_id=ADAPTER_ID,
+            duration_ms=int((time.perf_counter() - started) * 1000),
+        )
 
     def _not_connected(self, started: float) -> ResultEnvelope[Any]:
         return ResultEnvelope.fail(
-            ErrorCode.SESSION_UNAVAILABLE, "The adapter is not connected. Call connect first.", diagnostics=self._diag(started)
+            ErrorCode.SESSION_UNAVAILABLE,
+            "The adapter is not connected. Call connect first.",
+            diagnostics=self._diag(started),
         )
 
     @property
@@ -155,7 +232,8 @@ class OnshapeAdapter:
         self._workspace.mkdir(parents=True, exist_ok=True)
         self._client = self._client_factory(credentials, config.timeout_seconds)
         return ResultEnvelope.ok_result(
-            {"connected": True, "cad_version": CAD_VERSION, "network_checked": False}, diagnostics=self._diag(started)
+            {"connected": True, "cad_version": CAD_VERSION, "network_checked": False},
+            diagnostics=self._diag(started),
         )
 
     def disconnect(self) -> ResultEnvelope[dict[str, Any]]:
@@ -163,23 +241,31 @@ class OnshapeAdapter:
         if self._client is not None:
             self._client.close()
         self._client = None
-        return ResultEnvelope.ok_result({"connected": False}, diagnostics=self._diag(started))
+        return ResultEnvelope.ok_result(
+            {"connected": False}, diagnostics=self._diag(started)
+        )
 
     def health_check(self) -> ResultEnvelope[dict[str, Any]]:
         started = time.perf_counter()
         if self._client is None:
             return self._not_connected(started)
         # No request is sent: the annual quota counts every call.
-        return ResultEnvelope.ok_result({"healthy": True, "network_checked": False}, diagnostics=self._diag(started))
+        return ResultEnvelope.ok_result(
+            {"healthy": True, "network_checked": False}, diagnostics=self._diag(started)
+        )
 
     def get_capabilities(self) -> ResultEnvelope[CapabilityReport]:
         started = time.perf_counter()
         if self._client is None:
             return self._not_connected(started)
-        return ResultEnvelope.ok_result(build_capabilities(), diagnostics=self._diag(started))
+        return ResultEnvelope.ok_result(
+            build_capabilities(), diagnostics=self._diag(started)
+        )
 
     # --------------------------------------------------------- operations
-    def execute_operation(self, operation: OperationRequest) -> ResultEnvelope[dict[str, Any]]:
+    def execute_operation(
+        self, operation: OperationRequest
+    ) -> ResultEnvelope[dict[str, Any]]:
         started = time.perf_counter()
         if self._client is None:
             return self._not_connected(started)
@@ -191,7 +277,9 @@ class OnshapeAdapter:
             try:
                 data = self._execute(operation, op_id)
             except CADError as exc:
-                return ResultEnvelope.from_error(exc, diagnostics=self._diag(started, op_id))
+                return ResultEnvelope.from_error(
+                    exc, diagnostics=self._diag(started, op_id)
+                )
             result = ResultEnvelope.ok_result(data, diagnostics=diagnostics)
             if operation.operation_id:
                 self._results[operation.operation_id] = result
@@ -202,17 +290,33 @@ class OnshapeAdapter:
         name = operation.operation
         if name not in ALL_OPERATIONS:
             raise CADError(ErrorCode.UNKNOWN_OPERATION, "Operation is not registered.")
-        level, reason = _OPERATIONS.get(name, ("unsupported", "Out of scope for the Onshape adapter."))
+        level, reason = _OPERATIONS.get(
+            name, ("unsupported", "Out of scope for the Onshape adapter.")
+        )
         if level == "unsupported":
-            raise CADError(ErrorCode.CAPABILITY_UNSUPPORTED, f"The Onshape adapter does not support '{name}'.", details={"reason": reason})
+            raise CADError(
+                ErrorCode.CAPABILITY_UNSUPPORTED,
+                f"The Onshape adapter does not support '{name}'.",
+                details={"reason": reason},
+            )
         params = validate_params(name, operation.params)
-        if name == "inspect_document":  # read-only: returns the inspection of the source, writes nothing
+        if (
+            name == "inspect_document"
+        ):  # read-only: returns the inspection of the source, writes nothing
             if operation.source is None:
-                raise CADError(ErrorCode.MISSING_REQUIRED_PARAMETER, "inspect_document needs a source document.")
+                raise CADError(
+                    ErrorCode.MISSING_REQUIRED_PARAMETER,
+                    "inspect_document needs a source document.",
+                )
             record = self._record(operation.source)
             facts = self._read_facts(record)
-            return {"document": operation.source.name, "features": facts["features"], "volume_mm3": facts["volume_mm3"],
-                    "bbox_mm": None, "validation": self._validation_from(facts, record["steps"])}
+            return {
+                "document": operation.source.name,
+                "features": facts["features"],
+                "volume_mm3": facts["volume_mm3"],
+                "bbox_mm": None,
+                "validation": self._validation_from(facts, record["steps"]),
+            }
         if name in ("add_pad", "add_pocket"):
             mapping.refuse_unmapped_extrude_options(params)
         steps = (
@@ -221,18 +325,27 @@ class OnshapeAdapter:
             else [{"operation": name, "params": params}]
         )
         if name == "create_sketch":
-            mapping.sketch_feature(params["sketch_id"], params)  # refuse unsupported geometry before any request
+            mapping.sketch_feature(
+                params["sketch_id"], params
+            )  # refuse unsupported geometry before any request
         index = self._read_index()
         source_steps: list[dict[str, Any]] = []
         if operation.source is not None:
             if operation.source.name not in index:
-                raise CADError(ErrorCode.DOCUMENT_NOT_FOUND, "The source document does not exist.")
+                raise CADError(
+                    ErrorCode.DOCUMENT_NOT_FOUND, "The source document does not exist."
+                )
             source_steps = list(index[operation.source.name]["steps"])
         elif name in ("add_pad", "add_pocket"):
-            raise CADError(ErrorCode.MISSING_REQUIRED_PARAMETER, "This operation needs a source document.")
+            raise CADError(
+                ErrorCode.MISSING_REQUIRED_PARAMETER,
+                "This operation needs a source document.",
+            )
         target = operation.target_name or op_id
         if target in index:
-            raise CADError(ErrorCode.CONFLICT, "Document already exists; it is never overwritten.")
+            raise CADError(
+                ErrorCode.CONFLICT, "Document already exists; it is never overwritten."
+            )
         record = self._build_document(target, source_steps + steps)
         record["steps"] = source_steps + steps
         index[target] = record
@@ -247,8 +360,12 @@ class OnshapeAdapter:
         did = created["id"]
         try:
             wid = created["defaultWorkspace"]["id"]
-            elements = client.request("GET", f"/api/v10/documents/d/{did}/w/{wid}/elements")
-            eid = next(e["id"] for e in elements if e.get("elementType") == "PARTSTUDIO")
+            elements = client.request(
+                "GET", f"/api/v10/documents/d/{did}/w/{wid}/elements"
+            )
+            eid = next(
+                e["id"] for e in elements if e.get("elementType") == "PARTSTUDIO"
+            )
             features: dict[str, str] = {}
             for step in steps:
                 self._apply_step(did, wid, eid, step, features)
@@ -256,17 +373,28 @@ class OnshapeAdapter:
             self._discard(did)  # never leave a half-built document behind
             if isinstance(exc, CADError):
                 raise
-            raise CADError(ErrorCode.EXECUTION_FAILED, "Onshape answered in an unexpected shape.") from exc
+            raise CADError(
+                ErrorCode.EXECUTION_FAILED, "Onshape answered in an unexpected shape."
+            ) from exc
         return {"did": did, "wid": wid, "eid": eid}
 
     def _discard(self, did: str) -> None:
         try:
             assert self._client is not None
-            self._client.request("DELETE", f"/api/v10/documents/{did}", params={"forever": "false"})
+            self._client.request(
+                "DELETE", f"/api/v10/documents/{did}", params={"forever": "false"}
+            )
         except CADError:
             logger.warning("onshape_discard_failed")
 
-    def _apply_step(self, did: str, wid: str, eid: str, step: dict[str, Any], features: dict[str, str]) -> None:
+    def _apply_step(
+        self,
+        did: str,
+        wid: str,
+        eid: str,
+        step: dict[str, Any],
+        features: dict[str, str],
+    ) -> None:
         client = self._client
         assert client is not None
         base = f"/api/v9/partstudios/d/{did}/w/{wid}/e/{eid}/features"
@@ -274,24 +402,38 @@ class OnshapeAdapter:
         if operation == "create_sketch":
             body = {"feature": mapping.sketch_feature(params["sketch_id"], params)}
             response = client.request("POST", base, json=body)
-            features[params["sketch_id"]] = self._checked_feature_id(response, params["sketch_id"])
+            features[params["sketch_id"]] = self._checked_feature_id(
+                response, params["sketch_id"]
+            )
         elif operation in ("add_pad", "add_pocket"):
             if params["sketch_id"] not in features:
-                raise CADError(ErrorCode.INVALID_PARAMETERS, "The sketch of this feature does not exist in the source document.")
+                raise CADError(
+                    ErrorCode.INVALID_PARAMETERS,
+                    "The sketch of this feature does not exist in the source document.",
+                )
             body = mapping.extrude_feature(
-                params["feature_id"], features[params["sketch_id"]], params["length"], remove=operation == "add_pocket"
+                params["feature_id"],
+                features[params["sketch_id"]],
+                params["length"],
+                remove=operation == "add_pocket",
             )
             response = client.request("POST", base, json=body)
-            features[params["feature_id"]] = self._checked_feature_id(response, params["feature_id"])
+            features[params["feature_id"]] = self._checked_feature_id(
+                response, params["feature_id"]
+            )
         else:  # guarded earlier; never substitute
-            raise CADError(ErrorCode.CAPABILITY_UNSUPPORTED, f"The Onshape adapter does not support '{operation}'.")
+            raise CADError(
+                ErrorCode.CAPABILITY_UNSUPPORTED,
+                f"The Onshape adapter does not support '{operation}'.",
+            )
 
     @staticmethod
     def _checked_feature_id(response: dict[str, Any], name: str) -> str:
         status = (response.get("featureState") or {}).get("featureStatus")
         if status != "OK":
             raise CADError(
-                ErrorCode.EXECUTION_FAILED, f"Onshape could not regenerate feature '{name}'.",
+                ErrorCode.EXECUTION_FAILED,
+                f"Onshape could not regenerate feature '{name}'.",
                 details={"feature": name, "feature_status": status},
             )
         return response["feature"]["featureId"]
@@ -306,20 +448,28 @@ class OnshapeAdapter:
     def _read_facts(self, record: dict[str, Any]) -> dict[str, Any]:
         assert self._client is not None
         did, wid, eid = record["did"], record["wid"], record["eid"]
-        listing = self._client.request("GET", f"/api/v9/partstudios/d/{did}/w/{wid}/e/{eid}/features")
+        listing = self._client.request(
+            "GET", f"/api/v9/partstudios/d/{did}/w/{wid}/e/{eid}/features"
+        )
         states = listing.get("featureStates", {})
         features = [
             {
                 "id": f.get("name", f.get("featureId")),
                 "type": f.get("featureType"),
-                "state": "valid" if states.get(f.get("featureId"), {}).get("featureStatus") == "OK" else "error",
-                "feature_status": states.get(f.get("featureId"), {}).get("featureStatus"),
+                "state": "valid"
+                if states.get(f.get("featureId"), {}).get("featureStatus") == "OK"
+                else "error",
+                "feature_status": states.get(f.get("featureId"), {}).get(
+                    "featureStatus"
+                ),
             }
             for f in listing.get("features", [])
         ]
         volume_mm3 = None
         if any(f["type"] == "extrude" for f in features):
-            mass = self._client.request("GET", f"/api/v9/partstudios/d/{did}/w/{wid}/e/{eid}/massproperties")
+            mass = self._client.request(
+                "GET", f"/api/v9/partstudios/d/{did}/w/{wid}/e/{eid}/massproperties"
+            )
             bodies = mass.get("bodies", {})
             body = bodies.get("-all-") or next(iter(bodies.values()), {})
             if body.get("hasMass") and body.get("volume"):
@@ -327,12 +477,16 @@ class OnshapeAdapter:
         return {"features": features, "volume_mm3": volume_mm3}
 
     @staticmethod
-    def _validation_from(facts: dict[str, Any], steps: list[dict[str, Any]]) -> dict[str, Any]:
+    def _validation_from(
+        facts: dict[str, Any], steps: list[dict[str, Any]]
+    ) -> dict[str, Any]:
         checks = [
             {
                 "id": "onshape_feature_status",
                 "type": "feature_status",
-                "status": "pass" if all(f["state"] == "valid" for f in facts["features"]) else "fail",
+                "status": "pass"
+                if all(f["state"] == "valid" for f in facts["features"])
+                else "fail",
                 "message": "Every feature regenerated with status OK."
                 if all(f["state"] == "valid" for f in facts["features"])
                 else "At least one feature did not regenerate.",
@@ -344,8 +498,12 @@ class OnshapeAdapter:
                 {
                     "id": "onshape_volume_positive",
                     "type": "volume",
-                    "status": "unmeasured" if volume is None else ("pass" if volume > 0 else "fail"),
-                    "message": "Onshape reported no mass properties." if volume is None else f"Volume {volume:.3f} mm3.",
+                    "status": "unmeasured"
+                    if volume is None
+                    else ("pass" if volume > 0 else "fail"),
+                    "message": "Onshape reported no mass properties."
+                    if volume is None
+                    else f"Volume {volume:.3f} mm3.",
                 }
             )
         checks.append(
@@ -385,12 +543,15 @@ class OnshapeAdapter:
         }
         return ResultEnvelope.ok_result(data, diagnostics=self._diag(started))
 
-    def validate_document(self, document: DocumentRef) -> ResultEnvelope[dict[str, Any]]:
+    def validate_document(
+        self, document: DocumentRef
+    ) -> ResultEnvelope[dict[str, Any]]:
         inspected = self.inspect_document(document)
         if not inspected.ok or inspected.data is None:
             return inspected
         return ResultEnvelope.ok_result(
-            {"document": document.name, "validation": inspected.data["validation"]}, diagnostics=inspected.diagnostics
+            {"document": document.name, "validation": inspected.data["validation"]},
+            diagnostics=inspected.diagnostics,
         )
 
     # -------------------------------------------------------------- export
@@ -417,7 +578,9 @@ class OnshapeAdapter:
         assert client is not None and self._workspace is not None
         did, wid, eid = record["did"], record["wid"], record["eid"]
         started = client.request(
-            "POST", f"/api/v11/partstudios/d/{did}/w/{wid}/e/{eid}/export/step", json={"storeInDocument": True}
+            "POST",
+            f"/api/v11/partstudios/d/{did}/w/{wid}/e/{eid}/export/step",
+            json={"storeInDocument": True},
         )
         translation_id = started["id"]
         for _ in range(EXPORT_POLL_LIMIT):
@@ -425,19 +588,34 @@ class OnshapeAdapter:
             if state.get("requestState") == "DONE":
                 break
             if state.get("requestState") == "FAILED":
-                raise CADError(ErrorCode.EXPORT_FAILED, "Onshape could not translate the Part Studio to STEP.")
+                raise CADError(
+                    ErrorCode.EXPORT_FAILED,
+                    "Onshape could not translate the Part Studio to STEP.",
+                )
             self._sleep(EXPORT_POLL_SECONDS)
         else:
-            raise CADError(ErrorCode.EXECUTION_TIMEOUT, "The Onshape STEP translation did not finish in time.", retryable=True)
+            raise CADError(
+                ErrorCode.EXECUTION_TIMEOUT,
+                "The Onshape STEP translation did not finish in time.",
+                retryable=True,
+            )
         try:
             element = state["resultElementIds"][0]
             content = client.request(
-                "GET", f"/api/v6/blobelements/d/{did}/w/{wid}/e/{element}", accept="application/octet-stream", raw=True
+                "GET",
+                f"/api/v6/blobelements/d/{did}/w/{wid}/e/{element}",
+                accept="application/octet-stream",
+                raw=True,
             )
         except (KeyError, IndexError, TypeError) as exc:
-            raise CADError(ErrorCode.EXPORT_FAILED, "Onshape finished the translation but gave no file.") from exc
+            raise CADError(
+                ErrorCode.EXPORT_FAILED,
+                "Onshape finished the translation but gave no file.",
+            ) from exc
         if not content.lstrip().startswith(b"ISO-10303-21"):
-            raise CADError(ErrorCode.EXPORT_FAILED, "The exported file is not a STEP file.")
+            raise CADError(
+                ErrorCode.EXPORT_FAILED, "The exported file is not a STEP file."
+            )
         target = self._workspace / "exports" / f"{name}.step"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(content)

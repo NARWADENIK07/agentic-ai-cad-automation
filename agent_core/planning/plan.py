@@ -77,7 +77,9 @@ class ExecutionPlan(BaseModel):
 def plan_hash(plan: ExecutionPlan | dict[str, Any]) -> str:
     """SHA-256 over the canonical JSON of the plan."""
     data = plan.model_dump(mode="json") if isinstance(plan, ExecutionPlan) else plan
-    return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return hashlib.sha256(
+        json.dumps(data, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
 
 
 def _n(value: Any) -> str:
@@ -108,7 +110,11 @@ def describe(operation: str, params: dict[str, Any]) -> str:
         return f"Cut a pocket from sketch '{params['sketch_id']}'."
     if operation == "add_hole":
         pts = ", ".join(f"({_q(p['x'])}, {_q(p['y'])})" for p in params["positions"])
-        depth = "through all" if params.get("through_all") else f"{_q(params['depth'])} mm deep"
+        depth = (
+            "through all"
+            if params.get("through_all")
+            else f"{_q(params['depth'])} mm deep"
+        )
         return f"Drill {len(params['positions'])} holes of diameter {_q(params['diameter'])} mm, {depth}, at {pts} mm from the plate's lower-left corner."
     if operation in ("create_fillet", "create_chamfer"):
         return f"Apply a {operation.removeprefix('create_')} to the selected edges."
@@ -116,14 +122,26 @@ def describe(operation: str, params: dict[str, Any]) -> str:
 
 
 def _expected_outputs(ir: CADIR, step_count: int) -> list[str]:
-    outputs = [f"A native CAD document with {step_count} modeling steps, saved as a new revision after validation."]
-    sizes = {e.type: e.expected for e in ir.validation_expectations if e.type.startswith("bbox_")}
+    outputs = [
+        f"A native CAD document with {step_count} modeling steps, saved as a new revision after validation."
+    ]
+    sizes = {
+        e.type: e.expected
+        for e in ir.validation_expectations
+        if e.type.startswith("bbox_")
+    }
     if len(sizes) == 3:
-        outputs.append(f"Bounding box {_n(sizes['bbox_x'])} × {_n(sizes['bbox_y'])} × {_n(sizes['bbox_z'])} mm.")
+        outputs.append(
+            f"Bounding box {_n(sizes['bbox_x'])} × {_n(sizes['bbox_y'])} × {_n(sizes['bbox_z'])} mm."
+        )
     counts = {e.type: e.expected for e in ir.validation_expectations}
     if "hole_count" in counts:
-        outputs.append(f"{int(counts['hole_count'])} holes of diameter {_n(counts['hole_diameter'])} mm at the listed centers.")
-    outputs.append("A single valid solid, measured by an independent inspection of the saved document.")
+        outputs.append(
+            f"{int(counts['hole_count'])} holes of diameter {_n(counts['hole_diameter'])} mm at the listed centers."
+        )
+    outputs.append(
+        "A single valid solid, measured by an independent inspection of the saved document."
+    )
     return outputs
 
 
@@ -144,13 +162,23 @@ def build_plan(
             operation=op.operation,
             operation_id=new_id(IdPrefix.OPERATION),
             description=describe(op.operation, op.params),
-            translation=next((f.status for f in report.features if f.feature_id == op.feature_id), "translated"),
+            translation=next(
+                (f.status for f in report.features if f.feature_id == op.feature_id),
+                "translated",
+            ),
             params=op.params,
         )
         for op in report.operations
     ]
     parameters = [
-        PlanParameter(id=p.id, name=p.name, value=p.value, unit=p.unit, source=p.source, confirmed=p.confirmed)
+        PlanParameter(
+            id=p.id,
+            name=p.name,
+            value=p.value,
+            unit=p.unit,
+            source=p.source,
+            confirmed=p.confirmed,
+        )
         for p in ir.parameters
     ]
     assumptions = [
@@ -158,10 +186,14 @@ def build_plan(
         for p in ir.parameters
         if p.source == "default" or not p.confirmed
     ]
-    limitations = [f"{f.feature_id}: {note}" for f in report.features for note in f.notes]
+    limitations = [
+        f"{f.feature_id}: {note}" for f in report.features for note in f.notes
+    ]
     derived = [p.name for p in ir.parameters if p.source == "derived"]
     if derived:
-        limitations.append("Derived by arithmetic from your values: " + ", ".join(derived) + ".")
+        limitations.append(
+            "Derived by arithmetic from your values: " + ", ".join(derived) + "."
+        )
     return ExecutionPlan(
         plan_id=new_id(IdPrefix.PLAN),
         request_id=request_id,
@@ -173,8 +205,13 @@ def build_plan(
         steps=steps,
         expectations=[
             PlanExpectation(
-                id=e.id, type=e.type, expected=e.expected, unit=e.unit, tolerance=e.tolerance,
-                feature_id=e.feature_id, index=getattr(e, "x_index", None),
+                id=e.id,
+                type=e.type,
+                expected=e.expected,
+                unit=e.unit,
+                tolerance=e.tolerance,
+                feature_id=e.feature_id,
+                index=getattr(e, "x_index", None),
             )
             for e in ir.validation_expectations
         ],

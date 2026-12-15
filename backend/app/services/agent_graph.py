@@ -34,23 +34,41 @@ def scrub(value: Any) -> Any:
 def public_error(error: dict[str, Any] | None) -> dict[str, Any] | None:
     if not error:
         return None
-    return {"code": error.get("code"), "message": error.get("message"), "retryable": bool(error.get("retryable", False))}
+    return {
+        "code": error.get("code"),
+        "message": error.get("message"),
+        "retryable": bool(error.get("retryable", False)),
+    }
 
 
-def build_execution_deps(runtime: ApiRuntime, scope: Scope, adapter_id: str, *, connect: bool) -> ExecutionDeps:
+def build_execution_deps(
+    runtime: ApiRuntime, scope: Scope, adapter_id: str, *, connect: bool
+) -> ExecutionDeps:
     """Execution dependencies for one project and adapter. ``connect=False`` creates the adapter but never connects it."""
-    if runtime.is_bridge(adapter_id):  # F19: the user's own computer; resolved per user, never cached or shared
+    if runtime.is_bridge(
+        adapter_id
+    ):  # F19: the user's own computer; resolved per user, never cached or shared
         adapter = runtime.bridge_adapter(scope.actor, scope.project_id, adapter_id)
         if connect:
-            opened = adapter.connect(AdapterConfig(workspace_root="", timeout_seconds=120))
+            opened = adapter.connect(
+                AdapterConfig(workspace_root="", timeout_seconds=120)
+            )
             if not opened.ok and opened.error is not None:
-                raise CADError(opened.error.code, opened.error.message, retryable=opened.error.retryable,
-                               details=opened.error.details)
+                raise CADError(
+                    opened.error.code,
+                    opened.error.message,
+                    retryable=opened.error.retryable,
+                    details=opened.error.details,
+                )
     else:
-        adapter = runtime.adapter(adapter_id) if connect else runtime.adapters.get(adapter_id)
+        adapter = (
+            runtime.adapter(adapter_id) if connect else runtime.adapters.get(adapter_id)
+        )
     return ExecutionDeps(
         adapter=adapter,
-        store=DbRevisionStore(runtime.session_factory, runtime.workspace / "store", scope.actor),
+        store=DbRevisionStore(
+            runtime.session_factory, runtime.workspace / "store", scope.actor
+        ),
         audit=DbAuditSink(runtime.session_factory, scope),
         artifacts_dir=runtime.workspace / "artifacts",
         actor=scope.actor,
@@ -59,11 +77,16 @@ def build_execution_deps(runtime: ApiRuntime, scope: Scope, adapter_id: str, *, 
     )
 
 
-def build_request_graph(runtime: ApiRuntime, scope: Scope, adapter_id: str, *, connect: bool) -> Any:
+def build_request_graph(
+    runtime: ApiRuntime, scope: Scope, adapter_id: str, *, connect: bool
+) -> Any:
     """The compiled graph. ``connect=False`` is for reading checkpoints only: the adapter is
     created but never connected, so no CAD process is started (workers pass ``connect=True``)."""
     execution = build_execution_deps(runtime, scope, adapter_id, connect=connect)
-    deps = AgentDeps(gateway=runtime.gateway_factory(), execution=execution,
-                     changes=ServiceChangeGateway(runtime, scope.actor, scope.project_id),
-                     knowledge=ServiceKnowledgeSource(runtime, scope.actor, scope.project_id))
+    deps = AgentDeps(
+        gateway=runtime.gateway_factory(),
+        execution=execution,
+        changes=ServiceChangeGateway(runtime, scope.actor, scope.project_id),
+        knowledge=ServiceKnowledgeSource(runtime, scope.actor, scope.project_id),
+    )
     return build_graph(deps, runtime.checkpointer())

@@ -16,7 +16,9 @@ from cad_adapters.onshape.client import Credentials, OnshapeClient
 def make(fake: FakeOnshape) -> OnshapeAdapter:
     creds = Credentials(ACCESS, SECRET)
     return OnshapeAdapter(
-        client_factory=lambda c, t: OnshapeClient(c, transport=fake.transport(), timeout_seconds=t, sleep=lambda s: None),
+        client_factory=lambda c, t: OnshapeClient(
+            c, transport=fake.transport(), timeout_seconds=t, sleep=lambda s: None
+        ),
         credentials=creds,
         sleep=lambda s: None,
     )

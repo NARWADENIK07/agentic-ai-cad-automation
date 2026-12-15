@@ -28,7 +28,9 @@ def make_vision_proposer(gateway: LLMGateway):
         if kind is None:
             return []
         listing = "\n".join(
-            f"{i.id}: {i.raw_text}" for i in interp.items if i.kind in ("length", "diameter") and i.value_mm is not None
+            f"{i.id}: {i.raw_text}"
+            for i in interp.items
+            if i.kind in ("length", "diameter") and i.value_mm is not None
         )
         if not listing:
             return []
@@ -36,8 +38,11 @@ def make_vision_proposer(gateway: LLMGateway):
         media = "image/png" if kind == "png" else "image/jpeg"
         messages = [
             Message(role="system", content=prompt.render()),
-            Message(role="user", content=wrap_untrusted("drawing_text", interp.source_name, listing),
-                    images=(ImagePart(media_type=media, data=image),)),  # type: ignore[arg-type]
+            Message(
+                role="user",
+                content=wrap_untrusted("drawing_text", interp.source_name, listing),
+                images=(ImagePart(media_type=media, data=image),),
+            ),  # type: ignore[arg-type]
         ]
         res = gateway.structured(messages, _Proposals)
         if not res.ok or res.data is None:

@@ -29,11 +29,17 @@ class Scope:
 
     def __post_init__(self) -> None:
         if not self.actor or not self.project_id:
-            raise CADError(ErrorCode.INVALID_PARAMETERS, "A scope needs an actor and a project.")
+            raise CADError(
+                ErrorCode.INVALID_PARAMETERS, "A scope needs an actor and a project."
+            )
 
 
 def not_found(what: str, **details: Any) -> CADError:
-    return CADError(ErrorCode.NOT_FOUND, f"The {what} does not exist in this project.", details=details)
+    return CADError(
+        ErrorCode.NOT_FOUND,
+        f"The {what} does not exist in this project.",
+        details=details,
+    )
 
 
 class ScopedRepository(Generic[M]):
@@ -57,9 +63,14 @@ class ScopedRepository(Generic[M]):
         return query
 
     def get(self, row_id: str | int) -> M:
-        row = self.session.scalars(self._select().where(self.model.id == row_id)).first()  # type: ignore[attr-defined]
+        row = self.session.scalars(
+            self._select().where(self.model.id == row_id)
+        ).first()  # type: ignore[attr-defined]
         if row is None:
-            raise not_found(self.model.__tablename__.removesuffix("s").replace("_", " "), id=str(row_id))
+            raise not_found(
+                self.model.__tablename__.removesuffix("s").replace("_", " "),
+                id=str(row_id),
+            )
         return row  # type: ignore[return-value]
 
     def list(self, *, limit: int = 100, after_id: str | int | None = None) -> list[M]:
@@ -72,7 +83,10 @@ class ScopedRepository(Generic[M]):
         """Insert a row in this scope. A caller-supplied different ``project_id`` is refused."""
         given = fields.pop("project_id", self.scope.project_id)
         if given != self.scope.project_id:
-            raise CADError(ErrorCode.PERMISSION_DENIED, "A row cannot be written to another project.")
+            raise CADError(
+                ErrorCode.PERMISSION_DENIED,
+                "A row cannot be written to another project.",
+            )
         row = self.model(project_id=self.scope.project_id, **fields)
         self.session.add(row)
         self.session.flush()
@@ -80,7 +94,9 @@ class ScopedRepository(Generic[M]):
 
     def soft_delete(self, row_id: str | int) -> None:
         if not self._soft_deletes:
-            raise CADError(ErrorCode.INVALID_OPERATION, "This resource cannot be deleted.")
+            raise CADError(
+                ErrorCode.INVALID_OPERATION, "This resource cannot be deleted."
+            )
         from backend.app.database.base import utc_now
 
         self.get(row_id).deleted_at = utc_now()  # type: ignore[attr-defined]

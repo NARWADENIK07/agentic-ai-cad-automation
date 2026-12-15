@@ -1,9 +1,16 @@
 """Graph nodes. Each ``make_*`` returns a function ``state -> partial state update``."""
 
-from agent_core.graph.nodes.changes import make_apply_change, make_change_approval, make_prepare_change
+from agent_core.graph.nodes.changes import (
+    make_apply_change,
+    make_change_approval,
+    make_prepare_change,
+)
 from agent_core.graph.nodes.clarify import make_clarify
 from agent_core.graph.nodes.classify import make_classify_intent
-from agent_core.graph.nodes.drawing import make_confirm_drawing, merge_drawing_requirements
+from agent_core.graph.nodes.drawing import (
+    make_confirm_drawing,
+    merge_drawing_requirements,
+)
 from agent_core.graph.nodes.extract import make_extract_requirements
 from agent_core.graph.nodes.planning import (
     make_approval,

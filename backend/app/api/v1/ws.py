@@ -28,10 +28,21 @@ PAGE = 500
 AUTH_WAIT_SECONDS = 5.0
 
 
-async def _error(websocket: WebSocket, code: ErrorCode, message: str, retryable: bool | None = None) -> None:
-    await websocket.send_json({"error": {"code": code.value, "message": message,
-                                         "retryable": is_retryable_by_default(code) if retryable is None else retryable,
-                                         "correlation_id": getattr(websocket.state, "correlation_id", None)}})
+async def _error(
+    websocket: WebSocket, code: ErrorCode, message: str, retryable: bool | None = None
+) -> None:
+    await websocket.send_json(
+        {
+            "error": {
+                "code": code.value,
+                "message": message,
+                "retryable": is_retryable_by_default(code)
+                if retryable is None
+                else retryable,
+                "correlation_id": getattr(websocket.state, "correlation_id", None),
+            }
+        }
+    )
     await websocket.close(code=1008)
 
 
@@ -41,12 +52,16 @@ async def _actor(websocket: WebSocket, runtime: Runtime) -> str | None:
     try:
         if token is None and runtime.auth_mode != "local":
             try:
-                first = await asyncio.wait_for(websocket.receive_json(), AUTH_WAIT_SECONDS)
+                first = await asyncio.wait_for(
+                    websocket.receive_json(), AUTH_WAIT_SECONDS
+                )
             except (TimeoutError, ValueError, KeyError):
                 first = None
             value = first.get("token") if isinstance(first, dict) else None
             token = value if isinstance(value, str) else ""
-        principal = await run_in_threadpool(authenticate_connection, runtime, websocket, token)
+        principal = await run_in_threadpool(
+            authenticate_connection, runtime, websocket, token
+        )
     except CADError as exc:
         await _error(websocket, exc.code, exc.message, bool(exc.retryable))
         return None
@@ -54,7 +69,9 @@ async def _actor(websocket: WebSocket, runtime: Runtime) -> str | None:
 
 
 @router.websocket("/ws/jobs/{job_id}")
-async def stream_job_events(websocket: WebSocket, job_id: str, runtime: Runtime, after: int = 0) -> None:
+async def stream_job_events(
+    websocket: WebSocket, job_id: str, runtime: Runtime, after: int = 0
+) -> None:
     await websocket.accept()
     actor = await _actor(websocket, runtime)
     if actor is None:
@@ -63,23 +80,43 @@ async def stream_job_events(websocket: WebSocket, job_id: str, runtime: Runtime,
     try:
         await run_in_threadpool(jobs.authorize, job_id)
     except CADError as exc:
-        await websocket.send_json({"error": {"code": exc.code.value, "message": exc.message, "retryable": bool(exc.retryable),
-                                             "correlation_id": getattr(websocket.state, "correlation_id", None)}})
+        await websocket.send_json(
+            {
+                "error": {
+                    "code": exc.code.value,
+                    "message": exc.message,
+                    "retryable": bool(exc.retryable),
+                    "correlation_id": getattr(websocket.state, "correlation_id", None),
+                }
+            }
+        )
         await websocket.close(code=1008)
         return
     except Exception:  # noqa: BLE001 - never leak details over the socket
-        await websocket.send_json({"error": {"code": ErrorCode.INTERNAL_ERROR.value, "message": "The stream failed.",
-                                             "retryable": is_retryable_by_default(ErrorCode.INTERNAL_ERROR), "correlation_id": None}})
+        await websocket.send_json(
+            {
+                "error": {
+                    "code": ErrorCode.INTERNAL_ERROR.value,
+                    "message": "The stream failed.",
+                    "retryable": is_retryable_by_default(ErrorCode.INTERNAL_ERROR),
+                    "correlation_id": None,
+                }
+            }
+        )
         await websocket.close(code=1011)
         return
     last = max(after, 0)
     try:
         while True:
-            events, finished = await run_in_threadpool(jobs.stream_state, job_id, last, PAGE)
+            events, finished = await run_in_threadpool(
+                jobs.stream_state, job_id, last, PAGE
+            )
             for event in events:
                 await websocket.send_json(event)
                 last = event["sequence"]
-            if finished and len(events) < PAGE:  # the status was read before the events: nothing is missing
+            if (
+                finished and len(events) < PAGE
+            ):  # the status was read before the events: nothing is missing
                 break
             await asyncio.sleep(runtime.event_poll_seconds)
     except (WebSocketDisconnect, RuntimeError):

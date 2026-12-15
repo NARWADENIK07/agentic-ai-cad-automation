@@ -1,4 +1,3 @@
-
 import json
 import re
 import tempfile
@@ -17,12 +16,7 @@ from backend.app.core.environment_check import (
 )
 
 
-MACRO_PATH = (
-    PROJECT_ROOT
-    / "cad_engine"
-    / "macros"
-    / "create_pad.FCMacro"
-)
+MACRO_PATH = PROJECT_ROOT / "cad_engine" / "macros" / "create_pad.FCMacro"
 
 
 class PadCreationError(RuntimeError):
@@ -45,14 +39,11 @@ def create_pad(
 
     # 2. Check macro availability
     if not MACRO_PATH.is_file():
-        raise FileNotFoundError(
-            f"Pad macro not found: {MACRO_PATH}"
-        )
+        raise FileNotFoundError(f"Pad macro not found: {MACRO_PATH}")
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     request_dir = OUTPUT_DIR / "requests"
     request_dir.mkdir(parents=True, exist_ok=True)
-
 
     # 3. Prepare request
     request = {
@@ -86,9 +77,7 @@ def create_pad(
         )
 
         if not report["success"]:
-            raise PadCreationError(
-                f"FreeCAD execution failed: {report['stderr']}"
-            )
+            raise PadCreationError(f"FreeCAD execution failed: {report['stderr']}")
 
         # 6. Extract structured result
         result_line = next(
@@ -101,21 +90,15 @@ def create_pad(
         )
 
         if result_line is None:
-            raise PadCreationError(
-                "FreeCAD did not return a result."
-            )
+            raise PadCreationError("FreeCAD did not return a result.")
 
         result = json.loads(result_line)
 
         if not result.get("success"):
-            raise PadCreationError(
-                result.get("error", "Pad creation failed.")
-            )
+            raise PadCreationError(result.get("error", "Pad creation failed."))
 
         # 7. Include execution duration
-        result["execution_duration_seconds"] = (
-            report["duration_seconds"]
-        )
+        result["execution_duration_seconds"] = report["duration_seconds"]
 
         return result
 

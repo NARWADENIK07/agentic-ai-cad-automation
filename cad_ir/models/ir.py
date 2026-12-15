@@ -17,7 +17,9 @@ from cad_ir.models.values import collect_refs, contains_null
 from common.units import ANGLE_TO_DEG, LENGTH_TO_MM
 
 Source = Literal["user", "extracted", "derived", "default"]
-FeatureStatus = Literal["ready", "blocked_missing_parameters", "unsupported", "executed", "failed"]
+FeatureStatus = Literal[
+    "ready", "blocked_missing_parameters", "unsupported", "executed", "failed"
+]
 EXTRA_UNITS = frozenset({"count", "mm2", "mm3", "kg"})
 
 
@@ -62,9 +64,13 @@ class Parameter(IRModel):
     @model_validator(mode="after")
     def _rules(self) -> Parameter:
         if self.critical and self.source == "default":
-            raise ValueError(f"critical parameter {self.id!r} may not have source 'default'")
+            raise ValueError(
+                f"critical parameter {self.id!r} may not have source 'default'"
+            )
         if self.value is None and self.confirmed:
-            raise ValueError(f"parameter {self.id!r} has no value and cannot be confirmed")
+            raise ValueError(
+                f"parameter {self.id!r} has no value and cannot be confirmed"
+            )
         value, unit, factor = to_canonical(self.value, self.unit)
         self.value, self.unit = value, unit
         if self.tolerance is not None:
@@ -80,7 +86,9 @@ class Feature(IRModel):
     depends_on: list[Ident] = Field(default_factory=list)
     status: FeatureStatus = "ready"
     coordinate_system: Ident | None = None
-    blocked_by: list[str] = Field(default_factory=list, description="Computed: 'param:<id>' or 'field:<name>'.")
+    blocked_by: list[str] = Field(
+        default_factory=list, description="Computed: 'param:<id>' or 'field:<name>'."
+    )
 
 
 class Constraint(IRModel):
@@ -145,7 +153,9 @@ class CADIR(IRModel):
     @classmethod
     def _version(cls, v: Any) -> Any:
         if v != SCHEMA_VERSION:
-            raise ValueError(f"unsupported schema_version {v!r}; this reader handles {SCHEMA_VERSION!r}")
+            raise ValueError(
+                f"unsupported schema_version {v!r}; this reader handles {SCHEMA_VERSION!r}"
+            )
         return v
 
     @model_validator(mode="after")
@@ -161,7 +171,9 @@ class CADIR(IRModel):
         for label, items in groups.items():
             for item in items:
                 if item.id in seen:
-                    raise ValueError(f"duplicate id {item.id!r} ({label}); ids are unique across the document")
+                    raise ValueError(
+                        f"duplicate id {item.id!r} ({label}); ids are unique across the document"
+                    )
                 seen.add(item.id)
         params = self.parameters_by_id()
         cs_ids = {c.id for c in self.coordinate_systems}
@@ -170,30 +182,46 @@ class CADIR(IRModel):
         for f in self.features:
             for key in f.inputs:
                 if key not in f.depends_on:
-                    raise ValueError(f"feature {f.id!r}: input {key!r} must also be in depends_on")
+                    raise ValueError(
+                        f"feature {f.id!r}: input {key!r} must also be in depends_on"
+                    )
             for key in sorted(collect_refs(f.parameters)):
                 if key not in params:
-                    raise ValueError(f"feature {f.id!r} references unknown parameter {key!r}")
+                    raise ValueError(
+                        f"feature {f.id!r} references unknown parameter {key!r}"
+                    )
             if f.coordinate_system is not None and f.coordinate_system not in cs_ids:
-                raise ValueError(f"feature {f.id!r} uses unknown coordinate system {f.coordinate_system!r}")
-            positional = f.type == "hole_pattern" or bool(POSITION_KEYS & set(f.parameters))
+                raise ValueError(
+                    f"feature {f.id!r} uses unknown coordinate system {f.coordinate_system!r}"
+                )
+            positional = f.type == "hole_pattern" or bool(
+                POSITION_KEYS & set(f.parameters)
+            )
             if positional and f.coordinate_system is None:
-                raise ValueError(f"feature {f.id!r} has positions; it needs a coordinate_system")
+                raise ValueError(
+                    f"feature {f.id!r} has positions; it needs a coordinate_system"
+                )
             spec = FEATURE_SPECS.get(f.type)
             if spec is not None:
                 extra = sorted(set(f.parameters) - spec.allowed)
                 if extra:
-                    raise ValueError(f"feature {f.id!r} ({f.type}): unknown parameter(s) {extra}")
+                    raise ValueError(
+                        f"feature {f.id!r} ({f.type}): unknown parameter(s) {extra}"
+                    )
                 for group in spec.one_of:
                     if sum(f.parameters.get(k) is not None for k in group) > 1:
-                        raise ValueError(f"feature {f.id!r}: give only one of {list(group)}")
+                        raise ValueError(
+                            f"feature {f.id!r}: give only one of {list(group)}"
+                        )
         for c in self.constraints:
             for t in c.targets:
                 if t not in seen:
                     raise ValueError(f"constraint {c.id!r} targets unknown id {t!r}")
         for e in self.validation_expectations:
             if e.feature_id is not None and e.feature_id not in feature_ids:
-                raise ValueError(f"expectation {e.id!r} targets unknown feature {e.feature_id!r}")
+                raise ValueError(
+                    f"expectation {e.id!r} targets unknown feature {e.feature_id!r}"
+                )
 
         try:
             topological_order(self.dependency_map())

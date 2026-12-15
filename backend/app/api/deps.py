@@ -47,7 +47,9 @@ def bearer_token(connection: HTTPConnection) -> str:
     return value.strip() if scheme.lower() == "bearer" else ""
 
 
-def authenticate_connection(runtime: ApiRuntime, connection: HTTPConnection, token: str | None = None) -> Principal:
+def authenticate_connection(
+    runtime: ApiRuntime, connection: HTTPConnection, token: str | None = None
+) -> Principal:
     """The one place a request becomes a ``Principal``.
 
     ``required`` mode: a valid bearer token of a live session. ``local`` mode: no token, but only
@@ -57,10 +59,15 @@ def authenticate_connection(runtime: ApiRuntime, connection: HTTPConnection, tok
         host = client_host(connection)
         if host not in LOOPBACK_HOSTS:
             record_event(runtime.session_factory, "local_mode_refused", client=host)
-            raise CADError(ErrorCode.PERMISSION_DENIED, "Local mode accepts connections from this computer only.",
-                           details={"reason": "not_loopback"})
+            raise CADError(
+                ErrorCode.PERMISSION_DENIED,
+                "Local mode accepts connections from this computer only.",
+                details={"reason": "not_loopback"},
+            )
         return Principal(LOCAL_ACTOR)
-    claims = runtime.auth().authenticate(token if token is not None else bearer_token(connection))
+    claims = runtime.auth().authenticate(
+        token if token is not None else bearer_token(connection)
+    )
     return Principal(claims.user_id, claims.session_id)
 
 
@@ -77,8 +84,11 @@ def legacy_guard(request: HTTPConnection) -> str:
     they stay available only in single-user local mode (authenticated as the local user, loopback only)."""
     runtime = get_runtime(request)
     if runtime.auth_mode != "local":
-        raise CADError(ErrorCode.PERMISSION_DENIED, "These legacy routes are available in local mode only.",
-                       details={"reason": "legacy_route"})
+        raise CADError(
+            ErrorCode.PERMISSION_DENIED,
+            "These legacy routes are available in local mode only.",
+            details={"reason": "legacy_route"},
+        )
     return authenticate_connection(runtime, request).user_id
 
 
@@ -90,7 +100,9 @@ def get_current_actor(principal: Annotated[Principal, Depends(get_principal)]) -
 Runtime = Annotated[ApiRuntime, Depends(get_runtime)]
 Actor = Annotated[str, Depends(get_current_actor)]
 Current = Annotated[Principal, Depends(get_principal)]
-Authenticated = [Depends(get_current_actor)]  # router-level guard: ``APIRouter(dependencies=Authenticated)``
+Authenticated = [
+    Depends(get_current_actor)
+]  # router-level guard: ``APIRouter(dependencies=Authenticated)``
 
 
 def projects_service(runtime: Runtime, actor: Actor) -> ProjectService:
@@ -155,5 +167,11 @@ Batches = Annotated[BatchService, Depends(batches_service)]
 WorkflowRuns = Annotated[WorkflowRunService, Depends(workflow_runs_service)]
 Limit = Annotated[int, Query(ge=1, le=MAX_LIMIT, description="Page size.")]
 Cursor = Annotated[str | None, Query(description="`next_cursor` of the previous page.")]
-IdempotencyKey = Annotated[str | None, Header(alias="Idempotency-Key", description="Makes a repeated POST return the same resource.")]
+IdempotencyKey = Annotated[
+    str | None,
+    Header(
+        alias="Idempotency-Key",
+        description="Makes a repeated POST return the same resource.",
+    ),
+]
 DEFAULT_PAGE = DEFAULT_LIMIT

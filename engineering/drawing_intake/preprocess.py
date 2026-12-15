@@ -34,7 +34,9 @@ def declared_pixels(data: bytes, kind: str) -> int | None:
     """Width x height as the file header declares it, read without decoding (F30-08). ``None`` when no size is found."""
     if kind == "png":
         if len(data) >= 24 and data[12:16] == b"IHDR":
-            return int.from_bytes(data[16:20], "big") * int.from_bytes(data[20:24], "big")
+            return int.from_bytes(data[16:20], "big") * int.from_bytes(
+                data[20:24], "big"
+            )
         return None
     i, n = 2, len(data)  # JPEG: walk the marker segments to the first start-of-frame
     while i + 4 <= n:
@@ -49,10 +51,26 @@ def declared_pixels(data: bytes, kind: str) -> int | None:
             i += 2
             continue
         length = int.from_bytes(data[i + 2 : i + 4], "big")
-        if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+        if marker in (
+            0xC0,
+            0xC1,
+            0xC2,
+            0xC3,
+            0xC5,
+            0xC6,
+            0xC7,
+            0xC9,
+            0xCA,
+            0xCB,
+            0xCD,
+            0xCE,
+            0xCF,
+        ):
             if i + 9 > n:
                 return None
-            return int.from_bytes(data[i + 5 : i + 7], "big") * int.from_bytes(data[i + 7 : i + 9], "big")
+            return int.from_bytes(data[i + 5 : i + 7], "big") * int.from_bytes(
+                data[i + 7 : i + 9], "big"
+            )
         if length < 2:
             return None
         i += 2 + length
@@ -65,7 +83,8 @@ def load_cv() -> tuple[Any, Any]:
         import numpy as np
     except ImportError as exc:
         raise _fail(
-            ErrorCode.CAPABILITY_UNSUPPORTED, "engine_missing",
+            ErrorCode.CAPABILITY_UNSUPPORTED,
+            "engine_missing",
             "Reading images needs the optional packages in requirements-vision.txt.",
         ) from exc
     return cv2, np
@@ -74,21 +93,47 @@ def load_cv() -> tuple[Any, Any]:
 def decode_gray(data: bytes) -> Any:
     """Grayscale ``uint8`` array. ``INVALID_PARAMETERS`` for a wrong type, too large or unreadable image."""
     if len(data) > MAX_BYTES:
-        raise _fail(ErrorCode.INVALID_PARAMETERS, "too_large", "The image is larger than 20 MiB.")
+        raise _fail(
+            ErrorCode.INVALID_PARAMETERS,
+            "too_large",
+            "The image is larger than 20 MiB.",
+        )
     kind = image_kind(data)
     if kind is None:
-        raise _fail(ErrorCode.INVALID_PARAMETERS, "unsupported_format", "Only PNG and JPEG images are read.")
-    declared = declared_pixels(data, kind)  # F30-08: refuse by the header, before any pixel is allocated
+        raise _fail(
+            ErrorCode.INVALID_PARAMETERS,
+            "unsupported_format",
+            "Only PNG and JPEG images are read.",
+        )
+    declared = declared_pixels(
+        data, kind
+    )  # F30-08: refuse by the header, before any pixel is allocated
     if declared is None:
-        raise _fail(ErrorCode.INVALID_PARAMETERS, "unreadable", "The image could not be decoded.")
+        raise _fail(
+            ErrorCode.INVALID_PARAMETERS,
+            "unreadable",
+            "The image could not be decoded.",
+        )
     if declared > MAX_PIXELS:
-        raise _fail(ErrorCode.INVALID_PARAMETERS, "too_large", "The image has more than 40 million pixels.")
+        raise _fail(
+            ErrorCode.INVALID_PARAMETERS,
+            "too_large",
+            "The image has more than 40 million pixels.",
+        )
     cv2, np = load_cv()
     img = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
     if img is None:
-        raise _fail(ErrorCode.INVALID_PARAMETERS, "unreadable", "The image could not be decoded.")
+        raise _fail(
+            ErrorCode.INVALID_PARAMETERS,
+            "unreadable",
+            "The image could not be decoded.",
+        )
     if img.shape[0] * img.shape[1] > MAX_PIXELS:
-        raise _fail(ErrorCode.INVALID_PARAMETERS, "too_large", "The image has more than 40 million pixels.")
+        raise _fail(
+            ErrorCode.INVALID_PARAMETERS,
+            "too_large",
+            "The image has more than 40 million pixels.",
+        )
     return img
 
 
@@ -115,7 +160,9 @@ def deskew(gray: Any) -> tuple[Any, float]:
         return gray, 0.0
     h, w = gray.shape[:2]
     m = cv2.getRotationMatrix2D((w / 2, h / 2), -angle, 1.0)
-    return cv2.warpAffine(gray, m, (w, h), flags=cv2.INTER_CUBIC, borderValue=255), angle
+    return cv2.warpAffine(
+        gray, m, (w, h), flags=cv2.INTER_CUBIC, borderValue=255
+    ), angle
 
 
 def prepare(data: bytes) -> tuple[Any, dict[str, Any]]:

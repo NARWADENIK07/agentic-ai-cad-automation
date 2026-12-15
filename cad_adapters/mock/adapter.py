@@ -33,9 +33,22 @@ from cad_adapters.base.models import (
 )
 from cad_adapters.mock import assembly as mock_assembly
 from cad_adapters.mock import drawing as mock_drawing
-from cad_engine.executor.primitives import MODELING_OPERATIONS, PRIMITIVE_OPERATIONS, _header_ok
-from cad_engine.schemas.assembly import ASSEMBLY_OPERATIONS, ASSEMBLY_READ_ONLY, JOINT_TYPES, normalize_assembly_params
-from cad_engine.schemas.drawing import DRAWING_OPERATIONS, DRAWING_READ_ONLY, normalize_drawing_params
+from cad_engine.executor.primitives import (
+    MODELING_OPERATIONS,
+    PRIMITIVE_OPERATIONS,
+    _header_ok,
+)
+from cad_engine.schemas.assembly import (
+    ASSEMBLY_OPERATIONS,
+    ASSEMBLY_READ_ONLY,
+    JOINT_TYPES,
+    normalize_assembly_params,
+)
+from cad_engine.schemas.drawing import (
+    DRAWING_OPERATIONS,
+    DRAWING_READ_ONLY,
+    normalize_drawing_params,
+)
 from engineering.assembly_engine import assess_interference
 from cad_engine.schemas.features import normalize_params
 from cad_engine.validators.operation_validator import validate_operation
@@ -46,7 +59,12 @@ from common.units import parse_quantity
 
 ADAPTER_ID = "mock"
 ADAPTER_VERSION = "0.1.0"
-ALL_OPERATIONS = PRIMITIVE_OPERATIONS + tuple(MODELING_OPERATIONS) + ASSEMBLY_OPERATIONS + DRAWING_OPERATIONS
+ALL_OPERATIONS = (
+    PRIMITIVE_OPERATIONS
+    + tuple(MODELING_OPERATIONS)
+    + ASSEMBLY_OPERATIONS
+    + DRAWING_OPERATIONS
+)
 
 
 class _Injection:
@@ -80,7 +98,9 @@ class MockAdapter:
             "export_document": "native",
             "save_document": "unsupported",
         }
-        self._export_formats = export_formats if export_formats is not None else ["MOCK"]
+        self._export_formats = (
+            export_formats if export_formats is not None else ["MOCK"]
+        )
         self._import_formats = import_formats if import_formats is not None else []
         self._connected = False
         self._injections: dict[str, _Injection] = {}
@@ -90,7 +110,9 @@ class MockAdapter:
         # F21: scripted C15 inspections per document, and how ``modify_parameter`` changes them.
         # ``modify_effect(source_inspection, params)`` returns the target's inspection or raises CADError.
         self.inspections: dict[str, dict[str, Any]] = {}
-        self.modify_effect: Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]] | None = None
+        self.modify_effect: (
+            Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]] | None
+        ) = None
         # F23: simulated assemblies per document name, and the solver code every solve reports (0 = solved).
         self.assemblies: dict[str, dict[str, Any]] = {}
         # F24: simulated drawings per document name (built from scripted inspections).
@@ -156,14 +178,19 @@ class MockAdapter:
         except ValidationError as exc:
             missing = any(e["type"] == "missing" for e in exc.errors())
             raise CADError(
-                ErrorCode.MISSING_REQUIRED_PARAMETER if missing else ErrorCode.INVALID_PARAMETERS,
+                ErrorCode.MISSING_REQUIRED_PARAMETER
+                if missing
+                else ErrorCode.INVALID_PARAMETERS,
                 "Parameters failed validation.",
             ) from exc
 
     # --------------------------------------------------------- contract
     def connect(self, config: AdapterConfig) -> ResultEnvelope[dict[str, Any]]:
         self._connected = True
-        return ResultEnvelope.ok_result({"connected": True, "cad_version": self.cad_version}, diagnostics=self._diag())
+        return ResultEnvelope.ok_result(
+            {"connected": True, "cad_version": self.cad_version},
+            diagnostics=self._diag(),
+        )
 
     def disconnect(self) -> ResultEnvelope[dict[str, Any]]:
         self._connected = False
@@ -172,7 +199,9 @@ class MockAdapter:
     def health_check(self) -> ResultEnvelope[dict[str, Any]]:
         if not self._connected:
             return self._not_connected()
-        return ResultEnvelope.ok_result({"healthy": True, "cad_version": self.cad_version}, diagnostics=self._diag())
+        return ResultEnvelope.ok_result(
+            {"healthy": True, "cad_version": self.cad_version}, diagnostics=self._diag()
+        )
 
     def get_capabilities(self) -> ResultEnvelope[CapabilityReport]:
         if not self._connected:
@@ -182,13 +211,21 @@ class MockAdapter:
             adapter_version=ADAPTER_VERSION,
             cad_version=self.cad_version,
             operations=dict(self._operations),
-            features={"simulated": True, "assembly": True, "assembly_joints": list(JOINT_TYPES), "drawing": True},
+            features={
+                "simulated": True,
+                "assembly": True,
+                "assembly_joints": list(JOINT_TYPES),
+                "drawing": True,
+            },
             reasons={
                 op: "The mock adapter does not implement this operation."
                 for op, level in self._operations.items()
                 if level in ("limited", "unsupported")
             },
-            formats={"export": list(self._export_formats), "import": list(self._import_formats)},
+            formats={
+                "export": list(self._export_formats),
+                "import": list(self._import_formats),
+            },
         )
         return ResultEnvelope.ok_result(report, diagnostics=self._diag())
 
@@ -197,13 +234,26 @@ class MockAdapter:
         if not self._connected:
             return self._not_connected()
         if not Path(file).is_file():
-            return ResultEnvelope.fail(ErrorCode.INVALID_PARAMETERS, "The file does not exist.", diagnostics=self._diag())
+            return ResultEnvelope.fail(
+                ErrorCode.INVALID_PARAMETERS,
+                "The file does not exist.",
+                diagnostics=self._diag(),
+            )
         if name in self.documents:
-            return ResultEnvelope.fail(ErrorCode.CONFLICT, "Document already exists; it is never overwritten.", diagnostics=self._diag())
-        self.documents[name] = {"operations": ["imported"], "file": Path(file).as_posix()}
+            return ResultEnvelope.fail(
+                ErrorCode.CONFLICT,
+                "Document already exists; it is never overwritten.",
+                diagnostics=self._diag(),
+            )
+        self.documents[name] = {
+            "operations": ["imported"],
+            "file": Path(file).as_posix(),
+        }
         return ResultEnvelope.ok_result({"document": name}, diagnostics=self._diag())
 
-    def import_geometry(self, name: str, file: Path, source_format: str) -> ResultEnvelope[dict[str, Any]]:
+    def import_geometry(
+        self, name: str, file: Path, source_format: str
+    ) -> ResultEnvelope[dict[str, Any]]:
         """History-free document from a STEP or IGES file (F22). Only formats in ``import_formats`` work.
 
         The mock reads no geometry: it checks the header, registers ``name`` and answers with an
@@ -214,43 +264,94 @@ class MockAdapter:
         fmt = source_format.upper()
         if fmt not in self._import_formats:
             return ResultEnvelope.fail(
-                ErrorCode.IMPORT_FAILED, f"Import of {source_format} is not supported by this adapter.",
-                details={"reason": "unsupported_format", "supported": list(self._import_formats)}, diagnostics=self._diag(),
+                ErrorCode.IMPORT_FAILED,
+                f"Import of {source_format} is not supported by this adapter.",
+                details={
+                    "reason": "unsupported_format",
+                    "supported": list(self._import_formats),
+                },
+                diagnostics=self._diag(),
             )
         path = Path(file)
         if not path.is_file() or path.stat().st_size == 0 or not _header_ok(fmt, path):
             return ResultEnvelope.fail(
-                ErrorCode.IMPORT_FAILED, f"The file is not a valid {fmt} file.",
-                details={"reason": "empty" if path.is_file() and path.stat().st_size == 0 else "unreadable", "format": fmt},
+                ErrorCode.IMPORT_FAILED,
+                f"The file is not a valid {fmt} file.",
+                details={
+                    "reason": "empty"
+                    if path.is_file() and path.stat().st_size == 0
+                    else "unreadable",
+                    "format": fmt,
+                },
                 diagnostics=self._diag(),
             )
         if name in self.documents:
-            return ResultEnvelope.fail(ErrorCode.CONFLICT, "Document already exists; it is never overwritten.", diagnostics=self._diag())
-        self.documents[name] = {"operations": ["imported_geometry"], "file": path.as_posix()}
-        self.inspections.setdefault(name, {
-            "body": {"id": "ImportedShape", "tip": None, "solid_count": 1, "volume_mm3": 0.0, "bounding_box_mm": None, "holes": []},
-            "features": [],
-            "provenance": {"feature_history": "none", "imported": True, "source_format": fmt, "source_sha256": ""},
-            "recognized": {"status": "not_run", "method": "geometry_v0", "features": [], "faces_total": 0,
-                           "unrecognized": {"face_count": 0, "by_surface": {}, "reasons": []},
-                           "note": "The mock adapter reads no geometry."},
-        })
+            return ResultEnvelope.fail(
+                ErrorCode.CONFLICT,
+                "Document already exists; it is never overwritten.",
+                diagnostics=self._diag(),
+            )
+        self.documents[name] = {
+            "operations": ["imported_geometry"],
+            "file": path.as_posix(),
+        }
+        self.inspections.setdefault(
+            name,
+            {
+                "body": {
+                    "id": "ImportedShape",
+                    "tip": None,
+                    "solid_count": 1,
+                    "volume_mm3": 0.0,
+                    "bounding_box_mm": None,
+                    "holes": [],
+                },
+                "features": [],
+                "provenance": {
+                    "feature_history": "none",
+                    "imported": True,
+                    "source_format": fmt,
+                    "source_sha256": "",
+                },
+                "recognized": {
+                    "status": "not_run",
+                    "method": "geometry_v0",
+                    "features": [],
+                    "faces_total": 0,
+                    "unrecognized": {"face_count": 0, "by_surface": {}, "reasons": []},
+                    "note": "The mock adapter reads no geometry.",
+                },
+            },
+        )
         return ResultEnvelope.ok_result(
-            {"operation": "import_geometry", "document": name, "feature_history": "none", "source_format": fmt,
-             "validation": self._validation()},
+            {
+                "operation": "import_geometry",
+                "document": name,
+                "feature_history": "none",
+                "source_format": fmt,
+                "validation": self._validation(),
+            },
             diagnostics=self._diag(),
         )
 
-    def execute_operation(self, operation: OperationRequest) -> ResultEnvelope[dict[str, Any]]:
+    def execute_operation(
+        self, operation: OperationRequest
+    ) -> ResultEnvelope[dict[str, Any]]:
         if not self._connected:
             return self._not_connected()
         op_id = operation.operation_id or new_id(IdPrefix.OPERATION)
         diagnostics = self._diag(op_id)
         if operation.operation_id and operation.operation_id in self._results:
-            return self._results[operation.operation_id]  # same id: stored result, nothing new
+            return self._results[
+                operation.operation_id
+            ]  # same id: stored result, nothing new
         self.recorded.append(operation)
         if operation.operation not in ALL_OPERATIONS:
-            return ResultEnvelope.fail(ErrorCode.UNKNOWN_OPERATION, "Operation is not registered.", diagnostics=diagnostics)
+            return ResultEnvelope.fail(
+                ErrorCode.UNKNOWN_OPERATION,
+                "Operation is not registered.",
+                diagnostics=diagnostics,
+            )
         if self._operations.get(operation.operation, "unsupported") == "unsupported":
             return ResultEnvelope.fail(
                 ErrorCode.CAPABILITY_UNSUPPORTED,
@@ -259,7 +360,9 @@ class MockAdapter:
             )
         injection = self._take_injection(operation.operation)
         if injection is not None:
-            return ResultEnvelope.fail(injection.code, injection.message, diagnostics=diagnostics)
+            return ResultEnvelope.fail(
+                injection.code, injection.message, diagnostics=diagnostics
+            )
         try:
             self._check_params(operation.operation, operation.params)
         except CADError as exc:
@@ -278,48 +381,98 @@ class MockAdapter:
         read_only = operation.operation == "inspect_document"
         source = operation.source.name if operation.source else None
         if source is not None and source not in self.documents:
-            return ResultEnvelope.fail(ErrorCode.DOCUMENT_NOT_FOUND, "The source document does not exist.", diagnostics=diagnostics)
-        if source is None and operation.operation in MODELING_OPERATIONS and operation.operation != "create_sketch":
             return ResultEnvelope.fail(
-                ErrorCode.MISSING_REQUIRED_PARAMETER, "This operation needs a source document.", diagnostics=diagnostics
+                ErrorCode.DOCUMENT_NOT_FOUND,
+                "The source document does not exist.",
+                diagnostics=diagnostics,
+            )
+        if (
+            source is None
+            and operation.operation in MODELING_OPERATIONS
+            and operation.operation != "create_sketch"
+        ):
+            return ResultEnvelope.fail(
+                ErrorCode.MISSING_REQUIRED_PARAMETER,
+                "This operation needs a source document.",
+                diagnostics=diagnostics,
             )
         if read_only:
-            result = ResultEnvelope.ok_result(self._inspection(source or ""), diagnostics=diagnostics)
+            result = ResultEnvelope.ok_result(
+                self._inspection(source or ""), diagnostics=diagnostics
+            )
         else:
             name = operation.target_name or op_id
             if name in self.documents:
-                return ResultEnvelope.fail(ErrorCode.CONFLICT, "Document already exists; it is never overwritten.", diagnostics=diagnostics)
+                return ResultEnvelope.fail(
+                    ErrorCode.CONFLICT,
+                    "Document already exists; it is never overwritten.",
+                    diagnostics=diagnostics,
+                )
             history = list(self.documents[source]["operations"]) if source else []
             history.append(operation.operation)
-            if operation.operation == "modify_parameter" and self.modify_effect and source in self.inspections:
+            if (
+                operation.operation == "modify_parameter"
+                and self.modify_effect
+                and source in self.inspections
+            ):
                 try:
-                    self.inspections[name] = self.modify_effect(self.inspections[source], operation.params)
+                    self.inspections[name] = self.modify_effect(
+                        self.inspections[source], operation.params
+                    )
                 except CADError as exc:
                     return ResultEnvelope.from_error(exc, diagnostics=diagnostics)
             self.documents[name] = {"operations": history}
             result = ResultEnvelope.ok_result(
-                {"operation": operation.operation, "document": name, "validation": self._validation()},
+                {
+                    "operation": operation.operation,
+                    "document": name,
+                    "validation": self._validation(),
+                },
                 diagnostics=diagnostics,
             )
         if operation.operation_id:
             self._results[operation.operation_id] = result
         return result
 
-    def _assembly_operation(self, operation: OperationRequest, diagnostics: Diagnostics) -> ResultEnvelope[dict[str, Any]]:
+    def _assembly_operation(
+        self, operation: OperationRequest, diagnostics: Diagnostics
+    ) -> ResultEnvelope[dict[str, Any]]:
         """Simulated F23 operations. A failed validation is ``GEOMETRY_VALIDATION_FAILED`` and creates no document."""
         name = operation.operation
         source = operation.source.name if operation.source else None
-        if name != "create_assembly" and (source is None or source not in self.assemblies):
-            code = ErrorCode.MISSING_REQUIRED_PARAMETER if source is None else ErrorCode.DOCUMENT_NOT_FOUND
-            return ResultEnvelope.fail(code, "This operation needs an existing assembly document.", diagnostics=diagnostics)
+        if name != "create_assembly" and (
+            source is None or source not in self.assemblies
+        ):
+            code = (
+                ErrorCode.MISSING_REQUIRED_PARAMETER
+                if source is None
+                else ErrorCode.DOCUMENT_NOT_FOUND
+            )
+            return ResultEnvelope.fail(
+                code,
+                "This operation needs an existing assembly document.",
+                diagnostics=diagnostics,
+            )
         read_only = name in ASSEMBLY_READ_ONLY
-        target = operation.target_name or operation.operation_id or new_id(IdPrefix.OPERATION)
+        target = (
+            operation.target_name
+            or operation.operation_id
+            or new_id(IdPrefix.OPERATION)
+        )
         if not read_only and target in self.documents:
-            return ResultEnvelope.fail(ErrorCode.CONFLICT, "Document already exists; it is never overwritten.", diagnostics=diagnostics)
+            return ResultEnvelope.fail(
+                ErrorCode.CONFLICT,
+                "Document already exists; it is never overwritten.",
+                diagnostics=diagnostics,
+            )
         try:
             data, state = mock_assembly.run(
-                name, normalize_assembly_params(name, operation.params), self.assemblies.get(source) if source else None,
-                self.inspections, set(self.documents), self.solver_code,
+                name,
+                normalize_assembly_params(name, operation.params),
+                self.assemblies.get(source) if source else None,
+                self.inspections,
+                set(self.documents),
+                self.solver_code,
             )
         except CADError as exc:
             return ResultEnvelope.from_error(exc, diagnostics=diagnostics)
@@ -329,8 +482,10 @@ class MockAdapter:
         report = data.get("validation")
         if not read_only and report and report["status"] != "pass":
             return ResultEnvelope.fail(
-                ErrorCode.GEOMETRY_VALIDATION_FAILED, "The geometry did not pass validation.",
-                details={"validation": report}, diagnostics=diagnostics,
+                ErrorCode.GEOMETRY_VALIDATION_FAILED,
+                "The geometry did not pass validation.",
+                details={"validation": report},
+                diagnostics=diagnostics,
             )
         if not read_only and state is not None:
             history = list(self.documents[source]["operations"]) if source else []
@@ -339,21 +494,42 @@ class MockAdapter:
             data = {**data, "operation": name, "document": target}
         return ResultEnvelope.ok_result(data, diagnostics=diagnostics)
 
-    def _drawing_operation(self, operation: OperationRequest, diagnostics: Diagnostics) -> ResultEnvelope[dict[str, Any]]:
+    def _drawing_operation(
+        self, operation: OperationRequest, diagnostics: Diagnostics
+    ) -> ResultEnvelope[dict[str, Any]]:
         """Simulated F24 operations; a failed check is ``GEOMETRY_VALIDATION_FAILED`` and creates no document."""
         name = operation.operation
         source = operation.source.name if operation.source else None
         if name != "create_drawing" and (source is None or source not in self.drawings):
-            code = ErrorCode.MISSING_REQUIRED_PARAMETER if source is None else ErrorCode.DOCUMENT_NOT_FOUND
-            return ResultEnvelope.fail(code, "This operation needs an existing drawing document.", diagnostics=diagnostics)
+            code = (
+                ErrorCode.MISSING_REQUIRED_PARAMETER
+                if source is None
+                else ErrorCode.DOCUMENT_NOT_FOUND
+            )
+            return ResultEnvelope.fail(
+                code,
+                "This operation needs an existing drawing document.",
+                diagnostics=diagnostics,
+            )
         read_only = name in DRAWING_READ_ONLY
-        target = operation.target_name or operation.operation_id or new_id(IdPrefix.OPERATION)
+        target = (
+            operation.target_name
+            or operation.operation_id
+            or new_id(IdPrefix.OPERATION)
+        )
         if not read_only and target in self.documents:
-            return ResultEnvelope.fail(ErrorCode.CONFLICT, "Document already exists; it is never overwritten.", diagnostics=diagnostics)
+            return ResultEnvelope.fail(
+                ErrorCode.CONFLICT,
+                "Document already exists; it is never overwritten.",
+                diagnostics=diagnostics,
+            )
         try:
             data, state = mock_drawing.run(
-                name, normalize_drawing_params(name, operation.params), self.drawings.get(source) if source else None,
-                self.inspections, set(self.documents),
+                name,
+                normalize_drawing_params(name, operation.params),
+                self.drawings.get(source) if source else None,
+                self.inspections,
+                set(self.documents),
             )
         except CADError as exc:
             return ResultEnvelope.from_error(exc, diagnostics=diagnostics)
@@ -366,14 +542,31 @@ class MockAdapter:
 
     @staticmethod
     def _validation() -> dict[str, Any]:
-        return {"status": "pass", "checks": [{"id": "mock_recorded", "type": "mock", "status": "pass", "message": "Simulated; no geometry was built."}]}
+        return {
+            "status": "pass",
+            "checks": [
+                {
+                    "id": "mock_recorded",
+                    "type": "mock",
+                    "status": "pass",
+                    "message": "Simulated; no geometry was built.",
+                }
+            ],
+        }
 
     def _inspection(self, name: str) -> dict[str, Any]:
         if name in self.inspections:
-            return {**self.inspections[name], "document": name, "validation": self._validation()}
+            return {
+                **self.inspections[name],
+                "document": name,
+                "validation": self._validation(),
+            }
         return {
             "document": name,
-            "features": [{"id": f"f{i}", "type": op, "state": "valid"} for i, op in enumerate(self.documents[name]["operations"])],
+            "features": [
+                {"id": f"f{i}", "type": op, "state": "valid"}
+                for i, op in enumerate(self.documents[name]["operations"])
+            ],
             "validation": self._validation(),
         }
 
@@ -381,15 +574,24 @@ class MockAdapter:
         if not self._connected:
             return self._not_connected()
         if document.name not in self.documents:
-            return ResultEnvelope.fail(ErrorCode.DOCUMENT_NOT_FOUND, "The document does not exist.", diagnostics=self._diag())
-        return ResultEnvelope.ok_result(self._inspection(document.name), diagnostics=self._diag())
+            return ResultEnvelope.fail(
+                ErrorCode.DOCUMENT_NOT_FOUND,
+                "The document does not exist.",
+                diagnostics=self._diag(),
+            )
+        return ResultEnvelope.ok_result(
+            self._inspection(document.name), diagnostics=self._diag()
+        )
 
-    def validate_document(self, document: DocumentRef) -> ResultEnvelope[dict[str, Any]]:
+    def validate_document(
+        self, document: DocumentRef
+    ) -> ResultEnvelope[dict[str, Any]]:
         inspected = self.inspect_document(document)
         if not inspected.ok or inspected.data is None:
             return inspected
         return ResultEnvelope.ok_result(
-            {"document": document.name, "validation": inspected.data["validation"]}, diagnostics=self._diag()
+            {"document": document.name, "validation": inspected.data["validation"]},
+            diagnostics=self._diag(),
         )
 
     def export_document(self, request: ExportRequest) -> ResultEnvelope[dict[str, Any]]:
@@ -403,8 +605,15 @@ class MockAdapter:
                 diagnostics=self._diag(),
             )
         if request.document.name not in self.documents:
-            return ResultEnvelope.fail(ErrorCode.DOCUMENT_NOT_FOUND, "The document does not exist.", diagnostics=self._diag())
+            return ResultEnvelope.fail(
+                ErrorCode.DOCUMENT_NOT_FOUND,
+                "The document does not exist.",
+                diagnostics=self._diag(),
+            )
         return ResultEnvelope.ok_result(
-            {"format": request.target_format, "file": f"memory://{request.document.name}.{request.target_format.lower()}"},
+            {
+                "format": request.target_format,
+                "file": f"memory://{request.document.name}.{request.target_format.lower()}",
+            },
             diagnostics=self._diag(),
         )

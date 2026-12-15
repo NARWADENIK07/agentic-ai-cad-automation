@@ -51,21 +51,29 @@ class Credentials:
         return f"Credentials(base_url={self.base_url!r}, keys=<hidden>)"
 
 
-def credentials_from_environment(env: Mapping[str, str] | None = None) -> Credentials | None:
+def credentials_from_environment(
+    env: Mapping[str, str] | None = None,
+) -> Credentials | None:
     """Read credentials; ``None`` when either key is missing."""
     env = os.environ if env is None else env
     access, secret = env.get(ENV_ACCESS, "").strip(), env.get(ENV_SECRET, "").strip()
     if not access or not secret:
         return None
-    return Credentials(access, secret, (env.get(ENV_BASE) or DEFAULT_BASE_URL).rstrip("/"))
+    return Credentials(
+        access, secret, (env.get(ENV_BASE) or DEFAULT_BASE_URL).rstrip("/")
+    )
 
 
-def signing_string(method: str, nonce: str, date: str, content_type: str, path: str, query: str) -> str:
+def signing_string(
+    method: str, nonce: str, date: str, content_type: str, path: str, query: str
+) -> str:
     return f"{method}\n{nonce}\n{date}\n{content_type}\n{path}\n{query}\n".lower()
 
 
 def sign(secret_key: str, text: str) -> str:
-    return base64.b64encode(hmac.new(secret_key.encode(), text.encode(), hashlib.sha256).digest()).decode()
+    return base64.b64encode(
+        hmac.new(secret_key.encode(), text.encode(), hashlib.sha256).digest()
+    ).decode()
 
 
 class OnshapeClient:
@@ -81,7 +89,9 @@ class OnshapeClient:
         now: Callable[[], float] = time.time,
     ) -> None:
         self._credentials = credentials
-        self._http = httpx.Client(transport=transport, timeout=timeout_seconds, follow_redirects=False)
+        self._http = httpx.Client(
+            transport=transport, timeout=timeout_seconds, follow_redirects=False
+        )
         self._sleep = sleep
         self._now = now
         self.calls = 0  # every HTTP request sent; the annual quota counts them
@@ -90,11 +100,15 @@ class OnshapeClient:
         self._http.close()
 
     # ------------------------------------------------------------ signing
-    def _headers(self, method: str, url: str, content_type: str, accept: str) -> dict[str, str]:
+    def _headers(
+        self, method: str, url: str, content_type: str, accept: str
+    ) -> dict[str, str]:
         parts = urlsplit(url)
         nonce = "".join(secrets.choice(_NONCE_CHARS) for _ in range(25))
         date = formatdate(self._now(), usegmt=True)
-        text = signing_string(method, nonce, date, content_type, parts.path, parts.query)
+        text = signing_string(
+            method, nonce, date, content_type, parts.path, parts.query
+        )
         signature = sign(self._credentials.secret_key, text)
         return {
             "Date": date,
@@ -127,16 +141,24 @@ class OnshapeClient:
             try:
                 response = self._http.request(method, url, headers=headers, json=json)
             except httpx.TimeoutException as exc:
-                raise CADError(ErrorCode.EXECUTION_TIMEOUT, "Onshape did not answer in time.", retryable=True) from exc
+                raise CADError(
+                    ErrorCode.EXECUTION_TIMEOUT,
+                    "Onshape did not answer in time.",
+                    retryable=True,
+                ) from exc
             except httpx.HTTPError as exc:
                 raise CADError(
-                    ErrorCode.SESSION_UNAVAILABLE, "Onshape could not be reached.", retryable=True,
+                    ErrorCode.SESSION_UNAVAILABLE,
+                    "Onshape could not be reached.",
+                    retryable=True,
                     details={"reason": type(exc).__name__},
                 ) from exc
             status = response.status_code
             if status in (301, 302, 303, 307, 308) and redirects < MAX_REDIRECTS:
                 location = response.headers.get("Location")
-                if location:  # the redirect needs a fresh signature (host and query differ)
+                if (
+                    location
+                ):  # the redirect needs a fresh signature (host and query differ)
                     url = str(httpx.URL(url).join(location))
                     redirects += 1
                     continue
@@ -147,7 +169,9 @@ class OnshapeClient:
                     self._sleep(wait)
                     continue
                 raise CADError(
-                    ErrorCode.RATE_LIMITED, "Onshape is rate limiting this client.", retryable=True,
+                    ErrorCode.RATE_LIMITED,
+                    "Onshape is rate limiting this client.",
+                    retryable=True,
                     details={"retry_after": wait},
                 )
             if 200 <= status < 300:
@@ -158,7 +182,10 @@ class OnshapeClient:
                 try:
                     return response.json()
                 except ValueError as exc:
-                    raise CADError(ErrorCode.EXECUTION_FAILED, "Onshape sent a reply that is not JSON.") from exc
+                    raise CADError(
+                        ErrorCode.EXECUTION_FAILED,
+                        "Onshape sent a reply that is not JSON.",
+                    ) from exc
             raise _error_for(status)
 
 
@@ -172,15 +199,37 @@ def _retry_after(response: httpx.Response) -> float:
 def _error_for(status: int) -> CADError:
     details = {"http_status": status}
     if status in (401, 403):
-        return CADError(ErrorCode.PERMISSION_DENIED, "Onshape refused the credentials or the access.", details=details)
+        return CADError(
+            ErrorCode.PERMISSION_DENIED,
+            "Onshape refused the credentials or the access.",
+            details=details,
+        )
     if status == 402:
         return CADError(
-            ErrorCode.RATE_LIMITED, "The Onshape annual API call quota is used up.", retryable=False, details=details
+            ErrorCode.RATE_LIMITED,
+            "The Onshape annual API call quota is used up.",
+            retryable=False,
+            details=details,
         )
     if status == 404:
-        return CADError(ErrorCode.DOCUMENT_NOT_FOUND, "Onshape has no such document or element.", details=details)
+        return CADError(
+            ErrorCode.DOCUMENT_NOT_FOUND,
+            "Onshape has no such document or element.",
+            details=details,
+        )
     if status in (400, 409, 422):
-        return CADError(ErrorCode.EXECUTION_FAILED, "Onshape rejected the request.", details=details)
+        return CADError(
+            ErrorCode.EXECUTION_FAILED, "Onshape rejected the request.", details=details
+        )
     if status >= 500:
-        return CADError(ErrorCode.SESSION_UNAVAILABLE, "Onshape had a server error.", retryable=True, details=details)
-    return CADError(ErrorCode.EXECUTION_FAILED, f"Onshape answered with status {status}.", details=details)
+        return CADError(
+            ErrorCode.SESSION_UNAVAILABLE,
+            "Onshape had a server error.",
+            retryable=True,
+            details=details,
+        )
+    return CADError(
+        ErrorCode.EXECUTION_FAILED,
+        f"Onshape answered with status {status}.",
+        details=details,
+    )

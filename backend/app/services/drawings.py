@@ -36,10 +36,16 @@ def _root(runtime: ApiRuntime, project_id: str) -> Path:
 
 def _json_path(runtime: ApiRuntime, scope: Scope, drawing_id: str) -> Path:
     parse_id(drawing_id, IdPrefix.ARTIFACT)
-    return ensure_inside(runtime.workspace, _root(runtime, scope.project_id) / f"{drawing_id}.json", "drawing")
+    return ensure_inside(
+        runtime.workspace,
+        _root(runtime, scope.project_id) / f"{drawing_id}.json",
+        "drawing",
+    )
 
 
-def load_interpretation(runtime: ApiRuntime, scope: Scope, drawing_id: str) -> dict[str, Any]:
+def load_interpretation(
+    runtime: ApiRuntime, scope: Scope, drawing_id: str
+) -> dict[str, Any]:
     """The stored interpretation (a ``DrawingInterpretation`` dump) of a drawing of this project; ``NOT_FOUND`` otherwise."""
     path = _json_path(runtime, scope, drawing_id)
     if not path.is_file():
@@ -47,21 +53,41 @@ def load_interpretation(runtime: ApiRuntime, scope: Scope, drawing_id: str) -> d
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def view(drawing_id: str, interp: DrawingInterpretation, kind: str, project_id: str) -> dict[str, Any]:
+def view(
+    drawing_id: str, interp: DrawingInterpretation, kind: str, project_id: str
+) -> dict[str, Any]:
     return {
-        "id": drawing_id, "project_id": project_id, "kind": kind, "source_name": interp.source_name,
-        "source_sha256": interp.source_sha256, "pages": interp.pages, "unit": interp.unit, "notes": list(interp.notes),
-        "items": [i.model_dump(mode="json") for i in interp.items if i.kind in ("length", "diameter", "radius")],
-        "pending": pending_confirmations(interp), "ignored_text_count": interp.ignored_text_count,
+        "id": drawing_id,
+        "project_id": project_id,
+        "kind": kind,
+        "source_name": interp.source_name,
+        "source_sha256": interp.source_sha256,
+        "pages": interp.pages,
+        "unit": interp.unit,
+        "notes": list(interp.notes),
+        "items": [
+            i.model_dump(mode="json")
+            for i in interp.items
+            if i.kind in ("length", "diameter", "radius")
+        ],
+        "pending": pending_confirmations(interp),
+        "ignored_text_count": interp.ignored_text_count,
         "source_url": f"/api/v1/projects/{project_id}/drawings/{drawing_id}/source",
     }
 
 
-async def read_body(chunks: AsyncIterator[bytes], declared_length: int | None, limit: int = MAX_BYTES,
-                    what: str = "drawing") -> bytes:
+async def read_body(
+    chunks: AsyncIterator[bytes],
+    declared_length: int | None,
+    limit: int = MAX_BYTES,
+    what: str = "drawing",
+) -> bytes:
     """The request body in memory, aborting as soon as ``limit`` is passed."""
-    too_big = CADError(ErrorCode.INVALID_PARAMETERS, f"The {what} is larger than {limit} bytes.",
-                       details={"reason": "too_large", "limit_bytes": limit})
+    too_big = CADError(
+        ErrorCode.INVALID_PARAMETERS,
+        f"The {what} is larger than {limit} bytes.",
+        details={"reason": "too_large", "limit_bytes": limit},
+    )
     if declared_length is not None and declared_length > limit:
         raise too_big
     out = bytearray()
@@ -79,17 +105,23 @@ class DrawingService:
 
     def intake(self, project_id: str, filename: str, data: bytes) -> dict[str, Any]:
         scope = self.projects.scope(project_id, Action.REQUEST_CREATE)
-        interp = read_drawing(data, name=filename)  # CADError with details.reason for a bad file
+        interp = read_drawing(
+            data, name=filename
+        )  # CADError with details.reason for a bad file
         kind = detect_kind(data) or "pdf"
         drawing_id = new_id(IdPrefix.ARTIFACT)
         root = _root(self.runtime, scope.project_id)
         (root / f"{drawing_id}.{EXT[kind]}").write_bytes(data)
-        (root / f"{drawing_id}.json").write_text(json.dumps(interp.model_dump(mode="json")), encoding="utf-8")
+        (root / f"{drawing_id}.json").write_text(
+            json.dumps(interp.model_dump(mode="json")), encoding="utf-8"
+        )
         return view(drawing_id, interp, kind, project_id)
 
     def get(self, project_id: str, drawing_id: str) -> dict[str, Any]:
         scope = self.projects.scope(project_id, Action.REQUEST_READ)
-        interp = DrawingInterpretation.model_validate(load_interpretation(self.runtime, scope, drawing_id))
+        interp = DrawingInterpretation.model_validate(
+            load_interpretation(self.runtime, scope, drawing_id)
+        )
         return view(drawing_id, interp, self._kind(scope, drawing_id), project_id)
 
     def source(self, project_id: str, drawing_id: str) -> tuple[Path, str]:

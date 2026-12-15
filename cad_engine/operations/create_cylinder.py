@@ -1,4 +1,3 @@
-
 import json
 import re
 import tempfile
@@ -17,12 +16,7 @@ from backend.app.core.environment_check import (
 )
 
 
-MACRO_PATH = (
-    PROJECT_ROOT
-    / "cad_engine"
-    / "macros"
-    / "create_cylinder.FCMacro"
-)
+MACRO_PATH = PROJECT_ROOT / "cad_engine" / "macros" / "create_cylinder.FCMacro"
 
 
 class CylinderCreationError(RuntimeError):
@@ -43,9 +37,7 @@ def create_cylinder(
         raise ValueError("Invalid output filename.")
 
     if not MACRO_PATH.is_file():
-        raise FileNotFoundError(
-            f"Cylinder macro not found: {MACRO_PATH}"
-        )
+        raise FileNotFoundError(f"Cylinder macro not found: {MACRO_PATH}")
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     request_dir = OUTPUT_DIR / "requests"
@@ -66,7 +58,7 @@ def create_cylinder(
             suffix=".json",
             prefix="cad_request_",
             encoding="utf-8",
-            dir=request_dir,    
+            dir=request_dir,
             delete=False,
         ) as file:
             json.dump(request, file)
@@ -80,9 +72,7 @@ def create_cylinder(
         )
 
         if not report["success"]:
-            raise CylinderCreationError(
-                f"FreeCAD execution failed: {report['stderr']}"
-            )
+            raise CylinderCreationError(f"FreeCAD execution failed: {report['stderr']}")
 
         result_line = next(
             (
@@ -94,9 +84,7 @@ def create_cylinder(
         )
 
         if result_line is None:
-            raise CylinderCreationError(
-                "FreeCAD did not return a result."
-            )
+            raise CylinderCreationError("FreeCAD did not return a result.")
 
         result = json.loads(result_line)
 
@@ -105,9 +93,7 @@ def create_cylinder(
                 result.get("error", "Cylinder creation failed.")
             )
 
-        result["execution_duration_seconds"] = (
-            report["duration_seconds"]
-        )
+        result["execution_duration_seconds"] = report["duration_seconds"]
 
         return result
 

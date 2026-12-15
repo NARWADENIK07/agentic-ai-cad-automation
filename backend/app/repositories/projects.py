@@ -28,7 +28,11 @@ class AccountRepository:
         self.session = session
 
     def create_user(self, email: str, display_name: str = "") -> User:
-        user = User(id=new_id(IdPrefix.USER), email=email.strip().lower(), display_name=display_name)
+        user = User(
+            id=new_id(IdPrefix.USER),
+            email=email.strip().lower(),
+            display_name=display_name,
+        )
         self.session.add(user)
         self.session.flush()
         return user
@@ -37,11 +41,15 @@ class AccountRepository:
         org = Organization(id=new_id(IdPrefix.ORGANIZATION), name=name)
         self.session.add(org)
         self.session.flush()
-        self.session.add(Membership(organization_id=org.id, user_id=owner_user_id, role="owner"))
+        self.session.add(
+            Membership(organization_id=org.id, user_id=owner_user_id, role="owner")
+        )
         self.session.flush()
         return org
 
-    def add_member(self, organization_id: str, user_id: str, role: str = "engineer") -> Membership:
+    def add_member(
+        self, organization_id: str, user_id: str, role: str = "engineer"
+    ) -> Membership:
         row = Membership(organization_id=organization_id, user_id=user_id, role=role)
         self.session.add(row)
         self.session.flush()
@@ -56,11 +64,17 @@ class ProjectRepository:
         self.actor = actor
 
     def _visible(self):
-        member_orgs = select(Membership.organization_id).where(Membership.user_id == self.actor)
-        return select(Project).where(Project.organization_id.in_(member_orgs), Project.deleted_at.is_(None))
+        member_orgs = select(Membership.organization_id).where(
+            Membership.user_id == self.actor
+        )
+        return select(Project).where(
+            Project.organization_id.in_(member_orgs), Project.deleted_at.is_(None)
+        )
 
     def get(self, project_id: str) -> Project:
-        row = self.session.scalars(self._visible().where(Project.id == project_id)).first()
+        row = self.session.scalars(
+            self._visible().where(Project.id == project_id)
+        ).first()
         if row is None:
             raise not_found("project", id=project_id)
         return row
@@ -68,15 +82,31 @@ class ProjectRepository:
     def list(self) -> list[Project]:
         return list(self.session.scalars(self._visible().order_by(Project.id)))
 
-    def create(self, organization_id: str, name: str, description: str = "", retention_days: int | None = None) -> Project:
+    def create(
+        self,
+        organization_id: str,
+        name: str,
+        description: str = "",
+        retention_days: int | None = None,
+    ) -> Project:
         role = self.session.scalars(
-            select(Membership.role).where(Membership.organization_id == organization_id, Membership.user_id == self.actor)
+            select(Membership.role).where(
+                Membership.organization_id == organization_id,
+                Membership.user_id == self.actor,
+            )
         ).first()
         if not allows(role, Action.PROJECT_CREATE):
-            raise CADError(ErrorCode.PERMISSION_DENIED, "You cannot create projects in this organization.")
+            raise CADError(
+                ErrorCode.PERMISSION_DENIED,
+                "You cannot create projects in this organization.",
+            )
         project = Project(
-            id=new_id(IdPrefix.PROJECT), organization_id=organization_id, name=name, description=description,
-            created_by=self.actor, retention_days=retention_days,
+            id=new_id(IdPrefix.PROJECT),
+            organization_id=organization_id,
+            name=name,
+            description=description,
+            created_by=self.actor,
+            retention_days=retention_days,
         )
         self.session.add(project)
         self.session.flush()
@@ -85,15 +115,22 @@ class ProjectRepository:
     def role_in(self, project_id: str) -> str:
         """The actor's role in the project's organization (``NOT_FOUND`` for a non-member)."""
         project = self.get(project_id)
-        return self.session.scalars(select(Membership.role).where(
-            Membership.organization_id == project.organization_id, Membership.user_id == self.actor)).one()
+        return self.session.scalars(
+            select(Membership.role).where(
+                Membership.organization_id == project.organization_id,
+                Membership.user_id == self.actor,
+            )
+        ).one()
 
     def scope_for(self, project_id: str, action: Action) -> Scope:
         """The only way to get a ``Scope``: membership check, then the role check for ``action``."""
         role = self.role_in(project_id)
         if not allows(role, action):
-            raise CADError(ErrorCode.PERMISSION_DENIED, "Your role does not allow this action.",
-                           details={"action": action.value, "role": role})
+            raise CADError(
+                ErrorCode.PERMISSION_DENIED,
+                "Your role does not allow this action.",
+                details={"action": action.value, "role": role},
+            )
         return Scope(self.actor, project_id)
 
     def soft_delete(self, project_id: str) -> None:

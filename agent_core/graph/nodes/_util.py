@@ -18,7 +18,12 @@ def failure_update(error: dict[str, Any]) -> dict[str, Any]:
 def error_dict(code: ErrorCode, message: str, **details: Any) -> dict[str, Any]:
     """A C1 error as a plain dict."""
     err = CADError(code, message, retryable=False, details=details)
-    return {"code": err.code.value, "message": err.message, "retryable": False, "details": details}
+    return {
+        "code": err.code.value,
+        "message": err.message,
+        "retryable": False,
+        "details": details,
+    }
 
 
 def envelope_error(res: ResultEnvelope[Any]) -> dict[str, Any]:
@@ -26,19 +31,26 @@ def envelope_error(res: ResultEnvelope[Any]) -> dict[str, Any]:
     return res.error.model_dump(mode="json")
 
 
-def audit_with(state: AgentState, prompt_ref: str, usage: Usage, model_id: str) -> dict[str, Any]:
+def audit_with(
+    state: AgentState, prompt_ref: str, usage: Usage, model_id: str
+) -> dict[str, Any]:
     """The audit context plus one more model call. Holds ids and counts, never text."""
     audit = dict(state.get("audit_context") or {})
     audit["prompts"] = sorted({*audit.get("prompts", []), prompt_ref})
     audit["model_id"] = model_id
     audit["llm_calls"] = int(audit.get("llm_calls", 0)) + usage.calls
     audit["prompt_tokens"] = int(audit.get("prompt_tokens", 0)) + usage.prompt_tokens
-    audit["completion_tokens"] = int(audit.get("completion_tokens", 0)) + usage.completion_tokens
+    audit["completion_tokens"] = (
+        int(audit.get("completion_tokens", 0)) + usage.completion_tokens
+    )
     return audit
 
 
 def load_requirements(state: AgentState) -> dict[str, Requirement]:
-    return {k: Requirement.model_validate(v) for k, v in (state.get("requirements") or {}).items()}
+    return {
+        k: Requirement.model_validate(v)
+        for k, v in (state.get("requirements") or {}).items()
+    }
 
 
 def dump_requirements(reqs: dict[str, Requirement]) -> dict[str, dict[str, Any]]:

@@ -32,7 +32,8 @@ class OcrTextExtractor:
                 from rapidocr import RapidOCR
             except ImportError as exc:
                 raise CADError(
-                    ErrorCode.CAPABILITY_UNSUPPORTED, "OCR needs the optional packages in requirements-vision.txt.",
+                    ErrorCode.CAPABILITY_UNSUPPORTED,
+                    "OCR needs the optional packages in requirements-vision.txt.",
                     details={"reason": "engine_missing"},
                 ) from exc
             logging.getLogger("RapidOCR").setLevel(logging.WARNING)
@@ -46,20 +47,36 @@ class OcrTextExtractor:
         try:
             result = engine(image)
         except Exception as exc:  # engine errors are many types
-            raise CADError(ErrorCode.INVALID_PARAMETERS, "The image could not be read by the OCR engine.",
-                           details={"reason": "unreadable"}) from exc
+            raise CADError(
+                ErrorCode.INVALID_PARAMETERS,
+                "The image could not be read by the OCR engine.",
+                details={"reason": "unreadable"},
+            ) from exc
         self.last_info = info
         if result.txts is None or len(result.txts) == 0:
-            raise CADError(ErrorCode.INVALID_PARAMETERS, "No text was found in the image.", details={"reason": "no_text"})
+            raise CADError(
+                ErrorCode.INVALID_PARAMETERS,
+                "No text was found in the image.",
+                details={"reason": "no_text"},
+            )
         boxes: list[TextBox] = []
-        for quad, text, score in zip(result.boxes, result.txts, result.scores, strict=False):
+        for quad, text, score in zip(
+            result.boxes, result.txts, result.scores, strict=False
+        ):
             xs = [float(p[0]) for p in quad]
             ys = [float(p[1]) for p in quad]
             if not text.strip() or len(boxes) >= MAX_BOXES:
                 continue
-            boxes.append(TextBox(
-                text=text.strip(), page=1, x=min(max(min(xs) / width, 0.0), 1.0), y=min(max(min(ys) / height, 0.0), 1.0),
-                w=min((max(xs) - min(xs)) / width, 1.0), h=min((max(ys) - min(ys)) / height, 1.0),
-                confidence=min(max(float(score), 0.0), 1.0), source="ocr",
-            ))
+            boxes.append(
+                TextBox(
+                    text=text.strip(),
+                    page=1,
+                    x=min(max(min(xs) / width, 0.0), 1.0),
+                    y=min(max(min(ys) / height, 0.0), 1.0),
+                    w=min((max(xs) - min(xs)) / width, 1.0),
+                    h=min((max(ys) - min(ys)) / height, 1.0),
+                    confidence=min(max(float(score), 0.0), 1.0),
+                    source="ocr",
+                )
+            )
         return boxes

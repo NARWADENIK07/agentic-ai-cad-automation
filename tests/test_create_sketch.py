@@ -96,7 +96,6 @@ def test_create_constrained_rectangle_with_freecad():
                 {"type": "vertical", "geometry_index": 1},
                 {"type": "horizontal", "geometry_index": 2},
                 {"type": "vertical", "geometry_index": 3},
-
                 # Existing coincident constraints
                 {
                     "type": "coincident",
@@ -126,7 +125,6 @@ def test_create_constrained_rectangle_with_freecad():
                     "geometry_index_2": 0,
                     "point_index_2": 1,
                 },
-
                 # New dimensional constraints
                 {
                     "type": "distance",
@@ -163,4 +161,3 @@ def test_create_constrained_rectangle_with_freecad():
     assert result["constraint_count"] == 12
     assert len(result["applied_constraints"]) == 12
     assert result["fully_constrained"] is True
-

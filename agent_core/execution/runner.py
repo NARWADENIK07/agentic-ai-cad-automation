@@ -51,7 +51,11 @@ class PlanRunner:
         self.actor = actor
 
     def _request(self, plan: ExecutionPlan, step: PlanStep) -> OperationRequest:
-        source = DocumentRef(name=target_name(plan, step.step - 1)) if step.step > 0 else None
+        source = (
+            DocumentRef(name=target_name(plan, step.step - 1))
+            if step.step > 0
+            else None
+        )
         return OperationRequest(
             operation=step.operation,
             params=step.params,
@@ -61,7 +65,10 @@ class PlanRunner:
         )
 
     def run_pending(
-        self, plan: ExecutionPlan, results: list[dict[str, Any]], attempts: dict[str, int]
+        self,
+        plan: ExecutionPlan,
+        results: list[dict[str, Any]],
+        attempts: dict[str, int],
     ) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
         """Run every step that has not succeeded yet, stopping at the first failure.
 
@@ -74,19 +81,39 @@ class PlanRunner:
             attempts[str(index)] = attempts.get(str(index), 0) + 1
             res = self.adapter.execute_operation(self._request(plan, step))
             record: dict[str, Any] = {
-                "step": step.step, "feature_id": step.feature_id, "operation": step.operation,
-                "operation_id": step.operation_id, "attempt": attempts[str(index)], "ok": res.ok,
+                "step": step.step,
+                "feature_id": step.feature_id,
+                "operation": step.operation,
+                "operation_id": step.operation_id,
+                "attempt": attempts[str(index)],
+                "ok": res.ok,
                 "document": target_name(plan, step.step),
                 "warnings": [w.model_dump(mode="json") for w in res.warnings],
                 "error": None if res.ok else _error(res),
-                "validation_status": ((res.data or {}).get("validation") or {}).get("status"),
+                "validation_status": ((res.data or {}).get("validation") or {}).get(
+                    "status"
+                ),
                 "geometry": (res.data or {}).get("geometry"),
             }
             results.append(record)
-            self.audit.record(plan.request_id, "operation_attempt", self.actor, {
-                k: record[k] for k in ("step", "feature_id", "operation", "operation_id", "attempt", "ok", "error",
-                                        "validation_status")
-            })
+            self.audit.record(
+                plan.request_id,
+                "operation_attempt",
+                self.actor,
+                {
+                    k: record[k]
+                    for k in (
+                        "step",
+                        "feature_id",
+                        "operation",
+                        "operation_id",
+                        "attempt",
+                        "ok",
+                        "error",
+                        "validation_status",
+                    )
+                },
+            )
             if not res.ok:
                 return results, record["error"]
             # A step that reports success but a failing own validation report is a failure.
@@ -95,7 +122,8 @@ class PlanRunner:
                 record["error"] = {
                     "code": ErrorCode.GEOMETRY_VALIDATION_FAILED.value,
                     "message": "The operation's own validation did not pass.",
-                    "retryable": False, "details": {},
+                    "retryable": False,
+                    "details": {},
                 }
                 return results, record["error"]
         return results, None

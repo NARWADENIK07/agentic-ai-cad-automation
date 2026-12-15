@@ -28,13 +28,15 @@ def flagship_script(intent: str = "create_mounting_plate") -> list[dict[str, Any
     """What a model would answer for ``FLAGSHIP``. Spans are verbatim; the offset is NOT stated."""
     return [
         {"intent": intent, "confidence": 0.9, "reason": "test"},
-        {"fields": [
-            _field("plate_length", 120, "mm", "120 × 80 × 10 mm"),
-            _field("plate_width", 80, "mm", "80 × 10 mm"),
-            _field("plate_thickness", 10, "mm", "10 mm"),
-            _field("hole_count", 4, None, "four"),
-            _field("hole_diameter", 8, "mm", "8 mm holes"),
-        ]},
+        {
+            "fields": [
+                _field("plate_length", 120, "mm", "120 × 80 × 10 mm"),
+                _field("plate_width", 80, "mm", "80 × 10 mm"),
+                _field("plate_thickness", 10, "mm", "10 mm"),
+                _field("hole_count", 4, None, "four"),
+                _field("hole_diameter", 8, "mm", "8 mm holes"),
+            ]
+        },
     ]
 
 
@@ -54,9 +56,21 @@ def db_backends(tmp_path: Path, project_id: str = IDS["project_id"]):
     upgrade(url)
     factory = make_session_factory(make_engine(url))
     with factory.begin() as session:
-        session.add_all([User(id="usr_test", email="t@example.test"), Organization(id="org_test", name="t")])
+        session.add_all(
+            [
+                User(id="usr_test", email="t@example.test"),
+                Organization(id="org_test", name="t"),
+            ]
+        )
         session.flush()
-        session.add(Project(id=project_id, organization_id="org_test", name="t", created_by="usr_test"))
+        session.add(
+            Project(
+                id=project_id,
+                organization_id="org_test",
+                name="t",
+                created_by="usr_test",
+            )
+        )
     store = DbRevisionStore(factory, tmp_path / "store", actor="agent")
     return store, DbAuditSink(factory, Scope("agent", project_id)), factory
 
@@ -67,10 +81,21 @@ class Env:
     With ``CADSTUDIO_TEST_DB=1`` the same tests run against the F11 database-backed store and audit sink.
     """
 
-    def __init__(self, tmp_path: Path, *, adapter: MockAdapter | None = None, script: list[Any] | None = None,
-                 auto_run: bool = False, knowledge: Any = None, hint_floor: float = 0.2, **exec_kwargs: Any) -> None:
+    def __init__(
+        self,
+        tmp_path: Path,
+        *,
+        adapter: MockAdapter | None = None,
+        script: list[Any] | None = None,
+        auto_run: bool = False,
+        knowledge: Any = None,
+        hint_floor: float = 0.2,
+        **exec_kwargs: Any,
+    ) -> None:
         self.adapter = adapter or MockAdapter()
-        assert self.adapter.connect(AdapterConfig(workspace_root=str(tmp_path / "ws"))).ok
+        assert self.adapter.connect(
+            AdapterConfig(workspace_root=str(tmp_path / "ws"))
+        ).ok
         self.factory = None
         if os.environ.get("CADSTUDIO_TEST_DB") == "1":
             self.store, self.audit, self.factory = db_backends(tmp_path)
@@ -78,12 +103,22 @@ class Env:
             self.store = FilesystemRevisionStore(tmp_path / "store")
             self.audit = InMemoryAuditSink()
         self.execution = ExecutionDeps(
-            adapter=self.adapter, store=self.store, audit=self.audit, artifacts_dir=tmp_path / "artifacts",
-            auto_run_low_risk=auto_run, **exec_kwargs,
+            adapter=self.adapter,
+            store=self.store,
+            audit=self.audit,
+            artifacts_dir=tmp_path / "artifacts",
+            auto_run_low_risk=auto_run,
+            **exec_kwargs,
         )
-        self.provider = FakeProvider(script if script is not None else flagship_script())
-        self.deps = AgentDeps(gateway=LLMGateway(self.provider), execution=self.execution, knowledge=knowledge,
-                               hint_floor=hint_floor)
+        self.provider = FakeProvider(
+            script if script is not None else flagship_script()
+        )
+        self.deps = AgentDeps(
+            gateway=LLMGateway(self.provider),
+            execution=self.execution,
+            knowledge=knowledge,
+            hint_floor=hint_floor,
+        )
         self.graph = build_graph(self.deps, InMemorySaver())
 
     def kinds(self, request_id: str) -> list[str]:

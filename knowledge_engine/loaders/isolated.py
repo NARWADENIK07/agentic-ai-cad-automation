@@ -29,28 +29,49 @@ def _env() -> dict[str, str]:
     return env
 
 
-def run_worker(kind: str, data: bytes, *, timeout: float = TIMEOUT_SECONDS, worker: Path = WORKER) -> LoadedDocument:
+def run_worker(
+    kind: str, data: bytes, *, timeout: float = TIMEOUT_SECONDS, worker: Path = WORKER
+) -> LoadedDocument:
     """Parse ``data`` as ``pdf`` or ``docx`` in a child process."""
     try:
         done = subprocess.run(  # noqa: S603 - fixed argv, our own script, untrusted bytes only on stdin
-            [sys.executable, "-I", str(worker), kind], input=data, capture_output=True, timeout=timeout,
-            env=_env(), check=False,
+            [sys.executable, "-I", str(worker), kind],
+            input=data,
+            capture_output=True,
+            timeout=timeout,
+            env=_env(),
+            check=False,
         )
     except subprocess.TimeoutExpired as exc:
-        raise CADError(ErrorCode.INVALID_PARAMETERS, "Reading the file took too long.",
-                       details={"reason": "timeout"}) from exc
+        raise CADError(
+            ErrorCode.INVALID_PARAMETERS,
+            "Reading the file took too long.",
+            details={"reason": "timeout"},
+        ) from exc
     if done.returncode == 5:
-        raise CADError(ErrorCode.CAPABILITY_UNSUPPORTED, "Reading this file type needs an optional package.",
-                       details={"reason": "knowledge_packages_missing", "kind": kind})
+        raise CADError(
+            ErrorCode.CAPABILITY_UNSUPPORTED,
+            "Reading this file type needs an optional package.",
+            details={"reason": "knowledge_packages_missing", "kind": kind},
+        )
     if done.returncode != 0:
         reason = _EXIT_REASONS.get(done.returncode, "parse_failed")
-        text = {"too_large": "The file holds too much text.", "no_text": "The file has no readable text."}.get(
-            reason, "The file could not be read.")
+        text = {
+            "too_large": "The file holds too much text.",
+            "no_text": "The file has no readable text.",
+        }.get(reason, "The file could not be read.")
         raise CADError(ErrorCode.INVALID_PARAMETERS, text, details={"reason": reason})
     if len(done.stdout) > 4 * MAX_OUTPUT_CHARS:
-        raise CADError(ErrorCode.INVALID_PARAMETERS, "The file holds too much text.", details={"reason": "too_large"})
+        raise CADError(
+            ErrorCode.INVALID_PARAMETERS,
+            "The file holds too much text.",
+            details={"reason": "too_large"},
+        )
     try:
         return LoadedDocument.model_validate(json.loads(done.stdout.decode("utf-8")))
     except (ValueError, UnicodeDecodeError) as exc:
-        raise CADError(ErrorCode.INVALID_PARAMETERS, "The file could not be read.",
-                       details={"reason": "parse_failed"}) from exc
+        raise CADError(
+            ErrorCode.INVALID_PARAMETERS,
+            "The file could not be read.",
+            details={"reason": "parse_failed"},
+        ) from exc

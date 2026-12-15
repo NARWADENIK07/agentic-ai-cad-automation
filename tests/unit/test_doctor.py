@@ -61,9 +61,7 @@ def test_json_report_has_stable_shape(doctor, freecad_found, capsys):
         assert check["status"] in REQUIRED_STATUS_VALUES
 
 
-def test_freecad_version_and_bundled_python_are_reported(
-    doctor, freecad_found
-):
+def test_freecad_version_and_bundled_python_are_reported(doctor, freecad_found):
     check = _check(doctor.build_report(), "freecad")
 
     assert check["status"] == "PASS"
@@ -101,9 +99,7 @@ def test_missing_freecad_is_a_required_failure(doctor, monkeypatch):
     assert report["status"] == "NOT READY"
 
 
-def test_freecad_probe_failure_is_reported_not_raised(
-    doctor, monkeypatch, capsys
-):
+def test_freecad_probe_failure_is_reported_not_raised(doctor, monkeypatch, capsys):
     monkeypatch.delenv("FREECAD_CMD", raising=False)
     monkeypatch.setattr(doctor, "find_freecad_cmd", lambda: FAKE_FREECAD)
 
@@ -144,9 +140,7 @@ def test_pydantic_below_version_two_fails(doctor, freecad_found, monkeypatch):
     assert "2.x or newer" in check["message"]
 
 
-def test_optional_items_never_change_the_exit_code(
-    doctor, freecad_found, monkeypatch
-):
+def test_optional_items_never_change_the_exit_code(doctor, freecad_found, monkeypatch):
     required_names = set(doctor.REQUIRED_PACKAGES)
 
     def fake_version(name):

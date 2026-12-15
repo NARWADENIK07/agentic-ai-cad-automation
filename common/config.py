@@ -42,7 +42,9 @@ class Tolerances(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     linear_mm: float = Field(default=0.01, gt=0, description="Linear tolerance, mm.")
-    angular_deg: float = Field(default=0.01, gt=0, description="Angular tolerance, degrees.")
+    angular_deg: float = Field(
+        default=0.01, gt=0, description="Angular tolerance, degrees."
+    )
     volume_relative: float = Field(
         default=1e-4, gt=0, description="Relative volume tolerance, dimensionless."
     )

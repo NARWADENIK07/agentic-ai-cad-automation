@@ -84,8 +84,11 @@ class DrawingInterpretation(BaseModel):
         misread (a diameter whose sign was lost) is still seen by a person. Rejected items never block.
         """
         return [
-            i.id for i in self.items
-            if i.kind in ("length", "diameter", "radius") and i.status != "rejected" and not i.confirmed
+            i.id
+            for i in self.items
+            if i.kind in ("length", "diameter", "radius")
+            and i.status != "rejected"
+            and not i.confirmed
             and (i.status != "ok" or i.critical)
         ]
 

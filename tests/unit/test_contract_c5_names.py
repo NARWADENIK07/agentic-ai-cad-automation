@@ -52,15 +52,11 @@ C5_NOT_IMPLEMENTED = {
 
 
 def test_creation_registry_matches_recorded_names():
-    assert set(operation_registry.list_operations()) == (
-        EXISTING_CREATION_OPERATIONS
-    )
+    assert set(operation_registry.list_operations()) == (EXISTING_CREATION_OPERATIONS)
 
 
 def test_document_action_registry_matches_recorded_names():
-    assert set(document_action_registry.list_actions()) == (
-        EXISTING_DOCUMENT_ACTIONS
-    )
+    assert set(document_action_registry.list_actions()) == (EXISTING_DOCUMENT_ACTIONS)
 
 
 def test_every_mapped_contract_name_resolves_to_registered_names():
@@ -78,10 +74,20 @@ def test_unimplemented_contract_names_are_not_registered():
 
 def test_mapping_covers_every_initial_c5_name():
     initial_c5_names = {
-        "create_box", "create_cylinder", "create_sphere", "create_cone",
-        "create_sketch", "add_pad", "add_pocket", "add_hole",
-        "create_fillet", "create_chamfer", "modify_parameter",
-        "inspect_document", "validate_document", "save_document",
+        "create_box",
+        "create_cylinder",
+        "create_sphere",
+        "create_cone",
+        "create_sketch",
+        "add_pad",
+        "add_pocket",
+        "add_hole",
+        "create_fillet",
+        "create_chamfer",
+        "modify_parameter",
+        "inspect_document",
+        "validate_document",
+        "save_document",
         "export_document",
     }
 

@@ -13,7 +13,9 @@ HINTS_NOTE = (
     "The closest passages in your uploaded documents, ranked by similarity. They may not be the most relevant ones, "
     "and they are reference text, not verified requirements."
 )
-UNAVAILABLE_NOTE = "Project knowledge could not be searched right now, so no passages are shown."
+UNAVAILABLE_NOTE = (
+    "Project knowledge could not be searched right now, so no passages are shown."
+)
 MAX_QUOTE = 300
 
 # One fixed query per field, written here and never taken from user or document text.
@@ -35,11 +37,26 @@ class KnowledgeSource(Protocol):
 
 def _hint(hit: dict[str, Any]) -> dict[str, Any]:
     c = hit["citation"]
-    return {"quote": str(c["quote"])[:MAX_QUOTE], "score": float(hit["score"]),
-            "citation": {key: c.get(key) for key in ("document_id", "document_name", "document_sha256", "chunk_id", "page", "heading_path")}}
+    return {
+        "quote": str(c["quote"])[:MAX_QUOTE],
+        "score": float(hit["score"]),
+        "citation": {
+            key: c.get(key)
+            for key in (
+                "document_id",
+                "document_name",
+                "document_sha256",
+                "chunk_id",
+                "page",
+                "heading_path",
+            )
+        },
+    }
 
 
-def add_hints(questions: list[dict[str, Any]], source: KnowledgeSource | None, floor: float) -> list[dict[str, Any]]:
+def add_hints(
+    questions: list[dict[str, Any]], source: KnowledgeSource | None, floor: float
+) -> list[dict[str, Any]]:
     """Questions with a ``hints`` list (and ``hints_note``) where the project's documents have something to show.
 
     A failing source leaves the questions as they are and adds ``hints_note`` saying so. The questions' own text and
@@ -54,10 +71,21 @@ def add_hints(questions: list[dict[str, Any]], source: KnowledgeSource | None, f
             out.append(question)
             continue
         try:
-            hits = [h for h in source.passages(query, HINTS_PER_QUESTION) if float(h["score"]) >= floor]
+            hits = [
+                h
+                for h in source.passages(query, HINTS_PER_QUESTION)
+                if float(h["score"]) >= floor
+            ]
         except Exception:  # noqa: BLE001 - hints are optional display data; no failure here may stop the request
             out.append({**question, "hints": [], "hints_note": UNAVAILABLE_NOTE})
             continue
-        out.append({**question, "hints": [_hint(h) for h in hits[:HINTS_PER_QUESTION]], "hints_note": HINTS_NOTE}
-                   if hits else question)
+        out.append(
+            {
+                **question,
+                "hints": [_hint(h) for h in hits[:HINTS_PER_QUESTION]],
+                "hints_note": HINTS_NOTE,
+            }
+            if hits
+            else question
+        )
     return out

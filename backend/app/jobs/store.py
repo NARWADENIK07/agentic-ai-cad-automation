@@ -30,15 +30,29 @@ class JobStore:
 
     # ---- events ---------------------------------------------------------------------
     @staticmethod
-    def _append(session: Session, job: ExecutionJob, type_: EventType, payload: dict[str, Any] | None) -> JobEvent:
-        top = session.scalar(select(func.max(JobEvent.sequence)).where(JobEvent.job_id == job.id))
-        event = JobEvent(project_id=job.project_id, job_id=job.id, sequence=(top or 0) + 1,
-                         type=type_.value, payload=payload or {})
+    def _append(
+        session: Session,
+        job: ExecutionJob,
+        type_: EventType,
+        payload: dict[str, Any] | None,
+    ) -> JobEvent:
+        top = session.scalar(
+            select(func.max(JobEvent.sequence)).where(JobEvent.job_id == job.id)
+        )
+        event = JobEvent(
+            project_id=job.project_id,
+            job_id=job.id,
+            sequence=(top or 0) + 1,
+            type=type_.value,
+            payload=payload or {},
+        )
         session.add(event)
         session.flush()
         return event
 
-    def add_event(self, job_id: str, type_: EventType, payload: dict[str, Any] | None = None) -> None:
+    def add_event(
+        self, job_id: str, type_: EventType, payload: dict[str, Any] | None = None
+    ) -> None:
         """Append an event without changing the status (progress, validation_started)."""
         for attempt in range(MAX_EVENT_RETRIES):
             try:
@@ -49,12 +63,26 @@ class JobStore:
                 if attempt == MAX_EVENT_RETRIES - 1:
                     raise
 
-    def events_after(self, job_id: str, after: int = 0, limit: int = 500) -> list[dict[str, Any]]:
+    def events_after(
+        self, job_id: str, after: int = 0, limit: int = 500
+    ) -> list[dict[str, Any]]:
         with self.factory() as session:
-            rows = session.scalars(select(JobEvent).where(JobEvent.job_id == job_id, JobEvent.sequence > after)
-                                   .order_by(JobEvent.sequence).limit(limit))
-            return [{"job_id": r.job_id, "sequence": r.sequence, "type": r.type, "timestamp": r.timestamp,
-                     "payload": r.payload} for r in rows]
+            rows = session.scalars(
+                select(JobEvent)
+                .where(JobEvent.job_id == job_id, JobEvent.sequence > after)
+                .order_by(JobEvent.sequence)
+                .limit(limit)
+            )
+            return [
+                {
+                    "job_id": r.job_id,
+                    "sequence": r.sequence,
+                    "type": r.type,
+                    "timestamp": r.timestamp,
+                    "payload": r.payload,
+                }
+                for r in rows
+            ]
 
     # ---- rows -----------------------------------------------------------------------
     @staticmethod
@@ -68,21 +96,46 @@ class JobStore:
         with self.factory() as session:
             return self._row(session, job_id)
 
-    def create(self, scope: Scope, *, request_id: str | None, command: dict[str, Any],
-               timeout_seconds: float | None, key: str | None = None, kind: str = "agent_request",
-               not_before: str | None = None) -> ExecutionJob:
+    def create(
+        self,
+        scope: Scope,
+        *,
+        request_id: str | None,
+        command: dict[str, Any],
+        timeout_seconds: float | None,
+        key: str | None = None,
+        kind: str = "agent_request",
+        not_before: str | None = None,
+    ) -> ExecutionJob:
         """Insert a ``queued`` job and its ``queued`` event. ``not_before`` (UTC ISO-8601) defers the start (F27)."""
         with self.factory.begin() as session:
-            job = ExecutionJob(id=new_id(IdPrefix.JOB), project_id=scope.project_id, request_id=request_id,
-                               status=JobStatus.QUEUED.value, idempotency_key=key, created_by=scope.actor,
-                               command=command, timeout_seconds=timeout_seconds, kind=kind, not_before=not_before)
+            job = ExecutionJob(
+                id=new_id(IdPrefix.JOB),
+                project_id=scope.project_id,
+                request_id=request_id,
+                status=JobStatus.QUEUED.value,
+                idempotency_key=key,
+                created_by=scope.actor,
+                command=command,
+                timeout_seconds=timeout_seconds,
+                kind=kind,
+                not_before=not_before,
+            )
             session.add(job)
             session.flush()
-            self._append(session, job, EventType.QUEUED, {"action": command.get("action")})
+            self._append(
+                session, job, EventType.QUEUED, {"action": command.get("action")}
+            )
             return job
 
-    def transition(self, job_id: str, target: JobStatus, event: EventType | None = None,
-                   payload: dict[str, Any] | None = None, **fields: Any) -> bool:
+    def transition(
+        self,
+        job_id: str,
+        target: JobStatus,
+        event: EventType | None = None,
+        payload: dict[str, Any] | None = None,
+        **fields: Any,
+    ) -> bool:
         """Move to ``target`` if the current status allows it; write ``event`` in the same
         transaction. Returns False (and writes nothing) when another actor got there first."""
         if target in TERMINAL:
@@ -91,13 +144,21 @@ class JobStore:
             try:
                 with self.factory.begin() as session:
                     done = session.execute(
-                        update(ExecutionJob).where(ExecutionJob.id == job_id,
-                                                   ExecutionJob.status.in_([s.value for s in sources_of(target)]))
-                        .values(status=target.value, updated_at=_now(), **fields)).rowcount
+                        update(ExecutionJob)
+                        .where(
+                            ExecutionJob.id == job_id,
+                            ExecutionJob.status.in_(
+                                [s.value for s in sources_of(target)]
+                            ),
+                        )
+                        .values(status=target.value, updated_at=_now(), **fields)
+                    ).rowcount
                     if not done:
                         return False
                     if event is not None:
-                        self._append(session, self._row(session, job_id), event, payload)
+                        self._append(
+                            session, self._row(session, job_id), event, payload
+                        )
                     return True
             except IntegrityError:
                 if attempt == MAX_EVENT_RETRIES - 1:
@@ -113,8 +174,11 @@ class JobStore:
             fields: dict[str, Any] = {"worker_id": worker_id}
             if first:
                 fields["started_at"] = stamp
-        event, payload = ((EventType.STARTED, {"worker": worker_id}) if first
-                          else (EventType.PROGRESS, {"phase": "resumed", "worker": worker_id}))
+        event, payload = (
+            (EventType.STARTED, {"worker": worker_id})
+            if first
+            else (EventType.PROGRESS, {"phase": "resumed", "worker": worker_id})
+        )
         if not self.transition(job_id, JobStatus.STARTED, event, payload, **fields):
             return None
         return self.get(job_id)
@@ -125,9 +189,18 @@ class JobStore:
 
     def flag_cancel(self, job_id: str) -> None:
         with self.factory.begin() as session:
-            session.execute(update(ExecutionJob).where(ExecutionJob.id == job_id).values(cancel_requested=True))
+            session.execute(
+                update(ExecutionJob)
+                .where(ExecutionJob.id == job_id)
+                .values(cancel_requested=True)
+            )
 
     def active_ids(self, *statuses: JobStatus) -> list[str]:
         with self.factory() as session:
-            return list(session.scalars(select(ExecutionJob.id).where(
-                ExecutionJob.status.in_([s.value for s in statuses])).order_by(ExecutionJob.created_at)))
+            return list(
+                session.scalars(
+                    select(ExecutionJob.id)
+                    .where(ExecutionJob.status.in_([s.value for s in statuses]))
+                    .order_by(ExecutionJob.created_at)
+                )
+            )

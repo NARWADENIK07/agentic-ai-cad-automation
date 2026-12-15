@@ -14,8 +14,18 @@ from common.errors import CADError
 from common.results import ResultEnvelope
 
 
-def feat(fid: str, ftype: str, upstream: tuple[str, ...] = (), **params: Any) -> dict[str, Any]:
-    return {"id": fid, "name": fid, "type": ftype, "upstream": list(upstream), "state": "valid", "message": "", "parameters": params}
+def feat(
+    fid: str, ftype: str, upstream: tuple[str, ...] = (), **params: Any
+) -> dict[str, Any]:
+    return {
+        "id": fid,
+        "name": fid,
+        "type": ftype,
+        "upstream": list(upstream),
+        "state": "valid",
+        "message": "",
+        "parameters": params,
+    }
 
 
 def plate(hole_d: float = 8.0) -> dict[str, Any]:
@@ -23,9 +33,26 @@ def plate(hole_d: float = 8.0) -> dict[str, Any]:
     volume = 96000.0 - 4 * math.pi * (hole_d / 2) ** 2 * 10
     centers = [(10, 10), (110, 10), (10, 70), (110, 70)]
     return {
-        "body": {"id": "Body", "tip": "holes", "solid_count": 1, "volume_mm3": volume,
-                 "bounding_box_mm": {"min": [0, 0, 0], "max": [120, 80, 10], "size": [120, 80, 10]},
-                 "holes": [{"diameter_mm": hole_d, "center_mm": [x, y, 0.0], "axis": [0, 0, 1], "depth_mm": 10.0} for x, y in centers]},
+        "body": {
+            "id": "Body",
+            "tip": "holes",
+            "solid_count": 1,
+            "volume_mm3": volume,
+            "bounding_box_mm": {
+                "min": [0, 0, 0],
+                "max": [120, 80, 10],
+                "size": [120, 80, 10],
+            },
+            "holes": [
+                {
+                    "diameter_mm": hole_d,
+                    "center_mm": [x, y, 0.0],
+                    "axis": [0, 0, 1],
+                    "depth_mm": 10.0,
+                }
+                for x, y in centers
+            ],
+        },
         "features": [
             feat("base_sketch", "sketch", dimensions={"plate_length": 120.0}),
             feat("base_pad", "pad", ("base_sketch",), length_mm=10.0),
@@ -56,7 +83,10 @@ class ChangeMock(MockAdapter):
             raise error
         self.modifications += 1
         if params["parameter"] == "diameter":
-            return plate(params["value"]["value"] + (self.drift if self.modifications > 1 else 0.0))
+            return plate(
+                params["value"]["value"]
+                + (self.drift if self.modifications > 1 else 0.0)
+            )
         return plate()
 
     def import_document(self, name: str, file: Path) -> ResultEnvelope[dict[str, Any]]:
@@ -72,7 +102,16 @@ class ChangeMock(MockAdapter):
         self.folder.mkdir(parents=True, exist_ok=True)
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w") as archive:
-            archive.writestr("Document.xml", f"<Document name='{name}' d='{self.inspections.get(name, {}).get('body', {}).get('volume_mm3')}'/>")
+            archive.writestr(
+                "Document.xml",
+                f"<Document name='{name}' d='{self.inspections.get(name, {}).get('body', {}).get('volume_mm3')}'/>",
+            )
         path = self.folder / f"{name}.FCStd"
         path.write_bytes(buffer.getvalue())
-        return ResultEnvelope.ok_result({"format": "FCStd", "file": path.as_posix(), "size_bytes": path.stat().st_size})
+        return ResultEnvelope.ok_result(
+            {
+                "format": "FCStd",
+                "file": path.as_posix(),
+                "size_bytes": path.stat().st_size,
+            }
+        )

@@ -17,7 +17,14 @@ Box = tuple[Vec, Vec]
 def rotation_matrix(rx: float, ry: float, rz: float) -> list[list[float]]:
     """Rotation about fixed X, then Y, then Z (degrees): ``Rz . Ry . Rx``."""
     a, b, c = (math.radians(v) for v in (rx, ry, rz))
-    ca, sa, cb, sb, cc, sc = math.cos(a), math.sin(a), math.cos(b), math.sin(b), math.cos(c), math.sin(c)
+    ca, sa, cb, sb, cc, sc = (
+        math.cos(a),
+        math.sin(a),
+        math.cos(b),
+        math.sin(b),
+        math.cos(c),
+        math.sin(c),
+    )
     return [
         [cc * cb, cc * sb * sa - sc * ca, cc * sb * ca + sc * sa],
         [sc * cb, sc * sb * sa + cc * ca, sc * sb * ca - cc * sa],
@@ -36,7 +43,9 @@ def apply(m: list[list[float]], v: Vec) -> Vec:
 def placed_box(local: Box, position: Vec, rotation_deg: Vec) -> Box:
     """Bounding box of ``local`` rotated and moved. Corners are transformed, then re-bounded."""
     m = rotation_matrix(*rotation_deg)
-    pts = [apply(m, (x, y, z)) for x, y, z in itertools.product(*zip(*local, strict=True))]
+    pts = [
+        apply(m, (x, y, z)) for x, y, z in itertools.product(*zip(*local, strict=True))
+    ]
     lo = tuple(min(p[i] for p in pts) + position[i] for i in range(3))
     hi = tuple(max(p[i] for p in pts) + position[i] for i in range(3))
     return lo, hi  # type: ignore[return-value]
@@ -44,7 +53,9 @@ def placed_box(local: Box, position: Vec, rotation_deg: Vec) -> Box:
 
 def overlap(a: Box, b: Box) -> Vec:
     """Overlap length along each axis (0 when separated or only touching)."""
-    return tuple(max(0.0, min(a[1][i], b[1][i]) - max(a[0][i], b[0][i])) for i in range(3))  # type: ignore[return-value]
+    return tuple(
+        max(0.0, min(a[1][i], b[1][i]) - max(a[0][i], b[0][i])) for i in range(3)
+    )  # type: ignore[return-value]
 
 
 def volume(box: Box) -> float:

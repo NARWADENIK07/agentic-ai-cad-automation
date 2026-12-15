@@ -62,17 +62,27 @@ from agent_core.graph.state import AgentState
 from common.ids import IdPrefix, new_id
 
 
-def _after_classify(state: AgentState) -> Literal["extract_requirements", "confirm_drawing", "__end__"]:
+def _after_classify(
+    state: AgentState,
+) -> Literal["extract_requirements", "confirm_drawing", "__end__"]:
     if state.get("status") != "classified" or state.get("error"):
         return END
-    return "confirm_drawing" if state.get("drawing_interpretation") else "extract_requirements"
+    return (
+        "confirm_drawing"
+        if state.get("drawing_interpretation")
+        else "extract_requirements"
+    )
 
 
-def _after_confirm_drawing(state: AgentState) -> Literal["confirm_drawing", "extract_requirements", "__end__"]:
+def _after_confirm_drawing(
+    state: AgentState,
+) -> Literal["confirm_drawing", "extract_requirements", "__end__"]:
     """F25: loop until every critical or uncertain item is confirmed; only then are requirements extracted."""
     if state.get("error") or state.get("status") in ("cancelled", "failed"):
         return END
-    return "extract_requirements" if "drawing_requirements" in state else "confirm_drawing"
+    return (
+        "extract_requirements" if "drawing_requirements" in state else "confirm_drawing"
+    )
 
 
 def _after_extract(state: AgentState) -> Literal["validate_requirements", "__end__"]:
@@ -87,30 +97,48 @@ def _after_validate_exec(state: AgentState) -> Literal["clarify", "build_cad_ir"
     return "clarify" if state.get("missing_information") else "build_cad_ir"
 
 
-def _after_validate_changes(state: AgentState) -> Literal["clarify", "build_cad_ir", "prepare_change"]:
+def _after_validate_changes(
+    state: AgentState,
+) -> Literal["clarify", "build_cad_ir", "prepare_change"]:
     """F21: a complete ``modify_parameter`` request goes to the change workflow; everything else as before."""
     if state.get("missing_information"):
         return "clarify"
-    return "prepare_change" if (state.get("intent") or {}).get("name") == "modify_parameter" else "build_cad_ir"
+    return (
+        "prepare_change"
+        if (state.get("intent") or {}).get("name") == "modify_parameter"
+        else "build_cad_ir"
+    )
 
 
-def _after_prepare_change(state: AgentState) -> Literal["clarify", "change_approval", "report"]:
+def _after_prepare_change(
+    state: AgentState,
+) -> Literal["clarify", "change_approval", "report"]:
     if state.get("error") or state.get("status") == "failed":
         return "report"
     return "clarify" if state.get("missing_information") else "change_approval"
 
 
-def _after_change_approval(state: AgentState) -> Literal["apply_change", "validate_requirements", "report"]:
+def _after_change_approval(
+    state: AgentState,
+) -> Literal["apply_change", "validate_requirements", "report"]:
     if state.get("error") or state.get("approval_status") == "rejected":
         return "report"
-    return "validate_requirements" if state.get("approval_status") == "edited" else "apply_change"
+    return (
+        "validate_requirements"
+        if state.get("approval_status") == "edited"
+        else "apply_change"
+    )
 
 
 def _or_report(next_node: str):
     """Continue to ``next_node`` unless the run failed, then write the report."""
 
     def route(state: AgentState) -> str:
-        return "report" if state.get("error") or state.get("status") == "failed" else next_node
+        return (
+            "report"
+            if state.get("error") or state.get("status") == "failed"
+            else next_node
+        )
 
     return route
 
@@ -119,10 +147,16 @@ def _after_policy(state: AgentState) -> Literal["execute", "approval"]:
     return "execute" if state.get("approval_status") == "auto_approved" else "approval"
 
 
-def _after_approval(state: AgentState) -> Literal["execute", "validate_requirements", "report"]:
+def _after_approval(
+    state: AgentState,
+) -> Literal["execute", "validate_requirements", "report"]:
     if state.get("error") or state.get("approval_status") == "rejected":
         return "report"
-    return "validate_requirements" if state.get("approval_status") == "edited" else "execute"
+    return (
+        "validate_requirements"
+        if state.get("approval_status") == "edited"
+        else "execute"
+    )
 
 
 def _after_execute(state: AgentState) -> Literal["recover", "inspect", "report"]:
@@ -136,7 +170,11 @@ def _after_recover(state: AgentState) -> Literal["execute", "report"]:
 
 
 def _after_clarify(state: AgentState) -> Literal["validate_requirements", "__end__"]:
-    return END if state.get("error") or state.get("status") == "cancelled" else "validate_requirements"
+    return (
+        END
+        if state.get("error") or state.get("status") == "cancelled"
+        else "validate_requirements"
+    )
 
 
 def build_graph(deps: AgentDeps, checkpointer: Any = None):
@@ -158,7 +196,11 @@ def build_graph(deps: AgentDeps, checkpointer: Any = None):
     if deps.execution is None:
         after_validate = _after_validate_plain
     else:
-        after_validate = _after_validate_changes if deps.changes is not None else _after_validate_exec
+        after_validate = (
+            _after_validate_changes
+            if deps.changes is not None
+            else _after_validate_exec
+        )
     g.add_conditional_edges("validate_requirements", after_validate)
     g.add_conditional_edges("clarify", _after_clarify)
     if deps.execution is not None:
@@ -212,7 +254,9 @@ class AgentResult(BaseModel):
     requirements: dict[str, dict[str, Any]] = Field(default_factory=dict)
     missing_information: list[dict[str, Any]] = Field(default_factory=list)
     questions: list[dict[str, Any]] = Field(default_factory=list)
-    drawing_confirmation: dict[str, Any] | None = None  # F25: pending drawing confirmation payload
+    drawing_confirmation: dict[str, Any] | None = (
+        None  # F25: pending drawing confirmation payload
+    )
     approval: dict[str, Any] | None = None  # pending approval: plan, plan_hash, policy
     plan: dict[str, Any] | None = None
     report: dict[str, Any] | None = None
@@ -223,7 +267,11 @@ class AgentResult(BaseModel):
 
     @property
     def paused(self) -> bool:
-        return bool(self.questions) or self.approval is not None or self.drawing_confirmation is not None
+        return (
+            bool(self.questions)
+            or self.approval is not None
+            or self.drawing_confirmation is not None
+        )
 
 
 def _config(thread_id: str) -> dict[str, Any]:
@@ -233,7 +281,9 @@ def _config(thread_id: str) -> dict[str, Any]:
 NodeObserver = Callable[[str, dict[str, Any]], None]
 
 
-def _run(graph: Any, graph_input: Any, thread_id: str, observer: NodeObserver | None) -> None:
+def _run(
+    graph: Any, graph_input: Any, thread_id: str, observer: NodeObserver | None
+) -> None:
     """Run the graph until it ends or pauses. With an ``observer`` the run is streamed node by
     node: ``observer(node_name, state_update)`` is called after each node, and an exception it
     raises stops the run there (the checkpoint keeps the state of the last finished node)."""
@@ -336,9 +386,16 @@ def resume_request(
     ``confirmations`` (F25) answers a pending drawing confirmation instead of questions; ``drawing_unit`` states the
     sheet unit when the drawing gave none.
     """
-    reply: dict[str, Any] = {"cancel": True} if answers is None and confirmations is None else {"answers": answers or {}}
+    reply: dict[str, Any] = (
+        {"cancel": True}
+        if answers is None and confirmations is None
+        else {"answers": answers or {}}
+    )
     if confirmations is not None:
-        reply = {"confirmations": confirmations, **({"unit": drawing_unit} if drawing_unit else {})}
+        reply = {
+            "confirmations": confirmations,
+            **({"unit": drawing_unit} if drawing_unit else {}),
+        }
     _run(graph, Command(resume=reply), request_id, observer)
     return read_result(graph, request_id)
 

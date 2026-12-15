@@ -15,7 +15,9 @@ import pytest
 from cad_engine.executor.process import sanitize_output
 from common.logging import configure_logging, redact
 
-JWT = "eyJhbGciOiJIUzI1NiIsInR5cCI6ImFjY2VzcyJ9.eyJzdWIiOiJ1c3JfMSJ9.c2lnbmF0dXJlLXZhbHVl"
+JWT = (
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6ImFjY2VzcyJ9.eyJzdWIiOiJ1c3JfMSJ9.c2lnbmF0dXJlLXZhbHVl"
+)
 SECRETS = [
     "sk-live-abcdef1234567890",
     "sk-ant-api03-AbCdEf_1234567890-xyz",
@@ -37,8 +39,16 @@ TEXTS = [
     "key ghp_" + "a1B2c3D4" * 5 + " leaked",
     "aws AKIA" + "ABCDEFGHIJKLMNOP" + " leaked",
 ]
-LEAKS = ["abcdef1234567890", "AbCdEf_1234567890", "abc.DEF-123_456", "A1b2C3d4A1b2C3d4", "c2lnbmF0dXJlLXZhbHVl", "s3cr3t-db-pass",
-         "a1B2c3D4a1B2c3D4", "ABCDEFGHIJKLMNOP"]
+LEAKS = [
+    "abcdef1234567890",
+    "AbCdEf_1234567890",
+    "abc.DEF-123_456",
+    "A1b2C3d4A1b2C3d4",
+    "c2lnbmF0dXJlLXZhbHVl",
+    "s3cr3t-db-pass",
+    "a1B2c3D4a1B2c3D4",
+    "ABCDEFGHIJKLMNOP",
+]
 
 
 def written(emit) -> str:  # noqa: ANN001
@@ -85,9 +95,16 @@ def test_cad_process_output_is_scrubbed_by_value(text: str):
 def test_ordinary_messages_are_left_alone():
     plain = "Plate 120 x 80 x 10 mm with 4 holes; operation op_ab12 finished in 1.3 s (tokens: 0 used by the model)"
     assert redact({"message": plain})["message"] == plain
-    out = written(lambda log: log.info("saved revision rev_0001 of plate to %s", "/ws/plate.FCStd"))
+    out = written(
+        lambda log: log.info(
+            "saved revision rev_0001 of plate to %s", "/ws/plate.FCStd"
+        )
+    )
     assert "rev_0001" in out and "/ws/plate.FCStd" in out
 
 
 def test_key_based_redaction_still_works():
-    assert redact({"password": "x", "nested": {"api_key": "y", "ok": 1}}) == {"password": "[REDACTED]", "nested": {"api_key": "[REDACTED]", "ok": 1}}
+    assert redact({"password": "x", "nested": {"api_key": "y", "ok": 1}}) == {
+        "password": "[REDACTED]",
+        "nested": {"api_key": "[REDACTED]", "ok": 1},
+    }

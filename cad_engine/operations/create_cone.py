@@ -1,4 +1,3 @@
-
 import json
 import re
 import tempfile
@@ -17,12 +16,7 @@ from backend.app.core.environment_check import (
 )
 
 
-MACRO_PATH = (
-    PROJECT_ROOT
-    / "cad_engine"
-    / "macros"
-    / "create_cone.FCMacro"
-)
+MACRO_PATH = PROJECT_ROOT / "cad_engine" / "macros" / "create_cone.FCMacro"
 
 
 class ConeCreationError(RuntimeError):
@@ -43,9 +37,7 @@ def create_cone(
         raise ValueError("Invalid output filename.")
 
     if not MACRO_PATH.is_file():
-        raise FileNotFoundError(
-            f"Cone macro not found: {MACRO_PATH}"
-        )
+        raise FileNotFoundError(f"Cone macro not found: {MACRO_PATH}")
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     request_dir = OUTPUT_DIR / "requests"
@@ -80,9 +72,7 @@ def create_cone(
         )
 
         if not report["success"]:
-            raise ConeCreationError(
-                f"FreeCAD execution failed: {report['stderr']}"
-            )
+            raise ConeCreationError(f"FreeCAD execution failed: {report['stderr']}")
 
         result_line = next(
             (
@@ -103,13 +93,9 @@ def create_cone(
         result = json.loads(result_line)
 
         if not result.get("success"):
-            raise ConeCreationError(
-                result.get("error", "Cone creation failed.")
-            )
+            raise ConeCreationError(result.get("error", "Cone creation failed."))
 
-        result["execution_duration_seconds"] = (
-            report["duration_seconds"]
-        )
+        result["execution_duration_seconds"] = report["duration_seconds"]
 
         return result
 

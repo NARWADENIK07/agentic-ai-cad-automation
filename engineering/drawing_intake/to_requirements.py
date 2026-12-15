@@ -14,18 +14,35 @@ def to_requirements(interp: DrawingInterpretation) -> dict[str, Requirement]:
     """
     out: dict[str, Requirement] = {}
     for item in interp.items:
-        if not item.confirmed or item.field is None or item.value_mm is None or item.status != "ok":
+        if (
+            not item.confirmed
+            or item.field is None
+            or item.value_mm is None
+            or item.status != "ok"
+        ):
             continue
         if item.field in out:
             continue  # the first confirmed item of a field wins; duplicates with other values are conflicts upstream
         source = f"attachment:{interp.source_name}"
         out[item.field] = Requirement(
-            field=item.field, kind="length", value=item.value_mm, unit="mm", provenance="extracted",
-            source=source, span=item.raw_text, confirmed=True,
+            field=item.field,
+            kind="length",
+            value=item.value_mm,
+            unit="mm",
+            provenance="extracted",
+            source=source,
+            span=item.raw_text,
+            confirmed=True,
         )
         if item.field == "hole_diameter" and item.count:
             out["hole_count"] = Requirement(
-                field="hole_count", kind="count", value=item.count, unit=None, provenance="extracted",
-                source=source, span=item.raw_text, confirmed=True,
+                field="hole_count",
+                kind="count",
+                value=item.count,
+                unit=None,
+                provenance="extracted",
+                source=source,
+                span=item.raw_text,
+                confirmed=True,
             )
     return out

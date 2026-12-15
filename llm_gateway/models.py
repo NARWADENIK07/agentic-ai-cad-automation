@@ -78,7 +78,9 @@ class StructuredResult(BaseModel):
 
     value: Any = Field(description="Instance of the requested Pydantic model.")
     usage: Usage
-    repaired: bool = Field(default=False, description="True when the repair attempt was needed.")
+    repaired: bool = Field(
+        default=False, description="True when the repair attempt was needed."
+    )
 
 
 class PrivacyPolicy(BaseModel):
@@ -87,7 +89,9 @@ class PrivacyPolicy(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     allow_external_data_transfer: bool = False
-    log_content: bool = Field(default=False, description="Log redacted prompts and responses.")
+    log_content: bool = Field(
+        default=False, description="Log redacted prompts and responses."
+    )
 
 
 class RetryPolicy(BaseModel):
@@ -95,6 +99,10 @@ class RetryPolicy(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    max_attempts: int = Field(default=3, ge=1, le=10, description="Total tries, first included.")
-    backoff_seconds: float = Field(default=0.5, ge=0, description="Delay before retry 2; doubles.")
+    max_attempts: int = Field(
+        default=3, ge=1, le=10, description="Total tries, first included."
+    )
+    backoff_seconds: float = Field(
+        default=0.5, ge=0, description="Delay before retry 2; doubles."
+    )
     max_backoff_seconds: float = Field(default=8.0, ge=0)

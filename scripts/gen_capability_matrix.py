@@ -23,7 +23,12 @@ from cad_adapters.freecad import FreeCADAdapter  # noqa: E402
 from cad_adapters.onshape import build_capabilities as onshape_capabilities  # noqa: E402
 
 TARGET = ROOT / "docs" / "CAPABILITY_MATRIX.md"
-SYMBOL = {"native": "native", "translated": "translated", "limited": "limited", "unsupported": "—"}
+SYMBOL = {
+    "native": "native",
+    "translated": "translated",
+    "limited": "limited",
+    "unsupported": "—",
+}
 
 
 def render(reports: list[CapabilityReport], failures: dict[str, str]) -> str:
@@ -36,22 +41,46 @@ def render(reports: list[CapabilityReport], failures: dict[str, str]) -> str:
     ]
     if reports:
         ops = sorted({op for r in reports for op in r.operations})
-        head = "| Operation | " + " | ".join(f"{r.adapter_id} {r.adapter_version} ({r.cad_version})" for r in reports) + " |"
+        head = (
+            "| Operation | "
+            + " | ".join(
+                f"{r.adapter_id} {r.adapter_version} ({r.cad_version})" for r in reports
+            )
+            + " |"
+        )
         lines += [head, "|---|" + "---|" * len(reports)]
         for op in ops:
             cells = [SYMBOL[r.operations.get(op, "unsupported")] for r in reports]
             lines.append(f"| `{op}` | " + " | ".join(cells) + " |")
         for r in reports:
-            lines += ["", f"## {r.adapter_id}", "", "Features: " + ", ".join(f"{k}={v}" for k, v in sorted(r.features.items()))]
-            lines.append(f"Export formats: {', '.join(r.formats['export']) or 'none'}. Import formats: {', '.join(r.formats['import']) or 'none'}.")
-            notes = {op: why for op, why in sorted(r.reasons.items()) if r.operations.get(op) != "native"}
+            lines += [
+                "",
+                f"## {r.adapter_id}",
+                "",
+                "Features: "
+                + ", ".join(f"{k}={v}" for k, v in sorted(r.features.items())),
+            ]
+            lines.append(
+                f"Export formats: {', '.join(r.formats['export']) or 'none'}. Import formats: {', '.join(r.formats['import']) or 'none'}."
+            )
+            notes = {
+                op: why
+                for op, why in sorted(r.reasons.items())
+                if r.operations.get(op) != "native"
+            }
             if notes:
                 lines += ["", "| Operation | Level | Why |", "|---|---|---|"]
-                lines += [f"| `{op}` | {r.operations.get(op, 'unsupported')} | {why} |" for op, why in notes.items()]
+                lines += [
+                    f"| `{op}` | {r.operations.get(op, 'unsupported')} | {why} |"
+                    for op, why in notes.items()
+                ]
     if any(r.adapter_id == "onshape" for r in reports):
         lines += [
-            "", "## Parity: FreeCAD and Onshape (F28)", "",
-            "Full report: `docs/plan/reports/F28_parity.md` (`python scripts/onshape_parity.py`). Facts:", "",
+            "",
+            "## Parity: FreeCAD and Onshape (F28)",
+            "",
+            "Full report: `docs/plan/reports/F28_parity.md` (`python scripts/onshape_parity.py`). Facts:",
+            "",
             "* The Onshape column is built from the public API docs and was **not verified on a live account**; its request JSON for rectangles, `Top`/`Right` planes and `REMOVE` extrudes is unverified (see `cad_adapters/onshape/mapping.py`).",
             "* The flagship plate (sketch, pad, four holes) stops at `add_hole` on Onshape with `CAPABILITY_UNSUPPORTED`; nothing is substituted.",
             "* Bounding box is not measured on Onshape (`unmeasured`, never a pass). Volume is read from mass properties (SI units assumed).",
@@ -66,9 +95,13 @@ def render(reports: list[CapabilityReport], failures: dict[str, str]) -> str:
 def collect() -> tuple[list[CapabilityReport], dict[str, str]]:
     reports: list[CapabilityReport] = []
     failures: dict[str, str] = {}
-    with tempfile.TemporaryDirectory(dir=ROOT / "output" if (ROOT / "output").is_dir() else None) as tmp:
+    with tempfile.TemporaryDirectory(
+        dir=ROOT / "output" if (ROOT / "output").is_dir() else None
+    ) as tmp:
         adapter = FreeCADAdapter()
-        connected = adapter.connect(AdapterConfig(workspace_root=tmp, timeout_seconds=120))
+        connected = adapter.connect(
+            AdapterConfig(workspace_root=tmp, timeout_seconds=120)
+        )
         if not connected.ok:
             failures["freecad"] = connected.error.message
         else:
@@ -80,11 +113,15 @@ def collect() -> tuple[list[CapabilityReport], dict[str, str]]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="fail when the file is out of date")
+    parser.add_argument(
+        "--check", action="store_true", help="fail when the file is out of date"
+    )
     args = parser.parse_args()
     text = render(*collect())
     if args.check:
-        return 0 if TARGET.is_file() and TARGET.read_text(encoding="utf-8") == text else 1
+        return (
+            0 if TARGET.is_file() and TARGET.read_text(encoding="utf-8") == text else 1
+        )
     TARGET.write_text(text, encoding="utf-8", newline="\n")
     print(f"wrote {TARGET.relative_to(ROOT).as_posix()}")
     return 0

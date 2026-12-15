@@ -49,14 +49,24 @@ _NON_ALNUM_RE: Final = re.compile(r"[^a-z0-9]")
 # generic ``name=value`` rule does not eat the word "Bearer" and leave the token behind.
 _TEXT_RULES: Final[tuple[tuple[re.Pattern[str], str], ...]] = (
     (re.compile(r"(?i)\b(Bearer)\s+[A-Za-z0-9._~+/=\-]{4,}"), r"\1 [REDACTED]"),
-    (re.compile(r"(?i)\b([a-z][a-z0-9+.\-]*://[^\s:/@]+):[^\s@/]+@"), r"\1:[REDACTED]@"),
-    (re.compile(r"\beyJ[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]*"), "[REDACTED]"),
+    (
+        re.compile(r"(?i)\b([a-z][a-z0-9+.\-]*://[^\s:/@]+):[^\s@/]+@"),
+        r"\1:[REDACTED]@",
+    ),
+    (
+        re.compile(r"\beyJ[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]*"),
+        "[REDACTED]",
+    ),
     (re.compile(r"\bsk-[A-Za-z0-9_\-]{8,}"), "[REDACTED]"),
     (re.compile(r"\bcbs_[A-Za-z0-9_\-]{16,}"), "[REDACTED]"),
     (re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}"), "[REDACTED]"),
     (re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"), "[REDACTED]"),
-    (re.compile(r"(?i)\b(api[_-]?key|token|secret|password|passwd|authorization)\b(\s*[=:]\s*)(?!\[REDACTED\])[^\s,;]+"),
-     r"\1\2[REDACTED]"),
+    (
+        re.compile(
+            r"(?i)\b(api[_-]?key|token|secret|password|passwd|authorization)\b(\s*[=:]\s*)(?!\[REDACTED\])[^\s,;]+"
+        ),
+        r"\1\2[REDACTED]",
+    ),
 )
 
 _correlation_id: ContextVar[str | None] = ContextVar("correlation_id", default=None)

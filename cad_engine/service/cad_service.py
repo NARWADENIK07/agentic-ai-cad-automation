@@ -1,4 +1,3 @@
-
 from pathlib import Path
 from typing import Any
 
@@ -40,17 +39,11 @@ class CADService:
         document_manager: DocumentManager | None = None,
     ) -> None:
 
-        self.creation_registry = (
-            creation_registry or operation_registry
-        )
+        self.creation_registry = creation_registry or operation_registry
 
-        self.document_registry = (
-            document_registry or document_action_registry
-        )
+        self.document_registry = document_registry or document_action_registry
 
-        self.document_manager = (
-            document_manager or DocumentManager()
-        )
+        self.document_manager = document_manager or DocumentManager()
 
     def create_model(
         self,
@@ -68,9 +61,7 @@ class CADService:
             )
 
         except Exception as exc:
-            raise CADServiceError(
-                f"Failed to create CAD model: {exc}"
-            ) from exc
+            raise CADServiceError(f"Failed to create CAD model: {exc}") from exc
 
     def inspect_document(
         self,
@@ -126,9 +117,7 @@ class CADService:
             return self.document_manager.list_documents()
 
         except Exception as exc:
-            raise CADServiceError(
-                f"Failed to list CAD documents: {exc}"
-            ) from exc
+            raise CADServiceError(f"Failed to list CAD documents: {exc}") from exc
 
     def _execute_document_action(
         self,
@@ -146,9 +135,7 @@ class CADService:
             )
 
         except Exception as exc:
-            raise CADServiceError(
-                f"Failed to execute '{action_name}': {exc}"
-            ) from exc
+            raise CADServiceError(f"Failed to execute '{action_name}': {exc}") from exc
 
 
 # Shared service instance for application use.

@@ -11,7 +11,17 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.database.base import Base, utc_now
@@ -35,7 +45,9 @@ class User(Base):
     id: Mapped[str] = mapped_column(String(48), primary_key=True)
     email: Mapped[str] = mapped_column(String(320), unique=True)
     display_name: Mapped[str] = mapped_column(String(200), default="")
-    password_hash: Mapped[str | None] = mapped_column(String(255), default=None)  # argon2id; None = cannot sign in (F14)
+    password_hash: Mapped[str | None] = mapped_column(
+        String(255), default=None
+    )  # argon2id; None = cannot sign in (F14)
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
     deleted_at: Mapped[str | None] = mapped_column(String(40), default=None)
 
@@ -63,7 +75,9 @@ class AuthEvent(Base):
     id: Mapped[str] = mapped_column(String(48), primary_key=True)  # aud_
     kind: Mapped[str] = mapped_column(String(32), index=True)
     user_id: Mapped[str | None] = mapped_column(String(48), default=None, index=True)
-    on_project: Mapped[str | None] = mapped_column(String(48), default=None)  # the project a denial concerned (not a scope column)
+    on_project: Mapped[str | None] = mapped_column(
+        String(48), default=None
+    )  # the project a denial concerned (not a scope column)
     client: Mapped[str | None] = mapped_column(String(64), default=None)
     data: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     timestamp: Mapped[str] = mapped_column(String(40), default=utc_now)
@@ -96,7 +110,9 @@ class BridgeDevice(Base):
     expires_at: Mapped[str] = mapped_column(String(40))
     revoked_at: Mapped[str | None] = mapped_column(String(40), default=None)
     last_seen_at: Mapped[str | None] = mapped_column(String(40), default=None)
-    info: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)  # last hello: bridge version, adapter, CAD version
+    info: Mapped[dict[str, Any]] = mapped_column(
+        JSON, default=dict
+    )  # last hello: bridge version, adapter, CAD version
 
 
 class BridgeSession(Base):
@@ -124,16 +140,22 @@ class Membership(Base):
     __tablename__ = "memberships"
     __table_args__ = (UniqueConstraint("organization_id", "user_id"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id"), index=True
+    )
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
-    role: Mapped[str] = mapped_column(String(32), default="engineer")  # owner | admin | engineer | reviewer | viewer
+    role: Mapped[str] = mapped_column(
+        String(32), default="engineer"
+    )  # owner | admin | engineer | reviewer | viewer
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
 
 
 class Project(Base):
     __tablename__ = "projects"
     id: Mapped[str] = mapped_column(String(48), primary_key=True)
-    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id"), index=True
+    )
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="")
     created_by: Mapped[str] = mapped_column(String(48))
@@ -151,7 +173,9 @@ class CadDocument(Base):
     project_id: Mapped[str] = _project_fk()
     name: Mapped[str] = mapped_column(String(128))
     adapter_id: Mapped[str | None] = mapped_column(String(64), default=None)
-    head_revision_id: Mapped[str | None] = mapped_column(String(48), default=None)  # no FK: circular
+    head_revision_id: Mapped[str | None] = mapped_column(
+        String(48), default=None
+    )  # no FK: circular
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
     deleted_at: Mapped[str | None] = mapped_column(String(40), default=None)
 
@@ -170,7 +194,9 @@ class CadRevision(Base):
     storage_key: Mapped[str] = mapped_column(String(512))
     sha256: Mapped[str] = mapped_column(String(64))
     size_bytes: Mapped[int] = mapped_column(Integer)
-    kind: Mapped[str] = mapped_column(String(16))  # initial | promote | rollback | overwrite
+    kind: Mapped[str] = mapped_column(
+        String(16)
+    )  # initial | promote | rollback | overwrite
     adapter_id: Mapped[str | None] = mapped_column(String(64), default=None)
     adapter_version: Mapped[str | None] = mapped_column(String(64), default=None)
     operation_ids: Mapped[list[str]] = mapped_column(JSON, default=list)
@@ -178,7 +204,9 @@ class CadRevision(Base):
     validation_report: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
     validation_override_reason: Mapped[str | None] = mapped_column(Text, default=None)
     rolled_back_to: Mapped[str | None] = mapped_column(String(48), default=None)
-    change_request_id: Mapped[str | None] = mapped_column(String(48), default=None, index=True)  # F21
+    change_request_id: Mapped[str | None] = mapped_column(
+        String(48), default=None, index=True
+    )  # F21
     actor: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
 
@@ -200,7 +228,9 @@ class Message(Base):
     __tablename__ = "messages"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     project_id: Mapped[str] = _project_fk()
-    conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id"), index=True)
+    conversation_id: Mapped[str] = mapped_column(
+        ForeignKey("conversations.id"), index=True
+    )
     role: Mapped[str] = mapped_column(String(16))  # user | assistant | system | tool
     content: Mapped[str] = mapped_column(Text)
     data: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
@@ -227,7 +257,9 @@ class Approval(Base):
     project_id: Mapped[str] = _project_fk()
     request_id: Mapped[str] = mapped_column(String(48), index=True)
     plan_hash: Mapped[str] = mapped_column(String(64))
-    decision: Mapped[str] = mapped_column(String(16))  # approved | auto_approved | rejected | edit
+    decision: Mapped[str] = mapped_column(
+        String(16)
+    )  # approved | auto_approved | rejected | edit
     actor: Mapped[str] = mapped_column(String(64))
     reason: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
@@ -259,7 +291,9 @@ class ValidationReport(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     project_id: Mapped[str] = _project_fk()
     request_id: Mapped[str] = mapped_column(String(48), index=True)
-    revision_id: Mapped[str | None] = mapped_column(String(48), default=None, index=True)
+    revision_id: Mapped[str | None] = mapped_column(
+        String(48), default=None, index=True
+    )
     status: Mapped[str] = mapped_column(String(8))  # pass | warn | fail
     report: Mapped[dict[str, Any]] = mapped_column(JSON)
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
@@ -287,7 +321,9 @@ class ExecutionJob(Base):
     worker_id: Mapped[str | None] = mapped_column(String(64), default=None)
     started_at: Mapped[str | None] = mapped_column(String(40), default=None)
     finished_at: Mapped[str | None] = mapped_column(String(40), default=None)
-    not_before: Mapped[str | None] = mapped_column(String(40), default=None)  # F27: deferred start (UTC ISO-8601)
+    not_before: Mapped[str | None] = mapped_column(
+        String(40), default=None
+    )  # F27: deferred start (UTC ISO-8601)
     __table_args__ = (UniqueConstraint("project_id", "idempotency_key"),)
 
 
@@ -313,7 +349,9 @@ class AuditLog(Base):
     """Append-only. The repository offers no update or delete."""
 
     __tablename__ = "audit_logs"
-    __table_args__ = (Index("ix_audit_logs_project_id_request_id", "project_id", "request_id"),)
+    __table_args__ = (
+        Index("ix_audit_logs_project_id_request_id", "project_id", "request_id"),
+    )
     id: Mapped[str] = mapped_column(String(48), primary_key=True)  # aud_
     project_id: Mapped[str] = _project_fk()
     request_id: Mapped[str] = mapped_column(String(48))
@@ -331,7 +369,9 @@ class ChangeRequest(Base):  # F21
     __tablename__ = "change_requests"
     id: Mapped[str] = mapped_column(String(48), primary_key=True)  # chg_
     project_id: Mapped[str] = _project_fk()
-    document_id: Mapped[str | None] = mapped_column(ForeignKey("cad_documents.id"), default=None)
+    document_id: Mapped[str | None] = mapped_column(
+        ForeignKey("cad_documents.id"), default=None
+    )
     status: Mapped[str] = mapped_column(String(16), default="draft")
     request: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     created_by: Mapped[str] = mapped_column(String(64), default="")
@@ -348,7 +388,9 @@ class ImpactReport(Base):  # F21
     __tablename__ = "impact_reports"
     id: Mapped[str] = mapped_column(String(48), primary_key=True)  # imp_
     project_id: Mapped[str] = _project_fk()
-    change_request_id: Mapped[str] = mapped_column(ForeignKey("change_requests.id"), index=True)
+    change_request_id: Mapped[str] = mapped_column(
+        ForeignKey("change_requests.id"), index=True
+    )
     report: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     report_hash: Mapped[str | None] = mapped_column(String(80), default=None)
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
@@ -369,7 +411,9 @@ class KnowledgeDocument(Base):
     sha256: Mapped[str] = mapped_column(String(64), index=True)
     chunk_count: Mapped[int] = mapped_column(Integer, default=0)
     embedder_id: Mapped[str] = mapped_column(String(120))
-    status: Mapped[str] = mapped_column(String(16), default="indexed")  # indexed | deleted
+    status: Mapped[str] = mapped_column(
+        String(16), default="indexed"
+    )  # indexed | deleted
     created_by: Mapped[str] = mapped_column(String(64), default="")
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
     deleted_at: Mapped[str | None] = mapped_column(String(40), default=None)
@@ -423,7 +467,9 @@ class AgentRequest(Base):
     __tablename__ = "agent_requests"
     id: Mapped[str] = mapped_column(String(48), primary_key=True)  # req_
     project_id: Mapped[str] = _project_fk()
-    conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id"), index=True)
+    conversation_id: Mapped[str] = mapped_column(
+        ForeignKey("conversations.id"), index=True
+    )
     adapter_id: Mapped[str] = mapped_column(String(64))
     created_by: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
@@ -442,7 +488,9 @@ class WorkflowRow(Base):
     project_id: Mapped[str] = _project_fk()
     version: Mapped[int] = mapped_column(Integer, default=1)
     name: Mapped[str] = mapped_column(String(80))
-    origin: Mapped[str] = mapped_column(String(16), default="created")  # created | from_request | imported
+    origin: Mapped[str] = mapped_column(
+        String(16), default="created"
+    )  # created | from_request | imported
     definition: Mapped[dict[str, Any]] = mapped_column(JSON)
     content_hash: Mapped[str] = mapped_column(String(64))
     source_request_id: Mapped[str | None] = mapped_column(String(48), default=None)

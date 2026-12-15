@@ -46,13 +46,21 @@ class Shell:
             return "The new server address could not be used."
         self.settings = self.settings.model_copy(update={"server_url": url})
         store.save(self.settings, self.home)
-        return None if same_origin else "The local port changed, so you will need to sign in again."
+        return (
+            None
+            if same_origin
+            else "The local port changed, so you will need to sign in again."
+        )
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="cadstudio-desktop")
-    parser.add_argument("--server", default=None, help="API server address (saved to the settings)")
-    parser.add_argument("--dist", type=Path, default=DEFAULT_DIST, help="the built web app")
+    parser.add_argument(
+        "--server", default=None, help="API server address (saved to the settings)"
+    )
+    parser.add_argument(
+        "--dist", type=Path, default=DEFAULT_DIST, help="the built web app"
+    )
     parser.add_argument("--devtools", action="store_true")
     args = parser.parse_args(argv)
     home = store.home_dir()
@@ -60,7 +68,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.server:
         settings = settings.model_copy(update={"server_url": args.server})
     if not (args.dist / "index.html").is_file():
-        print(f"The web app is not built: {args.dist}/index.html is missing. Run: cd apps/web && npm ci && npm run build", file=sys.stderr)
+        print(
+            f"The web app is not built: {args.dist}/index.html is missing. Run: cd apps/web && npm ci && npm run build",
+            file=sys.stderr,
+        )
         return 2
 
     from PySide6.QtWidgets import QApplication
@@ -70,8 +81,14 @@ def main(argv: list[str] | None = None) -> int:
     app = QApplication(sys.argv[:1])
     app.setApplicationName(APP_NAME)
     shell = Shell(settings, args.dist, home)
-    window = MainWindow(shell.settings, shell.info.origin, home, notice=shell.info.notice,
-                        on_server_change=shell.change_server, devtools=args.devtools)
+    window = MainWindow(
+        shell.settings,
+        shell.info.origin,
+        home,
+        notice=shell.info.notice,
+        on_server_change=shell.change_server,
+        devtools=args.devtools,
+    )
     window.show()
     code = app.exec()
     shell.gateway.stop()

@@ -53,12 +53,18 @@ def save(credentials: Credentials, home: Path | None = None) -> Path:
 def load(home: Path | None = None) -> Credentials:
     path = credentials_path(home)
     if not path.is_file():
-        raise CredentialsError("This computer is not paired. Run: python -m cad_bridge pair --server URL --code CODE")
+        raise CredentialsError(
+            "This computer is not paired. Run: python -m cad_bridge pair --server URL --code CODE"
+        )
     if sys.platform != "win32" and path.stat().st_mode & 0o077:
-        raise CredentialsError(f"{path.name} can be read by other users. Run: chmod 600 on it, or pair again.")
+        raise CredentialsError(
+            f"{path.name} can be read by other users. Run: chmod 600 on it, or pair again."
+        )
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        return Credentials(data["server"], data["device_id"], data["device_secret"], data["expires_at"])
+        return Credentials(
+            data["server"], data["device_id"], data["device_secret"], data["expires_at"]
+        )
     except (ValueError, KeyError, TypeError):
         raise CredentialsError(f"{path.name} is damaged. Pair again.") from None
 

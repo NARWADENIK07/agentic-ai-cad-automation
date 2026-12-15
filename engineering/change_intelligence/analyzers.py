@@ -61,19 +61,33 @@ def _features(ctx: AnalysisContext) -> DownstreamItem:
 register("features", _features)
 
 
-def run_all(ctx: AnalysisContext, registry: dict[str, Analyzer] | None = None) -> list[DownstreamItem]:
+def run_all(
+    ctx: AnalysisContext, registry: dict[str, Analyzer] | None = None
+) -> list[DownstreamItem]:
     """One item per required kind, plus any extra registered kind. Failures become ``not_analyzed``."""
     reg = _REGISTRY if registry is None else registry
     out: list[DownstreamItem] = []
     for kind in [*REQUIRED_KINDS, *[k for k in reg if k not in REQUIRED_KINDS]]:
         analyzer = reg.get(kind)
         if analyzer is None:
-            out.append(DownstreamItem(kind=kind, status="not_analyzed", reason=_WHY.get(kind, "No analyzer is registered.")))
+            out.append(
+                DownstreamItem(
+                    kind=kind,
+                    status="not_analyzed",
+                    reason=_WHY.get(kind, "No analyzer is registered."),
+                )
+            )
             continue
         try:
             item = analyzer(ctx)
         except Exception as exc:  # noqa: BLE001 - an analyzer must never break the report
-            out.append(DownstreamItem(kind=kind, status="not_analyzed", reason=f"Analyzer failed: {type(exc).__name__}."))
+            out.append(
+                DownstreamItem(
+                    kind=kind,
+                    status="not_analyzed",
+                    reason=f"Analyzer failed: {type(exc).__name__}.",
+                )
+            )
             continue
         out.append(item)
     return out

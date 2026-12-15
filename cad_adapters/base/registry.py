@@ -17,9 +17,13 @@ class AdapterRegistry:
         self._factories: dict[str, AdapterFactory] = {}
         self._instances: dict[str, CADAdapter] = {}
 
-    def register(self, adapter_id: str, factory: AdapterFactory, *, replace: bool = False) -> None:
+    def register(
+        self, adapter_id: str, factory: AdapterFactory, *, replace: bool = False
+    ) -> None:
         if adapter_id in self._factories and not replace:
-            raise CADError(ErrorCode.CONFLICT, f"Adapter '{adapter_id}' is already registered.")
+            raise CADError(
+                ErrorCode.CONFLICT, f"Adapter '{adapter_id}' is already registered."
+            )
         self._factories[adapter_id] = factory
         self._instances.pop(adapter_id, None)
 

@@ -62,7 +62,9 @@ def score(interp: DrawingInterpretation, truth: dict[str, Any]) -> dict[str, Any
                 continue
             readings = [(i.kind, i.value_mm)] if i.value_mm is not None else []
             readings += [(c["kind"], c["value_mm"]) for c in i.candidates]
-            hit = next((k for k in (_key(kd, v) for kd, v in readings) if left[k] > 0), None)
+            hit = next(
+                (k for k in (_key(kd, v) for kd, v in readings) if left[k] > 0), None
+            )
             if hit is not None:
                 left[hit] -= 1
                 recoverable += 1
@@ -70,10 +72,23 @@ def score(interp: DrawingInterpretation, truth: dict[str, Any]) -> dict[str, Any
                 other += 1
     missing = sum(left.values()) - 0
     return {
-        "truth": total, "items_read": len(items), "clean_correct": clean_correct, "silent_wrong": silent_wrong,
-        "flagged_recoverable": recoverable, "unit_blocked": blocked, "flagged_other": other, "missing": missing,
+        "truth": total,
+        "items_read": len(items),
+        "clean_correct": clean_correct,
+        "silent_wrong": silent_wrong,
+        "flagged_recoverable": recoverable,
+        "unit_blocked": blocked,
+        "flagged_other": other,
+        "missing": missing,
         "recall_clean": round(clean_correct / total, 3) if total else 0.0,
-        "recall_found": round((clean_correct + recoverable) / total, 3) if total else 0.0,
-        "silent_error_rate": round(silent_wrong / (clean_correct + silent_wrong), 3) if clean_correct + silent_wrong else 0.0,
-        "pending": len(interp.pending_ids), "unit": interp.unit, "flag_reasons": dict(reasons), "silent_wrong_items": wrong,
+        "recall_found": round((clean_correct + recoverable) / total, 3)
+        if total
+        else 0.0,
+        "silent_error_rate": round(silent_wrong / (clean_correct + silent_wrong), 3)
+        if clean_correct + silent_wrong
+        else 0.0,
+        "pending": len(interp.pending_ids),
+        "unit": interp.unit,
+        "flag_reasons": dict(reasons),
+        "silent_wrong_items": wrong,
     }

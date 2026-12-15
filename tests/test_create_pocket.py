@@ -1,4 +1,3 @@
-
 import pytest
 
 from cad_engine.schemas.operation import CreatePocketOperation
@@ -12,11 +11,9 @@ def test_create_pocket_with_freecad():
         "operation": "create_pocket",
         "parameters": {
             "name": "TestRectangularPocket",
-
             "base_width": 100.0,
             "base_height": 60.0,
             "base_pad_length": 20.0,
-
             "pocket_x": 35.0,
             "pocket_y": 20.0,
             "pocket_width": 30.0,
@@ -62,12 +59,8 @@ def test_create_pocket_with_freecad():
     assert result["base_sketch_geometry_count"] == 4
     assert result["pocket_sketch_geometry_count"] == 4
 
-    assert result["output_path"].endswith(
-        "test_rectangular_pocket.FCStd"
-    )
+    assert result["output_path"].endswith("test_rectangular_pocket.FCStd")
 
-    assert result["step_path"].endswith(
-        "test_rectangular_pocket.STEP"
-    )
+    assert result["step_path"].endswith("test_rectangular_pocket.STEP")
 
     assert result["execution_duration_seconds"] > 0

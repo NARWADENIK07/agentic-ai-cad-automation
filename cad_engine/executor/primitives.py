@@ -78,14 +78,25 @@ PRIMITIVE_OPERATIONS = ("create_box", "create_cylinder", "create_sphere", "creat
 MODELING_OPERATIONS = tuple(ALL_MODELING_PARAMS)
 # ``probe_runtime``, ``export_step``, ``export_geometry``, ``export_preview`` and ``import_geometry`` are reachable only through their own methods, never ``execute``.
 READ_ONLY_OPERATIONS = (
-    "inspect_document", "probe_runtime", "export_step", "export_geometry", "export_preview", *ASSEMBLY_READ_ONLY, *DRAWING_READ_ONLY,
+    "inspect_document",
+    "probe_runtime",
+    "export_step",
+    "export_geometry",
+    "export_preview",
+    *ASSEMBLY_READ_ONLY,
+    *DRAWING_READ_ONLY,
 )
 EXPORT_EXTENSIONS = {"STEP": ".step", "IGES": ".iges", "STL": ".stl"}
 IMPORT_EXTENSIONS = {"STEP": ".step", "IGES": ".iges"}
 MAX_IMPORT_BYTES = 50 * 1024 * 1024
 # F23 assembly operations: same read-source, write-new-document pattern, but kept apart from the Body operations
 # (they need the Assembly workbench, not Sketcher/PartDesign).
-SUPPORTED_OPERATIONS = PRIMITIVE_OPERATIONS + MODELING_OPERATIONS + ASSEMBLY_OPERATIONS + DRAWING_OPERATIONS
+SUPPORTED_OPERATIONS = (
+    PRIMITIVE_OPERATIONS
+    + MODELING_OPERATIONS
+    + ASSEMBLY_OPERATIONS
+    + DRAWING_OPERATIONS
+)
 _DOCUMENT_NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,80}")
 
 logger = get_logger(__name__)
@@ -105,14 +116,20 @@ def _header_ok(fmt: str, path: Path) -> bool:
             if head.lstrip().startswith(b"solid") and b"facet" in head:
                 return True
             size = path.stat().st_size
-            return len(head) >= 84 and size == 84 + 50 * struct.unpack("<I", head[80:84])[0]
+            return (
+                len(head) >= 84
+                and size == 84 + 50 * struct.unpack("<I", head[80:84])[0]
+            )
     except (OSError, UnicodeDecodeError, IndexError):
         return False
     return False
 
 
 def _fingerprint(
-    operation: str, params: dict[str, Any], document_path: Path, source: Path | None = None
+    operation: str,
+    params: dict[str, Any],
+    document_path: Path,
+    source: Path | None = None,
 ) -> str:
     blob = json.dumps(
         {
@@ -144,7 +161,9 @@ def _invalid_params(exc: ValidationError, depth: int) -> CADError:
         if any(e["type"] == "missing" for e in exc.errors())
         else ErrorCode.INVALID_PARAMETERS
     )
-    return CADError(code, "Parameters failed validation.", details={"problems": problems})
+    return CADError(
+        code, "Parameters failed validation.", details={"problems": problems}
+    )
 
 
 def validate_params(operation: str, params: dict[str, Any]) -> dict[str, Any]:
@@ -172,7 +191,10 @@ def validate_params(operation: str, params: dict[str, Any]) -> dict[str, Any]:
             return normalize_params(operation, params)
         except ValidationError as exc:
             raise _invalid_params(exc, depth=0) from exc
-    in_mm = {name: parse_quantity(raw, name=name).to_mm(allow_negative=False) for name, raw in params.items()}
+    in_mm = {
+        name: parse_quantity(raw, name=name).to_mm(allow_negative=False)
+        for name, raw in params.items()
+    }
     try:
         validate_operation({"operation": operation, "parameters": in_mm})
     except ValidationError as exc:
@@ -202,7 +224,9 @@ class PrimitiveExecutor:
     ) -> None:
         self.workspace_root = Path(workspace_root).expanduser().resolve()
         self.freecad_cmd = (
-            Path(freecad_cmd).expanduser().absolute() if freecad_cmd else find_freecad_cmd()
+            Path(freecad_cmd).expanduser().absolute()
+            if freecad_cmd
+            else find_freecad_cmd()
         )
         self.timeout_seconds = timeout_seconds
         self.launcher: ProcessLauncher = launcher or SubprocessLauncher()
@@ -246,7 +270,9 @@ class PrimitiveExecutor:
                 document_path = (
                     source_path
                     if read_only and source_path is not None
-                    else self._document_path(op_id if document_name is None else document_name)
+                    else self._document_path(
+                        op_id if document_name is None else document_name
+                    )
                 )
             except CADError as exc:
                 return ResultEnvelope.from_error(exc, diagnostics=diag())
@@ -260,7 +286,9 @@ class PrimitiveExecutor:
             if read_only:  # nothing is created, so nothing to make idempotent
                 if not freecad_ready:
                     return missing
-                envelope = self._run(op_id, operation, clean, document_path, diag, source_path)
+                envelope = self._run(
+                    op_id, operation, clean, document_path, diag, source_path
+                )
                 if operation == "export_drawing":
                     return self._finish_export_drawing(envelope, clean, diag)
                 return envelope
@@ -276,7 +304,9 @@ class PrimitiveExecutor:
             if not freecad_ready:
                 return missing
 
-            envelope = self._run(op_id, operation, clean, document_path, diag, source_path)
+            envelope = self._run(
+                op_id, operation, clean, document_path, diag, source_path
+            )
             if envelope.ok and envelope.data is not None:
                 record.parent.mkdir(parents=True, exist_ok=True)
                 record.write_text(
@@ -285,7 +315,9 @@ class PrimitiveExecutor:
                 )
             return envelope
 
-    def _finish_export_drawing(self, envelope: ResultEnvelope[dict[str, Any]], params: dict[str, Any], diag) -> ResultEnvelope[dict[str, Any]]:
+    def _finish_export_drawing(
+        self, envelope: ResultEnvelope[dict[str, Any]], params: dict[str, Any], diag
+    ) -> ResultEnvelope[dict[str, Any]]:
         """Verify, render and re-read a drawing export (F24, ADR D-035). The app, not the CAD process, writes the file.
 
         The runtime returns the drawing model and the part's own measurements. The plan is rebuilt from
@@ -298,19 +330,38 @@ class PrimitiveExecutor:
             model = DrawingModel.model_validate(envelope.data["drawing"])
             source_model = envelope.data["source_model"]
         except (KeyError, ValidationError):
-            return ResultEnvelope.fail(ErrorCode.CAD_PROCESS_FAILED, "FreeCAD returned a drawing that does not match its schema.", diagnostics=diag())
+            return ResultEnvelope.fail(
+                ErrorCode.CAD_PROCESS_FAILED,
+                "FreeCAD returned a drawing that does not match its schema.",
+                diagnostics=diag(),
+            )
         directions = [v.direction for v in model.views]
         plan = plan_dimensions(source_model, directions)
         model.skipped = plan.skipped
-        checks = drawing_checks(model, list(envelope.data.get("expected_views", directions)), plan.dimensions, self.tolerances.linear_mm)
+        checks = drawing_checks(
+            model,
+            list(envelope.data.get("expected_views", directions)),
+            plan.dimensions,
+            self.tolerances.linear_mm,
+        )
         fmt = params["format"]
         ext = ".svg" if fmt == "SVG" else ".pdf"
         target = (self.workspace_root / "exports" / f"{params['name']}{ext}").resolve()
         if not target.is_relative_to(self.workspace_root):
-            return ResultEnvelope.fail(ErrorCode.INVALID_PARAMETERS, "Path is outside the workspace.", diagnostics=diag())
+            return ResultEnvelope.fail(
+                ErrorCode.INVALID_PARAMETERS,
+                "Path is outside the workspace.",
+                diagnostics=diag(),
+            )
         if target.exists():
-            return ResultEnvelope.fail(ErrorCode.CONFLICT, "An export with this name already exists; it is never overwritten.", diagnostics=diag())
-        payload = render_svg(model).encode("utf-8") if fmt == "SVG" else render_pdf(model)
+            return ResultEnvelope.fail(
+                ErrorCode.CONFLICT,
+                "An export with this name already exists; it is never overwritten.",
+                diagnostics=diag(),
+            )
+        payload = (
+            render_svg(model).encode("utf-8") if fmt == "SVG" else render_pdf(model)
+        )
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(payload)
         checks += export_checks(fmt, target.read_bytes(), model)
@@ -319,19 +370,47 @@ class PrimitiveExecutor:
             target.unlink(missing_ok=True)
             failed = [c["id"] for c in checks if c["status"] != "pass"]
             return ResultEnvelope.fail(
-                ErrorCode.GEOMETRY_VALIDATION_FAILED, "The drawing does not match the part: " + ", ".join(failed[:6]),
-                details={"failed_checks": failed, "validation": {"status": status, "checks": checks}}, diagnostics=diag())
+                ErrorCode.GEOMETRY_VALIDATION_FAILED,
+                "The drawing does not match the part: " + ", ".join(failed[:6]),
+                details={
+                    "failed_checks": failed,
+                    "validation": {"status": status, "checks": checks},
+                },
+                diagnostics=diag(),
+            )
         data = {
-            "operation": "export_drawing", "format": fmt, "file": target.as_posix(), "size_bytes": len(payload),
-            "sha256": hashlib.sha256(payload).hexdigest(), "validation": {"status": status, "checks": checks},
+            "operation": "export_drawing",
+            "format": fmt,
+            "file": target.as_posix(),
+            "size_bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+            "validation": {"status": status, "checks": checks},
             "report": {
-                "geometry_only": True, "scale": model.scale, "sheet": model.sheet, "standard": model.standard,
-                "views": [{"id": v.id, "direction": v.direction, "edge_count": len(v.edges)} for v in model.views],
-                "dimensions": [{"id": d.id, "view": d.view, "kind": d.kind, "value_mm": d.value_mm, "source": d.source, "text": d.text} for d in model.dimensions],
+                "geometry_only": True,
+                "scale": model.scale,
+                "sheet": model.sheet,
+                "standard": model.standard,
+                "views": [
+                    {"id": v.id, "direction": v.direction, "edge_count": len(v.edges)}
+                    for v in model.views
+                ],
+                "dimensions": [
+                    {
+                        "id": d.id,
+                        "view": d.view,
+                        "kind": d.kind,
+                        "value_mm": d.value_mm,
+                        "source": d.source,
+                        "text": d.text,
+                    }
+                    for d in model.dimensions
+                ],
                 "skipped": [s.model_dump() for s in model.skipped],
             },
         }
-        return ResultEnvelope.ok_result(data, warnings=envelope.warnings, diagnostics=diag())
+        return ResultEnvelope.ok_result(
+            data, warnings=envelope.warnings, diagnostics=diag()
+        )
 
     def probe_runtime(self) -> ResultEnvelope[dict[str, Any]]:
         """Ask the FreeCAD runtime for its version and workbench availability (F07).
@@ -361,12 +440,18 @@ class PrimitiveExecutor:
             op_id, "probe_runtime", {}, self.workspace_root / "probe_unused.FCStd", diag
         )
 
-    def export_step(self, source_document: str, target_name: str) -> ResultEnvelope[dict[str, Any]]:
+    def export_step(
+        self, source_document: str, target_name: str
+    ) -> ResultEnvelope[dict[str, Any]]:
         """STEP export (F10); a thin wrapper over :meth:`export_geometry`."""
         return self.export_geometry(source_document, target_name, "STEP")
 
     def export_geometry(
-        self, source_document: str, target_name: str, target_format: str, mesh_volume_relative: float | None = None
+        self,
+        source_document: str,
+        target_name: str,
+        target_format: str,
+        mesh_volume_relative: float | None = None,
     ) -> ResultEnvelope[dict[str, Any]]:
         """Write ``<workspace>/exports/<target_name>.<ext>`` (STEP, IGES or STL) from a saved document (F22).
 
@@ -381,43 +466,66 @@ class PrimitiveExecutor:
 
         def diag() -> Diagnostics:
             return Diagnostics(
-                operation_id=op_id, adapter_id="freecad", duration_ms=int((time.perf_counter() - start) * 1000)
+                operation_id=op_id,
+                adapter_id="freecad",
+                duration_ms=int((time.perf_counter() - start) * 1000),
             )
 
         fmt = target_format.upper()
         try:
             if fmt not in EXPORT_EXTENSIONS:
                 raise CADError(
-                    ErrorCode.EXPORT_UNSUPPORTED, f"Export to {target_format} is not supported.",
+                    ErrorCode.EXPORT_UNSUPPORTED,
+                    f"Export to {target_format} is not supported.",
                     details={"supported": sorted(EXPORT_EXTENSIONS)},
                 )
             source = self._document_path(source_document)
             if not _DOCUMENT_NAME_RE.fullmatch(target_name):
-                raise CADError(ErrorCode.INVALID_PARAMETERS, "Document name is not allowed.")
+                raise CADError(
+                    ErrorCode.INVALID_PARAMETERS, "Document name is not allowed."
+                )
             if not source.is_file():
-                raise CADError(ErrorCode.DOCUMENT_NOT_FOUND, "The source document does not exist.")
+                raise CADError(
+                    ErrorCode.DOCUMENT_NOT_FOUND, "The source document does not exist."
+                )
         except CADError as exc:
             return ResultEnvelope.from_error(exc, diagnostics=diag())
         if self.freecad_cmd is None or not self.freecad_cmd.is_file():
             return ResultEnvelope.fail(
-                ErrorCode.CAD_NOT_INSTALLED, "FreeCAD was not found. Install it or set FREECAD_CMD.", diagnostics=diag()
+                ErrorCode.CAD_NOT_INSTALLED,
+                "FreeCAD was not found. Install it or set FREECAD_CMD.",
+                diagnostics=diag(),
             )
-        target = (self.workspace_root / "exports" / f"{target_name}{EXPORT_EXTENSIONS[fmt]}").resolve()
+        target = (
+            self.workspace_root / "exports" / f"{target_name}{EXPORT_EXTENSIONS[fmt]}"
+        ).resolve()
         if not target.is_relative_to(self.workspace_root):
-            return ResultEnvelope.fail(ErrorCode.INVALID_PARAMETERS, "Path is outside the workspace.", diagnostics=diag())
+            return ResultEnvelope.fail(
+                ErrorCode.INVALID_PARAMETERS,
+                "Path is outside the workspace.",
+                diagnostics=diag(),
+            )
         params: dict[str, Any] = {"format": fmt}
         if mesh_volume_relative is not None:
             params["mesh_volume_relative"] = float(mesh_volume_relative)
         result = self._run(op_id, "export_geometry", params, target, diag, source)
         if result.ok:
-            if not target.is_file() or target.stat().st_size == 0 or not _header_ok(fmt, target):
+            if (
+                not target.is_file()
+                or target.stat().st_size == 0
+                or not _header_ok(fmt, target)
+            ):
                 target.unlink(missing_ok=True)
                 return ResultEnvelope.fail(
-                    ErrorCode.EXPORT_FAILED, f"The exported {fmt} file failed verification.", diagnostics=diag()
+                    ErrorCode.EXPORT_FAILED,
+                    f"The exported {fmt} file failed verification.",
+                    diagnostics=diag(),
                 )
         return result
 
-    def import_geometry(self, file: str | Path, name: str, source_format: str) -> ResultEnvelope[dict[str, Any]]:
+    def import_geometry(
+        self, file: str | Path, name: str, source_format: str
+    ) -> ResultEnvelope[dict[str, Any]]:
         """Read a STEP or IGES file into the new history-free document ``name`` (F22).
 
         The file is checked here first (exists, not empty, at most ``MAX_IMPORT_BYTES``, header)
@@ -432,21 +540,30 @@ class PrimitiveExecutor:
 
         def diag() -> Diagnostics:
             return Diagnostics(
-                operation_id=op_id, adapter_id="freecad", duration_ms=int((time.perf_counter() - start) * 1000)
+                operation_id=op_id,
+                adapter_id="freecad",
+                duration_ms=int((time.perf_counter() - start) * 1000),
             )
 
         fmt = source_format.upper()
 
         def bad(reason: str, message: str) -> ResultEnvelope[dict[str, Any]]:
             return ResultEnvelope.fail(
-                ErrorCode.IMPORT_FAILED, message, details={"reason": reason, "format": fmt}, diagnostics=diag()
+                ErrorCode.IMPORT_FAILED,
+                message,
+                details={"reason": reason, "format": fmt},
+                diagnostics=diag(),
             )
 
         try:
             if fmt not in IMPORT_EXTENSIONS:
                 raise CADError(
-                    ErrorCode.IMPORT_FAILED, f"Import of {source_format} is not supported.",
-                    details={"reason": "unsupported_format", "supported": sorted(IMPORT_EXTENSIONS)},
+                    ErrorCode.IMPORT_FAILED,
+                    f"Import of {source_format} is not supported.",
+                    details={
+                        "reason": "unsupported_format",
+                        "supported": sorted(IMPORT_EXTENSIONS),
+                    },
                 )
             target = self._document_path(name)
         except CADError as exc:
@@ -463,26 +580,37 @@ class PrimitiveExecutor:
             return bad("unreadable", f"The file is not a valid {fmt} file.")
         if target.exists():
             return ResultEnvelope.fail(
-                ErrorCode.CONFLICT, "Document already exists; it is never overwritten.", diagnostics=diag()
+                ErrorCode.CONFLICT,
+                "Document already exists; it is never overwritten.",
+                diagnostics=diag(),
             )
         if self.freecad_cmd is None or not self.freecad_cmd.is_file():
             return ResultEnvelope.fail(
-                ErrorCode.CAD_NOT_INSTALLED, "FreeCAD was not found. Install it or set FREECAD_CMD.", diagnostics=diag()
+                ErrorCode.CAD_NOT_INSTALLED,
+                "FreeCAD was not found. Install it or set FREECAD_CMD.",
+                diagnostics=diag(),
             )
         staged = self.workspace_root / "imports" / f"{op_id}{IMPORT_EXTENSIONS[fmt]}"
         staged.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, staged)
         try:
-            result = self._run(op_id, "import_geometry", {"format": fmt}, target, diag, staged)
+            result = self._run(
+                op_id, "import_geometry", {"format": fmt}, target, diag, staged
+            )
         finally:
             staged.unlink(missing_ok=True)
         if not result.ok:
             target.unlink(missing_ok=True)  # a failed import never leaves a document
-            if result.error is not None and result.error.code == ErrorCode.CAD_PROCESS_FAILED:
+            if (
+                result.error is not None
+                and result.error.code == ErrorCode.CAD_PROCESS_FAILED
+            ):
                 # FreeCAD died or gave no answer while reading: treat an unreadable file as an import failure
                 return ResultEnvelope.fail(
-                    ErrorCode.IMPORT_FAILED, f"FreeCAD could not read the {fmt} file.",
-                    details={"reason": "unreadable", "format": fmt}, diagnostics=diag(),
+                    ErrorCode.IMPORT_FAILED,
+                    f"FreeCAD could not read the {fmt} file.",
+                    details={"reason": "unreadable", "format": fmt},
+                    diagnostics=diag(),
                 )
         return result
 
@@ -502,27 +630,50 @@ class PrimitiveExecutor:
 
         def diag() -> Diagnostics:
             return Diagnostics(
-                operation_id=op_id, adapter_id="freecad", duration_ms=int((time.perf_counter() - start) * 1000)
+                operation_id=op_id,
+                adapter_id="freecad",
+                duration_ms=int((time.perf_counter() - start) * 1000),
             )
 
         try:
             source = self._document_path(source_document)
             if not _DOCUMENT_NAME_RE.fullmatch(target_name):
-                raise CADError(ErrorCode.INVALID_PARAMETERS, "Document name is not allowed.")
+                raise CADError(
+                    ErrorCode.INVALID_PARAMETERS, "Document name is not allowed."
+                )
             if not source.is_file():
-                raise CADError(ErrorCode.DOCUMENT_NOT_FOUND, "The source document does not exist.")
+                raise CADError(
+                    ErrorCode.DOCUMENT_NOT_FOUND, "The source document does not exist."
+                )
         except CADError as exc:
             return ResultEnvelope.from_error(exc, diagnostics=diag())
         if self.freecad_cmd is None or not self.freecad_cmd.is_file():
             return ResultEnvelope.fail(
-                ErrorCode.CAD_NOT_INSTALLED, "FreeCAD was not found. Install it or set FREECAD_CMD.", diagnostics=diag()
+                ErrorCode.CAD_NOT_INSTALLED,
+                "FreeCAD was not found. Install it or set FREECAD_CMD.",
+                diagnostics=diag(),
             )
         target = (self.workspace_root / "previews" / f"{target_name}.glb").resolve()
         if not target.is_relative_to(self.workspace_root):
-            return ResultEnvelope.fail(ErrorCode.INVALID_PARAMETERS, "Path is outside the workspace.", diagnostics=diag())
-        result = self._run(op_id, "export_preview", {"max_triangles": int(max_triangles)}, target, diag, source)
+            return ResultEnvelope.fail(
+                ErrorCode.INVALID_PARAMETERS,
+                "Path is outside the workspace.",
+                diagnostics=diag(),
+            )
+        result = self._run(
+            op_id,
+            "export_preview",
+            {"max_triangles": int(max_triangles)},
+            target,
+            diag,
+            source,
+        )
         if result.ok and (not target.is_file() or target.stat().st_size == 0):
-            return ResultEnvelope.fail(ErrorCode.EXPORT_FAILED, "The preview file was not written.", diagnostics=diag())
+            return ResultEnvelope.fail(
+                ErrorCode.EXPORT_FAILED,
+                "The preview file was not written.",
+                diagnostics=diag(),
+            )
         return result
 
     # ----------------------------------------------------------- helpers
@@ -536,10 +687,18 @@ class PrimitiveExecutor:
 
     def _source_path(self, operation: str, source_document: str | None) -> Path | None:
         """Resolve the source document of a modeling operation (must already exist)."""
-        if operation not in MODELING_OPERATIONS and operation not in ASSEMBLY_OPERATIONS and operation not in DRAWING_OPERATIONS:
+        if (
+            operation not in MODELING_OPERATIONS
+            and operation not in ASSEMBLY_OPERATIONS
+            and operation not in DRAWING_OPERATIONS
+        ):
             return None
         if source_document is None:
-            if operation == "create_sketch" or operation in ASSEMBLY_NEW_DOCUMENT or operation in DRAWING_NEW_DOCUMENT:
+            if (
+                operation == "create_sketch"
+                or operation in ASSEMBLY_NEW_DOCUMENT
+                or operation in DRAWING_NEW_DOCUMENT
+            ):
                 return None
             raise CADError(
                 ErrorCode.MISSING_REQUIRED_PARAMETER,
@@ -548,19 +707,27 @@ class PrimitiveExecutor:
             )
         path = self._document_path(source_document)
         if not path.is_file():
-            raise CADError(ErrorCode.DOCUMENT_NOT_FOUND, "The source document does not exist.")
+            raise CADError(
+                ErrorCode.DOCUMENT_NOT_FOUND, "The source document does not exist."
+            )
         return path
 
     def _document_path(self, name: str) -> Path:
         if not _DOCUMENT_NAME_RE.fullmatch(name):
-            raise CADError(ErrorCode.INVALID_PARAMETERS, "Document name is not allowed.")
+            raise CADError(
+                ErrorCode.INVALID_PARAMETERS, "Document name is not allowed."
+            )
         path = (self.workspace_root / "documents" / f"{name}.FCStd").resolve()
         if not path.is_relative_to(self.workspace_root):
-            raise CADError(ErrorCode.INVALID_PARAMETERS, "Path is outside the workspace.")
+            raise CADError(
+                ErrorCode.INVALID_PARAMETERS, "Path is outside the workspace."
+            )
         return path
 
     @staticmethod
-    def _replay(record: Path, fingerprint: str, document_path: Path) -> dict[str, Any] | None:
+    def _replay(
+        record: Path, fingerprint: str, document_path: Path
+    ) -> dict[str, Any] | None:
         if not record.is_file():
             return None
         stored = json.loads(record.read_text(encoding="utf-8"))
@@ -572,10 +739,17 @@ class PrimitiveExecutor:
         return stored["data"] if document_path.is_file() else None
 
     @staticmethod
-    def _finish_replay(data: dict[str, Any], diagnostics: Diagnostics) -> ResultEnvelope[dict[str, Any]]:
+    def _finish_replay(
+        data: dict[str, Any], diagnostics: Diagnostics
+    ) -> ResultEnvelope[dict[str, Any]]:
         return ResultEnvelope.ok_result(
             data,
-            warnings=[Warning(code="IDEMPOTENT_REPLAY", message="Stored result returned; nothing was created.")],
+            warnings=[
+                Warning(
+                    code="IDEMPOTENT_REPLAY",
+                    message="Stored result returned; nothing was created.",
+                )
+            ],
             diagnostics=diagnostics,
         )
 
@@ -661,11 +835,15 @@ class PrimitiveExecutor:
                 diagnostics=diagnostics,
             )
         try:
-            response = RuntimeResponse.model_validate_json(response_file.read_text(encoding="utf-8"))
+            response = RuntimeResponse.model_validate_json(
+                response_file.read_text(encoding="utf-8")
+            )
             if response.protocol_version != PROTOCOL_VERSION:
                 raise ValueError("protocol version")
         except (OSError, ValueError):  # missing, unparsable or schema-invalid
-            logger.error("runtime produced no valid response file; exit=%s", result.returncode)
+            logger.error(
+                "runtime produced no valid response file; exit=%s", result.returncode
+            )
             return ResultEnvelope.fail(
                 ErrorCode.CAD_PROCESS_FAILED,
                 "FreeCAD did not return a valid response.",
@@ -675,10 +853,15 @@ class PrimitiveExecutor:
         if not response.ok:
             code = response.error.code if response.error else ""
             known = code in {c.value for c in ErrorCode}
-            details = {**(response.error.details if response.error else {}), **response.diagnostics}
+            details = {
+                **(response.error.details if response.error else {}),
+                **response.diagnostics,
+            }
             return ResultEnvelope.fail(
                 ErrorCode(code) if known else ErrorCode.EXECUTION_FAILED,
-                response.error.message if response.error else "FreeCAD reported a failure.",
+                response.error.message
+                if response.error
+                else "FreeCAD reported a failure.",
                 details=details,
                 diagnostics=diagnostics,
             )
@@ -695,7 +878,11 @@ class PrimitiveExecutor:
             )
         report = response.data.get("validation") or {}
         checks = report.get("checks") or []
-        if report.get("status") != "pass" or not checks or any(c.get("status") != "pass" for c in checks):
+        if (
+            report.get("status") != "pass"
+            or not checks
+            or any(c.get("status") != "pass" for c in checks)
+        ):
             return ResultEnvelope.fail(
                 ErrorCode.GEOMETRY_VALIDATION_FAILED,
                 "The geometry did not pass validation.",

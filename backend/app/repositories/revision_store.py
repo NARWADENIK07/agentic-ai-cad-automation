@@ -25,14 +25,24 @@ from sqlalchemy.orm import Session, sessionmaker
 from backend.app.database.base import utc_now
 from backend.app.database.models import CadDocument, CadRevision, Project
 from backend.app.repositories.base import Scope, not_found
-from backend.app.repositories.runs import DocumentRepository, RevisionRepository, ValidationReportRepository
+from backend.app.repositories.runs import (
+    DocumentRepository,
+    RevisionRepository,
+    ValidationReportRepository,
+)
 from common.errors import CADError, ErrorCode
 from common.ids import IdPrefix, new_id
 from storage.revisions.lock import DEFAULT_STALE_SECONDS, document_lock
 from storage.revisions.models import DocumentManifest, RevisionRecord, StagingArea
 from storage.revisions.paths import check_name, ensure_inside
 from storage.revisions.store import (
-    MANIFEST_NAME, SUFFIX, WORKING_DIR, WORKING_NAME, _atomic_copy, _atomic_write_bytes, sha256_of,
+    MANIFEST_NAME,
+    SUFFIX,
+    WORKING_DIR,
+    WORKING_NAME,
+    _atomic_copy,
+    _atomic_write_bytes,
+    sha256_of,
 )
 
 
@@ -56,7 +66,9 @@ class DbRevisionStore:
         return ensure_inside(self.root, self.root / project / document, "document path")
 
     def _scope(self, session: Session, project: str) -> Scope:
-        row = session.get(Project, project)  # existence check of the scope itself, not a scoped read
+        row = session.get(
+            Project, project
+        )  # existence check of the scope itself, not a scoped read
         if row is None or row.deleted_at is not None:
             raise not_found("project", id=project)
         return Scope(self.actor, project)
@@ -64,39 +76,71 @@ class DbRevisionStore:
     @staticmethod
     def _record(row: CadRevision) -> RevisionRecord:
         return RevisionRecord(
-            revision_id=row.id, number=row.number, parent_revision_id=row.parent_revision_id, file=row.storage_key,
-            sha256=row.sha256, size_bytes=row.size_bytes, kind=row.kind,  # type: ignore[arg-type]
-            adapter_id=row.adapter_id, adapter_version=row.adapter_version, operation_ids=list(row.operation_ids or []),
+            revision_id=row.id,
+            number=row.number,
+            parent_revision_id=row.parent_revision_id,
+            file=row.storage_key,
+            sha256=row.sha256,
+            size_bytes=row.size_bytes,
+            kind=row.kind,  # type: ignore[arg-type]
+            adapter_id=row.adapter_id,
+            adapter_version=row.adapter_version,
+            operation_ids=list(row.operation_ids or []),
             validation_status=row.validation_status,  # type: ignore[arg-type]
-            validation_report_ref=f"db:cad_revisions/{row.id}/validation_report" if row.validation_report else None,
-            validation_override_reason=row.validation_override_reason, rolled_back_to=row.rolled_back_to,
-            created_at=row.created_at, actor=row.actor,
+            validation_report_ref=f"db:cad_revisions/{row.id}/validation_report"
+            if row.validation_report
+            else None,
+            validation_override_reason=row.validation_override_reason,
+            rolled_back_to=row.rolled_back_to,
+            created_at=row.created_at,
+            actor=row.actor,
         )
 
-    def _manifest(self, session: Session, scope: Scope, project: str, document: str) -> tuple[CadDocument, DocumentManifest]:
+    def _manifest(
+        self, session: Session, scope: Scope, project: str, document: str
+    ) -> tuple[CadDocument, DocumentManifest]:
         doc = DocumentRepository(session, scope).find_by_name(document)
         if doc is None:
-            raise CADError(ErrorCode.DOCUMENT_NOT_FOUND, "The document does not exist in this project.",
-                           details={"project": project, "document": document})
+            raise CADError(
+                ErrorCode.DOCUMENT_NOT_FOUND,
+                "The document does not exist in this project.",
+                details={"project": project, "document": document},
+            )
         rows = RevisionRepository(session, scope).for_document(doc.id)
-        return doc, DocumentManifest(project=project, document=document, head_revision_id=doc.head_revision_id,
-                                     revisions=[self._record(r) for r in rows])
+        return doc, DocumentManifest(
+            project=project,
+            document=document,
+            head_revision_id=doc.head_revision_id,
+            revisions=[self._record(r) for r in rows],
+        )
 
     @staticmethod
-    def _row(session: Session, scope: Scope, doc: CadDocument, revision_id: str) -> CadRevision:
+    def _row(
+        session: Session, scope: Scope, doc: CadDocument, revision_id: str
+    ) -> CadRevision:
         row = RevisionRepository(session, scope).get(revision_id)
         if row.document_id != doc.id:
-            raise CADError(ErrorCode.NOT_FOUND, "The revision does not exist.", details={"revision_id": revision_id})
+            raise CADError(
+                ErrorCode.NOT_FOUND,
+                "The revision does not exist.",
+                details={"revision_id": revision_id},
+            )
         return row
 
     def _verified(self, row: CadRevision) -> Path:
         path = ensure_inside(self.root, self.root / row.storage_key, "revision file")
         if not path.is_file():
-            raise CADError(ErrorCode.INTERNAL_ERROR, "A revision file is missing.",
-                           details={"reason": "REVISION_FILE_MISSING", "revision_id": row.id})
+            raise CADError(
+                ErrorCode.INTERNAL_ERROR,
+                "A revision file is missing.",
+                details={"reason": "REVISION_FILE_MISSING", "revision_id": row.id},
+            )
         if sha256_of(path) != row.sha256:
-            raise CADError(ErrorCode.INTERNAL_ERROR, "A revision file failed its integrity check.",
-                           details={"reason": "CHECKSUM_MISMATCH", "revision_id": row.id})
+            raise CADError(
+                ErrorCode.INTERNAL_ERROR,
+                "A revision file failed its integrity check.",
+                details={"reason": "CHECKSUM_MISMATCH", "revision_id": row.id},
+            )
         return path
 
     @staticmethod
@@ -105,10 +149,24 @@ class DbRevisionStore:
             raise CADError(ErrorCode.INVALID_PARAMETERS, "An actor is required.")
 
     def _append(
-        self, session: Session, scope: Scope, doc: CadDocument, doc_dir: Path, source: Path, *, kind: str, actor: str,
-        validation_report: dict[str, Any] | None = None, validation_status: str = "none", override_reason: str | None = None,
-        adapter_id: str | None = None, adapter_version: str | None = None, operation_ids: list[str] | None = None,
-        rolled_back_to: str | None = None, request_id: str | None = None, change_request_id: str | None = None,
+        self,
+        session: Session,
+        scope: Scope,
+        doc: CadDocument,
+        doc_dir: Path,
+        source: Path,
+        *,
+        kind: str,
+        actor: str,
+        validation_report: dict[str, Any] | None = None,
+        validation_status: str = "none",
+        override_reason: str | None = None,
+        adapter_id: str | None = None,
+        adapter_version: str | None = None,
+        operation_ids: list[str] | None = None,
+        rolled_back_to: str | None = None,
+        request_id: str | None = None,
+        change_request_id: str | None = None,
     ) -> tuple[RevisionRecord, Path]:
         """Write the file, then add the rows (flushed, not committed).
 
@@ -125,17 +183,33 @@ class DbRevisionStore:
         _atomic_copy(source, target)
         try:
             row = revisions.add(
-                id=new_id(IdPrefix.REVISION), document_id=doc.id, number=number, parent_revision_id=doc.head_revision_id,
-                storage_key=target.relative_to(self.root).as_posix(), sha256=sha256_of(target), size_bytes=target.stat().st_size,
-                kind=kind, adapter_id=adapter_id, adapter_version=adapter_version, operation_ids=list(operation_ids or []),
-                validation_status=validation_status, validation_report=validation_report,
-                validation_override_reason=override_reason, rolled_back_to=rolled_back_to, change_request_id=change_request_id,
-                actor=actor, created_at=utc_now(),
+                id=new_id(IdPrefix.REVISION),
+                document_id=doc.id,
+                number=number,
+                parent_revision_id=doc.head_revision_id,
+                storage_key=target.relative_to(self.root).as_posix(),
+                sha256=sha256_of(target),
+                size_bytes=target.stat().st_size,
+                kind=kind,
+                adapter_id=adapter_id,
+                adapter_version=adapter_version,
+                operation_ids=list(operation_ids or []),
+                validation_status=validation_status,
+                validation_report=validation_report,
+                validation_override_reason=override_reason,
+                rolled_back_to=rolled_back_to,
+                change_request_id=change_request_id,
+                actor=actor,
+                created_at=utc_now(),
             )
             doc.head_revision_id = row.id
             if validation_report is not None and validation_status != "none":
                 ValidationReportRepository(session, scope).add(
-                    request_id or "", validation_status, validation_report, revision_id=row.id)
+                    request_id or "",
+                    validation_status,
+                    validation_report,
+                    revision_id=row.id,
+                )
             session.flush()
             record = self._record(row)
         except BaseException:
@@ -155,14 +229,25 @@ class DbRevisionStore:
 
     # ---- the RevisionStore interface -------------------------------------------------
     def init_document(
-        self, project: str, document: str, source_file: Path, *, actor: str, overwrite: bool = False,
-        validation_report: dict[str, Any] | None = None, adapter_id: str | None = None,
-        adapter_version: str | None = None, operation_ids: list[str] | None = None,
+        self,
+        project: str,
+        document: str,
+        source_file: Path,
+        *,
+        actor: str,
+        overwrite: bool = False,
+        validation_report: dict[str, Any] | None = None,
+        adapter_id: str | None = None,
+        adapter_version: str | None = None,
+        operation_ids: list[str] | None = None,
     ) -> RevisionRecord:
         self._need_actor(actor)
         source = Path(source_file)
         if source.suffix.lower() != SUFFIX.lower() or not source.is_file():
-            raise CADError(ErrorCode.DOCUMENT_NOT_FOUND, "The source must be an existing .FCStd file.")
+            raise CADError(
+                ErrorCode.DOCUMENT_NOT_FOUND,
+                "The source must be an existing .FCStd file.",
+            )
         doc_dir = self._doc_dir(project, document)
         status = (validation_report or {}).get("status")
         with self._factory() as session:
@@ -171,16 +256,33 @@ class DbRevisionStore:
             with document_lock(doc_dir / ".lock", self.stale_lock_seconds):
                 doc = DocumentRepository(session, scope).find_by_name(document)
                 if doc is not None and not overwrite:
-                    raise CADError(ErrorCode.CONFLICT, "The document already exists; pass overwrite to add a new revision.",
-                                   details={"project": project, "document": document})
+                    raise CADError(
+                        ErrorCode.CONFLICT,
+                        "The document already exists; pass overwrite to add a new revision.",
+                        details={"project": project, "document": document},
+                    )
                 created = doc is None
                 if doc is None:
                     doc = DocumentRepository(session, scope)._add(
-                        id=new_id(IdPrefix.DOCUMENT), name=document, adapter_id=adapter_id)
+                        id=new_id(IdPrefix.DOCUMENT),
+                        name=document,
+                        adapter_id=adapter_id,
+                    )
                 record, target = self._append(
-                    session, scope, doc, doc_dir, source, kind="initial" if created else "overwrite", actor=actor,
-                    validation_report=validation_report, validation_status=status if status in ("pass", "warn", "fail") else "none",
-                    adapter_id=adapter_id, adapter_version=adapter_version, operation_ids=operation_ids,
+                    session,
+                    scope,
+                    doc,
+                    doc_dir,
+                    source,
+                    kind="initial" if created else "overwrite",
+                    actor=actor,
+                    validation_report=validation_report,
+                    validation_status=status
+                    if status in ("pass", "warn", "fail")
+                    else "none",
+                    adapter_id=adapter_id,
+                    adapter_version=adapter_version,
+                    operation_ids=operation_ids,
                 )
                 self._commit(session, target)
                 return record
@@ -191,42 +293,64 @@ class DbRevisionStore:
             scope = self._scope(session, project)
             return self._manifest(session, scope, project, document)[1]
 
-    def revision_path(self, project: str, document: str, revision_id: str | None = None) -> Path:
+    def revision_path(
+        self, project: str, document: str, revision_id: str | None = None
+    ) -> Path:
         self._doc_dir(project, document)
         with self._factory() as session:
             scope = self._scope(session, project)
             doc, manifest = self._manifest(session, scope, project, document)
             wanted = revision_id or manifest.head_revision_id
             if wanted is None:
-                raise CADError(ErrorCode.NOT_FOUND, "The revision does not exist.", details={"revision_id": revision_id})
+                raise CADError(
+                    ErrorCode.NOT_FOUND,
+                    "The revision does not exist.",
+                    details={"revision_id": revision_id},
+                )
             return self._verified(self._row(session, scope, doc, wanted))
 
-    def stage(self, project: str, document: str, revision_id: str | None = None) -> StagingArea:
+    def stage(
+        self, project: str, document: str, revision_id: str | None = None
+    ) -> StagingArea:
         doc_dir = self._doc_dir(project, document)
         source = self.revision_path(project, document, revision_id)
         manifest = self.get_manifest(project, document)
         wanted = revision_id or manifest.head_revision_id
-        staging_id = "stg_" + new_id(IdPrefix.REVISION)[len(IdPrefix.REVISION.value):]
+        staging_id = "stg_" + new_id(IdPrefix.REVISION)[len(IdPrefix.REVISION.value) :]
         stage_dir = doc_dir / "staging" / staging_id
         stage_dir.mkdir(parents=True)
         working = stage_dir / WORKING_DIR / WORKING_NAME
         working.parent.mkdir()
         _atomic_copy(source, working)
         area = StagingArea(
-            staging_id=staging_id, project=project, document=document, base_revision_id=str(wanted),
-            base_sha256=sha256_of(source), directory=str(stage_dir), working_path=str(working), created_at=utc_now(),
+            staging_id=staging_id,
+            project=project,
+            document=document,
+            base_revision_id=str(wanted),
+            base_sha256=sha256_of(source),
+            directory=str(stage_dir),
+            working_path=str(working),
+            created_at=utc_now(),
         )
-        _atomic_write_bytes(stage_dir / "staging.json", area.model_dump_json(indent=2).encode())
+        _atomic_write_bytes(
+            stage_dir / "staging.json", area.model_dump_json(indent=2).encode()
+        )
         return area
 
     def _load_staging(self, staging: StagingArea) -> tuple[Path, Path, StagingArea]:
         doc_dir = self._doc_dir(staging.project, staging.document)
         check_name(staging.staging_id, "staging_id")
-        stage_dir = ensure_inside(doc_dir, doc_dir / "staging" / staging.staging_id, "staging")
+        stage_dir = ensure_inside(
+            doc_dir, doc_dir / "staging" / staging.staging_id, "staging"
+        )
         meta = stage_dir / "staging.json"
         if not meta.is_file():
             raise CADError(ErrorCode.NOT_FOUND, "The staging area does not exist.")
-        return doc_dir, stage_dir, StagingArea.model_validate_json(meta.read_text(encoding="utf-8"))
+        return (
+            doc_dir,
+            stage_dir,
+            StagingArea.model_validate_json(meta.read_text(encoding="utf-8")),
+        )
 
     def advance_staging(self, staging: StagingArea, produced_file: Path) -> None:
         import os
@@ -234,7 +358,9 @@ class DbRevisionStore:
         _doc_dir, stage_dir, _area = self._load_staging(staging)
         produced = ensure_inside(stage_dir, Path(produced_file), "produced file")
         if not produced.is_file():
-            raise CADError(ErrorCode.DOCUMENT_NOT_FOUND, "The produced file does not exist.")
+            raise CADError(
+                ErrorCode.DOCUMENT_NOT_FOUND, "The produced file does not exist."
+            )
         working = stage_dir / WORKING_DIR / WORKING_NAME
         if produced != working.resolve():
             os.replace(produced, working)
@@ -243,14 +369,24 @@ class DbRevisionStore:
         _doc_dir, stage_dir, area = self._load_staging(staging)
         working = stage_dir / WORKING_DIR / WORKING_NAME
         if not force and working.is_file() and sha256_of(working) != area.base_sha256:
-            raise CADError(ErrorCode.CONFLICT, "The staging area has unsaved changes; pass force to discard them.",
-                           details={"staging_id": area.staging_id})
+            raise CADError(
+                ErrorCode.CONFLICT,
+                "The staging area has unsaved changes; pass force to discard them.",
+                details={"staging_id": area.staging_id},
+            )
         shutil.rmtree(stage_dir)
 
     def promote(
-        self, staging: StagingArea, *, actor: str, validation_report: dict[str, Any] | None,
-        override_reason: str | None = None, adapter_id: str | None = None, adapter_version: str | None = None,
-        operation_ids: list[str] | None = None, change_request_id: str | None = None,
+        self,
+        staging: StagingArea,
+        *,
+        actor: str,
+        validation_report: dict[str, Any] | None,
+        override_reason: str | None = None,
+        adapter_id: str | None = None,
+        adapter_version: str | None = None,
+        operation_ids: list[str] | None = None,
+        change_request_id: str | None = None,
     ) -> RevisionRecord:
         """As ``FilesystemRevisionStore.promote``; ``change_request_id`` (F21) is stored on the revision row."""
         self._need_actor(actor)
@@ -258,31 +394,63 @@ class DbRevisionStore:
         status = (validation_report or {}).get("status")
         override = (override_reason or "").strip() or None
         if status not in ("pass", "warn") and override is None:
-            raise CADError(ErrorCode.VALIDATION_FAILED, "Validation did not pass; promotion needs an explicit override reason.",
-                           details={"validation_status": status})
+            raise CADError(
+                ErrorCode.VALIDATION_FAILED,
+                "Validation did not pass; promotion needs an explicit override reason.",
+                details={"validation_status": status},
+            )
         working = stage_dir / WORKING_DIR / WORKING_NAME
         if not working.is_file():
-            raise CADError(ErrorCode.DOCUMENT_NOT_FOUND, "The staged document is missing.")
+            raise CADError(
+                ErrorCode.DOCUMENT_NOT_FOUND, "The staged document is missing."
+            )
         with self._factory() as session:
             scope = self._scope(session, area.project)
             with document_lock(doc_dir / ".lock", self.stale_lock_seconds):
-                doc, manifest = self._manifest(session, scope, area.project, area.document)
+                doc, manifest = self._manifest(
+                    session, scope, area.project, area.document
+                )
                 if manifest.head_revision_id != area.base_revision_id:
-                    raise CADError(ErrorCode.CONFLICT, "The document changed since this staging area was created.",
-                                   details={"head": manifest.head_revision_id, "base": area.base_revision_id})
+                    raise CADError(
+                        ErrorCode.CONFLICT,
+                        "The document changed since this staging area was created.",
+                        details={
+                            "head": manifest.head_revision_id,
+                            "base": area.base_revision_id,
+                        },
+                    )
                 if sha256_of(working) == area.base_sha256:
-                    raise CADError(ErrorCode.INVALID_OPERATION, "The staged document has no changes to promote.")
+                    raise CADError(
+                        ErrorCode.INVALID_OPERATION,
+                        "The staged document has no changes to promote.",
+                    )
                 record, target = self._append(
-                    session, scope, doc, doc_dir, working, kind="promote", actor=actor, validation_report=validation_report,
-                    validation_status=status if status in ("pass", "warn", "fail") else "none",
-                    override_reason=override if status not in ("pass", "warn") else None, adapter_id=adapter_id,
-                    adapter_version=adapter_version, operation_ids=operation_ids, change_request_id=change_request_id,
+                    session,
+                    scope,
+                    doc,
+                    doc_dir,
+                    working,
+                    kind="promote",
+                    actor=actor,
+                    validation_report=validation_report,
+                    validation_status=status
+                    if status in ("pass", "warn", "fail")
+                    else "none",
+                    override_reason=override
+                    if status not in ("pass", "warn")
+                    else None,
+                    adapter_id=adapter_id,
+                    adapter_version=adapter_version,
+                    operation_ids=operation_ids,
+                    change_request_id=change_request_id,
                 )
                 self._commit(session, target)
         shutil.rmtree(stage_dir, ignore_errors=True)
         return record
 
-    def rollback_to(self, project: str, document: str, revision_id: str, *, actor: str) -> RevisionRecord:
+    def rollback_to(
+        self, project: str, document: str, revision_id: str, *, actor: str
+    ) -> RevisionRecord:
         self._need_actor(actor)
         doc_dir = self._doc_dir(project, document)
         with self._factory() as session:
@@ -291,8 +459,17 @@ class DbRevisionStore:
                 doc, manifest = self._manifest(session, scope, project, document)
                 row = self._row(session, scope, doc, revision_id)
                 source = self._verified(row)
-                record, target = self._append(session, scope, doc, doc_dir, source, kind="rollback", actor=actor,
-                                              validation_status=row.validation_status, rolled_back_to=row.id)
+                record, target = self._append(
+                    session,
+                    scope,
+                    doc,
+                    doc_dir,
+                    source,
+                    kind="rollback",
+                    actor=actor,
+                    validation_status=row.validation_status,
+                    rolled_back_to=row.id,
+                )
                 self._commit(session, target)
                 return record
 

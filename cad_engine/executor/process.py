@@ -29,13 +29,51 @@ _SECRET_RE = re.compile(
 
 # Variables a CAD process may inherit (F30-01). Everything else, including every secret the server holds (signing
 # secret, database URL, provider keys), is dropped. Matching is by exact name or prefix, case-insensitive on Windows.
-_ENV_EXACT = frozenset({
-    "PATH", "HOME", "USER", "LOGNAME", "LANG", "LANGUAGE", "TMPDIR", "TEMP", "TMP", "TZ", "SHELL",
-    "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH",
-    "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
-    "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "COMPUTERNAME", "NUMBER_OF_PROCESSORS",
-})
-_ENV_PREFIXES = ("LC_", "XDG_", "QT_", "SNAP", "FREECAD", "FC_", "MESA_", "LIBGL_", "DBUS_SESSION", "OMP_")
+_ENV_EXACT = frozenset(
+    {
+        "PATH",
+        "HOME",
+        "USER",
+        "LOGNAME",
+        "LANG",
+        "LANGUAGE",
+        "TMPDIR",
+        "TEMP",
+        "TMP",
+        "TZ",
+        "SHELL",
+        "DISPLAY",
+        "WAYLAND_DISPLAY",
+        "XAUTHORITY",
+        "LD_LIBRARY_PATH",
+        "DYLD_LIBRARY_PATH",
+        "SYSTEMROOT",
+        "SYSTEMDRIVE",
+        "WINDIR",
+        "COMSPEC",
+        "PATHEXT",
+        "USERPROFILE",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "PROGRAMDATA",
+        "PROGRAMFILES",
+        "PROGRAMFILES(X86)",
+        "COMPUTERNAME",
+        "NUMBER_OF_PROCESSORS",
+    }
+)
+_ENV_PREFIXES = (
+    "LC_",
+    "XDG_",
+    "QT_",
+    "SNAP",
+    "FREECAD",
+    "FC_",
+    "MESA_",
+    "LIBGL_",
+    "DBUS_SESSION",
+    "OMP_",
+)
 
 
 def cad_process_environment(base: dict[str, str] | None = None) -> dict[str, str]:
@@ -81,7 +119,9 @@ def sanitize_output(text: str | bytes | None) -> str:
         return ""
     if isinstance(text, bytes):
         text = text.decode("utf-8", errors="replace")
-    text = scrub_text(text)  # F30-06: by value first, so "Authorization: Bearer x" keeps no token
+    text = scrub_text(
+        text
+    )  # F30-06: by value first, so "Authorization: Bearer x" keeps no token
     text = _SECRET_RE.sub(lambda m: f"{m.group(1)}{m.group(2)}[REDACTED]", text)
     if len(text) > MAX_CAPTURE_CHARS:
         text = "[truncated]..." + text[-MAX_CAPTURE_CHARS:]
@@ -156,9 +196,17 @@ class SubprocessLauncher:
         timeout_seconds: float,
     ) -> LaunchResult:
         token = current_token()
-        if token is not None and (early := token.stop_reason()) is not None:  # stopped before it began
-            return LaunchResult(None, "", "", timed_out=early == "timeout", duration_seconds=0.0,
-                                cancelled=early == "cancelled")
+        if (
+            token is not None and (early := token.stop_reason()) is not None
+        ):  # stopped before it began
+            return LaunchResult(
+                None,
+                "",
+                "",
+                timed_out=early == "timeout",
+                duration_seconds=0.0,
+                cancelled=early == "cancelled",
+            )
         popen_kwargs: dict[str, object] = {}
         if sys.platform == "win32":
             popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP

@@ -14,17 +14,29 @@ import httpx
 from apps.desktop.channel import BridgeStatus
 
 LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})
-_STATE_MAP = {"connected": "online", "connecting": "connecting", "starting": "connecting",
-              "offline": "offline", "stopped": "offline"}
+_STATE_MAP = {
+    "connected": "online",
+    "connecting": "connecting",
+    "starting": "connecting",
+    "offline": "offline",
+    "stopped": "offline",
+}
 
 
-def read_bridge_status(url: str | None, token: str | None, *, transport: httpx.BaseTransport | None = None,
-                       timeout: float = 1.5) -> BridgeStatus:
+def read_bridge_status(
+    url: str | None,
+    token: str | None,
+    *,
+    transport: httpx.BaseTransport | None = None,
+    timeout: float = 1.5,
+) -> BridgeStatus:
     now = datetime.now(UTC).isoformat()
     if not url or not token or urlsplit(url).hostname not in LOOPBACK:
         return BridgeStatus(state="unknown", checked_at=now)
     try:
-        with httpx.Client(timeout=timeout, transport=transport, follow_redirects=False) as http:
+        with httpx.Client(
+            timeout=timeout, transport=transport, follow_redirects=False
+        ) as http:
             reply = http.get(url, headers={"Authorization": f"Bearer {token}"})
     except httpx.HTTPError:
         return BridgeStatus(state="offline", checked_at=now)
@@ -33,8 +45,13 @@ def read_bridge_status(url: str | None, token: str | None, *, transport: httpx.B
     try:
         body = reply.json()
         state = _STATE_MAP.get(str(body.get("state")), "unknown")
-        return BridgeStatus(state=state, adapter_id=_text(body.get("adapter_id")), cad_version=_text(body.get("cad_version")),
-                            device=_text(body.get("device_name") or body.get("device_id")), checked_at=now)
+        return BridgeStatus(
+            state=state,
+            adapter_id=_text(body.get("adapter_id")),
+            cad_version=_text(body.get("cad_version")),
+            device=_text(body.get("device_name") or body.get("device_id")),
+            checked_at=now,
+        )
     except (ValueError, AttributeError):
         return BridgeStatus(state="unknown", checked_at=now)
 

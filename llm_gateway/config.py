@@ -19,7 +19,12 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from common.config import PROJECT_ROOT
 from common.errors import CADError, ErrorCode
 from llm_gateway.models import PrivacyPolicy, RetryPolicy
-from llm_gateway.providers import AnthropicProvider, LLMProvider, OllamaProvider, OpenAIProvider
+from llm_gateway.providers import (
+    AnthropicProvider,
+    LLMProvider,
+    OllamaProvider,
+    OpenAIProvider,
+)
 from llm_gateway.service import LLMGateway
 
 DEFAULT_PROVIDERS_FILE: Path = PROJECT_ROOT / "configs" / "model_providers.yaml"

@@ -34,7 +34,9 @@ class FakeOnshape:
         self.rate_limit_next = 0  # answer 429 this many times
         self.retry_after = "0"
         self.status_for_next: int | None = None
-        self.fail_feature: str | None = None  # a feature name that regenerates with ERROR
+        self.fail_feature: str | None = (
+            None  # a feature name that regenerates with ERROR
+        )
         self.translation_polls_before_done = 1
         self.step_bytes = STEP_TEXT
         self.timeout_next = False
@@ -57,7 +59,9 @@ class FakeOnshape:
         assert len(h["on-nonce"]) >= 16 and h["on-nonce"].isalnum()
         parts = urlsplit(str(request.url))
         text = f"{request.method}\n{h['on-nonce']}\n{h['date']}\n{h['content-type']}\n{parts.path}\n{parts.query}\n".lower()
-        expect = base64.b64encode(hmac.new(SECRET.encode(), text.encode(), hashlib.sha256).digest()).decode()
+        expect = base64.b64encode(
+            hmac.new(SECRET.encode(), text.encode(), hashlib.sha256).digest()
+        ).decode()
         assert auth.rsplit(":", 1)[1] == expect, "signature mismatch"
 
     # ------------------------------------------------------------ routing
@@ -79,35 +83,79 @@ class FakeOnshape:
         m: re.Match[str] | None
         if request.method == "POST" and path == "/api/v10/documents":
             did, wid, eid = self._id(), self._id(), self._id()
-            self.documents[did] = {"name": body["name"], "wid": wid, "eid": eid, "features": []}
-            return httpx.Response(200, json={"id": did, "name": body["name"], "defaultWorkspace": {"id": wid}})
-        if request.method == "DELETE" and (m := re.fullmatch(r"/api/v10/documents/(\w+)", path)):
+            self.documents[did] = {
+                "name": body["name"],
+                "wid": wid,
+                "eid": eid,
+                "features": [],
+            }
+            return httpx.Response(
+                200,
+                json={"id": did, "name": body["name"], "defaultWorkspace": {"id": wid}},
+            )
+        if request.method == "DELETE" and (
+            m := re.fullmatch(r"/api/v10/documents/(\w+)", path)
+        ):
             self.documents.pop(m[1], None)
             return httpx.Response(204)
-        if request.method == "GET" and (m := re.fullmatch(r"/api/v10/documents/d/(\w+)/w/(\w+)/elements", path)):
+        if request.method == "GET" and (
+            m := re.fullmatch(r"/api/v10/documents/d/(\w+)/w/(\w+)/elements", path)
+        ):
             doc = self._doc(m[1])
             if doc is None:
                 return httpx.Response(404)
-            return httpx.Response(200, json=[{"id": doc["eid"], "name": "Part Studio 1", "elementType": "PARTSTUDIO"}])
-        if (m := re.fullmatch(r"/api/v9/partstudios/d/(\w+)/w/(\w+)/e/(\w+)/(features|massproperties)", path)):
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "id": doc["eid"],
+                        "name": "Part Studio 1",
+                        "elementType": "PARTSTUDIO",
+                    }
+                ],
+            )
+        if m := re.fullmatch(
+            r"/api/v9/partstudios/d/(\w+)/w/(\w+)/e/(\w+)/(features|massproperties)",
+            path,
+        ):
             return self._partstudio(request.method, self._doc(m[1]), m[4], body)
-        if request.method == "POST" and (m := re.fullmatch(r"/api/v11/partstudios/d/(\w+)/w/\w+/e/\w+/export/step", path)):
+        if request.method == "POST" and (
+            m := re.fullmatch(
+                r"/api/v11/partstudios/d/(\w+)/w/\w+/e/\w+/export/step", path
+            )
+        ):
             tid = self._id()
             self._translations[tid] = 0
             return httpx.Response(200, json={"id": tid, "requestState": "ACTIVE"})
-        if request.method == "GET" and (m := re.fullmatch(r"/api/v9/translations/(\w+)", path)):
+        if request.method == "GET" and (
+            m := re.fullmatch(r"/api/v9/translations/(\w+)", path)
+        ):
             self._translations[m[1]] += 1
             if self._translations[m[1]] <= self.translation_polls_before_done:
                 return httpx.Response(200, json={"id": m[1], "requestState": "ACTIVE"})
-            return httpx.Response(200, json={"id": m[1], "requestState": "DONE", "resultElementIds": [self._id()]})
-        if request.method == "GET" and re.fullmatch(r"/api/v6/blobelements/d/\w+/w/\w+/e/\w+", path):
+            return httpx.Response(
+                200,
+                json={
+                    "id": m[1],
+                    "requestState": "DONE",
+                    "resultElementIds": [self._id()],
+                },
+            )
+        if request.method == "GET" and re.fullmatch(
+            r"/api/v6/blobelements/d/\w+/w/\w+/e/\w+", path
+        ):
             return httpx.Response(200, content=self.step_bytes)
-        return httpx.Response(404, json={"message": f"synthetic server has no route {request.method} {path}"})
+        return httpx.Response(
+            404,
+            json={"message": f"synthetic server has no route {request.method} {path}"},
+        )
 
     def _doc(self, did: str) -> dict[str, Any] | None:
         return self.documents.get(did)
 
-    def _partstudio(self, method: str, doc: dict[str, Any] | None, what: str, body: Any) -> httpx.Response:
+    def _partstudio(
+        self, method: str, doc: dict[str, Any] | None, what: str, body: Any
+    ) -> httpx.Response:
         if doc is None:
             return httpx.Response(404)
         if what == "features" and method == "POST":
@@ -119,7 +167,10 @@ class FakeOnshape:
                 200,
                 json={
                     "btType": "BTFeatureDefinitionResponse-1617",
-                    "featureState": {"btType": "BTFeatureState-1688", "featureStatus": status},
+                    "featureState": {
+                        "btType": "BTFeatureState-1688",
+                        "featureStatus": status,
+                    },
                     "feature": {**feature, "featureId": fid},
                 },
             )
@@ -128,16 +179,31 @@ class FakeOnshape:
                 200,
                 json={
                     "btType": "BTFeatureListResponse-2457",
-                    "features": [{k: v for k, v in f.items() if k != "_status"} for f in doc["features"]],
+                    "features": [
+                        {k: v for k, v in f.items() if k != "_status"}
+                        for f in doc["features"]
+                    ],
                     "featureStates": {
-                        f["featureId"]: {"btType": "BTFeatureState-1688", "featureStatus": f["_status"]} for f in doc["features"]
+                        f["featureId"]: {
+                            "btType": "BTFeatureState-1688",
+                            "featureStatus": f["_status"],
+                        }
+                        for f in doc["features"]
                     },
                 },
             )
         volume = self._volume_m3(doc)  # massproperties: SI units assumed
         return httpx.Response(
             200,
-            json={"bodies": {"-all-": {"hasMass": volume > 0, "volume": [volume, volume, volume], "mass": [0, 0, 0]}}},
+            json={
+                "bodies": {
+                    "-all-": {
+                        "hasMass": volume > 0,
+                        "volume": [volume, volume, volume],
+                        "mass": [0, 0, 0],
+                    }
+                }
+            },
         )
 
     @staticmethod
@@ -152,7 +218,11 @@ class FakeOnshape:
                     g = e["geometry"]
                     if g["btType"] == "BTCurveGeometryCircle-115":
                         area += 3.141592653589793 * g["radius"] ** 2
-                lines = [e for e in f["entities"] if e["geometry"]["btType"] == "BTCurveGeometryLine-117"]
+                lines = [
+                    e
+                    for e in f["entities"]
+                    if e["geometry"]["btType"] == "BTCurveGeometryLine-117"
+                ]
                 for i in range(0, len(lines), 4):
                     a, b = lines[i]["endParam"], lines[i + 1]["endParam"]
                     area += a * b

@@ -53,7 +53,10 @@ class Primitives:
 
 
 def _to_sheet(view: ViewModel, p: Point) -> Point:
-    return (view.center_mm[0] + p[0] * view.scale, view.center_mm[1] + p[1] * view.scale)
+    return (
+        view.center_mm[0] + p[0] * view.scale,
+        view.center_mm[1] + p[1] * view.scale,
+    )
 
 
 def _arrow(group: str, tip: Point, direction: Point) -> Line:
@@ -64,20 +67,48 @@ def _arrow(group: str, tip: Point, direction: Point) -> Line:
     return Line(group, ((bx + nx, by + ny), tip, (bx - nx, by - ny)), 0.2)
 
 
-def _linear(group: str, a: Point, b: Point, axis: str, offset_from: float, label: str, out: Primitives) -> None:
+def _linear(
+    group: str,
+    a: Point,
+    b: Point,
+    axis: str,
+    offset_from: float,
+    label: str,
+    out: Primitives,
+) -> None:
     """Dimension line between sheet points ``a`` and ``b`` along ``axis`` at ``offset_from``."""
     if axis == "x":
         ya = offset_from
         p1, p2 = (a[0], ya), (b[0], ya)
-        out.lines.append(Line(group, ((a[0], a[1]), (a[0], ya - math.copysign(1.5, ya - a[1]))), 0.15))
-        out.lines.append(Line(group, ((b[0], b[1]), (b[0], ya - math.copysign(1.5, ya - b[1]))), 0.15))
-        out.texts.append(Text(group, (p1[0] + p2[0]) / 2, ya + 1.2, label, anchor="middle"))
+        out.lines.append(
+            Line(
+                group, ((a[0], a[1]), (a[0], ya - math.copysign(1.5, ya - a[1]))), 0.15
+            )
+        )
+        out.lines.append(
+            Line(
+                group, ((b[0], b[1]), (b[0], ya - math.copysign(1.5, ya - b[1]))), 0.15
+            )
+        )
+        out.texts.append(
+            Text(group, (p1[0] + p2[0]) / 2, ya + 1.2, label, anchor="middle")
+        )
     else:
         xa = offset_from
         p1, p2 = (xa, a[1]), (xa, b[1])
-        out.lines.append(Line(group, ((a[0], a[1]), (xa - math.copysign(1.5, xa - a[0]), a[1])), 0.15))
-        out.lines.append(Line(group, ((b[0], b[1]), (xa - math.copysign(1.5, xa - b[0]), b[1])), 0.15))
-        out.texts.append(Text(group, xa - 1.2, (p1[1] + p2[1]) / 2, label, anchor="end"))
+        out.lines.append(
+            Line(
+                group, ((a[0], a[1]), (xa - math.copysign(1.5, xa - a[0]), a[1])), 0.15
+            )
+        )
+        out.lines.append(
+            Line(
+                group, ((b[0], b[1]), (xa - math.copysign(1.5, xa - b[0]), b[1])), 0.15
+            )
+        )
+        out.texts.append(
+            Text(group, xa - 1.2, (p1[1] + p2[1]) / 2, label, anchor="end")
+        )
     out.lines.append(Line(group, (p1, p2), 0.2))
     length = math.dist(p1, p2) or 1.0
     ux, uy = (p2[0] - p1[0]) / length, (p2[1] - p1[1]) / length
@@ -90,21 +121,60 @@ def build_primitives(model: DrawingModel) -> Primitives:
     w, h = SHEET_SIZES_MM[model.sheet]
     out = Primitives(w, h)
     x0, y0, x1, y1 = frame_rect(model.sheet)
-    out.lines.append(Line("frame", ((x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)), 0.5))
+    out.lines.append(
+        Line("frame", ((x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)), 0.5)
+    )
     ty = y0 + 20.0
     out.lines.append(Line("titleblock", ((x0, ty), (x1, ty)), 0.35))
     out.texts.append(Text("titleblock", x0 + 3, y0 + 12, model.title, 5.0))
-    out.texts.append(Text("titleblock", x0 + 3, y0 + 6, f"Source: {model.source_document}  sha256 {model.source_sha256[:12]}", 2.8))
+    out.texts.append(
+        Text(
+            "titleblock",
+            x0 + 3,
+            y0 + 6,
+            f"Source: {model.source_document}  sha256 {model.source_sha256[:12]}",
+            2.8,
+        )
+    )
     out.texts.append(Text("titleblock", x0 + 3, y0 + 2, NOTE, 2.4))
-    out.texts.append(Text("titleblock", x1 - 3, y0 + 12, f"Scale {scale_label(model.scale)}", 3.5, "end"))
-    out.texts.append(Text("titleblock", x1 - 3, y0 + 6, f"{model.sheet} {model.standard}  units mm", 3.0, "end"))
+    out.texts.append(
+        Text(
+            "titleblock",
+            x1 - 3,
+            y0 + 12,
+            f"Scale {scale_label(model.scale)}",
+            3.5,
+            "end",
+        )
+    )
+    out.texts.append(
+        Text(
+            "titleblock",
+            x1 - 3,
+            y0 + 6,
+            f"{model.sheet} {model.standard}  units mm",
+            3.0,
+            "end",
+        )
+    )
     views = {v.id: v for v in model.views}
     for v in model.views:
         for poly in v.edges:
             if len(poly) >= 2:
-                out.lines.append(Line(f"view_{v.id}", tuple(_to_sheet(v, p) for p in poly)))
+                out.lines.append(
+                    Line(f"view_{v.id}", tuple(_to_sheet(v, p) for p in poly))
+                )
         sb = v.sheet_bounds()
-        out.texts.append(Text(f"view_{v.id}", v.center_mm[0], sb.max[1] + 3, v.direction.upper(), 3.0, "middle"))
+        out.texts.append(
+            Text(
+                f"view_{v.id}",
+                v.center_mm[0],
+                sb.max[1] + 3,
+                v.direction.upper(),
+                3.0,
+                "middle",
+            )
+        )
     stack: dict[tuple[str, str], int] = {}
     for d in model.dimensions:
         v = views.get(d.view)
@@ -114,7 +184,9 @@ def build_primitives(model: DrawingModel) -> Primitives:
     return out
 
 
-def _dimension(d: DimensionModel, v: ViewModel, stack: dict[tuple[str, str], int], out: Primitives) -> None:
+def _dimension(
+    d: DimensionModel, v: ViewModel, stack: dict[tuple[str, str], int], out: Primitives
+) -> None:
     group = f"dim_{d.id}"
     a, b = _to_sheet(v, d.p1), _to_sheet(v, d.p2)
     sb = v.sheet_bounds()

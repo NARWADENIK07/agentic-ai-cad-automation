@@ -27,7 +27,9 @@ class PolicyDecision(BaseModel):
     reasons: list[str] = Field(default_factory=list)
 
 
-def decide_policy(plan: ExecutionPlan, *, auto_run_low_risk: bool = False) -> PolicyDecision:
+def decide_policy(
+    plan: ExecutionPlan, *, auto_run_low_risk: bool = False
+) -> PolicyDecision:
     """Decide whether a human must approve ``plan`` before anything runs."""
     reasons: list[str] = []
     risk = plan.risk
@@ -40,12 +42,19 @@ def decide_policy(plan: ExecutionPlan, *, auto_run_low_risk: bool = False) -> Po
         else:
             reasons.append("Low-risk auto-run is off; approval is required.")
     elif risk == "modify":
-        reasons.append("The plan edits an existing document; approval is always required.")
+        reasons.append(
+            "The plan edits an existing document; approval is always required."
+        )
     else:
-        reasons.append("High-risk plan; approval with explicit confirmation is always required.")
+        reasons.append(
+            "High-risk plan; approval with explicit confirmation is always required."
+        )
     if plan.assumptions:
         required = True
         reasons.extend(f"Assumption: {a}" for a in plan.assumptions)
     return PolicyDecision(
-        risk=risk, approval_required=required, explicit_confirmation=risk == "high", reasons=reasons
+        risk=risk,
+        approval_required=required,
+        explicit_confirmation=risk == "high",
+        reasons=reasons,
     )

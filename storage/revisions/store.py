@@ -38,7 +38,9 @@ logger = get_logger(__name__)
 SUFFIX = ".FCStd"
 MANIFEST_NAME = "manifest.json"
 WORKING_NAME = "working" + SUFFIX
-WORKING_DIR = "documents"  # so PrimitiveExecutor(workspace_root=<staging dir>) can use it
+WORKING_DIR = (
+    "documents"  # so PrimitiveExecutor(workspace_root=<staging dir>) can use it
+)
 _CHUNK = 1024 * 1024
 
 
@@ -125,7 +127,9 @@ class FilesystemRevisionStore:
     """``RevisionStore`` on a local directory tree."""
 
     def __init__(
-        self, workspace_root: Path | str, stale_lock_seconds: float = DEFAULT_STALE_SECONDS
+        self,
+        workspace_root: Path | str,
+        stale_lock_seconds: float = DEFAULT_STALE_SECONDS,
     ) -> None:
         self.root = Path(workspace_root).resolve()
         self.stale_lock_seconds = stale_lock_seconds
@@ -140,7 +144,9 @@ class FilesystemRevisionStore:
         return document_lock(doc_dir / ".lock", self.stale_lock_seconds)
 
     # ---- manifest ----------------------------------------------------------
-    def _read_manifest(self, project: str, document: str, doc_dir: Path) -> DocumentManifest:
+    def _read_manifest(
+        self, project: str, document: str, doc_dir: Path
+    ) -> DocumentManifest:
         path = doc_dir / MANIFEST_NAME
         if not path.is_file():
             raise CADError(
@@ -149,7 +155,9 @@ class FilesystemRevisionStore:
                 details={"project": project, "document": document},
             )
         try:
-            return DocumentManifest.model_validate_json(path.read_text(encoding="utf-8"))
+            return DocumentManifest.model_validate_json(
+                path.read_text(encoding="utf-8")
+            )
         except ValueError as exc:
             raise CADError(
                 ErrorCode.INTERNAL_ERROR,
@@ -184,14 +192,20 @@ class FilesystemRevisionStore:
             raise CADError(
                 ErrorCode.INTERNAL_ERROR,
                 "A revision file is missing.",
-                details={"reason": "REVISION_FILE_MISSING", "revision_id": record.revision_id},
+                details={
+                    "reason": "REVISION_FILE_MISSING",
+                    "revision_id": record.revision_id,
+                },
             )
         if sha256_of(path) != record.sha256:
             logger.error("revision checksum mismatch %s", record.revision_id)
             raise CADError(
                 ErrorCode.INTERNAL_ERROR,
                 "A revision file failed its integrity check.",
-                details={"reason": "CHECKSUM_MISMATCH", "revision_id": record.revision_id},
+                details={
+                    "reason": "CHECKSUM_MISMATCH",
+                    "revision_id": record.revision_id,
+                },
             )
         return path
 
@@ -232,7 +246,8 @@ class FilesystemRevisionStore:
         if validation_report is not None:
             report_path = rev_dir / f"r{number:04d}.validation.json"
             _atomic_write_bytes(
-                report_path, json.dumps(validation_report, indent=2, sort_keys=True).encode()
+                report_path,
+                json.dumps(validation_report, indent=2, sort_keys=True).encode(),
             )
             report_ref = f"revisions/{report_path.name}"
         record = RevisionRecord(
@@ -290,7 +305,8 @@ class FilesystemRevisionStore:
         source = Path(source_file)
         if source.suffix.lower() != SUFFIX.lower() or not source.is_file():
             raise CADError(
-                ErrorCode.DOCUMENT_NOT_FOUND, "The source must be an existing .FCStd file."
+                ErrorCode.DOCUMENT_NOT_FOUND,
+                "The source must be an existing .FCStd file.",
             )
         doc_dir = self._doc_dir(project, document)
         doc_dir.mkdir(parents=True, exist_ok=True)
@@ -347,14 +363,18 @@ class FilesystemRevisionStore:
             working_path=str(working),
             created_at=_now(),
         )
-        _atomic_write_bytes(stage_dir / "staging.json", area.model_dump_json(indent=2).encode())
+        _atomic_write_bytes(
+            stage_dir / "staging.json", area.model_dump_json(indent=2).encode()
+        )
         return area
 
     def _load_staging(self, staging: StagingArea) -> tuple[Path, Path, StagingArea]:
         """Re-read the staging record from disk; never trust caller-supplied paths."""
         doc_dir = self._doc_dir(staging.project, staging.document)
         check_name(staging.staging_id, "staging_id")
-        stage_dir = ensure_inside(doc_dir, doc_dir / "staging" / staging.staging_id, "staging")
+        stage_dir = ensure_inside(
+            doc_dir, doc_dir / "staging" / staging.staging_id, "staging"
+        )
         meta = stage_dir / "staging.json"
         if not meta.is_file():
             raise CADError(ErrorCode.NOT_FOUND, "The staging area does not exist.")
@@ -366,7 +386,9 @@ class FilesystemRevisionStore:
         _doc_dir, stage_dir, _area = self._load_staging(staging)
         produced = ensure_inside(stage_dir, Path(produced_file), "produced file")
         if not produced.is_file():
-            raise CADError(ErrorCode.DOCUMENT_NOT_FOUND, "The produced file does not exist.")
+            raise CADError(
+                ErrorCode.DOCUMENT_NOT_FOUND, "The produced file does not exist."
+            )
         working = stage_dir / WORKING_DIR / WORKING_NAME
         if produced != working.resolve():
             os.replace(produced, working)
@@ -412,18 +434,24 @@ class FilesystemRevisionStore:
             )
         working = stage_dir / WORKING_DIR / WORKING_NAME
         if not working.is_file():
-            raise CADError(ErrorCode.DOCUMENT_NOT_FOUND, "The staged document is missing.")
+            raise CADError(
+                ErrorCode.DOCUMENT_NOT_FOUND, "The staged document is missing."
+            )
         with self._lock(doc_dir):
             manifest = self._read_manifest(area.project, area.document, doc_dir)
             if manifest.head_revision_id != area.base_revision_id:
                 raise CADError(
                     ErrorCode.CONFLICT,
                     "The document changed since this staging area was created.",
-                    details={"head": manifest.head_revision_id, "base": area.base_revision_id},
+                    details={
+                        "head": manifest.head_revision_id,
+                        "base": area.base_revision_id,
+                    },
                 )
             if sha256_of(working) == area.base_sha256:
                 raise CADError(
-                    ErrorCode.INVALID_OPERATION, "The staged document has no changes to promote."
+                    ErrorCode.INVALID_OPERATION,
+                    "The staged document has no changes to promote.",
                 )
             record = self._append(
                 doc_dir,
@@ -432,7 +460,9 @@ class FilesystemRevisionStore:
                 kind="promote",
                 actor=actor,
                 validation_report=validation_report,
-                validation_status=status if status in ("pass", "warn", "fail") else "none",
+                validation_status=status
+                if status in ("pass", "warn", "fail")
+                else "none",
                 override_reason=override if status not in ("pass", "warn") else None,
                 adapter_id=adapter_id,
                 adapter_version=adapter_version,

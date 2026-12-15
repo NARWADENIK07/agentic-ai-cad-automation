@@ -40,37 +40,59 @@ def run() -> list[dict]:
         started = time.perf_counter()
         try:
             interp = read_drawing((FIX / name).read_bytes(), name=name)
-            row = {"label": label, "file": name, "seconds": round(time.perf_counter() - started, 1), **score(interp, truth),
-                   "roles": {i.field: i.raw_text for i in interp.items if i.field}}
+            row = {
+                "label": label,
+                "file": name,
+                "seconds": round(time.perf_counter() - started, 1),
+                **score(interp, truth),
+                "roles": {i.field: i.raw_text for i in interp.items if i.field},
+            }
         except CADError as exc:
-            row = {"label": label, "file": name, "not_run": f"{exc.details.get('reason', exc.code.value)}"}
+            row = {
+                "label": label,
+                "file": name,
+                "not_run": f"{exc.details.get('reason', exc.code.value)}",
+            }
         out.append(row)
-        if "not_run" not in row and interp.unit is None:  # one decision by a person: the sheet unit
+        if (
+            "not_run" not in row and interp.unit is None
+        ):  # one decision by a person: the sheet unit
             started = time.perf_counter()
             stated = set_sheet_unit(interp, "mm")
-            out.append({"label": f"{label}, after the person states the sheet unit (mm)", "file": name,
-                        "seconds": round(time.perf_counter() - started, 1), **score(stated, truth),
-                        "roles": {i.field: i.raw_text for i in stated.items if i.field}})
+            out.append(
+                {
+                    "label": f"{label}, after the person states the sheet unit (mm)",
+                    "file": name,
+                    "seconds": round(time.perf_counter() - started, 1),
+                    **score(stated, truth),
+                    "roles": {i.field: i.raw_text for i in stated.items if i.field},
+                }
+            )
     return out
 
 
 def render(rows: list[dict]) -> str:
     lines = [
-        "# F25 accuracy report: drawing intake on the flagship plate", "",
+        "# F25 accuracy report: drawing intake on the flagship plate",
+        "",
         "One drawing (the F24 flagship: 120 x 80 x 10 mm plate, four 6 mm holes, A3 ISO, 1:1; 15 dimension texts), made by our "
         "own drawing engine. **n = 1 and synthetic**: this is a regression baseline, not a claim about real drawings, whose "
-        "fonts, dimension styles and scan quality will differ. Truth list: `tests/fixtures/drawing_intake/flagship_plate.truth.json`.", "",
+        "fonts, dimension styles and scan quality will differ. Truth list: `tests/fixtures/drawing_intake/flagship_plate.truth.json`.",
+        "",
         "Buckets: **clean correct** (status ok, in the truth list); **silent wrong** (status ok, not in the truth list; must be 0); "
         "**flagged recoverable** (uncertain or conflict, one reading matches the truth, one decision fixes it); **unit blocked** (waiting for the sheet unit, "
         "which a person states once: the table below shows the scan row again after that decision); **flagged other** "
         "(noise to reject); **missing** (truth entries no item covers). *Recall clean* = clean correct / 15 (no human needed); "
-        "*recall found* adds flagged recoverable (a human decision needed).", "",
+        "*recall found* adds flagged recoverable (a human decision needed).",
+        "",
         "| Path | Items read | Clean correct | Silent wrong | Flagged recoverable | Unit blocked | Flagged other | Missing | Recall clean | Recall found | Pending decisions | Seconds |",
         "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in rows:
         if "not_run" in r:
-            lines.append(f"| {r['label']} | not run ({r['not_run']}) | | | | | | | | | | |")
+            lines.append(
+                f"| {r['label']} | not run ({r['not_run']}) | | | | | | | | | | |"
+            )
             continue
         lines.append(
             f"| {r['label']} | {r['items_read']} | {r['clean_correct']} | {r['silent_wrong']} | {r['flagged_recoverable']} | "
@@ -80,19 +102,25 @@ def render(rows: list[dict]) -> str:
     for r in rows:
         if "not_run" in r:
             continue
-        lines.append(f"- **{r['label']}**: unit read: `{r['unit']}`; flag reasons: `{r['flag_reasons'] or 'none'}`; "
-                     f"role guesses: `{r['roles']}`; silent wrong items: `{r['silent_wrong_items'] or 'none'}`.")
+        lines.append(
+            f"- **{r['label']}**: unit read: `{r['unit']}`; flag reasons: `{r['flag_reasons'] or 'none'}`; "
+            f"role guesses: `{r['roles']}`; silent wrong items: `{r['silent_wrong_items'] or 'none'}`."
+        )
     lines += [
-        "", "## Known failure types", "",
+        "",
+        "## Known failure types",
+        "",
         "- **Lost diameter sign (OCR):** `Ø6.00` read as `06.00` at confidence 0.9 to 0.99. Caught by the leading-zero rule; a lost sign that "
         "returns a plain `6.00` cannot be told from a length by text, so every value that gets a role is critical and always needs a person.",
         "- **Merged labels (OCR):** touching labels read as one (`70.000.00`, `10.00.00`). Conflict, no value, must be corrected or rejected.",
         "- **Stray glyphs (OCR):** arrowheads read as `个`, `V`, or stuck to a number. Lone glyphs are dropped, attached ones flagged.",
         "- **Lost unit note (scans):** small title-block text may not be read; then no value carries a unit and each must be corrected by hand.",
         "- **Hole positions and the plate width and thickness are not assigned:** roles are guessed only for the largest length and a single "
-        "diameter value; the agent asks for the rest. Pairing dimension lines with features is out of scope.", "",
+        "diameter value; the agent asks for the rest. Pairing dimension lines with features is out of scope.",
+        "",
         "Regenerate with `python scripts/f25_accuracy.py`. The unit tests assert the invariants (PDF path exact, no silent wrong on any path), "
-        "not these exact OCR counts.", "",
+        "not these exact OCR counts.",
+        "",
     ]
     return "\n".join(lines)
 

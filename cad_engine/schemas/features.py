@@ -50,7 +50,9 @@ from cad_engine.schemas.sketch import (
     Point2D,
     PositiveLength,
 )
-from cad_engine.schemas.sketch import normalize_modeling_params as _normalize_sketch_params
+from cad_engine.schemas.sketch import (
+    normalize_modeling_params as _normalize_sketch_params,
+)
 
 _STRICT = ConfigDict(extra="forbid", allow_inf_nan=False)
 MAX_HOLES = 500
@@ -149,7 +151,9 @@ class AddHoleParams(BaseModel):
         for i in range(len(pts)):
             for j in range(i + 1, len(pts)):
                 if math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y) < minimum:
-                    raise ValueError(f"holes {i} and {j} overlap (centres closer than one diameter)")
+                    raise ValueError(
+                        f"holes {i} and {j} overlap (centres closer than one diameter)"
+                    )
         return self
 
 
@@ -182,7 +186,8 @@ class BBoxCornerSelector(_SelectorBase):
 
 
 EdgeSelector = Annotated[
-    ParallelToAxisSelector | FaceNormalSelector | BBoxCornerSelector, Field(discriminator="kind")
+    ParallelToAxisSelector | FaceNormalSelector | BBoxCornerSelector,
+    Field(discriminator="kind"),
 ]
 
 
@@ -245,5 +250,9 @@ def normalize_params(operation: str, params: dict[str, Any]) -> dict[str, Any]:
         pydantic.ValidationError: any other schema violation.
     """
     if operation in FEATURE_PARAMS:
-        return FEATURE_PARAMS[operation].model_validate(params).model_dump(mode="json", exclude_none=True)
+        return (
+            FEATURE_PARAMS[operation]
+            .model_validate(params)
+            .model_dump(mode="json", exclude_none=True)
+        )
     return _normalize_sketch_params(operation, params)

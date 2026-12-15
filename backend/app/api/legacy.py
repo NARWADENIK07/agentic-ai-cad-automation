@@ -1,4 +1,3 @@
-
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -27,7 +26,9 @@ def health_check():
     }
 
 
-@router.get("/operations", tags=["CAD Operations"], dependencies=[Depends(legacy_guard)])
+@router.get(
+    "/operations", tags=["CAD Operations"], dependencies=[Depends(legacy_guard)]
+)
 def get_operations():
     """Return all supported CAD creation operations."""
 
@@ -36,7 +37,9 @@ def get_operations():
     }
 
 
-@router.get("/document-actions", tags=["Document Actions"], dependencies=[Depends(legacy_guard)])
+@router.get(
+    "/document-actions", tags=["Document Actions"], dependencies=[Depends(legacy_guard)]
+)
 def get_document_actions():
     """Return all supported document actions."""
 
@@ -45,7 +48,9 @@ def get_document_actions():
     }
 
 
-@router.get("/documents", tags=["Document Actions"], dependencies=[Depends(legacy_guard)])
+@router.get(
+    "/documents", tags=["Document Actions"], dependencies=[Depends(legacy_guard)]
+)
 def get_documents() -> dict[str, Any]:
     """Return the generated CAD documents."""
 
@@ -90,7 +95,11 @@ def create_model(
         ) from exc
 
 
-@router.get("/documents/inspect", tags=["Document Actions"], dependencies=[Depends(legacy_guard)])
+@router.get(
+    "/documents/inspect",
+    tags=["Document Actions"],
+    dependencies=[Depends(legacy_guard)],
+)
 def inspect_document(
     document_path: str = Query(
         ...,
@@ -100,9 +109,7 @@ def inspect_document(
     """Inspect an existing FreeCAD document."""
 
     try:
-        result = cad_service.inspect_document(
-            document_path=document_path
-        )
+        result = cad_service.inspect_document(document_path=document_path)
 
         return result
 
@@ -128,7 +135,9 @@ def inspect_document(
         ) from exc
 
 
-@router.post("/documents/pad", tags=["Document Actions"], dependencies=[Depends(legacy_guard)])
+@router.post(
+    "/documents/pad", tags=["Document Actions"], dependencies=[Depends(legacy_guard)]
+)
 def append_pad(
     document_path: str = Query(
         ...,
@@ -164,7 +173,10 @@ def append_pad(
             detail="Pad operation failed. Check the backend error logs.",
         ) from exc
 
-@router.post("/documents/pocket", tags=["Document Actions"], dependencies=[Depends(legacy_guard)])
+
+@router.post(
+    "/documents/pocket", tags=["Document Actions"], dependencies=[Depends(legacy_guard)]
+)
 def append_pocket(
     document_path: str = Query(
         ...,

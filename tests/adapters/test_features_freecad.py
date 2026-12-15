@@ -51,15 +51,38 @@ def build_plate(ex):
     """120 x 80 x 10 plate, lower-left corner at the origin. Returns the document name."""
     sketch = {
         "sketch_id": "base_sketch",
-        "geometry": [{"type": "rectangle", "origin": {"x": mm(0), "y": mm(0)}, "width": mm(120), "height": mm(80)}],
+        "geometry": [
+            {
+                "type": "rectangle",
+                "origin": {"x": mm(0), "y": mm(0)},
+                "width": mm(120),
+                "height": mm(80),
+            }
+        ],
         "constraints": [
             {"type": "fix", "a": ref(0, "sw")},
-            {"type": "distance", "name": "plate_length", "value": mm(120), "a": ref(0, "bottom")},
-            {"type": "distance", "name": "plate_width", "value": mm(80), "a": ref(0, "left")},
+            {
+                "type": "distance",
+                "name": "plate_length",
+                "value": mm(120),
+                "a": ref(0, "bottom"),
+            },
+            {
+                "type": "distance",
+                "name": "plate_width",
+                "value": mm(80),
+                "a": ref(0, "left"),
+            },
         ],
     }
     assert ex.execute("create_sketch", sketch, document_name="p1").ok
-    run(ex, "add_pad", {"feature_id": "base_pad", "sketch_id": "base_sketch", "length": mm(10)}, "p1", "plate")
+    run(
+        ex,
+        "add_pad",
+        {"feature_id": "base_pad", "sketch_id": "base_sketch", "length": mm(10)},
+        "p1",
+        "plate",
+    )
     return "plate"
 
 
@@ -83,12 +106,16 @@ def test_plate_with_four_holes_is_measured_from_geometry(ex):
     plate = build_plate(ex)
     result = run(ex, "add_hole", hole_params(), plate, "holed")
     expected_volume = PLATE_VOLUME - 4 * math.pi * 4**2 * 10
-    assert near(result.data["geometry"]["volume_mm3"], expected_volume, expected_volume * 1e-4)
+    assert near(
+        result.data["geometry"]["volume_mm3"], expected_volume, expected_volume * 1e-4
+    )
 
     # independent measurement: reopen the saved document and inspect it
     holes = inspect(ex, "holed")["body"]["holes"]
     assert len(holes) == 4
-    measured = sorted((round(h["center_mm"][0], 3), round(h["center_mm"][1], 3)) for h in holes)
+    measured = sorted(
+        (round(h["center_mm"][0], 3), round(h["center_mm"][1], 3)) for h in holes
+    )
     assert measured == sorted((float(x), float(y)) for x, y in CORNERS)
     for h in holes:
         assert near(h["diameter_mm"], 8.0, 0.01)
@@ -116,7 +143,10 @@ def test_pattern_helper_builds_the_same_plate(ex):
 def test_blind_hole_from_the_bottom_face(ex):
     plate = build_plate(ex)
     params = hole_params(
-        placement={"face": "bottom"}, positions=[{"x": mm(60), "y": mm(40)}], through_all=False, depth=mm(4)
+        placement={"face": "bottom"},
+        positions=[{"x": mm(60), "y": mm(40)}],
+        through_all=False,
+        depth=mm(4),
     )
     result = run(ex, "add_hole", params, plate, "blind")
     expected = PLATE_VOLUME - math.pi * 4**2 * 4
@@ -138,7 +168,10 @@ def test_hole_outside_the_part_fails_validation(ex):
     params = hole_params(positions=[{"x": mm(300), "y": mm(40)}])
     result = ex.execute("add_hole", params, document_name="bad", source_document=plate)
     assert not result.ok
-    assert result.error.code in (ErrorCode.GEOMETRY_VALIDATION_FAILED, ErrorCode.EXECUTION_FAILED)
+    assert result.error.code in (
+        ErrorCode.GEOMETRY_VALIDATION_FAILED,
+        ErrorCode.EXECUTION_FAILED,
+    )
     assert not (ex.workspace_root / "documents" / "bad.FCStd").exists()
 
 
@@ -168,7 +201,13 @@ def test_chamfer_on_the_top_face_edges(ex):
 
 def test_bbox_corner_selector_matches_the_three_edges_at_a_corner(ex):
     plate = build_plate(ex)
-    selector = {"kind": "bbox_corner", "x": "max", "y": "max", "z": "max", "expected_count": 3}
+    selector = {
+        "kind": "bbox_corner",
+        "x": "max",
+        "y": "max",
+        "z": "max",
+        "expected_count": 3,
+    }
     result = run(ex, "create_fillet", {"feature_id": "corner_round", "selector": selector, "radius": mm(2)},
                  plate, "rounded")  # fmt: skip
     assert result.data["matched_edge_count"] == 3
@@ -226,7 +265,9 @@ def test_modify_hole_diameter_from_8_to_10(ex):
     holes = inspect(ex, "wider")["body"]["holes"]
     assert len(holes) == 4 and all(near(h["diameter_mm"], 10.0, 0.01) for h in holes)
     # the source document is never modified
-    assert all(near(h["diameter_mm"], 8.0, 0.01) for h in inspect(ex, "holed")["body"]["holes"])
+    assert all(
+        near(h["diameter_mm"], 8.0, 0.01) for h in inspect(ex, "holed")["body"]["holes"]
+    )
 
 
 def test_modify_pad_length_and_sketch_dimension_propagate(ex):
@@ -236,10 +277,16 @@ def test_modify_pad_length_and_sketch_dimension_propagate(ex):
                  "holed", "taller")  # fmt: skip
     assert near(taller.data["geometry"]["bounding_box_mm"]["z"], 12.0, 0.01)
     assert taller.data["affected_features"] == ["base_pad", "mount_holes"]
-    assert "base_pad" in taller.data["changed_features"] and "mount_holes" in taller.data["changed_features"]
+    assert (
+        "base_pad" in taller.data["changed_features"]
+        and "mount_holes" in taller.data["changed_features"]
+    )
     # the hole sketch sits on a fixed plane (z = 10); the tool says so instead of hiding it
     codes = [(w.code, w.message) for w in taller.warnings]
-    assert any(c == "SKETCH_PLANE_NOT_FOLLOWING" and "mount_holes_sketch" in m for c, m in codes)
+    assert any(
+        c == "SKETCH_PLANE_NOT_FOLLOWING" and "mount_holes_sketch" in m
+        for c, m in codes
+    )
     longer = run(ex, "modify_parameter", {"feature_id": "base_sketch", "parameter": "plate_length", "value": mm(150)},
                  "holed", "longer")  # fmt: skip
     assert near(longer.data["geometry"]["bounding_box_mm"]["x"], 150.0, 0.01)
@@ -265,7 +312,9 @@ def test_flagship_plate_is_reproducible_from_registered_operations(ex):
          "radius": mm(5)},
         "holed", "flagship",
     )  # fmt: skip
-    expected = PLATE_VOLUME - 4 * math.pi * 4**2 * 10 - 4 * (1 - math.pi / 4) * 5**2 * 10
+    expected = (
+        PLATE_VOLUME - 4 * math.pi * 4**2 * 10 - 4 * (1 - math.pi / 4) * 5**2 * 10
+    )
     assert near(final.data["geometry"]["volume_mm3"], expected, expected * 1e-4)
     data = inspect(ex, "flagship")
     assert [f["id"] for f in data["features"]] == [

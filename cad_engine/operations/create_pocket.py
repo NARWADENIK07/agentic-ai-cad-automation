@@ -1,4 +1,3 @@
-
 import json
 import re
 import tempfile
@@ -17,12 +16,7 @@ from backend.app.core.environment_check import (
 )
 
 
-MACRO_PATH = (
-    PROJECT_ROOT
-    / "cad_engine"
-    / "macros"
-    / "create_pocket.FCMacro"
-)
+MACRO_PATH = PROJECT_ROOT / "cad_engine" / "macros" / "create_pocket.FCMacro"
 
 
 class PocketCreationError(RuntimeError):
@@ -45,9 +39,7 @@ def create_pocket(
 
     # 2. Check macro availability
     if not MACRO_PATH.is_file():
-        raise FileNotFoundError(
-            f"Pocket macro not found: {MACRO_PATH}"
-        )
+        raise FileNotFoundError(f"Pocket macro not found: {MACRO_PATH}")
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     request_dir = OUTPUT_DIR / "requests"
@@ -86,8 +78,7 @@ def create_pocket(
 
         if not report["success"]:
             raise PocketCreationError(
-                "FreeCAD execution failed: "
-                + report.get("stderr", "")
+                "FreeCAD execution failed: " + report.get("stderr", "")
             )
 
         # 6. Extract structured result
@@ -101,21 +92,15 @@ def create_pocket(
         )
 
         if result_line is None:
-            raise PocketCreationError(
-                "FreeCAD did not return a result."
-            )
+            raise PocketCreationError("FreeCAD did not return a result.")
 
         result = json.loads(result_line)
 
         if not result.get("success"):
-            raise PocketCreationError(
-                result.get("error", "Pocket creation failed.")
-            )
+            raise PocketCreationError(result.get("error", "Pocket creation failed."))
 
         # 7. Include execution duration
-        result["execution_duration_seconds"] = (
-            report["duration_seconds"]
-        )
+        result["execution_duration_seconds"] = report["duration_seconds"]
 
         return result
 

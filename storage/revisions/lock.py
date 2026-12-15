@@ -50,7 +50,9 @@ def _is_stale(info: dict | None, lock_path: Path, stale_after: float) -> bool:
             return True
     if time.time() - float(info.get("created", 0)) > stale_after:
         return True
-    if info.get("host") == socket.gethostname() and not _pid_alive(int(info.get("pid", -1))):
+    if info.get("host") == socket.gethostname() and not _pid_alive(
+        int(info.get("pid", -1))
+    ):
         return True
     return False
 
@@ -62,7 +64,12 @@ def document_lock(
     """Hold the document lock for the ``with`` body or raise ``DOCUMENT_LOCKED``."""
     token = uuid.uuid4().hex
     payload = json.dumps(
-        {"pid": os.getpid(), "host": socket.gethostname(), "token": token, "created": time.time()}
+        {
+            "pid": os.getpid(),
+            "host": socket.gethostname(),
+            "token": token,
+            "created": time.time(),
+        }
     )
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     for _attempt in range(2):
@@ -85,7 +92,9 @@ def document_lock(
             handle.write(payload)
         break
     else:
-        raise CADError(ErrorCode.DOCUMENT_LOCKED, "The document is locked by another operation.")
+        raise CADError(
+            ErrorCode.DOCUMENT_LOCKED, "The document is locked by another operation."
+        )
     try:
         yield
     finally:

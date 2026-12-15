@@ -32,7 +32,11 @@ AXIS_VIEWS: dict[str, tuple[tuple[str, str], ...]] = {
     "y": (("top", "y"), ("right", "x")),
     "z": (("front", "y"), ("right", "y")),
 }
-VIEW_AXES: dict[str, tuple[str, str]] = {"top": ("x", "y"), "front": ("x", "z"), "right": ("y", "z")}
+VIEW_AXES: dict[str, tuple[str, str]] = {
+    "top": ("x", "y"),
+    "front": ("x", "z"),
+    "right": ("y", "z"),
+}
 ZERO_AXIS_TOL = 1e-6
 GAP_MM = 25.0  # space left between views and for dimension lines
 DIM_STEP_MM = 7.0  # one stacked dimension line (same value as primitives.DIM_STEP_MM; a test keeps them equal)
@@ -79,44 +83,108 @@ def plan_dimensions(inspection: dict[str, Any], views: list[str]) -> DimensionPl
     skipped: list[SkippedItem] = []
     bounds = _size(inspection)
     if bounds is None:
-        return DimensionPlan(dimensions=[], skipped=[SkippedItem(id="overall", reason="the source document has no measured bounding box")])
+        return DimensionPlan(
+            dimensions=[],
+            skipped=[
+                SkippedItem(
+                    id="overall",
+                    reason="the source document has no measured bounding box",
+                )
+            ],
+        )
     lo, hi = bounds
     size = {"x": hi[0] - lo[0], "y": hi[1] - lo[1], "z": hi[2] - lo[2]}
     for axis in "xyz":
         choice = next(((v, a) for v, a in AXIS_VIEWS[axis] if v in views), None)
         if choice is None:
-            skipped.append(SkippedItem(id=f"overall_{axis}", reason=f"no requested view shows the {axis.upper()} direction"))
+            skipped.append(
+                SkippedItem(
+                    id=f"overall_{axis}",
+                    reason=f"no requested view shows the {axis.upper()} direction",
+                )
+            )
             continue
         view, drawn_axis = choice
-        dims.append(PlannedDimension(
-            id=f"overall_{axis}", view=view, kind="length", axis=drawn_axis, expected_mm=round(size[axis], 6), source="measured"))
+        dims.append(
+            PlannedDimension(
+                id=f"overall_{axis}",
+                view=view,
+                kind="length",
+                axis=drawn_axis,
+                expected_mm=round(size[axis], 6),
+                source="measured",
+            )
+        )
     holes = ((inspection.get("body") or {}).get("holes")) or []
     if holes and "top" not in views:
         for k in range(len(holes)):
-            skipped.append(SkippedItem(id=f"hole_{k}", reason="holes are dimensioned on the top view, which is not in the drawing"))
+            skipped.append(
+                SkippedItem(
+                    id=f"hole_{k}",
+                    reason="holes are dimensioned on the top view, which is not in the drawing",
+                )
+            )
         return DimensionPlan(dimensions=dims, skipped=skipped)
     for k, hole in enumerate(holes):
         hid = f"hole_{k}"
         if k >= MAX_HOLES_DIMENSIONED:
-            skipped.append(SkippedItem(id=hid, reason=f"not_dimensioned: more than {MAX_HOLES_DIMENSIONED} holes"))
+            skipped.append(
+                SkippedItem(
+                    id=hid,
+                    reason=f"not_dimensioned: more than {MAX_HOLES_DIMENSIONED} holes",
+                )
+            )
             continue
-        center, axis_vec, diameter = hole.get("center_mm"), hole.get("axis"), hole.get("diameter_mm")
+        center, axis_vec, diameter = (
+            hole.get("center_mm"),
+            hole.get("axis"),
+            hole.get("diameter_mm"),
+        )
         if not center or len(center) != 3:
-            skipped.append(SkippedItem(id=hid, reason="the hole has no measured center"))
+            skipped.append(
+                SkippedItem(id=hid, reason="the hole has no measured center")
+            )
             continue
         if diameter is None or diameter <= 0:
-            skipped.append(SkippedItem(id=hid, reason="the hole has no measured diameter"))
+            skipped.append(
+                SkippedItem(id=hid, reason="the hole has no measured diameter")
+            )
             continue
-        if not axis_vec or abs(axis_vec[0]) > ZERO_AXIS_TOL or abs(axis_vec[1]) > ZERO_AXIS_TOL:
-            skipped.append(SkippedItem(id=hid, reason="the hole axis is not parallel to Z, so the top view does not show it as a circle"))
+        if (
+            not axis_vec
+            or abs(axis_vec[0]) > ZERO_AXIS_TOL
+            or abs(axis_vec[1]) > ZERO_AXIS_TOL
+        ):
+            skipped.append(
+                SkippedItem(
+                    id=hid,
+                    reason="the hole axis is not parallel to Z, so the top view does not show it as a circle",
+                )
+            )
             continue
-        dims.append(PlannedDimension(
-            id=f"{hid}_d", view="top", kind="diameter", axis=None, expected_mm=round(float(diameter), 6),
-            source="measured", hole_index=k))
+        dims.append(
+            PlannedDimension(
+                id=f"{hid}_d",
+                view="top",
+                kind="diameter",
+                axis=None,
+                expected_mm=round(float(diameter), 6),
+                source="measured",
+                hole_index=k,
+            )
+        )
         for axis, idx in (("x", 0), ("y", 1)):
-            dims.append(PlannedDimension(
-                id=f"{hid}_{axis}", view="top", kind="position", axis=axis,
-                expected_mm=round(float(center[idx]) - lo[idx], 6), source="derived", hole_index=k))
+            dims.append(
+                PlannedDimension(
+                    id=f"{hid}_{axis}",
+                    view="top",
+                    kind="position",
+                    axis=axis,
+                    expected_mm=round(float(center[idx]) - lo[idx], 6),
+                    source="derived",
+                    hole_index=k,
+                )
+            )
     return DimensionPlan(dimensions=dims, skipped=skipped)
 
 
@@ -127,10 +195,16 @@ def _extent(size: dict[str, float], view: str) -> tuple[float, float]:
 
 def x_levels(inspection: dict[str, Any], views: list[str]) -> int:
     """How many horizontal dimension lines stack under the top view (they need room above the front view)."""
-    return sum(1 for d in plan_dimensions(inspection, views).dimensions if d.view == "top" and d.axis == "x")
+    return sum(
+        1
+        for d in plan_dimensions(inspection, views).dimensions
+        if d.view == "top" and d.axis == "x"
+    )
 
 
-def auto_scale(sheet: str, size_mm: tuple[float, float, float], views: list[str], levels: int = 0) -> float | None:
+def auto_scale(
+    sheet: str, size_mm: tuple[float, float, float], views: list[str], levels: int = 0
+) -> float | None:
     """Largest standard scale at which the orthographic ``views`` fit the usable sheet area.
 
     Returns ``None`` when no standard scale fits (never guesses). The layout used for the fit is
@@ -143,7 +217,11 @@ def auto_scale(sheet: str, size_mm: tuple[float, float, float], views: list[str]
 
 
 def layout_views(
-    sheet: str, size_mm: tuple[float, float, float], views: list[str], scale: float, levels: int = 0
+    sheet: str,
+    size_mm: tuple[float, float, float],
+    views: list[str],
+    scale: float,
+    levels: int = 0,
 ) -> dict[str, tuple[float, float]] | None:
     """Sheet centers (mm) of the orthographic views at ``scale``, or ``None`` if they do not fit.
 
@@ -162,7 +240,8 @@ def layout_views(
     total_w = col_w + (GAP_MM + right_w if right_w else 0.0)
     vgap = GAP_MM + DIM_STEP_MM * levels
     total_h = (ext["front"][1] if "front" in ortho else 0.0) + (
-        (vgap if "front" in ortho else 0.0) + ext["top"][1] if "top" in ortho else 0.0)
+        (vgap if "front" in ortho else 0.0) + ext["top"][1] if "top" in ortho else 0.0
+    )
     if "front" not in ortho and "right" in ortho:
         total_h = max(total_h, ext["right"][1])
     if total_w + 2 * GAP_MM > ux1 - ux0 or total_h + 2 * GAP_MM > uy1 - uy0:

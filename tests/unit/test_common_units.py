@@ -24,16 +24,24 @@ TOL = 1e-9
         (120.0, "mm", 120.0),
     ],
 )
-def test_length_conversion_table_to_mm(value: float, unit: str, expected_mm: float) -> None:
-    assert math.isclose(Quantity(value=value, unit=unit).to_mm(), expected_mm, abs_tol=TOL)
+def test_length_conversion_table_to_mm(
+    value: float, unit: str, expected_mm: float
+) -> None:
+    assert math.isclose(
+        Quantity(value=value, unit=unit).to_mm(), expected_mm, abs_tol=TOL
+    )
 
 
 @pytest.mark.parametrize(
     ("value", "unit", "expected_deg"),
     [(90.0, "deg", 90.0), (math.pi, "rad", 180.0), (math.pi / 2, "rad", 90.0)],
 )
-def test_angle_conversion_table_to_deg(value: float, unit: str, expected_deg: float) -> None:
-    assert math.isclose(Quantity(value=value, unit=unit).to_deg(), expected_deg, abs_tol=TOL)
+def test_angle_conversion_table_to_deg(
+    value: float, unit: str, expected_deg: float
+) -> None:
+    assert math.isclose(
+        Quantity(value=value, unit=unit).to_deg(), expected_deg, abs_tol=TOL
+    )
 
 
 def test_unknown_unit_is_rejected_by_model() -> None:

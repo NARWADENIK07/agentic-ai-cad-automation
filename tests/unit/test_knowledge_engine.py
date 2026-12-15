@@ -62,11 +62,16 @@ def test_extension_only_picks_between_text_kinds() -> None:
 
 
 def test_markdown_headings_become_heading_paths_and_code_is_not_interpreted() -> None:
-    doc = load_markdown("# Plates\nintro\n\n## Holes\nedge rule\n\n```\n# not a heading\n```\n\n# Other\nlast")
+    doc = load_markdown(
+        "# Plates\nintro\n\n## Holes\nedge rule\n\n```\n# not a heading\n```\n\n# Other\nlast"
+    )
     paths = [(b.heading_path, b.text.splitlines()[0]) for b in doc.blocks]
     assert (["Plates"], "intro") in paths
     assert (["Plates", "Holes"], "edge rule") in paths
-    assert any(b.text.startswith("```") and b.heading_path == ["Plates", "Holes"] for b in doc.blocks)
+    assert any(
+        b.text.startswith("```") and b.heading_path == ["Plates", "Holes"]
+        for b in doc.blocks
+    )
     assert (["Other"], "last") in paths
 
 
@@ -94,7 +99,10 @@ def test_docx_headings_and_tables() -> None:
     d.save(buf)
     kind, doc = load_document(buf.getvalue(), "rules.docx")
     assert kind == "docx"
-    assert doc.blocks[0].heading_path == ["Shop rules", "Holes"] and "away from edges" in doc.blocks[0].text
+    assert (
+        doc.blocks[0].heading_path == ["Shop rules", "Holes"]
+        and "away from edges" in doc.blocks[0].text
+    )
     assert any("diameter | limit" in b.text for b in doc.blocks)
 
 
@@ -149,11 +157,13 @@ def test_missing_parser_package_is_capability_unsupported(tmp_path: Path) -> Non
 # ---- chunking ---------------------------------------------------------------------------------------------------
 def _long_doc() -> LoadedDocument:
     words = [f"word{i}" for i in range(600)]
-    return LoadedDocument(blocks=[
-        LoadedBlock(text=" ".join(words[:300]), heading_path=["A"]),
-        LoadedBlock(text=" ".join(words[300:]), heading_path=["A"]),
-        LoadedBlock(text="short second section", heading_path=["B"], page=2),
-    ])
+    return LoadedDocument(
+        blocks=[
+            LoadedBlock(text=" ".join(words[:300]), heading_path=["A"]),
+            LoadedBlock(text=" ".join(words[300:]), heading_path=["A"]),
+            LoadedBlock(text="short second section", heading_path=["B"], page=2),
+        ]
+    )
 
 
 def test_chunks_are_bounded_overlapping_deterministic_and_never_split_words() -> None:
@@ -170,21 +180,41 @@ def test_chunks_are_bounded_overlapping_deterministic_and_never_split_words() ->
     section_a = [c for c in a if c.heading_path == ["A"]]
     assert len(section_a) >= 6
     for first, second in zip(section_a, section_a[1:], strict=False):
-        assert set(first.text.split()[-3:]) & set(second.text.split()[:30])  # they overlap
-    assert a[-1].heading_path == ["B"] and a[-1].page == 2 and a[-1].text == "short second section"
+        assert set(first.text.split()[-3:]) & set(
+            second.text.split()[:30]
+        )  # they overlap
+    assert (
+        a[-1].heading_path == ["B"]
+        and a[-1].page == 2
+        and a[-1].text == "short second section"
+    )
 
 
 def test_a_very_long_word_still_terminates_and_stays_bounded() -> None:
-    chunks = chunk_document("art_1", "0" * 64, LoadedDocument(blocks=[LoadedBlock(text="x" * 5000)]))
+    chunks = chunk_document(
+        "art_1", "0" * 64, LoadedDocument(blocks=[LoadedBlock(text="x" * 5000)])
+    )
     assert chunks and all(len(c.text) <= MAXIMUM for c in chunks)
 
 
 def test_too_many_chunks_is_refused() -> None:
-    doc = LoadedDocument(blocks=[LoadedBlock(text="y" * 700, heading_path=[str(i)]) for i in range(MAX_CHUNKS + 1)])
+    doc = LoadedDocument(
+        blocks=[
+            LoadedBlock(text="y" * 700, heading_path=[str(i)])
+            for i in range(MAX_CHUNKS + 1)
+        ]
+    )
     with pytest.raises(CADError) as exc:
         chunk_document("art_1", "0" * 64, doc)
     assert reason(exc) == "too_large"
-    assert len(chunk_document("art_1", "0" * 64, LoadedDocument(blocks=doc.blocks[:MAX_CHUNKS]))) == MAX_CHUNKS
+    assert (
+        len(
+            chunk_document(
+                "art_1", "0" * 64, LoadedDocument(blocks=doc.blocks[:MAX_CHUNKS])
+            )
+        )
+        == MAX_CHUNKS
+    )
 
 
 # ---- embedders --------------------------------------------------------------------------------------------------
@@ -192,7 +222,9 @@ def test_hashing_embedder_is_deterministic_normalized_and_lexical() -> None:
     e = HashingEmbedder()
     v1, v2 = e.embed_documents(["Hole edge distance", "hole edge distance"])
     assert v1 == v2 and math.isclose(sum(x * x for x in v1), 1.0, rel_tol=1e-9)
-    near, far = e.embed_documents(["minimum hole edge distance", "fillet radius of a bracket"])
+    near, far = e.embed_documents(
+        ["minimum hole edge distance", "fillet radius of a bracket"]
+    )
     dot = lambda a, b: sum(x * y for x, y in zip(a, b, strict=True))  # noqa: E731
     assert dot(v1, near) > dot(v1, far)
 
@@ -209,11 +241,17 @@ def test_ollama_embedder_sends_prefixes_in_batches_and_learns_the_dimension() ->
 
         body = json.loads(req.content)
         seen.append(body["input"])
-        return httpx.Response(200, json={"embeddings": [[0.1, 0.2, 0.3] for _ in body["input"]]})
+        return httpx.Response(
+            200, json={"embeddings": [[0.1, 0.2, 0.3] for _ in body["input"]]}
+        )
 
     e = _ollama(handler)
     vectors = e.embed_documents([f"t{i}" for i in range(70)])
-    assert len(vectors) == 70 and e.dimension == 3 and [len(s) for s in seen] == [32, 32, 6]
+    assert (
+        len(vectors) == 70
+        and e.dimension == 3
+        and [len(s) for s in seen] == [32, 32, 6]
+    )
     assert seen[0][0] == "search_document: t0"
     e.embed_queries(["q"])
     assert seen[-1] == ["search_query: q"] and e.id == "ollama:nomic-embed-text"
@@ -227,7 +265,9 @@ def test_ollama_embedder_failures_use_the_contract_codes() -> None:
         _ollama(down).embed_queries(["q"])
     assert exc.value.code == ErrorCode.LLM_UNAVAILABLE and exc.value.retryable is True
     with pytest.raises(CADError) as exc:
-        _ollama(lambda r: httpx.Response(200, json={"embeddings": []})).embed_queries(["q"])
+        _ollama(lambda r: httpx.Response(200, json={"embeddings": []})).embed_queries(
+            ["q"]
+        )
     assert exc.value.code == ErrorCode.LLM_OUTPUT_INVALID
     with pytest.raises(CADError) as exc:
         _ollama(lambda r: httpx.Response(404, json={})).embed_queries(["q"])
@@ -253,17 +293,25 @@ def _ingest_pair(store, embedder, project: str, ids=("art_a", "art_b")):
     for doc_id, key in zip(ids, TEXTS, strict=True):
         data = TEXTS[key].encode()
         res = ingest(Scope(project), doc_id, f"{key}.txt", data, embedder, store)
-        facts[doc_id] = DocumentFacts(document_id=doc_id, name=f"{key}.txt", sha256=res.sha256)
+        facts[doc_id] = DocumentFacts(
+            document_id=doc_id, name=f"{key}.txt", sha256=res.sha256
+        )
     return facts
 
 
 def test_retrieval_returns_the_expected_passage_with_a_valid_citation() -> None:
     store, emb = InMemoryVectorStore(), HashingEmbedder()
     facts = _ingest_pair(store, emb, "proj_1")
-    hits = Retriever(emb, store).search(Scope("proj_1"), "how far from the edge may a hole be", facts, k=2)
+    hits = Retriever(emb, store).search(
+        Scope("proj_1"), "how far from the edge may a hole be", facts, k=2
+    )
     assert hits[0].citation.document_id == "art_a" and hits[0].score > hits[1].score
     c = hits[0].citation
-    assert hits[0].text.startswith(c.quote) and c.document_name == "a.txt" and len(c.document_sha256) == 64
+    assert (
+        hits[0].text.startswith(c.quote)
+        and c.document_name == "a.txt"
+        and len(c.document_sha256) == 64
+    )
 
 
 def test_one_project_never_sees_another_projects_chunks() -> None:
@@ -271,8 +319,14 @@ def test_one_project_never_sees_another_projects_chunks() -> None:
     facts_1 = _ingest_pair(store, emb, "proj_1", ("art_a1", "art_b1"))
     facts_2 = _ingest_pair(store, emb, "proj_2", ("art_a2", "art_b2"))
     r = Retriever(emb, store)
-    assert {h.citation.document_id for h in r.search(Scope("proj_1"), "hole edge distance", facts_1)} <= set(facts_1)
-    assert {h.citation.document_id for h in r.search(Scope("proj_2"), "hole edge distance", facts_2)} <= set(facts_2)
+    assert {
+        h.citation.document_id
+        for h in r.search(Scope("proj_1"), "hole edge distance", facts_1)
+    } <= set(facts_1)
+    assert {
+        h.citation.document_id
+        for h in r.search(Scope("proj_2"), "hole edge distance", facts_2)
+    } <= set(facts_2)
     # even if a caller passed the other project's facts, the store holds no such rows under this project
     assert r.search(Scope("proj_1"), "hole edge distance", facts_2) == []
     assert r.search(Scope("proj_3"), "hole edge distance", facts_1) == []
@@ -280,7 +334,9 @@ def test_one_project_never_sees_another_projects_chunks() -> None:
 
 def test_the_database_filter_works_even_when_the_index_is_stale() -> None:
     class LeakyStore(InMemoryVectorStore):
-        def query(self, project_id, embedder_id, vector, k, allowed_document_ids):  # ignores the allowed list
+        def query(
+            self, project_id, embedder_id, vector, k, allowed_document_ids
+        ):  # ignores the allowed list
             return super().query(project_id, embedder_id, vector, k, {"art_a", "art_b"})
 
     store, emb = LeakyStore(), HashingEmbedder()
@@ -293,7 +349,12 @@ def test_the_database_filter_works_even_when_the_index_is_stale() -> None:
 def test_bad_queries_are_refused() -> None:
     r = Retriever(HashingEmbedder(), InMemoryVectorStore())
     facts = {"art_a": DocumentFacts(document_id="art_a", name="a", sha256="0" * 64)}
-    for query, k, why in [("  ", 5, "empty_query"), ("x" * 501, 5, "query_too_long"), ("ok", 0, "bad_k"), ("ok", 21, "bad_k")]:
+    for query, k, why in [
+        ("  ", 5, "empty_query"),
+        ("x" * 501, 5, "query_too_long"),
+        ("ok", 0, "bad_k"),
+        ("ok", 21, "bad_k"),
+    ]:
         with pytest.raises(CADError) as exc:
             r.search(Scope("p"), query, facts, k=k)
         assert reason(exc) == why
@@ -313,13 +374,25 @@ def test_ingest_is_all_or_nothing() -> None:
 
     store = FailingStore()
     with pytest.raises(RuntimeError):
-        ingest(Scope("p"), "art_x", "x.txt", b"some text here", HashingEmbedder(), store)
-    assert store.deleted == ["art_x"] and store.query("p", HashingEmbedder().id, [0.0], 5, {"art_x"}) == []
+        ingest(
+            Scope("p"), "art_x", "x.txt", b"some text here", HashingEmbedder(), store
+        )
+    assert (
+        store.deleted == ["art_x"]
+        and store.query("p", HashingEmbedder().id, [0.0], 5, {"art_x"}) == []
+    )
 
 
 def test_ingest_refuses_text_with_nothing_in_it_and_a_short_embedder_answer() -> None:
     with pytest.raises(CADError) as exc:
-        ingest(Scope("p"), "art_x", "x.txt", b"   \n\n  ", HashingEmbedder(), InMemoryVectorStore())
+        ingest(
+            Scope("p"),
+            "art_x",
+            "x.txt",
+            b"   \n\n  ",
+            HashingEmbedder(),
+            InMemoryVectorStore(),
+        )
     assert reason(exc) == "no_text"
 
     class Short(FakeEmbedder):
@@ -331,23 +404,40 @@ def test_ingest_refuses_text_with_nothing_in_it_and_a_short_embedder_answer() ->
     assert exc.value.code == ErrorCode.LLM_OUTPUT_INVALID
 
 
-def test_chroma_matches_the_in_memory_ranking_and_isolates_projects(tmp_path: Path) -> None:
+def test_chroma_matches_the_in_memory_ranking_and_isolates_projects(
+    tmp_path: Path,
+) -> None:
     pytest.importorskip("chromadb")
     from knowledge_engine.vector_store import ChromaVectorStore
 
-    emb, chroma, memory = HashingEmbedder(), ChromaVectorStore(tmp_path / "index"), InMemoryVectorStore()
+    emb, chroma, memory = (
+        HashingEmbedder(),
+        ChromaVectorStore(tmp_path / "index"),
+        InMemoryVectorStore(),
+    )
     facts = {}
     for store in (chroma, memory):
         facts = _ingest_pair(store, emb, "proj_1")
         _ingest_pair(store, emb, "proj_2", ("art_a2", "art_b2"))
     query = "how far from the edge may a hole be"
-    ranked = [[h.citation.document_id for h in Retriever(emb, s).search(Scope("proj_1"), query, facts, k=2)]
-              for s in (chroma, memory)]
+    ranked = [
+        [
+            h.citation.document_id
+            for h in Retriever(emb, s).search(Scope("proj_1"), query, facts, k=2)
+        ]
+        for s in (chroma, memory)
+    ]
     assert ranked[0] == ranked[1] == ["art_a", "art_b"]
     other = {"art_a2": DocumentFacts(document_id="art_a2", name="a", sha256="0" * 64)}
     assert Retriever(emb, chroma).search(Scope("proj_1"), query, other) == []
     chroma.delete_document("proj_1", emb.id, "art_a")
-    assert [h.citation.document_id for h in Retriever(emb, chroma).search(Scope("proj_1"), query, facts)] == ["art_b"]
+    assert [
+        h.citation.document_id
+        for h in Retriever(emb, chroma).search(Scope("proj_1"), query, facts)
+    ] == ["art_b"]
     reopened = ChromaVectorStore(tmp_path / "index")  # persistence
-    assert [h.citation.document_id for h in Retriever(emb, reopened).search(Scope("proj_1"), query, facts)] == ["art_b"]
+    assert [
+        h.citation.document_id
+        for h in Retriever(emb, reopened).search(Scope("proj_1"), query, facts)
+    ] == ["art_b"]
     assert isinstance(StoredHit, type)

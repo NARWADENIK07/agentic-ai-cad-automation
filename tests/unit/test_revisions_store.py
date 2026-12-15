@@ -60,7 +60,9 @@ def test_init_existing_document_needs_explicit_overwrite(store, doc, source):
     assert code_of(e) == ErrorCode.CONFLICT
     rec = store.init_document(*doc, source, actor="usr_a", overwrite=True)
     m = store.get_manifest(*doc)
-    assert rec.kind == "overwrite" and rec.number == 2 and len(m.revisions) == 2  # history kept
+    assert (
+        rec.kind == "overwrite" and rec.number == 2 and len(m.revisions) == 2
+    )  # history kept
 
 
 def test_failure_mid_operation_leaves_source_revision_byte_identical(store, doc):
@@ -89,15 +91,21 @@ def test_promote_creates_next_revision_with_correct_parent(store, doc):
     st = store.stage(*doc)
     edit(st)
     rec = store.promote(
-        st, actor="usr_a", validation_report=PASS, adapter_id="freecad",
-        adapter_version="1.1.4", operation_ids=["op_1", "op_2"],
+        st,
+        actor="usr_a",
+        validation_report=PASS,
+        adapter_id="freecad",
+        adapter_version="1.1.4",
+        operation_ids=["op_1", "op_2"],
     )
     m = store.get_manifest(*doc)
     assert rec.number == 2 and rec.parent_revision_id == first
     assert m.head_revision_id == rec.revision_id and len(m.revisions) == 2
     assert rec.operation_ids == ["op_1", "op_2"] and rec.adapter_id == "freecad"
     assert rec.validation_status == "pass" and rec.validation_report_ref
-    report = json.loads((store.root / "proj1/plate" / rec.validation_report_ref).read_text())
+    report = json.loads(
+        (store.root / "proj1/plate" / rec.validation_report_ref).read_text()
+    )
     assert report["status"] == "pass"
     assert store.revision_path(*doc).read_bytes() == b"PK-edited"
     assert not Path(st.directory).exists()
@@ -111,8 +119,13 @@ def test_promote_refuses_failed_validation_without_override(store, doc):
             store.promote(st, actor="usr_a", validation_report=report)
         assert code_of(e) == ErrorCode.VALIDATION_FAILED
     assert len(store.get_manifest(*doc).revisions) == 1
-    rec = store.promote(st, actor="usr_a", validation_report=FAIL, override_reason="accepted by lead")
-    assert rec.validation_status == "fail" and rec.validation_override_reason == "accepted by lead"
+    rec = store.promote(
+        st, actor="usr_a", validation_report=FAIL, override_reason="accepted by lead"
+    )
+    assert (
+        rec.validation_status == "fail"
+        and rec.validation_override_reason == "accepted by lead"
+    )
 
 
 def test_promote_rejects_unchanged_and_stale_staging(store, doc):
@@ -171,7 +184,9 @@ def test_tampered_revision_file_is_a_checksum_error(store, doc):
     for call in (
         lambda: store.revision_path(*doc),
         lambda: store.stage(*doc),
-        lambda: store.rollback_to(*doc, store.get_manifest(*doc).head_revision_id, actor="usr_a"),
+        lambda: store.rollback_to(
+            *doc, store.get_manifest(*doc).head_revision_id, actor="usr_a"
+        ),
     ):
         with pytest.raises(CADError) as e:
             call()
@@ -196,7 +211,9 @@ def test_lock_contention_returns_document_locked(store, doc):
             store.promote(st, actor="usr_a", validation_report=PASS)
         assert code_of(e) == ErrorCode.DOCUMENT_LOCKED
         with pytest.raises(CADError) as e:
-            store.rollback_to(*doc, store.get_manifest(*doc).head_revision_id, actor="usr_a")
+            store.rollback_to(
+                *doc, store.get_manifest(*doc).head_revision_id, actor="usr_a"
+            )
         assert code_of(e) == ErrorCode.DOCUMENT_LOCKED
     store.promote(st, actor="usr_a", validation_report=PASS)  # released: works
 
@@ -206,7 +223,17 @@ def test_stale_lock_of_dead_process_is_recovered(store, doc):
     dead.wait()
     lock = store.root / "proj1/plate/.lock"
     import socket
-    lock.write_text(json.dumps({"pid": dead.pid, "host": socket.gethostname(), "token": "x", "created": time.time()}))
+
+    lock.write_text(
+        json.dumps(
+            {
+                "pid": dead.pid,
+                "host": socket.gethostname(),
+                "token": "x",
+                "created": time.time(),
+            }
+        )
+    )
     st = store.stage(*doc)
     edit(st)
     assert store.promote(st, actor="usr_a", validation_report=PASS).number == 2
@@ -215,11 +242,29 @@ def test_stale_lock_of_dead_process_is_recovered(store, doc):
 
 def test_old_lock_is_stale_by_age(tmp_path):
     lock = tmp_path / ".lock"
-    lock.write_text(json.dumps({"pid": os.getpid(), "host": "other-host", "token": "x", "created": time.time() - 100}))
+    lock.write_text(
+        json.dumps(
+            {
+                "pid": os.getpid(),
+                "host": "other-host",
+                "token": "x",
+                "created": time.time() - 100,
+            }
+        )
+    )
     with document_lock(lock, stale_after_seconds=10):
         assert lock.exists()
     fresh = tmp_path / "fresh.lock"
-    fresh.write_text(json.dumps({"pid": os.getpid(), "host": "other-host", "token": "x", "created": time.time()}))
+    fresh.write_text(
+        json.dumps(
+            {
+                "pid": os.getpid(),
+                "host": "other-host",
+                "token": "x",
+                "created": time.time(),
+            }
+        )
+    )
     with pytest.raises(CADError) as e:
         with document_lock(fresh, stale_after_seconds=10):
             pass
@@ -238,7 +283,11 @@ def test_killed_process_leaves_no_half_promoted_revision(store, doc, tmp_path):
         "open(st.working_path, 'wb').write(b'PK-edited')\n"
         "s.promote(st, actor='usr_a', validation_report={'status': 'pass', 'checks': []})\n"
     )
-    proc = subprocess.run([sys.executable, "-c", script, str(store.root)], cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT)})
+    proc = subprocess.run(
+        [sys.executable, "-c", script, str(store.root)],
+        cwd=ROOT,
+        env={**os.environ, "PYTHONPATH": str(ROOT)},
+    )
     assert proc.returncode == 9
     assert (store.root / "proj1/plate/revisions/r0002.FCStd").exists()  # orphan on disk
     m = store.get_manifest(*doc)
@@ -248,11 +297,15 @@ def test_killed_process_leaves_no_half_promoted_revision(store, doc, tmp_path):
     again = store.stage(*doc)
     edit(again, b"PK-second-try")
     rec = store.promote(again, actor="usr_a", validation_report=PASS)
-    assert rec.number == 2 and store.revision_path(*doc).read_bytes() == b"PK-second-try"
+    assert (
+        rec.number == 2 and store.revision_path(*doc).read_bytes() == b"PK-second-try"
+    )
     assert rec.sha256 == sha256_of(store.revision_path(*doc))
 
 
-@pytest.mark.parametrize("bad", ["..", "../x", "a/b", "a\\b", "", ".hidden", "x" * 81, "/abs"])
+@pytest.mark.parametrize(
+    "bad", ["..", "../x", "a/b", "a\\b", "", ".hidden", "x" * 81, "/abs"]
+)
 def test_path_traversal_and_bad_names_rejected(store, doc, bad):
     for project, document in ((bad, "plate"), ("proj1", bad)):
         with pytest.raises(CADError) as e:

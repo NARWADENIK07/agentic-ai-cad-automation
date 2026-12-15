@@ -8,7 +8,12 @@ import struct
 from pathlib import Path
 from typing import Any
 
-RUNTIME = Path(__file__).resolve().parents[2] / "cad_engine" / "runtime" / "freecad_runtime.py"
+RUNTIME = (
+    Path(__file__).resolve().parents[2]
+    / "cad_engine"
+    / "runtime"
+    / "freecad_runtime.py"
+)
 
 
 def load_runtime() -> Any:
@@ -35,10 +40,16 @@ def read_glb(data: bytes) -> dict[str, Any]:
     for name, accessor_index in (("positions", 0), ("normals", 1)):
         accessor = document["accessors"][accessor_index]
         view = document["bufferViews"][accessor["bufferView"]]
-        values = struct.unpack_from(f"<{accessor['count'] * 3}f", blob, view["byteOffset"])
+        values = struct.unpack_from(
+            f"<{accessor['count'] * 3}f", blob, view["byteOffset"]
+        )
         out[name] = [values[i : i + 3] for i in range(0, len(values), 3)]
     return out
 
 
-def vertex_bounds(positions: list[tuple[float, float, float]]) -> tuple[list[float], list[float]]:
-    return [min(p[a] for p in positions) for a in range(3)], [max(p[a] for p in positions) for a in range(3)]
+def vertex_bounds(
+    positions: list[tuple[float, float, float]],
+) -> tuple[list[float], list[float]]:
+    return [min(p[a] for p in positions) for a in range(3)], [
+        max(p[a] for p in positions) for a in range(3)
+    ]

@@ -27,20 +27,28 @@ def render_svg(model: DrawingModel) -> str:
         pts = " ".join(f"{_fmt(x)},{_fmt(h - y)}" for x, y in ln.points)
         groups.setdefault(ln.group, []).append(
             f'<polyline points="{pts}" fill="none" stroke="#000" stroke-width="{_fmt(ln.width_mm)}" '
-            'stroke-linecap="round" stroke-linejoin="round"/>')
+            'stroke-linecap="round" stroke-linejoin="round"/>'
+        )
     for t in prim.texts:
         anchor = {"start": "start", "middle": "middle", "end": "end"}[t.anchor]
         groups.setdefault(t.group, []).append(
             f'<text x="{_fmt(t.x)}" y="{_fmt(h - t.y)}" font-size="{_fmt(t.size_mm)}" '
-            f'font-family="Helvetica, Arial, sans-serif" text-anchor="{anchor}">{escape(t.text)}</text>')
+            f'font-family="Helvetica, Arial, sans-serif" text-anchor="{anchor}">{escape(t.text)}</text>'
+        )
     body = []
     for gid, items in groups.items():
-        extra = f" data-value-mm={quoteattr(_fmt(values[gid]))}" if gid in values else ""
-        body.append(f'<g id={quoteattr(gid)}{extra}>\n  ' + "\n  ".join(items) + "\n</g>")
+        extra = (
+            f" data-value-mm={quoteattr(_fmt(values[gid]))}" if gid in values else ""
+        )
+        body.append(
+            f"<g id={quoteattr(gid)}{extra}>\n  " + "\n  ".join(items) + "\n</g>"
+        )
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{_fmt(prim.width_mm)}mm" height="{_fmt(h)}mm" '
         f'viewBox="0 0 {_fmt(prim.width_mm)} {_fmt(h)}">\n'
         f"<title>{escape(model.title)}</title>\n"
-        '<rect width="100%" height="100%" fill="#fff"/>\n' + "\n".join(body) + "\n</svg>\n"
+        '<rect width="100%" height="100%" fill="#fff"/>\n'
+        + "\n".join(body)
+        + "\n</svg>\n"
     )

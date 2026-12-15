@@ -24,7 +24,11 @@ sys.path.insert(0, str(ROOT / "tests" / "adapters"))
 from cad_adapters.base import AdapterConfig, DocumentRef, OperationRequest  # noqa: E402
 from cad_adapters.freecad import FreeCADAdapter  # noqa: E402
 from cad_adapters.onshape import OnshapeAdapter  # noqa: E402
-from cad_adapters.onshape.client import Credentials, OnshapeClient, credentials_from_environment  # noqa: E402
+from cad_adapters.onshape.client import (  # noqa: E402
+    Credentials,
+    OnshapeClient,
+    credentials_from_environment,
+)
 
 TARGET = ROOT / "docs" / "plan" / "reports" / "F28_parity.md"
 
@@ -33,11 +37,28 @@ def mm(v: float) -> dict[str, Any]:
     return {"value": v, "unit": "mm"}
 
 
-SKETCH = {"sketch_id": "plate_sketch", "plane": "XY",
-          "geometry": [{"type": "rectangle", "origin": {"x": mm(0), "y": mm(0)}, "width": mm(120), "height": mm(80)}]}
+SKETCH = {
+    "sketch_id": "plate_sketch",
+    "plane": "XY",
+    "geometry": [
+        {
+            "type": "rectangle",
+            "origin": {"x": mm(0), "y": mm(0)},
+            "width": mm(120),
+            "height": mm(80),
+        }
+    ],
+}
 PAD = {"feature_id": "plate", "sketch_id": "plate_sketch", "length": mm(10)}
-HOLE = {"feature_id": "holes", "placement": {"face": "top"}, "diameter": mm(8), "through_all": True,
-        "positions": [{"x": mm(x), "y": mm(y)} for x, y in ((10, 10), (110, 10), (10, 70), (110, 70))]}
+HOLE = {
+    "feature_id": "holes",
+    "placement": {"face": "top"},
+    "diameter": mm(8),
+    "through_all": True,
+    "positions": [
+        {"x": mm(x), "y": mm(y)} for x, y in ((10, 10), (110, 10), (10, 70), (110, 70))
+    ],
+}
 STEPS = [("create_sketch", SKETCH), ("add_pad", PAD), ("add_hole", HOLE)]
 
 
@@ -46,13 +67,23 @@ def run(adapter: Any, label: str) -> list[dict[str, Any]]:
     for index, (operation, params) in enumerate(STEPS):
         name = f"parity_{label}_{index}"
         result = adapter.execute_operation(
-            OperationRequest(operation=operation, params=params, source=DocumentRef(name=source) if source else None, target_name=name)
+            OperationRequest(
+                operation=operation,
+                params=params,
+                source=DocumentRef(name=source) if source else None,
+                target_name=name,
+            )
         )
         if result.ok:
             source = name
             rows.append({"operation": operation, "outcome": "ok"})
         else:
-            rows.append({"operation": operation, "outcome": f"{result.error.code.value}: {result.error.message}"})
+            rows.append(
+                {
+                    "operation": operation,
+                    "outcome": f"{result.error.code.value}: {result.error.message}",
+                }
+            )
     rows.append({"final": source})
     return rows
 
@@ -67,7 +98,9 @@ def measure(adapter: Any, document: str | None) -> dict[str, Any]:
 def main() -> int:
     live = credentials_from_environment() is not None
     lines = ["# F28 parity report: flagship plate on FreeCAD and Onshape", ""]
-    with tempfile.TemporaryDirectory(dir=ROOT / "output" if (ROOT / "output").is_dir() else None) as tmp:
+    with tempfile.TemporaryDirectory(
+        dir=ROOT / "output" if (ROOT / "output").is_dir() else None
+    ) as tmp:
         if live:
             onshape = OnshapeAdapter()
         else:
@@ -75,10 +108,14 @@ def main() -> int:
 
             fake = FakeOnshape()
             onshape = OnshapeAdapter(
-                client_factory=lambda c, t: OnshapeClient(c, transport=fake.transport(), sleep=lambda s: None),
+                client_factory=lambda c, t: OnshapeClient(
+                    c, transport=fake.transport(), sleep=lambda s: None
+                ),
                 credentials=Credentials(ACCESS, SECRET),
             )
-        assert onshape.connect(AdapterConfig(workspace_root=f"{tmp}/onshape", timeout_seconds=60)).ok
+        assert onshape.connect(
+            AdapterConfig(workspace_root=f"{tmp}/onshape", timeout_seconds=60)
+        ).ok
         ons_rows = run(onshape, "ons")
         ons_final = ons_rows.pop()["final"]
         ons = measure(onshape, ons_final)
@@ -86,14 +123,18 @@ def main() -> int:
         fc_rows: list[dict[str, Any]] | None = None
         fc: dict[str, Any] = {}
         freecad = FreeCADAdapter()
-        if freecad.connect(AdapterConfig(workspace_root=f"{tmp}/freecad", timeout_seconds=120)).ok:
+        if freecad.connect(
+            AdapterConfig(workspace_root=f"{tmp}/freecad", timeout_seconds=120)
+        ).ok:
             fc_rows = run(freecad, "fc")
             fc_final = fc_rows.pop()["final"]
             fc = measure(freecad, fc_final)
 
     lines += [
         f"**Mode: {'LIVE Onshape account' if live else 'FIXTURE (synthetic server, no real Onshape was contacted)'}.**",
-        "" if live else "In fixture mode this report compares which operations each adapter accepts and nothing about real Onshape geometry. "
+        ""
+        if live
+        else "In fixture mode this report compares which operations each adapter accepts and nothing about real Onshape geometry. "
         "The synthetic server's volume is computed by the test double itself and is not evidence.",
         "",
         "## Operations",
@@ -102,16 +143,28 @@ def main() -> int:
         "|---|---|---|",
     ]
     for i, (operation, _) in enumerate(STEPS):
-        fc_cell = fc_rows[i]["outcome"] if fc_rows else "FreeCAD not available on this machine"
+        fc_cell = (
+            fc_rows[i]["outcome"]
+            if fc_rows
+            else "FreeCAD not available on this machine"
+        )
         lines.append(f"| `{operation}` | {fc_cell} | {ons_rows[i]['outcome']} |")
     lines += ["", "## Geometry", ""]
     if fc.get("body") or fc.get("bbox_mm") or fc.get("volume_mm3"):
-        lines.append(f"FreeCAD (measured): `{ {k: fc[k] for k in fc if k in ('bbox_mm', 'volume_mm3', 'body')} }`")
+        lines.append(
+            f"FreeCAD (measured): `{ {k: fc[k] for k in fc if k in ('bbox_mm', 'volume_mm3', 'body')} }`"
+        )
     elif fc_rows:
-        lines.append("FreeCAD: inspection returned no bounding box or volume in the expected keys.")
+        lines.append(
+            "FreeCAD: inspection returned no bounding box or volume in the expected keys."
+        )
     if live:
-        lines.append(f"Onshape (measured, live): volume {ons.get('volume_mm3')} mm3; bounding box not measured (no documented endpoint).")
-        lines.append("Tolerances: volume 0.5 percent. Compare against the FreeCAD plate without holes (96000 mm3) because Onshape cannot add the holes.")
+        lines.append(
+            f"Onshape (measured, live): volume {ons.get('volume_mm3')} mm3; bounding box not measured (no documented endpoint)."
+        )
+        lines.append(
+            "Tolerances: volume 0.5 percent. Compare against the FreeCAD plate without holes (96000 mm3) because Onshape cannot add the holes."
+        )
     else:
         lines.append("Onshape: not compared (fixture mode).")
     lines += [

@@ -17,10 +17,14 @@ class FeatureSpec:
 
     @property
     def allowed(self) -> frozenset[str]:
-        return self.required | self.optional | {k for group in self.one_of for k in group}
+        return (
+            self.required | self.optional | {k for group in self.one_of for k in group}
+        )
 
 
-def _spec(required: str = "", optional: str = "", one_of: tuple[tuple[str, ...], ...] = ()) -> FeatureSpec:
+def _spec(
+    required: str = "", optional: str = "", one_of: tuple[tuple[str, ...], ...] = ()
+) -> FeatureSpec:
     return FeatureSpec(frozenset(required.split()), frozenset(optional.split()), one_of)
 
 
@@ -31,7 +35,9 @@ FEATURE_SPECS: dict[str, FeatureSpec] = {
     "circle_sketch": _spec("center radius", "plane plane_offset"),
     "extrude": _spec("length", "reversed midplane"),
     "pocket": _spec("", "reversed midplane", (("length", "through_all"),)),
-    "hole_pattern": _spec("placement diameter positions", "reversed", (("depth", "through_all"),)),
+    "hole_pattern": _spec(
+        "placement diameter positions", "reversed", (("depth", "through_all"),)
+    ),
     "fillet": _spec("selector radius"),
     "chamfer": _spec("selector size"),
 }

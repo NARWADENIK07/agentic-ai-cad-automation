@@ -39,14 +39,23 @@ def test_growth_guard_flags_lines_and_bytes_but_not_shrinking_or_generated_files
     assert violations([Change("a.md", 6_000, 0, 0, 100)])  # lines
     assert violations([Change("a.bin", 0, 0, 0, 2_000_000)])  # bytes
     assert not violations([Change("a.md", 4_999, 0, 0, 100)])
-    assert not violations([Change("docs/plan/CONTRACTS.md", 306, 56_716, 43_095_044, 56_422)])  # the repair shrinks
-    assert not violations([Change("docs/openapi.json", 9_000, 0, 0, 3_000_000), Change("x/y.png", 0, 0, 0, 5_000_000)])
+    assert not violations(
+        [Change("docs/plan/CONTRACTS.md", 306, 56_716, 43_095_044, 56_422)]
+    )  # the repair shrinks
+    assert not violations(
+        [
+            Change("docs/openapi.json", 9_000, 0, 0, 3_000_000),
+            Change("x/y.png", 0, 0, 0, 5_000_000),
+        ]
+    )
     assert not violations([big], allowed={"docs/plan/CONTRACTS.md"})
 
 
 def test_the_hook_refuses_a_real_commit_in_a_scratch_repository(tmp_path):
     def git(*a: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(["git", "-C", str(tmp_path), *a], capture_output=True, text=True)
+        return subprocess.run(
+            ["git", "-C", str(tmp_path), *a], capture_output=True, text=True
+        )
 
     git("init", "-q")
     git("config", "user.email", "t@example.invalid")
@@ -56,5 +65,10 @@ def test_the_hook_refuses_a_real_commit_in_a_scratch_repository(tmp_path):
     git("commit", "-qm", "base")
     (tmp_path / "ok.md").write_text("line\n" * 6_000)
     git("add", ".")
-    result = subprocess.run([sys.executable, str(ROOT / "scripts" / "check_growth.py")], cwd=tmp_path, capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "check_growth.py")],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
     assert result.returncode == 1 and "ok.md" in result.stderr

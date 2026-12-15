@@ -87,12 +87,10 @@ def make_pocket_operation(
         "operation": "create_pocket",
         "parameters": {
             "name": "AppendedPocket",
-
             # Declared dimensions used by schema validation.
             "base_width": base_width,
             "base_height": 60.0,
             "base_pad_length": 20.0,
-
             "pocket_x": pocket_x,
             "pocket_y": 20.0,
             "pocket_width": pocket_width,
@@ -141,9 +139,7 @@ def test_append_pocket_to_existing_document():
 
     # Save the original STEP export so we can verify it is regenerated.
     step_path = source_path.with_suffix(".STEP")
-    assert step_path.is_file(), (
-        f"Expected the source STEP file to exist: {step_path}"
-    )
+    assert step_path.is_file(), f"Expected the source STEP file to exist: {step_path}"
     original_step_content = step_path.read_bytes()
 
     manager = DocumentManager()
@@ -263,9 +259,7 @@ def test_list_documents_returns_cad_files(tmp_path, monkeypatch):
     assert result[0]["modified_at"]
 
 
-def test_list_documents_excludes_backup_and_staging_files(
-    tmp_path, monkeypatch
-):
+def test_list_documents_excludes_backup_and_staging_files(tmp_path, monkeypatch):
     import cad_engine.document_manager.manager as manager_module
 
     monkeypatch.setattr(manager_module, "OUTPUT_DIR", tmp_path)

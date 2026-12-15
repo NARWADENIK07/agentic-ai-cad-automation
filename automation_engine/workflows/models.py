@@ -16,7 +16,9 @@ ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 MAX_STEPS = 60
 MAX_PARAMETERS = 40
 MAX_BYTES = 256 * 1024
-_TEXT_RE = re.compile(r"^[^\x00-\x08\x0b-\x1f\x7f]*$")  # printable: tabs and newlines allowed
+_TEXT_RE = re.compile(
+    r"^[^\x00-\x08\x0b-\x1f\x7f]*$"
+)  # printable: tabs and newlines allowed
 
 
 def printable(value: str, limit: int, what: str) -> str:
@@ -58,7 +60,14 @@ class WorkflowParameter(BaseModel):
             raise ValueError("min must not exceed max")
         if self.default is not None and not (self.min <= self.default <= self.max):
             raise ValueError("default must lie between min and max")
-        if self.kind == "count" and any(float(x) != int(x) for x in (self.min, self.max, *([self.default] if self.default is not None else []))):
+        if self.kind == "count" and any(
+            float(x) != int(x)
+            for x in (
+                self.min,
+                self.max,
+                *([self.default] if self.default is not None else []),
+            )
+        ):
             raise ValueError("a count parameter uses whole numbers")
         return self
 

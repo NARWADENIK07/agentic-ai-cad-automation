@@ -34,11 +34,28 @@ def ref(g, part="edge"):
 def build_plate(ex):
     sketch = {
         "sketch_id": "base_sketch",
-        "geometry": [{"type": "rectangle", "origin": {"x": mm(0), "y": mm(0)}, "width": mm(120), "height": mm(80)}],
+        "geometry": [
+            {
+                "type": "rectangle",
+                "origin": {"x": mm(0), "y": mm(0)},
+                "width": mm(120),
+                "height": mm(80),
+            }
+        ],
         "constraints": [
             {"type": "fix", "a": ref(0, "sw")},
-            {"type": "distance", "name": "plate_length", "value": mm(120), "a": ref(0, "bottom")},
-            {"type": "distance", "name": "plate_width", "value": mm(80), "a": ref(0, "left")},
+            {
+                "type": "distance",
+                "name": "plate_length",
+                "value": mm(120),
+                "a": ref(0, "bottom"),
+            },
+            {
+                "type": "distance",
+                "name": "plate_width",
+                "value": mm(80),
+                "a": ref(0, "left"),
+            },
         ],
     }
     assert ex.execute("create_sketch", sketch, document_name="p1").ok
@@ -50,12 +67,16 @@ def build_plate(ex):
 def test_stage_operate_promote_never_touches_the_source_revision(workspace):
     build_plate(PrimitiveExecutor(workspace / "build", timeout_seconds=120))
     store = FilesystemRevisionStore(workspace / "store")
-    first = store.init_document("p1", "plate", workspace / "build/documents/plate.FCStd", actor="usr_t")
+    first = store.init_document(
+        "p1", "plate", workspace / "build/documents/plate.FCStd", actor="usr_t"
+    )
     rev1 = store.revision_path("p1", "plate")
     before = sha256_of(rev1)
 
     st = store.stage("p1", "plate")
-    ex = PrimitiveExecutor(Path(st.directory), timeout_seconds=120)  # staging dir is the executor workspace
+    ex = PrimitiveExecutor(
+        Path(st.directory), timeout_seconds=120
+    )  # staging dir is the executor workspace
     hole = {
         "feature_id": "mount_hole",
         "placement": {"face": "top"},
@@ -65,11 +86,16 @@ def test_stage_operate_promote_never_touches_the_source_revision(workspace):
     }
     r = ex.execute("add_hole", hole, document_name="next", source_document="working")
     assert r.ok, r.error
-    assert sha256_of(rev1) == before and sha256_of(Path(st.working_path)) == st.base_sha256  # source + staged base intact
+    assert (
+        sha256_of(rev1) == before and sha256_of(Path(st.working_path)) == st.base_sha256
+    )  # source + staged base intact
 
     store.advance_staging(st, Path(st.directory) / "documents" / "next.FCStd")
     rec = store.promote(
-        st, actor="usr_t", validation_report=r.data["validation"], adapter_id="freecad",
+        st,
+        actor="usr_t",
+        validation_report=r.data["validation"],
+        adapter_id="freecad",
         operation_ids=[r.diagnostics.operation_id],
     )
     assert rec.number == 2 and rec.parent_revision_id == first.revision_id
@@ -78,7 +104,9 @@ def test_stage_operate_promote_never_touches_the_source_revision(workspace):
     # independent check: reopen revision 2 and measure the hole
     check = PrimitiveExecutor(workspace / "check", timeout_seconds=120)
     (workspace / "check/documents").mkdir(parents=True)
-    shutil.copy(store.revision_path("p1", "plate"), workspace / "check/documents/r2.FCStd")
+    shutil.copy(
+        store.revision_path("p1", "plate"), workspace / "check/documents/r2.FCStd"
+    )
     data = check.execute("inspect_document", {}, source_document="r2").data
     (h,) = data["body"]["holes"]
     assert abs(h["diameter_mm"] - 8.0) <= 0.01

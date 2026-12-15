@@ -26,7 +26,9 @@ def _limits() -> None:
 
 
 def _paras(text: str) -> list[str]:
-    return [p.strip() for p in re.split(r"\n\s*\n", text.replace("\r\n", "\n")) if p.strip()]
+    return [
+        p.strip() for p in re.split(r"\n\s*\n", text.replace("\r\n", "\n")) if p.strip()
+    ]
 
 
 def _pdf(data: bytes) -> list[dict]:
@@ -57,7 +59,13 @@ def _docx(data: bytes) -> list[dict]:
 
     def add(text: str) -> None:
         if text.strip():
-            blocks.append({"text": text.strip(), "page": None, "heading_path": [t for _, t in stack]})
+            blocks.append(
+                {
+                    "text": text.strip(),
+                    "page": None,
+                    "heading_path": [t for _, t in stack],
+                }
+            )
 
     for child in document.element.body.iterchildren():
         tag = child.tag.rsplit("}", 1)[-1]
@@ -84,7 +92,13 @@ def main() -> int:
     kind = sys.argv[1] if len(sys.argv) > 1 else ""
     data = sys.stdin.buffer.read()
     try:
-        blocks = _pdf(data) if kind == "pdf" else _docx(data) if kind == "docx" else sys.exit(1)
+        blocks = (
+            _pdf(data)
+            if kind == "pdf"
+            else _docx(data)
+            if kind == "docx"
+            else sys.exit(1)
+        )
     except ImportError:
         return 5
     except SystemExit:

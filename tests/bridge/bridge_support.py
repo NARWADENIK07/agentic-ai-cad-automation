@@ -33,7 +33,13 @@ class Live:
 
     def __init__(self, api: Api) -> None:
         self.api = api
-        config = uvicorn.Config(api.app, host="127.0.0.1", port=0, log_level="warning", ws_max_size=proto.MAX_FRAME_BYTES)
+        config = uvicorn.Config(
+            api.app,
+            host="127.0.0.1",
+            port=0,
+            log_level="warning",
+            ws_max_size=proto.MAX_FRAME_BYTES,
+        )
         self.server = uvicorn.Server(config)
         self.thread = threading.Thread(target=self.server.run, daemon=True)
 
@@ -61,14 +67,20 @@ class Live:
 
     def http(self, email: str = "alice@example.test") -> httpx.Client:
         client = self.api.sign_in(email)
-        return httpx.Client(base_url=self.base + V1, headers={"Authorization": f"Bearer {client.tokens['access_token']}"}, timeout=20)
+        return httpx.Client(
+            base_url=self.base + V1,
+            headers={"Authorization": f"Bearer {client.tokens['access_token']}"},
+            timeout=20,
+        )
 
     def anonymous(self) -> httpx.Client:
         return httpx.Client(base_url=self.base + V1, timeout=20)
 
     def pair(self, http: httpx.Client, name: str = "Office PC") -> dict[str, Any]:
         code = http.post("/bridge/pairings").json()["code"]
-        response = self.anonymous().post("/bridge/pair", json={"code": code, "name": name})
+        response = self.anonymous().post(
+            "/bridge/pair", json={"code": code, "name": name}
+        )
         assert response.status_code == 201, response.text
         return response.json()
 
@@ -76,14 +88,32 @@ class Live:
 class RunningBridge:
     """The real ``BridgeClient`` on its own event loop in a thread."""
 
-    def __init__(self, live: Live, paired: dict[str, Any], folder: Path, *, adapter: Callable[[str], Any] | None = None,
-                 run_forever: bool = False) -> None:
-        self.credentials = Credentials(live.base, paired["device_id"], paired["device_secret"], paired["expires_at"])
+    def __init__(
+        self,
+        live: Live,
+        paired: dict[str, Any],
+        folder: Path,
+        *,
+        adapter: Callable[[str], Any] | None = None,
+        run_forever: bool = False,
+    ) -> None:
+        self.credentials = Credentials(
+            live.base,
+            paired["device_id"],
+            paired["device_secret"],
+            paired["expires_at"],
+        )
         self.folder = folder
         self.adapters: dict[str, GeometryStubAdapter] = {}
 
         def factory(project: str) -> Any:
-            return self.adapters.setdefault(project, GeometryStubAdapter(folder / "files" / project)) if adapter is None else adapter(project)
+            return (
+                self.adapters.setdefault(
+                    project, GeometryStubAdapter(folder / "files" / project)
+                )
+                if adapter is None
+                else adapter(project)
+            )
 
         self.executor = BridgeExecutor(folder / "ws", factory)
         self.status: dict[str, Any] = {}
@@ -117,7 +147,9 @@ class RunningBridge:
     def wait_for(self, state: str, timeout: float = 10.0) -> None:
         deadline = time.monotonic() + timeout
         while self.status.get("state") != state:
-            assert time.monotonic() < deadline, f"bridge state {self.status.get('state')!r}, wanted {state!r}; error={self.error!r}"
+            assert time.monotonic() < deadline, (
+                f"bridge state {self.status.get('state')!r}, wanted {state!r}; error={self.error!r}"
+            )
             time.sleep(0.02)
 
     def shutdown(self) -> None:
@@ -127,7 +159,9 @@ class RunningBridge:
         self.executor.close()
 
 
-def eventually(check: Callable[[], bool], timeout: float = 10.0, what: str = "condition") -> None:
+def eventually(
+    check: Callable[[], bool], timeout: float = 10.0, what: str = "condition"
+) -> None:
     deadline = time.monotonic() + timeout
     while not check():
         assert time.monotonic() < deadline, f"timed out waiting for {what}"

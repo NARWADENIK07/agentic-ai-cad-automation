@@ -27,22 +27,41 @@ class StatusRefused(ValueError):
 
 def _host_ok(value: str) -> bool:
     host = value.strip().lower()
-    host = host[1:].split("]")[0] if host.startswith("[") else host.rsplit(":", 1)[0] if host.count(":") == 1 else host
+    host = (
+        host[1:].split("]")[0]
+        if host.startswith("[")
+        else host.rsplit(":", 1)[0]
+        if host.count(":") == 1
+        else host
+    )
     return host in LOOPBACK
 
 
 def _reply(status: int, reason: str, body: dict[str, Any]) -> bytes:
     payload = json.dumps(body).encode()
-    head = (f"HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {len(payload)}\r\n"
-            "Cache-Control: no-store\r\nConnection: close\r\n\r\n")
+    head = (
+        f"HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {len(payload)}\r\n"
+        "Cache-Control: no-store\r\nConnection: close\r\n\r\n"
+    )
     return head.encode() + payload
 
 
 class StatusServer:
-    def __init__(self, status: dict[str, Any], *, host: str = "127.0.0.1", port: int = 0, token: str | None = None) -> None:
+    def __init__(
+        self,
+        status: dict[str, Any],
+        *,
+        host: str = "127.0.0.1",
+        port: int = 0,
+        token: str | None = None,
+    ) -> None:
         if host not in LOOPBACK_BINDS:
             raise StatusRefused("The status port may bind to a loopback address only.")
-        self.status, self.host, self.port = status, ("127.0.0.1" if host == "localhost" else host), port
+        self.status, self.host, self.port = (
+            status,
+            ("127.0.0.1" if host == "localhost" else host),
+            port,
+        )
         self.token = token or secrets.token_urlsafe(24)
         self._server: asyncio.AbstractServer | None = None
 
@@ -56,11 +75,17 @@ class StatusServer:
             self._server.close()
             await self._server.wait_closed()
 
-    async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+    async def _handle(
+        self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
         try:
             try:
                 head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), 5)
-            except (asyncio.LimitOverrunError, asyncio.IncompleteReadError, TimeoutError):
+            except (
+                asyncio.LimitOverrunError,
+                asyncio.IncompleteReadError,
+                TimeoutError,
+            ):
                 return
             if len(head) > MAX_HEAD_BYTES:
                 return
@@ -70,18 +95,33 @@ class StatusServer:
                 name, _, value = line.partition(":")
                 if name:
                     headers[name.strip().lower()] = value.strip()
-            if not _host_ok(headers.get("host", "")) or ("origin" in headers and not _host_ok(urlsplit(headers["origin"]).netloc)):
+            if not _host_ok(headers.get("host", "")) or (
+                "origin" in headers and not _host_ok(urlsplit(headers["origin"]).netloc)
+            ):
                 writer.write(_reply(403, "Forbidden", {"error": "forbidden"}))
                 return
             scheme, _, supplied = headers.get("authorization", "").partition(" ")
-            if scheme.lower() != "bearer" or not hmac.compare_digest(supplied.strip().encode(), self.token.encode()):
+            if scheme.lower() != "bearer" or not hmac.compare_digest(
+                supplied.strip().encode(), self.token.encode()
+            ):
                 writer.write(_reply(401, "Unauthorized", {"error": "token_required"}))
                 return
             parts = lines[0].split(" ")
             if len(parts) != 3 or parts[0] != "GET" or parts[1] != "/status":
                 writer.write(_reply(404, "Not Found", {"error": "not_found"}))
                 return
-            writer.write(_reply(200, "OK", {k: v for k, v in self.status.items() if k in ("state", "session_id", "adapter_id", "device_id", "version")}))
+            writer.write(
+                _reply(
+                    200,
+                    "OK",
+                    {
+                        k: v
+                        for k, v in self.status.items()
+                        if k
+                        in ("state", "session_id", "adapter_id", "device_id", "version")
+                    },
+                )
+            )
         finally:
             try:
                 await writer.drain()

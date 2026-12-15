@@ -24,8 +24,12 @@ from common.errors import ErrorCode
 
 log = logging.getLogger("backend.jobs")
 DEFAULT_TIMEOUT_SECONDS = 900.0
-RECOVERY_ERROR = {"code": ErrorCode.INTERNAL_ERROR.value, "retryable": False, "details": {"reason": "worker_lost"},
-                  "message": "The worker stopped while this job was running. Start the request again."}
+RECOVERY_ERROR = {
+    "code": ErrorCode.INTERNAL_ERROR.value,
+    "retryable": False,
+    "details": {"reason": "worker_lost"},
+    "message": "The worker stopped while this job was running. Start the request again.",
+}
 
 
 class JobQueue(Protocol):
@@ -42,14 +46,23 @@ class JobQueue(Protocol):
 
 
 class InProcessJobQueue:
-    def __init__(self, runtime: ApiRuntime, store: JobStore | None = None, *, max_workers: int = 2,
-                 default_timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS, schedule_tick_seconds: float = 5.0) -> None:
+    def __init__(
+        self,
+        runtime: ApiRuntime,
+        store: JobStore | None = None,
+        *,
+        max_workers: int = 2,
+        default_timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+        schedule_tick_seconds: float = 5.0,
+    ) -> None:
         self.store = store or JobStore(runtime.session_factory)
         self.worker_id = f"w_{uuid.uuid4().hex[:8]}"
         self.runtime = runtime
         self.runner = JobRunner(runtime, self.store, self.worker_id)
         self.default_timeout = default_timeout_seconds
-        self._pool = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="job")
+        self._pool = ThreadPoolExecutor(
+            max_workers=max_workers, thread_name_prefix="job"
+        )
         self._tokens: dict[str, CancelToken] = {}
         self._lock = threading.Lock()
         # F27 deferred start: jobs with ``not_before`` in the future wait here until due (one-shot, no recurrence).
@@ -64,7 +77,9 @@ class InProcessJobQueue:
             with self._lock:
                 self._waiting[job_id] = due
                 if self._timer is None:
-                    self._timer = threading.Thread(target=self._watch, name="job-schedule", daemon=True)
+                    self._timer = threading.Thread(
+                        target=self._watch, name="job-schedule", daemon=True
+                    )
                     self._timer.start()
             return
         self._pool.submit(self._run, job_id)
@@ -100,7 +115,13 @@ class InProcessJobQueue:
                     self._tokens.pop(job_id, None)
         except Exception:  # noqa: BLE001 - the runner already fails its job; this is the last resort
             log.exception("job %s: worker error", job_id)
-            self.store.transition(job_id, JobStatus.FAILED, EventType.FAILED, {"error": RECOVERY_ERROR}, error=RECOVERY_ERROR)
+            self.store.transition(
+                job_id,
+                JobStatus.FAILED,
+                EventType.FAILED,
+                {"error": RECOVERY_ERROR},
+                error=RECOVERY_ERROR,
+            )
 
     def cancel(self, job_id: str) -> None:
         with self._lock:
@@ -111,9 +132,17 @@ class InProcessJobQueue:
     def recover(self) -> int:
         lost = self.store.active_ids(JobStatus.STARTED)
         for job_id in lost:
-            self.store.transition(job_id, JobStatus.FAILED, EventType.FAILED, {"error": RECOVERY_ERROR}, error=RECOVERY_ERROR)
+            self.store.transition(
+                job_id,
+                JobStatus.FAILED,
+                EventType.FAILED,
+                {"error": RECOVERY_ERROR},
+                error=RECOVERY_ERROR,
+            )
             row = self.store.get(job_id)
-            if row.kind == "batch_run":  # F27: settle the batch so its finished items are reported, not left "running"
+            if (
+                row.kind == "batch_run"
+            ):  # F27: settle the batch so its finished items are reported, not left "running"
                 try:
                     reconcile_lost(self.runtime, row)
                 except Exception:  # noqa: BLE001 - recovery must not stop the server from starting

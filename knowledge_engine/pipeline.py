@@ -24,8 +24,14 @@ class IngestedDocument:
     notes: list[str]
 
 
-def ingest(scope: ProjectScope, document_id: str, name: str, data: bytes, embedder: Embedder,
-           store: VectorStore) -> IngestedDocument:
+def ingest(
+    scope: ProjectScope,
+    document_id: str,
+    name: str,
+    data: bytes,
+    embedder: Embedder,
+    store: VectorStore,
+) -> IngestedDocument:
     """Read, chunk, embed and index one uploaded file for the scope's project.
 
     Raises ``CADError`` (``INVALID_PARAMETERS`` with a reason, ``CAPABILITY_UNSUPPORTED``, ``LLM_UNAVAILABLE``); on any
@@ -35,14 +41,23 @@ def ingest(scope: ProjectScope, document_id: str, name: str, data: bytes, embedd
     sha = hashlib.sha256(data).hexdigest()
     chunks = chunk_document(document_id, sha, loaded)
     if not chunks:
-        raise CADError(ErrorCode.INVALID_PARAMETERS, "The file has no readable text.", details={"reason": "no_text"})
+        raise CADError(
+            ErrorCode.INVALID_PARAMETERS,
+            "The file has no readable text.",
+            details={"reason": "no_text"},
+        )
     vectors = embedder.embed_documents([c.text for c in chunks])
     if len(vectors) != len(chunks):
-        raise CADError(ErrorCode.LLM_OUTPUT_INVALID, "The embedding model gave an unusable answer.",
-                       details={"reason": "embedder_bad_answer"})
+        raise CADError(
+            ErrorCode.LLM_OUTPUT_INVALID,
+            "The embedding model gave an unusable answer.",
+            details={"reason": "embedder_bad_answer"},
+        )
     try:
         store.add(scope.project_id, embedder.id, chunks, vectors)
     except BaseException:
         store.delete_document(scope.project_id, embedder.id, document_id)
         raise
-    return IngestedDocument(document_id, kind, sha, len(data), embedder.id, chunks, list(loaded.notes))
+    return IngestedDocument(
+        document_id, kind, sha, len(data), embedder.id, chunks, list(loaded.notes)
+    )

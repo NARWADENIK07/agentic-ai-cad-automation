@@ -8,8 +8,14 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from common.units import Quantity
 
-CHECKS = ("min_hole_edge_distance", "min_hole_spacing", "hole_diameter_range", "thickness_range", "bbox_max",
-          "hole_count_max")
+CHECKS = (
+    "min_hole_edge_distance",
+    "min_hole_spacing",
+    "hole_diameter_range",
+    "thickness_range",
+    "bbox_max",
+    "hole_count_max",
+)
 NOTE = "Configured checks from the rule pack(s) named here. Not a compliance result."
 
 
@@ -21,8 +27,6 @@ class FactorLimit(_Strict):
     """A limit that scales with the measured hole diameter (for example 1.5 times the diameter)."""
 
     factor_of_hole_diameter: float = Field(gt=0, le=1000)
-
-
 
 
 def _positive(q: Quantity) -> Quantity:
@@ -74,7 +78,10 @@ class RangeParams(_Strict):
     def _one_side(self) -> RangeParams:
         if self.min is None and self.max is None:
             raise ValueError("a range needs min, max or both")
-        lo, hi = (self.min.to_mm() if self.min else None), (self.max.to_mm() if self.max else None)
+        lo, hi = (
+            (self.min.to_mm() if self.min else None),
+            (self.max.to_mm() if self.max else None),
+        )
         if (lo is not None and lo <= 0) or (hi is not None and hi <= 0):
             raise ValueError("limits must be greater than zero")
         if lo is not None and hi is not None and lo > hi:
@@ -131,7 +138,10 @@ class CountRule(_RuleBase):
     params: CountParams
 
 
-Rule = Annotated[EdgeRule | SpacingRule | DiameterRule | ThicknessRule | BBoxRule | CountRule, Field(discriminator="check")]
+Rule = Annotated[
+    EdgeRule | SpacingRule | DiameterRule | ThicknessRule | BBoxRule | CountRule,
+    Field(discriminator="check"),
+]
 
 
 class RulePack(_Strict):

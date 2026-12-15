@@ -13,7 +13,9 @@ router = APIRouter(prefix="/projects", tags=["Projects"])
 
 
 @router.get("")
-def list_projects(projects: Projects, limit: Limit = DEFAULT_PAGE, cursor: Cursor = None) -> dict[str, Any]:
+def list_projects(
+    projects: Projects, limit: Limit = DEFAULT_PAGE, cursor: Cursor = None
+) -> dict[str, Any]:
     """Projects of the current actor, paginated."""
     return projects.list(limit, cursor).model_dump()
 

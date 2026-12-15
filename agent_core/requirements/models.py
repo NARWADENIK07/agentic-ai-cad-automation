@@ -7,7 +7,9 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 Provenance = Literal["user", "extracted"]
-MissingReason = Literal["missing", "unit_missing", "unit_invalid", "conflict", "invalid_answer"]
+MissingReason = Literal[
+    "missing", "unit_missing", "unit_invalid", "conflict", "invalid_answer"
+]
 
 
 class Requirement(BaseModel):
@@ -24,7 +26,9 @@ class Requirement(BaseModel):
     field: str
     kind: str
     value: float | int | str | list[list[float]]
-    unit: str | None = Field(default=None, description="mm for lengths and positions, else null.")
+    unit: str | None = Field(
+        default=None, description="mm for lengths and positions, else null."
+    )
     provenance: Provenance
     source: str = Field(description="request | answer | attachment:<name>")
     span: str

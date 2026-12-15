@@ -18,9 +18,15 @@ class AgentDeps:
     """``gateway`` is the only way a node reaches a model. ``execution`` adds the F10 half of the graph."""
 
     gateway: LLMGateway
-    execution: ExecutionDeps | None = None  # None: the graph stops after the requirements (F09 behaviour)
-    changes: ChangeGateway | None = None  # F21: set to let the agent modify existing documents
-    knowledge: KnowledgeSource | None = None  # F26: display-only hints under clarification questions
+    execution: ExecutionDeps | None = (
+        None  # None: the graph stops after the requirements (F09 behaviour)
+    )
+    changes: ChangeGateway | None = (
+        None  # F21: set to let the agent modify existing documents
+    )
+    knowledge: KnowledgeSource | None = (
+        None  # F26: display-only hints under clarification questions
+    )
     hint_floor: float = 0.2  # minimum similarity for a passage to be shown
     max_edit_rounds: int = 3
     max_clarification_rounds: int = MAX_CLARIFICATION_ROUNDS

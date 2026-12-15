@@ -36,7 +36,10 @@ def restore_root_logging() -> Iterator[None]:
 def test_redacts_secret_keys_in_nested_payload() -> None:
     payload = {
         "password": "p1",
-        "nested": {"api_key": "k1", "items": [{"Authorization": "Bearer x"}, {"ok": 1}]},
+        "nested": {
+            "api_key": "k1",
+            "items": [{"Authorization": "Bearer x"}, {"ok": 1}],
+        },
         "access_token": "t1",
         "client-secret": "s1",
         "name": "visible",
@@ -57,7 +60,9 @@ def test_redact_does_not_modify_input() -> None:
     assert payload == {"token": "abc", "inner": {"secret": "x"}}
 
 
-@pytest.mark.parametrize("key", ["password", "API_KEY", "api-key", "Token", "secret", "Authorization"])
+@pytest.mark.parametrize(
+    "key", ["password", "API_KEY", "api-key", "Token", "secret", "Authorization"]
+)
 def test_sensitive_key_names(key: str) -> None:
     assert is_sensitive_key(key)
 
@@ -76,14 +81,21 @@ def test_log_context_binds_and_resets_ids() -> None:
     assert current_operation_id() is None
 
 
-def test_json_output_carries_ids_and_redacts_secrets(restore_root_logging: None) -> None:
+def test_json_output_carries_ids_and_redacts_secrets(
+    restore_root_logging: None,
+) -> None:
     stream = io.StringIO()
     configure_logging("INFO", stream=stream)
     log = get_logger("tests.common.logging")
     with log_context(correlation_id="c-42", operation_id="op_7"):
         log.info(
             "run started",
-            extra={"fields": {"api_key": "SHOULD-NOT-APPEAR", "params": {"password": "hunter2", "size": 3}}},
+            extra={
+                "fields": {
+                    "api_key": "SHOULD-NOT-APPEAR",
+                    "params": {"password": "hunter2", "size": 3},
+                }
+            },
         )
     line = stream.getvalue().strip().splitlines()[-1]
     record = json.loads(line)
@@ -113,5 +125,9 @@ def test_exception_text_goes_to_log_field(restore_root_logging: None) -> None:
 def test_configure_logging_replaces_its_own_handler(restore_root_logging: None) -> None:
     configure_logging("INFO", stream=io.StringIO())
     configure_logging("INFO", stream=io.StringIO())
-    marked = [h for h in logging.getLogger().handlers if getattr(h, "_cad_studio_handler", False)]
+    marked = [
+        h
+        for h in logging.getLogger().handlers
+        if getattr(h, "_cad_studio_handler", False)
+    ]
     assert len(marked) == 1

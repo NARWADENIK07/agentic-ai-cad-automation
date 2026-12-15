@@ -22,7 +22,7 @@ def test_create_sphere_with_freecad():
         output_name="test_sphere_r30.FCStd",
     )
 
-    expected_volume = (4 / 3) * math.pi * (30 ** 3)
+    expected_volume = (4 / 3) * math.pi * (30**3)
 
     assert result["success"] is True
     assert result["operation"] == "create_sphere"
@@ -30,9 +30,7 @@ def test_create_sphere_with_freecad():
     assert result["geometry"]["valid"] is True
     assert result["geometry"]["solid_count"] == 1
 
-    assert abs(
-        result["geometry"]["volume_mm3"] - expected_volume
-    ) < 0.001
+    assert abs(result["geometry"]["volume_mm3"] - expected_volume) < 0.001
 
     bounding_box = result["geometry"]["bounding_box_mm"]
 

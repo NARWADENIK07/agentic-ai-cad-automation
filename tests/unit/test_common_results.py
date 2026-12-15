@@ -6,18 +6,28 @@ import pytest
 from pydantic import ValidationError
 
 from common.errors import CADError, ErrorCode
-from common.results import Diagnostics, ErrorInfo, ResultEnvelope, Warning, from_legacy_result
+from common.results import (
+    Diagnostics,
+    ErrorInfo,
+    ResultEnvelope,
+    Warning,
+    from_legacy_result,
+)
 
 
 def test_ok_result_has_no_error_and_round_trips_json() -> None:
     envelope = ResultEnvelope[dict[str, int]].ok_result(
         {"solids": 1},
         warnings=[Warning(code="W1", message="Small hole.")],
-        diagnostics=Diagnostics(operation_id="op_1", adapter_id="freecad", duration_ms=12),
+        diagnostics=Diagnostics(
+            operation_id="op_1", adapter_id="freecad", duration_ms=12
+        ),
     )
     assert envelope.ok is True
     assert envelope.error is None
-    restored = ResultEnvelope[dict[str, int]].model_validate_json(envelope.model_dump_json())
+    restored = ResultEnvelope[dict[str, int]].model_validate_json(
+        envelope.model_dump_json()
+    )
     assert restored == envelope
 
 
@@ -31,7 +41,9 @@ def test_fail_uses_code_default_retryable_and_round_trips() -> None:
     assert envelope.data is None
     assert envelope.error is not None
     assert envelope.error.retryable is True
-    restored = ResultEnvelope[dict[str, int]].model_validate_json(envelope.model_dump_json())
+    restored = ResultEnvelope[dict[str, int]].model_validate_json(
+        envelope.model_dump_json()
+    )
     assert restored == envelope
 
 
@@ -39,7 +51,13 @@ def test_failure_json_matches_contract_c1_shape() -> None:
     envelope = ResultEnvelope.fail(ErrorCode.NOT_FOUND, "Missing.")
     payload = envelope.model_dump(mode="json")
     assert set(payload) == {"ok", "data", "error", "warnings", "diagnostics"}
-    assert set(payload["error"]) == {"code", "message", "retryable", "details", "correlation_id"}
+    assert set(payload["error"]) == {
+        "code",
+        "message",
+        "retryable",
+        "details",
+        "correlation_id",
+    }
     assert payload["error"]["code"] == "NOT_FOUND"
 
 
@@ -72,7 +90,9 @@ def test_extra_fields_are_rejected() -> None:
 
 
 def test_from_error_copies_code_message_and_details() -> None:
-    exc = CADError(ErrorCode.PERMISSION_DENIED, "Not allowed.", details={"scope": "doc"})
+    exc = CADError(
+        ErrorCode.PERMISSION_DENIED, "Not allowed.", details={"scope": "doc"}
+    )
     envelope = ResultEnvelope.from_error(exc)
     assert envelope.error is not None
     assert envelope.error.code is ErrorCode.PERMISSION_DENIED
@@ -139,7 +159,9 @@ def test_legacy_timeout_converts_to_retryable_execution_timeout() -> None:
 
 
 def test_legacy_failure_without_exit_code_converts_to_execution_failed() -> None:
-    envelope = from_legacy_result({"success": False, "status": "FAILED", "return_code": None})
+    envelope = from_legacy_result(
+        {"success": False, "status": "FAILED", "return_code": None}
+    )
     assert envelope.error is not None
     assert envelope.error.code is ErrorCode.EXECUTION_FAILED
 

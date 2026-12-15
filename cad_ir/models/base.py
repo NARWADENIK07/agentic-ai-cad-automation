@@ -27,7 +27,9 @@ class IRModel(BaseModel):
     def _reject_unknown_fields(cls, data: Any) -> Any:
         if isinstance(data, dict):
             unknown = sorted(
-                str(k) for k in data if k not in cls.model_fields and not str(k).startswith(EXTENSION_PREFIX)
+                str(k)
+                for k in data
+                if k not in cls.model_fields and not str(k).startswith(EXTENSION_PREFIX)
             )
             if unknown:
                 raise ValueError(

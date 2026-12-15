@@ -22,7 +22,11 @@ from cad_adapters.base.models import (
     OperationRequest,
     Support,
 )
-from cad_engine.executor.primitives import MODELING_OPERATIONS, PRIMITIVE_OPERATIONS, PrimitiveExecutor
+from cad_engine.executor.primitives import (
+    MODELING_OPERATIONS,
+    PRIMITIVE_OPERATIONS,
+    PrimitiveExecutor,
+)
 from cad_engine.schemas.assembly import ASSEMBLY_OPERATIONS, JOINT_TYPES
 from cad_engine.schemas.drawing import DRAWING_OPERATIONS
 from engineering.assembly_engine import assess_interference, compute_dof
@@ -61,16 +65,28 @@ def build_capabilities(probe_data: dict[str, Any]) -> CapabilityReport:
     for name in ASSEMBLY_OPERATIONS:
         operations[name] = "native" if asm_ok else "unsupported"
         if not asm_ok:
-            reasons[name] = "The FreeCAD Assembly workbench and the Part module are required."
+            reasons[name] = (
+                "The FreeCAD Assembly workbench and the Part module are required."
+            )
     draw_ok = part and bool(modules.get("techdraw"))
     for name in DRAWING_OPERATIONS:
         operations[name] = "native" if draw_ok else "unsupported"
         if not draw_ok:
-            reasons[name] = "The FreeCAD TechDraw workbench and the Part module are required."
-    operations["validate_document"] = "translated" if operations["inspect_document"] != "unsupported" else "unsupported"
-    reasons["validate_document"] = "Runs inspect_document and returns its validation report."
+            reasons[name] = (
+                "The FreeCAD TechDraw workbench and the Part module are required."
+            )
+    operations["validate_document"] = (
+        "translated"
+        if operations["inspect_document"] != "unsupported"
+        else "unsupported"
+    )
+    reasons["validate_document"] = (
+        "Runs inspect_document and returns its validation report."
+    )
     operations["save_document"] = "unsupported"
-    reasons["save_document"] = "Every operation saves its own new document; revisions are promoted through the revision store."
+    reasons["save_document"] = (
+        "Every operation saves its own new document; revisions are promoted through the revision store."
+    )
     operations["export_document"] = "limited"
     reasons["export_document"] = (
         "FCStd (a verified copy), STEP, IGES and STL are exported; each file is re-read and its bounding box, "
@@ -86,10 +102,16 @@ def build_capabilities(probe_data: dict[str, Any]) -> CapabilityReport:
         features={
             "sketch_constraints": bool(modules.get("sketcher")),
             "assembly": bool(modules.get("assembly")),
-            "assembly_joints": list(JOINT_TYPES) if asm_ok else [],  # F23: fixed, revolute, slider on planar faces
+            "assembly_joints": list(JOINT_TYPES)
+            if asm_ok
+            else [],  # F23: fixed, revolute, slider on planar faces
             "drawing": bool(modules.get("techdraw")),
-            "preview_mesh": bool(part),  # F17: export_document(target_format="GLB"), a derived display mesh
-            "feature_recognition": bool(part),  # F22: recognized (not original) holes and extrusions on imported geometry
+            "preview_mesh": bool(
+                part
+            ),  # F17: export_document(target_format="GLB"), a derived display mesh
+            "feature_recognition": bool(
+                part
+            ),  # F22: recognized (not original) holes and extrusions on imported geometry
         },
         formats={
             "export": ["FCStd", "STEP", "IGES", "STL"] if part else ["FCStd"],
@@ -143,8 +165,12 @@ class FreeCADAdapter:
         probed = self._run_probe()
         if not probed.ok or probed.data is None:
             return ResultEnvelope.fail(
-                ErrorCode(probed.error.code) if probed.error else ErrorCode.CAD_PROCESS_FAILED,
-                probed.error.message if probed.error else "FreeCAD could not be probed.",
+                ErrorCode(probed.error.code)
+                if probed.error
+                else ErrorCode.CAD_PROCESS_FAILED,
+                probed.error.message
+                if probed.error
+                else "FreeCAD could not be probed.",
                 diagnostics=self._diag(start),
             )
         self._capabilities = build_capabilities(probed.data)
@@ -156,7 +182,9 @@ class FreeCADAdapter:
     def disconnect(self) -> ResultEnvelope[dict[str, Any]]:
         start = time.perf_counter()
         self._capabilities = None
-        return ResultEnvelope.ok_result({"connected": False}, diagnostics=self._diag(start))
+        return ResultEnvelope.ok_result(
+            {"connected": False}, diagnostics=self._diag(start)
+        )
 
     def health_check(self) -> ResultEnvelope[dict[str, Any]]:
         start = time.perf_counter()
@@ -165,7 +193,9 @@ class FreeCADAdapter:
         probed = self._run_probe()
         if not probed.ok or probed.data is None:
             return ResultEnvelope.fail(
-                ErrorCode(probed.error.code) if probed.error else ErrorCode.CAD_PROCESS_FAILED,
+                ErrorCode(probed.error.code)
+                if probed.error
+                else ErrorCode.CAD_PROCESS_FAILED,
                 probed.error.message if probed.error else "FreeCAD did not respond.",
                 diagnostics=self._diag(start),
             )
@@ -178,7 +208,9 @@ class FreeCADAdapter:
         start = time.perf_counter()
         if self._capabilities is None:
             return self._not_connected(start)
-        return ResultEnvelope.ok_result(self._capabilities, diagnostics=self._diag(start))
+        return ResultEnvelope.ok_result(
+            self._capabilities, diagnostics=self._diag(start)
+        )
 
     def inspect_document(self, document: DocumentRef) -> ResultEnvelope[dict[str, Any]]:
         start = time.perf_counter()
@@ -196,16 +228,33 @@ class FreeCADAdapter:
         try:
             target = self._executor._document_path(name)
         except Exception:
-            return ResultEnvelope.fail(ErrorCode.INVALID_PARAMETERS, "Document name is not allowed.", diagnostics=self._diag(start))
+            return ResultEnvelope.fail(
+                ErrorCode.INVALID_PARAMETERS,
+                "Document name is not allowed.",
+                diagnostics=self._diag(start),
+            )
         if not Path(file).is_file() or not zipfile.is_zipfile(file):
-            return ResultEnvelope.fail(ErrorCode.INVALID_PARAMETERS, "The file is not a FreeCAD document.", diagnostics=self._diag(start))
+            return ResultEnvelope.fail(
+                ErrorCode.INVALID_PARAMETERS,
+                "The file is not a FreeCAD document.",
+                diagnostics=self._diag(start),
+            )
         if target.exists():
-            return ResultEnvelope.fail(ErrorCode.CONFLICT, "Document already exists; it is never overwritten.", diagnostics=self._diag(start))
+            return ResultEnvelope.fail(
+                ErrorCode.CONFLICT,
+                "Document already exists; it is never overwritten.",
+                diagnostics=self._diag(start),
+            )
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(file, target)
-        return ResultEnvelope.ok_result({"document": name, "size_bytes": target.stat().st_size}, diagnostics=self._diag(start))
+        return ResultEnvelope.ok_result(
+            {"document": name, "size_bytes": target.stat().st_size},
+            diagnostics=self._diag(start),
+        )
 
-    def import_geometry(self, name: str, file: Path, source_format: str) -> ResultEnvelope[dict[str, Any]]:
+    def import_geometry(
+        self, name: str, file: Path, source_format: str
+    ) -> ResultEnvelope[dict[str, Any]]:
         """Read a STEP or IGES file into the history-free document ``name`` (F22). Never overwrites."""
         start = time.perf_counter()
         if self._capabilities is None or self._executor is None:
@@ -213,13 +262,19 @@ class FreeCADAdapter:
         fmt = source_format.upper()
         if fmt not in self._capabilities.formats["import"] or fmt == "FCSTD":
             return ResultEnvelope.fail(
-                ErrorCode.IMPORT_FAILED, f"Import of {source_format} is not supported by this adapter.",
-                details={"reason": "unsupported_format", "supported": self._capabilities.formats["import"]},
+                ErrorCode.IMPORT_FAILED,
+                f"Import of {source_format} is not supported by this adapter.",
+                details={
+                    "reason": "unsupported_format",
+                    "supported": self._capabilities.formats["import"],
+                },
                 diagnostics=self._diag(start),
             )
         return self._executor.import_geometry(file, name, fmt)
 
-    def execute_operation(self, operation: OperationRequest) -> ResultEnvelope[dict[str, Any]]:
+    def execute_operation(
+        self, operation: OperationRequest
+    ) -> ResultEnvelope[dict[str, Any]]:
         start = time.perf_counter()
         if self._capabilities is None or self._executor is None:
             return self._not_connected(start)
@@ -228,7 +283,11 @@ class FreeCADAdapter:
             return blocked
         params = operation.params
         resolved: float | None = None
-        if operation.operation == "create_drawing" and isinstance(params, dict) and params.get("scale") == "auto":
+        if (
+            operation.operation == "create_drawing"
+            and isinstance(params, dict)
+            and params.get("scale") == "auto"
+        ):
             params, resolved, failure = self._resolve_auto_scale(params, start)
             if failure is not None:
                 return failure
@@ -240,51 +299,98 @@ class FreeCADAdapter:
             source_document=operation.source.name if operation.source else None,
         )
         if resolved is not None and result.ok and result.data is not None:
-            result = result.model_copy(update={"data": {**result.data, "scale_resolved_from": "auto", "scale": resolved}})
+            result = result.model_copy(
+                update={
+                    "data": {
+                        **result.data,
+                        "scale_resolved_from": "auto",
+                        "scale": resolved,
+                    }
+                }
+            )
         return self._finish_assembly(operation, result)
 
-    def _resolve_auto_scale(self, params: dict[str, Any], start: float) -> tuple[dict[str, Any], float | None, ResultEnvelope[dict[str, Any]] | None]:
+    def _resolve_auto_scale(
+        self, params: dict[str, Any], start: float
+    ) -> tuple[dict[str, Any], float | None, ResultEnvelope[dict[str, Any]] | None]:
         """Replace ``scale: "auto"`` by the largest standard scale that fits the requested views (F24, ADR D-035).
 
         Never guesses: a missing part, bounding box, sheet or view list is left to the executor to reject, and
         a part that fits no standard scale on the sheet is ``INVALID_PARAMETERS``.
         """
-        views, sheet, source = params.get("views"), params.get("sheet"), params.get("source_document")
+        views, sheet, source = (
+            params.get("views"),
+            params.get("sheet"),
+            params.get("source_document"),
+        )
         if not views or not sheet or not source or self._executor is None:
             return params, None, None  # the schema rejects it with the exact reason
-        inspected = self._executor.execute("inspect_document", {}, source_document=source)
+        inspected = self._executor.execute(
+            "inspect_document", {}, source_document=source
+        )
         if not inspected.ok or inspected.data is None:
             return params, None, inspected
         box = (inspected.data.get("body") or {}).get("bounding_box_mm")
         if not box:
-            return params, None, ResultEnvelope.fail(
-                ErrorCode.INVALID_OPERATION, "The part has no measured bounding box, so no scale can be chosen.", diagnostics=self._diag(start))
+            return (
+                params,
+                None,
+                ResultEnvelope.fail(
+                    ErrorCode.INVALID_OPERATION,
+                    "The part has no measured bounding box, so no scale can be chosen.",
+                    diagnostics=self._diag(start),
+                ),
+            )
         size = tuple(float(box["max"][i]) - float(box["min"][i]) for i in range(3))
         try:
-            scale = auto_scale(str(sheet), size, list(views), x_levels(inspected.data, list(views)))  # type: ignore[arg-type]
+            scale = auto_scale(
+                str(sheet), size, list(views), x_levels(inspected.data, list(views))
+            )  # type: ignore[arg-type]
         except KeyError:
             return params, None, None
         if scale is None:
-            return params, None, ResultEnvelope.fail(
-                ErrorCode.INVALID_PARAMETERS, "No standard scale fits these views on the sheet; choose a larger sheet.",
-                details={"sheet": sheet, "size_mm": list(size)}, diagnostics=self._diag(start))
+            return (
+                params,
+                None,
+                ResultEnvelope.fail(
+                    ErrorCode.INVALID_PARAMETERS,
+                    "No standard scale fits these views on the sheet; choose a larger sheet.",
+                    details={"sheet": sheet, "size_mm": list(size)},
+                    diagnostics=self._diag(start),
+                ),
+            )
         return {**params, "scale": scale}, scale, None
 
-    def _finish_assembly(self, operation: OperationRequest, result: ResultEnvelope[dict[str, Any]]) -> ResultEnvelope[dict[str, Any]]:
+    def _finish_assembly(
+        self, operation: OperationRequest, result: ResultEnvelope[dict[str, Any]]
+    ) -> ResultEnvelope[dict[str, Any]]:
         """The app, not the CAD process, computes degrees of freedom and the interference verdict (F23, D-034)."""
         if not result.ok or result.data is None or self._executor is None:
             return result
         data = dict(result.data)
         if operation.operation == "inspect_assembly":
-            data["degrees_of_freedom"] = compute_dof(data.get("components", []), data.get("joints", []))
+            data["degrees_of_freedom"] = compute_dof(
+                data.get("components", []), data.get("joints", [])
+            )
         elif operation.operation == "check_interference":
-            floor = float(operation.params.get("volume_floor_mm3", 1.0)) if isinstance(operation.params, dict) else 1.0
-            data = {**data, **assess_interference(data, self._executor.tolerances.volume_relative, floor)}
+            floor = (
+                float(operation.params.get("volume_floor_mm3", 1.0))
+                if isinstance(operation.params, dict)
+                else 1.0
+            )
+            data = {
+                **data,
+                **assess_interference(
+                    data, self._executor.tolerances.volume_relative, floor
+                ),
+            }
         else:
             return result
         return result.model_copy(update={"data": data})
 
-    def validate_document(self, document: DocumentRef) -> ResultEnvelope[dict[str, Any]]:
+    def validate_document(
+        self, document: DocumentRef
+    ) -> ResultEnvelope[dict[str, Any]]:
         """Independent re-inspection: the validation report comes from the saved file."""
         inspected = self.inspect_document(document)
         if not inspected.ok or inspected.data is None:
@@ -303,18 +409,26 @@ class FreeCADAdapter:
         if request.target_format.lower() == "glb":
             if not self._capabilities.features.get("preview_mesh"):
                 return ResultEnvelope.fail(
-                    ErrorCode.EXPORT_UNSUPPORTED, "Preview meshes need the FreeCAD Part module.",
-                    details={"supported": self._capabilities.formats["export"]}, diagnostics=self._diag(start),
+                    ErrorCode.EXPORT_UNSUPPORTED,
+                    "Preview meshes need the FreeCAD Part module.",
+                    details={"supported": self._capabilities.formats["export"]},
+                    diagnostics=self._diag(start),
                 )
-            return self._executor.export_preview(request.document.name, request.document.name)
+            return self._executor.export_preview(
+                request.document.name, request.document.name
+            )
         if request.target_format.upper() in ("STEP", "IGES", "STL"):
             fmt = request.target_format.upper()
             if fmt not in self._capabilities.formats["export"]:
                 return ResultEnvelope.fail(
-                    ErrorCode.EXPORT_UNSUPPORTED, f"{fmt} export needs the FreeCAD Part module.",
-                    details={"supported": self._capabilities.formats["export"]}, diagnostics=self._diag(start),
+                    ErrorCode.EXPORT_UNSUPPORTED,
+                    f"{fmt} export needs the FreeCAD Part module.",
+                    details={"supported": self._capabilities.formats["export"]},
+                    diagnostics=self._diag(start),
                 )
-            return self._executor.export_geometry(request.document.name, request.document.name, fmt)
+            return self._executor.export_geometry(
+                request.document.name, request.document.name, fmt
+            )
         if request.target_format.lower() != "fcstd":
             return ResultEnvelope.fail(
                 ErrorCode.EXPORT_UNSUPPORTED,
@@ -326,22 +440,34 @@ class FreeCADAdapter:
             source = self._executor._document_path(request.document.name)
         except Exception:
             return ResultEnvelope.fail(
-                ErrorCode.INVALID_PARAMETERS, "Document name is not allowed.", diagnostics=self._diag(start)
+                ErrorCode.INVALID_PARAMETERS,
+                "Document name is not allowed.",
+                diagnostics=self._diag(start),
             )
         if not source.is_file():
             return ResultEnvelope.fail(
-                ErrorCode.DOCUMENT_NOT_FOUND, "The document does not exist.", diagnostics=self._diag(start)
+                ErrorCode.DOCUMENT_NOT_FOUND,
+                "The document does not exist.",
+                diagnostics=self._diag(start),
             )
-        target = self._executor.workspace_root / "exports" / f"{request.document.name}.FCStd"
+        target = (
+            self._executor.workspace_root / "exports" / f"{request.document.name}.FCStd"
+        )
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)  # a copy; the source is never touched
         if not zipfile.is_zipfile(target):
             target.unlink(missing_ok=True)
             return ResultEnvelope.fail(
-                ErrorCode.EXPORT_FAILED, "The exported file failed verification.", diagnostics=self._diag(start)
+                ErrorCode.EXPORT_FAILED,
+                "The exported file failed verification.",
+                diagnostics=self._diag(start),
             )
         return ResultEnvelope.ok_result(
-            {"format": "FCStd", "file": Path(target).as_posix(), "size_bytes": target.stat().st_size},
+            {
+                "format": "FCStd",
+                "file": Path(target).as_posix(),
+                "size_bytes": target.stat().st_size,
+            },
             diagnostics=self._diag(start),
         )
 

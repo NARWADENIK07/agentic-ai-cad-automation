@@ -44,7 +44,10 @@ def test_golden_case(case):
     for field in exp.get("missing_includes", []):
         assert field in missing
     for field, reason in exp.get("reasons", {}).items():
-        assert next(m for m in result.missing_information if m["field"] == field)["reason"] == reason
+        assert (
+            next(m for m in result.missing_information if m["field"] == field)["reason"]
+            == reason
+        )
     for field, value in exp.get("requirements", {}).items():
         got = result.requirements[field]["value"]
         if isinstance(value, float):
@@ -52,7 +55,9 @@ def test_golden_case(case):
         else:
             assert got == value
     if "provenance" in exp:
-        assert {r["provenance"] for r in result.requirements.values()} == {exp["provenance"]}
+        assert {r["provenance"] for r in result.requirements.values()} == {
+            exp["provenance"]
+        }
     for field, prov in exp.get("provenance_of", {}).items():
         assert result.requirements[field]["provenance"] == prov
     for field in exp.get("dropped_fields", []):

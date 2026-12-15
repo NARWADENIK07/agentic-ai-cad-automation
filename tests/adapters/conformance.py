@@ -82,7 +82,9 @@ def check_envelope(result: ResultEnvelope[Any]) -> None:
         assert result.data is not None
     else:
         assert result.data is None
-        assert result.error is not None and result.error.code in {c.value for c in ErrorCode}
+        assert result.error is not None and result.error.code in {
+            c.value for c in ErrorCode
+        }
         assert result.error.message
 
 
@@ -151,7 +153,9 @@ class AdapterConformance:
             check_envelope(result)
             assert not result.ok and result.error.code == ErrorCode.SESSION_UNAVAILABLE
 
-    def test_connect_health_disconnect(self, adapter: CADAdapter, harness: Harness) -> None:
+    def test_connect_health_disconnect(
+        self, adapter: CADAdapter, harness: Harness
+    ) -> None:
         assert adapter.connect(harness.config).ok
         health = adapter.health_check()
         check_envelope(health)
@@ -160,7 +164,9 @@ class AdapterConformance:
         assert adapter.health_check().error.code == ErrorCode.SESSION_UNAVAILABLE
 
     # -------------------------------------------------------- capabilities
-    def test_capabilities_report_shape(self, connected: CADAdapter, caps: CapabilityReport) -> None:
+    def test_capabilities_report_shape(
+        self, connected: CADAdapter, caps: CapabilityReport
+    ) -> None:
         assert caps.adapter_id == connected.adapter_id
         assert caps.adapter_version and caps.cad_version
         assert caps.operations
@@ -178,7 +184,12 @@ class AdapterConformance:
         require_operation(caps, "create_box")
         op_id = new_id(IdPrefix.OPERATION)
         result = connected.execute_operation(
-            OperationRequest(operation="create_box", params=BOX, operation_id=op_id, target_name="conf_box")
+            OperationRequest(
+                operation="create_box",
+                params=BOX,
+                operation_id=op_id,
+                target_name="conf_box",
+            )
         )
         check_envelope(result)
         assert result.ok, result.error
@@ -193,7 +204,10 @@ class AdapterConformance:
             operation="create_box", params=BOX, operation_id=new_id(IdPrefix.OPERATION),
             target_name="conf_idem",
         )  # fmt: skip
-        first, second = connected.execute_operation(request), connected.execute_operation(request)
+        first, second = (
+            connected.execute_operation(request),
+            connected.execute_operation(request),
+        )
         check_envelope(second)
         assert first.ok and second.ok
 
@@ -207,13 +221,20 @@ class AdapterConformance:
     ) -> None:
         require_operation(caps, "create_box")
         bare = connected.execute_operation(
-            OperationRequest(operation="create_box", params={"length": 40, "width": 30, "height": 10})
+            OperationRequest(
+                operation="create_box", params={"length": 40, "width": 30, "height": 10}
+            )
         )  # a bare number has no unit
-        missing = connected.execute_operation(OperationRequest(operation="create_box", params={}))
+        missing = connected.execute_operation(
+            OperationRequest(operation="create_box", params={})
+        )
         for result in (bare, missing):
             check_envelope(result)
             assert not result.ok
-            assert result.error.code in (ErrorCode.INVALID_PARAMETERS, ErrorCode.MISSING_REQUIRED_PARAMETER)
+            assert result.error.code in (
+                ErrorCode.INVALID_PARAMETERS,
+                ErrorCode.MISSING_REQUIRED_PARAMETER,
+            )
 
     def test_unsupported_operation_fails_loudly(
         self, connected: CADAdapter, caps: CapabilityReport
@@ -223,11 +244,18 @@ class AdapterConformance:
             if level == "unsupported" and op not in ("save_document", "validate_document", "export_document")
         ]  # fmt: skip
         if not unsupported:
-            pytest.skip(f"capability: {caps.adapter_id} reports every executable operation supported")
-        result = connected.execute_operation(OperationRequest(operation=unsupported[0], params={}))
+            pytest.skip(
+                f"capability: {caps.adapter_id} reports every executable operation supported"
+            )
+        result = connected.execute_operation(
+            OperationRequest(operation=unsupported[0], params={})
+        )
         check_envelope(result)
         assert not result.ok
-        assert result.error.code in (ErrorCode.CAPABILITY_UNSUPPORTED, ErrorCode.UNKNOWN_OPERATION)
+        assert result.error.code in (
+            ErrorCode.CAPABILITY_UNSUPPORTED,
+            ErrorCode.UNKNOWN_OPERATION,
+        )
 
     def test_modeling_chain_sketch_then_pad(
         self, connected: CADAdapter, caps: CapabilityReport
@@ -235,14 +263,20 @@ class AdapterConformance:
         for op in ("create_sketch", "add_pad"):
             require_operation(caps, op)
         sketch = connected.execute_operation(
-            OperationRequest(operation="create_sketch", params=SKETCH, target_name="conf_s1")
+            OperationRequest(
+                operation="create_sketch", params=SKETCH, target_name="conf_s1"
+            )
         )
         check_envelope(sketch)
         assert sketch.ok, sketch.error
         pad = connected.execute_operation(
             OperationRequest(
                 operation="add_pad",
-                params={"feature_id": "base_pad", "sketch_id": "base_sketch", "length": mm(10)},
+                params={
+                    "feature_id": "base_pad",
+                    "sketch_id": "base_sketch",
+                    "length": mm(10),
+                },
                 source=DocumentRef(name="conf_s1"),
                 target_name="conf_s2",
             )
@@ -266,7 +300,9 @@ class AdapterConformance:
         check_envelope(missing)
         assert not missing.ok and missing.error.code == ErrorCode.DOCUMENT_NOT_FOUND
 
-    def test_validate_document(self, connected: CADAdapter, caps: CapabilityReport) -> None:
+    def test_validate_document(
+        self, connected: CADAdapter, caps: CapabilityReport
+    ) -> None:
         require_operation(caps, "validate_document")
         name = self._create_body_document(connected, caps)
         result = connected.validate_document(DocumentRef(name=name))
@@ -282,15 +318,21 @@ class AdapterConformance:
     ) -> None:
         fmt = require_format(caps)
         name = self._create_body_document(connected, caps)
-        done = connected.export_document(ExportRequest(document=DocumentRef(name=name), target_format=fmt))
+        done = connected.export_document(
+            ExportRequest(document=DocumentRef(name=name), target_format=fmt)
+        )
         check_envelope(done)
         assert done.ok, done.error
-        bad = connected.export_document(ExportRequest(document=DocumentRef(name=name), target_format="NOPE"))
+        bad = connected.export_document(
+            ExportRequest(document=DocumentRef(name=name), target_format="NOPE")
+        )
         check_envelope(bad)
         assert not bad.ok and bad.error.code == ErrorCode.EXPORT_UNSUPPORTED
 
     # ------------------------------------------------------------- timeout
-    def test_timeout_maps_to_retryable_execution_timeout(self, harness: Harness) -> None:
+    def test_timeout_maps_to_retryable_execution_timeout(
+        self, harness: Harness
+    ) -> None:
         if harness.make_timeout_case is None:
             pytest.skip(f"capability: no timeout case ({harness.no_timeout_reason})")
         adapter, request = harness.make_timeout_case()
@@ -301,4 +343,6 @@ class AdapterConformance:
             adapter.disconnect()
         check_envelope(result)
         assert not result.ok
-        assert result.error.code == ErrorCode.EXECUTION_TIMEOUT and result.error.retryable
+        assert (
+            result.error.code == ErrorCode.EXECUTION_TIMEOUT and result.error.retryable
+        )

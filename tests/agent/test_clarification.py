@@ -30,7 +30,9 @@ def _start(case_id: str, tmp_path: Path | None = None):
         from llm_gateway import LLMGateway
 
         graph = build_graph(AgentDeps(gateway=LLMGateway(provider)), InMemorySaver())
-    result = start_request(graph, user_request=case["request"], attachments=case.get("attachments"), **IDS)
+    result = start_request(
+        graph, user_request=case["request"], attachments=case.get("attachments"), **IDS
+    )
     return graph, provider, result
 
 
@@ -38,23 +40,47 @@ def test_plate_without_offsets_asks_for_the_offset_then_completes_with_user_prov
     graph, provider, first = _start("plate_no_offset")
     assert first.status == "needs_clarification" and first.paused
     asked = {q["field"]: q for q in first.questions}
-    assert "hole_edge_offset" in asked and "edges" in asked["hole_edge_offset"]["question"]
-    assert asked["hole_reference"]["choices"] == ["plate_edges", "plate_center", "plate_corner"]
+    assert (
+        "hole_edge_offset" in asked and "edges" in asked["hole_edge_offset"]["question"]
+    )
+    assert asked["hole_reference"]["choices"] == [
+        "plate_edges",
+        "plate_center",
+        "plate_corner",
+    ]
     calls_before = len(provider.calls)
 
-    done = resume_request(graph, first.request_id, {"hole_edge_offset": "10 mm", "hole_reference": "edges"})
-    assert done.status == "classified" and done.missing_information == [] and not done.paused
+    done = resume_request(
+        graph,
+        first.request_id,
+        {"hole_edge_offset": "10 mm", "hole_reference": "edges"},
+    )
+    assert (
+        done.status == "classified"
+        and done.missing_information == []
+        and not done.paused
+    )
     offset = done.requirements["hole_edge_offset"]
-    assert offset["value"] == 10.0 and offset["provenance"] == "user" and offset["source"] == "answer"
+    assert (
+        offset["value"] == 10.0
+        and offset["provenance"] == "user"
+        and offset["source"] == "answer"
+    )
     assert done.requirements["hole_reference"]["value"] == "plate_edges"
-    assert len(provider.calls) == calls_before  # answers are parsed by code, no model call
+    assert (
+        len(provider.calls) == calls_before
+    )  # answers are parsed by code, no model call
 
 
 def test_bad_answer_is_asked_again_with_a_reason_and_inches_are_converted():
     graph, _, first = _start("plate_no_offset")
-    second = resume_request(graph, first.request_id, {"hole_edge_offset": "10", "hole_reference": "edges"})
+    second = resume_request(
+        graph, first.request_id, {"hole_edge_offset": "10", "hole_reference": "edges"}
+    )
     assert second.status == "needs_clarification"
-    item = next(m for m in second.missing_information if m["field"] == "hole_edge_offset")
+    item = next(
+        m for m in second.missing_information if m["field"] == "hole_edge_offset"
+    )
     assert item["reason"] == "invalid_answer" and "unit" in item["question"]
     done = resume_request(graph, first.request_id, {"hole_edge_offset": "0.5 in"})
     assert done.status == "classified"
@@ -71,8 +97,13 @@ def test_conflict_is_settled_by_the_answer():
 
 def test_unrelated_answer_fields_are_ignored_and_rounds_are_bounded():
     graph, _, first = _start("box_missing_height")
-    state = resume_request(graph, first.request_id, {"shell_command": "rm -rf /", "plate_length": "5 mm"})
-    assert "shell_command" not in state.requirements and "plate_length" not in state.requirements
+    state = resume_request(
+        graph, first.request_id, {"shell_command": "rm -rf /", "plate_length": "5 mm"}
+    )
+    assert (
+        "shell_command" not in state.requirements
+        and "plate_length" not in state.requirements
+    )
     for _ in range(3):
         state = resume_request(graph, first.request_id, {})
     assert state.status == "failed" and state.error["code"] == "CLARIFICATION_REQUIRED"
@@ -124,10 +155,18 @@ def test_checkpointer_restores_a_paused_run_in_a_new_process(tmp_path):
         print(json.dumps({{"paused": paused.paused, "status": done.status, "prov": done.requirements["hole_edge_offset"]["provenance"]}}))
         """
     )
-    out = subprocess.run([sys.executable, "-I", "-c", script], capture_output=True, text=True, cwd=ROOT)
+    out = subprocess.run(
+        [sys.executable, "-I", "-c", script], capture_output=True, text=True, cwd=ROOT
+    )
     assert out.returncode == 0, out.stderr
-    assert '"paused": true' in out.stdout and '"status": "classified"' in out.stdout and '"prov": "user"' in out.stdout
-    assert read_result(graph, first.request_id).status == "classified"  # the original process sees it too
+    assert (
+        '"paused": true' in out.stdout
+        and '"status": "classified"' in out.stdout
+        and '"prov": "user"' in out.stdout
+    )
+    assert (
+        read_result(graph, first.request_id).status == "classified"
+    )  # the original process sees it too
 
 
 def test_gateway_failure_is_reported_with_the_c1_error_shape():
@@ -135,8 +174,12 @@ def test_gateway_failure_is_reported_with_the_c1_error_shape():
     from common.errors import CADError, ErrorCode
     from llm_gateway import LLMGateway, RetryPolicy
 
-    provider = FakeProvider([CADError(ErrorCode.LLM_UNAVAILABLE, "down", retryable=False)])
-    graph = build_graph(AgentDeps(gateway=LLMGateway(provider, retry=RetryPolicy(max_attempts=1))))
+    provider = FakeProvider(
+        [CADError(ErrorCode.LLM_UNAVAILABLE, "down", retryable=False)]
+    )
+    graph = build_graph(
+        AgentDeps(gateway=LLMGateway(provider, retry=RetryPolicy(max_attempts=1)))
+    )
     result = start_request(graph, user_request="Create a box", **IDS)
     assert result.status == "failed" and result.error["code"] == "LLM_UNAVAILABLE"
     assert read_result.__name__  # imported for the other tests

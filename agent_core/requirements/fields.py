@@ -57,17 +57,44 @@ class IntentSpec:
         return tuple(dict.fromkeys(names))
 
 
-def _f(name: str, kind: Kind, label: str, question: str, choices: tuple[str, ...] = ()) -> tuple[str, FieldSpec]:
+def _f(
+    name: str, kind: Kind, label: str, question: str, choices: tuple[str, ...] = ()
+) -> tuple[str, FieldSpec]:
     return name, FieldSpec(name, kind, label, question, choices)
 
 
 FIELDS: dict[str, FieldSpec] = dict(
     [
-        _f("plate_length", Kind.LENGTH, "plate length", "What is the plate length (with a unit, e.g. 120 mm)?"),
-        _f("plate_width", Kind.LENGTH, "plate width", "What is the plate width (with a unit)?"),
-        _f("plate_thickness", Kind.LENGTH, "plate thickness", "What is the plate thickness (with a unit)?"),
-        _f("hole_diameter", Kind.LENGTH, "hole diameter", "What is the hole diameter (with a unit)?"),
-        _f("hole_count", Kind.COUNT, "number of holes", "How many holes should the plate have?"),
+        _f(
+            "plate_length",
+            Kind.LENGTH,
+            "plate length",
+            "What is the plate length (with a unit, e.g. 120 mm)?",
+        ),
+        _f(
+            "plate_width",
+            Kind.LENGTH,
+            "plate width",
+            "What is the plate width (with a unit)?",
+        ),
+        _f(
+            "plate_thickness",
+            Kind.LENGTH,
+            "plate thickness",
+            "What is the plate thickness (with a unit)?",
+        ),
+        _f(
+            "hole_diameter",
+            Kind.LENGTH,
+            "hole diameter",
+            "What is the hole diameter (with a unit)?",
+        ),
+        _f(
+            "hole_count",
+            Kind.COUNT,
+            "number of holes",
+            "How many holes should the plate have?",
+        ),
         _f(
             "hole_reference",
             Kind.ENUM,
@@ -81,8 +108,18 @@ FIELDS: dict[str, FieldSpec] = dict(
             "hole offset from the edges",
             "How far from the plate edges should the hole centers be (a distance with a unit, e.g. 10 mm)?",
         ),
-        _f("hole_offset_x", Kind.LENGTH, "hole offset in X", "What is the hole offset in X (with a unit)?"),
-        _f("hole_offset_y", Kind.LENGTH, "hole offset in Y", "What is the hole offset in Y (with a unit)?"),
+        _f(
+            "hole_offset_x",
+            Kind.LENGTH,
+            "hole offset in X",
+            "What is the hole offset in X (with a unit)?",
+        ),
+        _f(
+            "hole_offset_y",
+            Kind.LENGTH,
+            "hole offset in Y",
+            "What is the hole offset in Y (with a unit)?",
+        ),
         _f(
             "hole_positions",
             Kind.POSITIONS,
@@ -93,15 +130,34 @@ FIELDS: dict[str, FieldSpec] = dict(
         _f("width", Kind.LENGTH, "width", "What is the width (with a unit)?"),
         _f("height", Kind.LENGTH, "height", "What is the height (with a unit)?"),
         _f("diameter", Kind.LENGTH, "diameter", "What is the diameter (with a unit)?"),
-        _f("document_name", Kind.TEXT, "document name", "Which document do you mean (its name)?"),
-        _f("parameter_name", Kind.TEXT, "parameter name", "Which parameter should change (its name)?"),
-        _f("new_value", Kind.LENGTH, "new value", "What should the new value be (a length with a unit)?"),
+        _f(
+            "document_name",
+            Kind.TEXT,
+            "document name",
+            "Which document do you mean (its name)?",
+        ),
+        _f(
+            "parameter_name",
+            Kind.TEXT,
+            "parameter name",
+            "Which parameter should change (its name)?",
+        ),
+        _f(
+            "new_value",
+            Kind.LENGTH,
+            "new value",
+            "What should the new value be (a length with a unit)?",
+        ),
     ]
 )
 
 _HOLE_LAYOUT = GroupSpec(
     name="hole_layout",
-    alternatives=(("hole_positions",), ("hole_offset_x", "hole_offset_y"), ("hole_edge_offset",)),
+    alternatives=(
+        ("hole_positions",),
+        ("hole_offset_x", "hole_offset_y"),
+        ("hole_edge_offset",),
+    ),
     ask_field="hole_edge_offset",
     question=FIELDS["hole_edge_offset"].question,
 )

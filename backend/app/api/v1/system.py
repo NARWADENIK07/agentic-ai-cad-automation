@@ -36,42 +36,87 @@ def _model_info(runtime: Runtime) -> dict[str, Any] | None:
 def diagnostics(runtime: Runtime) -> dict[str, Any]:
     """Readiness: database reachable, adapters registered. No paths, no secrets."""
     runtime.ping_database()
-    return {"status": "ok", "database": "ok", "adapters": runtime.adapters.discover(),
-            "default_adapter": runtime.default_adapter, "max_upload_bytes": runtime.max_upload_bytes,
-            "model": _model_info(runtime)}
+    return {
+        "status": "ok",
+        "database": "ok",
+        "adapters": runtime.adapters.discover(),
+        "default_adapter": runtime.default_adapter,
+        "max_upload_bytes": runtime.max_upload_bytes,
+        "model": _model_info(runtime),
+    }
 
 
 @router.get("/adapters", tags=["Adapters"])
 def list_adapters(runtime: Runtime, actor: Actor) -> dict[str, Any]:
     """Registered CAD adapters, plus `bridge` (F19): the CAD on your own computer, `available` while one of your bridges is online.
     Capabilities are detected on demand, see the next route."""
-    items = [{"id": i, "default": i == runtime.default_adapter, "known": i in BUILTIN_ADAPTERS,
-              **({"available": credentials_from_environment() is not None} if i == "onshape" else {})}
-             for i in runtime.adapters.discover()]  # F28: onshape is available only with credentials in the environment
-    items.append({"id": "bridge", "default": False, "known": False, "available": bool(runtime.bridge().online_devices(actor))})
+    items = [
+        {
+            "id": i,
+            "default": i == runtime.default_adapter,
+            "known": i in BUILTIN_ADAPTERS,
+            **(
+                {"available": credentials_from_environment() is not None}
+                if i == "onshape"
+                else {}
+            ),
+        }
+        for i in runtime.adapters.discover()
+    ]  # F28: onshape is available only with credentials in the environment
+    items.append(
+        {
+            "id": "bridge",
+            "default": False,
+            "known": False,
+            "available": bool(runtime.bridge().online_devices(actor)),
+        }
+    )
     return {"items": items, "next_cursor": None}
 
 
 @router.get("/adapters/{adapter_id}/capabilities", tags=["Adapters"])
-def adapter_capabilities(adapter_id: str, runtime: Runtime, actor: Actor) -> dict[str, Any]:
+def adapter_capabilities(
+    adapter_id: str, runtime: Runtime, actor: Actor
+) -> dict[str, Any]:
     """The adapter's C8 capability report, probed at runtime (connects the adapter on first use).
     `bridge` asks your own online bridge (F19)."""
-    adapter = runtime.bridge_adapter(actor, "probe", adapter_id) if runtime.is_bridge(adapter_id) else runtime.adapter(adapter_id)
+    adapter = (
+        runtime.bridge_adapter(actor, "probe", adapter_id)
+        if runtime.is_bridge(adapter_id)
+        else runtime.adapter(adapter_id)
+    )
     result = adapter.get_capabilities()
     if not result.ok or result.data is None:
-        raise CADError(result.error.code, result.error.message, retryable=result.error.retryable)  # type: ignore[union-attr]
+        raise CADError(
+            result.error.code, result.error.message, retryable=result.error.retryable
+        )  # type: ignore[union-attr]
     return result.data.model_dump(mode="json")
 
 
-_CHECK_KEYS = ("id", "name", "status", "required", "version", "bundled_python_version", "executable", "message")
+_CHECK_KEYS = (
+    "id",
+    "name",
+    "status",
+    "required",
+    "version",
+    "bundled_python_version",
+    "executable",
+    "message",
+)
 
 
 def _doctor_report() -> dict[str, Any]:
-    from scripts.doctor import build_report  # the same checks as `python scripts/doctor.py`
+    from scripts.doctor import (
+        build_report,
+    )  # the same checks as `python scripts/doctor.py`
 
     report = build_report()
-    return {"status": report["status"], "failed_checks": report["failed_checks"], "warning_checks": report["warning_checks"],
-            "checks": [{k: c[k] for k in _CHECK_KEYS if k in c} for c in report["checks"]]}
+    return {
+        "status": report["status"],
+        "failed_checks": report["failed_checks"],
+        "warning_checks": report["warning_checks"],
+        "checks": [{k: c[k] for k in _CHECK_KEYS if k in c} for c in report["checks"]],
+    }
 
 
 @router.get("/diagnostics/environment", tags=["System"])

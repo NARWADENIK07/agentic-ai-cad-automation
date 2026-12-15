@@ -17,7 +17,9 @@ MAX_CHUNKS = 500
 _SEP = "\n\n"
 
 
-def _merge_sections(blocks: list[LoadedBlock]) -> list[tuple[int | None, list[str], str]]:
+def _merge_sections(
+    blocks: list[LoadedBlock],
+) -> list[tuple[int | None, list[str], str]]:
     """Join consecutive blocks that share a page and heading path."""
     out: list[tuple[int | None, list[str], list[str]]] = []
     for b in blocks:
@@ -42,7 +44,9 @@ def _cut(text: str, start: int) -> int:
         space = max(text.rfind("\n", floor, limit), text.rfind("\t", floor, limit))
     if space != -1:
         return space
-    forward = min(len(text), start + MAXIMUM)  # a very long word: look a little further, then cut
+    forward = min(
+        len(text), start + MAXIMUM
+    )  # a very long word: look a little further, then cut
     for i in range(limit, forward):
         if text[i].isspace():
             return i
@@ -59,7 +63,9 @@ def _next_start(text: str, end: int, start: int) -> int:
     return end if nxt >= end else nxt
 
 
-def chunk_document(document_id: str, document_sha256: str, loaded: LoadedDocument) -> list[KnowledgeChunk]:
+def chunk_document(
+    document_id: str, document_sha256: str, loaded: LoadedDocument
+) -> list[KnowledgeChunk]:
     """Cut a loaded document into chunks. More than ``MAX_CHUNKS`` is ``INVALID_PARAMETERS`` (``too_large``)."""
     chunks: list[KnowledgeChunk] = []
     offset = 0
@@ -70,15 +76,27 @@ def chunk_document(document_id: str, document_sha256: str, loaded: LoadedDocumen
             piece = text[start:end].strip()
             if piece:
                 if len(chunks) >= MAX_CHUNKS:
-                    raise CADError(ErrorCode.INVALID_PARAMETERS, f"The document has more than {MAX_CHUNKS} passages.",
-                                   details={"reason": "too_large", "max_chunks": MAX_CHUNKS})
+                    raise CADError(
+                        ErrorCode.INVALID_PARAMETERS,
+                        f"The document has more than {MAX_CHUNKS} passages.",
+                        details={"reason": "too_large", "max_chunks": MAX_CHUNKS},
+                    )
                 ordinal = len(chunks)
                 lead = len(text[start:end]) - len(text[start:end].lstrip())
-                chunks.append(KnowledgeChunk(
-                    chunk_id=hashlib.sha256(f"{document_sha256}{ordinal}".encode()).hexdigest()[:16],
-                    document_id=document_id, ordinal=ordinal, text=piece, page=page, heading_path=heading,
-                    char_start=offset + start + lead, char_end=offset + start + lead + len(piece),
-                ))
+                chunks.append(
+                    KnowledgeChunk(
+                        chunk_id=hashlib.sha256(
+                            f"{document_sha256}{ordinal}".encode()
+                        ).hexdigest()[:16],
+                        document_id=document_id,
+                        ordinal=ordinal,
+                        text=piece,
+                        page=page,
+                        heading_path=heading,
+                        char_start=offset + start + lead,
+                        char_end=offset + start + lead + len(piece),
+                    )
+                )
             start = _next_start(text, end, start) if end < len(text) else len(text)
         offset += len(text) + len(_SEP)
     return chunks

@@ -18,7 +18,9 @@ from common.errors import CADError, ErrorCode
 from common.results import ResultEnvelope
 
 ALLOWED_CALLS = ("openFileDialog", "revealInFolder", "bridgeStatus")
-MAX_FILE_BYTES = 50 * 1024 * 1024  # the API upload limit (backend/app/core/runtime.py MAX_UPLOAD_BYTES)
+MAX_FILE_BYTES = (
+    50 * 1024 * 1024
+)  # the API upload limit (backend/app/core/runtime.py MAX_UPLOAD_BYTES)
 BRIDGE_STATES = ("offline", "connecting", "online", "unknown")
 
 
@@ -45,11 +47,19 @@ class BridgeStatus(BaseModel):
     checked_at: str | None = None
 
 
-_ARGS = {"openFileDialog": OpenFileArgs, "revealInFolder": RevealArgs, "bridgeStatus": NoArgs}
+_ARGS = {
+    "openFileDialog": OpenFileArgs,
+    "revealInFolder": RevealArgs,
+    "bridgeStatus": NoArgs,
+}
 
 
 def _denied(message: str, **details: Any) -> dict[str, Any]:
-    return ResultEnvelope[Any].fail(ErrorCode.PERMISSION_DENIED, message, details=details).model_dump(mode="json")
+    return (
+        ResultEnvelope[Any]
+        .fail(ErrorCode.PERMISSION_DENIED, message, details=details)
+        .model_dump(mode="json")
+    )
 
 
 class ChannelPolicy:
@@ -68,17 +78,31 @@ class ChannelPolicy:
         self._pick, self._reveal, self._bridge = pick_file, reveal, bridge_status
         self.max_file_bytes = max_file_bytes
 
-    def call(self, origin: str, name: str, args: dict[str, Any] | None = None) -> dict[str, Any]:
+    def call(
+        self, origin: str, name: str, args: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         if origin.rstrip("/").lower() != self.origin:
-            return _denied("This page may not use the desktop channel.", reason="origin_not_allowed")
+            return _denied(
+                "This page may not use the desktop channel.",
+                reason="origin_not_allowed",
+            )
         if name not in ALLOWED_CALLS:
-            return _denied("That desktop call does not exist.", reason="call_not_allowed")
+            return _denied(
+                "That desktop call does not exist.", reason="call_not_allowed"
+            )
         try:
             parsed = _ARGS[name].model_validate(args or {})
             data = getattr(self, f"_{name}")(parsed)
         except ValidationError:
-            return ResultEnvelope[Any].fail(ErrorCode.INVALID_PARAMETERS, "The arguments are not valid.",
-                                            details={"reason": "bad_arguments"}).model_dump(mode="json")
+            return (
+                ResultEnvelope[Any]
+                .fail(
+                    ErrorCode.INVALID_PARAMETERS,
+                    "The arguments are not valid.",
+                    details={"reason": "bad_arguments"},
+                )
+                .model_dump(mode="json")
+            )
         except CADError as exc:
             return ResultEnvelope[Any].from_error(exc).model_dump(mode="json")
         return ResultEnvelope[Any].ok_result(data).model_dump(mode="json")
@@ -89,20 +113,38 @@ class ChannelPolicy:
             return None
         size = chosen.stat().st_size
         if size > self.max_file_bytes:
-            raise CADError(ErrorCode.INVALID_PARAMETERS, "The file is larger than the upload limit.",
-                           details={"reason": "file_too_large", "limit_bytes": self.max_file_bytes})
-        return {"name": chosen.name, "size": size, "data_base64": base64.b64encode(chosen.read_bytes()).decode("ascii")}
+            raise CADError(
+                ErrorCode.INVALID_PARAMETERS,
+                "The file is larger than the upload limit.",
+                details={
+                    "reason": "file_too_large",
+                    "limit_bytes": self.max_file_bytes,
+                },
+            )
+        return {
+            "name": chosen.name,
+            "size": size,
+            "data_base64": base64.b64encode(chosen.read_bytes()).decode("ascii"),
+        }
 
     def _revealInFolder(self, args: RevealArgs) -> dict[str, bool]:  # noqa: N802
         candidate = Path(args.artifact_path)
         if not candidate.is_absolute():
-            raise CADError(ErrorCode.PERMISSION_DENIED, "That folder may not be opened.", details={"reason": "path_not_allowed"})
+            raise CADError(
+                ErrorCode.PERMISSION_DENIED,
+                "That folder may not be opened.",
+                details={"reason": "path_not_allowed"},
+            )
         resolved = candidate.resolve()
         for root in self.reveal_roots:
             root = root.resolve()
             if resolved == root or root in resolved.parents:
                 return {"revealed": bool(resolved.exists() and self._reveal(resolved))}
-        raise CADError(ErrorCode.PERMISSION_DENIED, "That folder may not be opened.", details={"reason": "path_not_allowed"})
+        raise CADError(
+            ErrorCode.PERMISSION_DENIED,
+            "That folder may not be opened.",
+            details={"reason": "path_not_allowed"},
+        )
 
     def _bridgeStatus(self, _args: NoArgs) -> dict[str, Any]:  # noqa: N802
         return self._bridge().model_dump(mode="json")

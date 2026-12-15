@@ -11,7 +11,13 @@ from knowledge_engine.loaders.text import load_markdown, load_text
 from knowledge_engine.models import LoadedDocument
 
 MAX_BYTES = 20 * 1024 * 1024
-ALLOWED_EXTENSIONS = {".pdf": "pdf", ".docx": "docx", ".md": "markdown", ".markdown": "markdown", ".txt": "text"}
+ALLOWED_EXTENSIONS = {
+    ".pdf": "pdf",
+    ".docx": "docx",
+    ".md": "markdown",
+    ".markdown": "markdown",
+    ".txt": "text",
+}
 MAX_ZIP_MEMBERS = 2000
 MAX_ZIP_UNCOMPRESSED = 50 * 1024 * 1024
 MAX_ZIP_RATIO = 100
@@ -51,7 +57,10 @@ def detect_kind(data: bytes, name: str) -> str:
     lowered = name.lower()
     ext = next((e for e in ALLOWED_EXTENSIONS if lowered.endswith(e)), None)
     if ext is None:
-        raise _bad("unsupported_type", "Only PDF, DOCX, Markdown and plain text files are accepted.")
+        raise _bad(
+            "unsupported_type",
+            "Only PDF, DOCX, Markdown and plain text files are accepted.",
+        )
     declared = ALLOWED_EXTENSIONS[ext]
     if data.startswith(b"%PDF-"):
         found = "pdf"
@@ -61,7 +70,9 @@ def detect_kind(data: bytes, name: str) -> str:
         found = declared if declared in ("markdown", "text") else "text"
     if found in ("pdf", "docx") or declared in ("pdf", "docx"):
         if found != declared:
-            raise _bad("type_mismatch", "The file content does not match its extension.")
+            raise _bad(
+                "type_mismatch", "The file content does not match its extension."
+            )
     return found
 
 

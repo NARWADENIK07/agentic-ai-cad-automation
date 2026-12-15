@@ -33,6 +33,8 @@ def test_real_round_trip():
     if model is None:
         pytest.skip("no Ollama server with a model at " + BASE_URL)
     gw = LLMGateway(OllamaProvider(base_url=BASE_URL, model=model), timeout_seconds=120)
-    res = gw.structured([Message(role="user", content="Reply with JSON: the number 7.")], Answer)
+    res = gw.structured(
+        [Message(role="user", content="Reply with JSON: the number 7.")], Answer
+    )
     assert res.ok, res.error
     assert isinstance(res.data.value.number, int)

@@ -56,11 +56,17 @@ def _angle_deg(raw: Any, info: ValidationInfo) -> float:
 
 
 # Length in mm, any sign (coordinates). Angle in degrees.
-Length = Annotated[float, BeforeValidator(_length_mm), Field(ge=-MAX_COORD_MM, le=MAX_COORD_MM)]
-PositiveLength = Annotated[float, BeforeValidator(_length_mm), Field(gt=0, le=MAX_COORD_MM)]
+Length = Annotated[
+    float, BeforeValidator(_length_mm), Field(ge=-MAX_COORD_MM, le=MAX_COORD_MM)
+]
+PositiveLength = Annotated[
+    float, BeforeValidator(_length_mm), Field(gt=0, le=MAX_COORD_MM)
+]
 Angle = Annotated[float, BeforeValidator(_angle_deg), Field(ge=-3600, le=3600)]
 Ident = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,63}$")]
-PlaneName = Annotated[str, StringConstraints(pattern=r"^(XY|XZ|YZ|[a-z][a-z0-9_]{0,63})$")]
+PlaneName = Annotated[
+    str, StringConstraints(pattern=r"^(XY|XZ|YZ|[a-z][a-z0-9_]{0,63})$")
+]
 
 _STRICT = ConfigDict(extra="forbid", allow_inf_nan=False)
 
@@ -118,7 +124,8 @@ class ArcGeometry(BaseModel):
 
 
 Geometry = Annotated[
-    LineGeometry | RectangleGeometry | CircleGeometry | ArcGeometry, Field(discriminator="type")
+    LineGeometry | RectangleGeometry | CircleGeometry | ArcGeometry,
+    Field(discriminator="type"),
 ]
 
 PART_KINDS: dict[str, dict[str, str]] = {
@@ -138,7 +145,18 @@ class Ref(BaseModel):
     model_config = _STRICT
     geometry: int = Field(ge=0, le=999)
     part: Literal[
-        "start", "end", "center", "edge", "sw", "se", "ne", "nw", "bottom", "right", "top", "left"
+        "start",
+        "end",
+        "center",
+        "edge",
+        "sw",
+        "se",
+        "ne",
+        "nw",
+        "bottom",
+        "right",
+        "top",
+        "left",
     ] = "edge"
 
 
@@ -237,7 +255,9 @@ class CreateSketchParams(BaseModel):
             try:
                 return PART_KINDS[g_type][ref.part]
             except KeyError:
-                raise ValueError(f"{label}: a {g_type} has no part {ref.part!r}") from None
+                raise ValueError(
+                    f"{label}: a {g_type} has no part {ref.part!r}"
+                ) from None
 
         def need(ref: Ref, allowed: tuple[str, ...], label: str) -> None:
             got = kind(ref, label)
@@ -259,7 +279,9 @@ class CreateSketchParams(BaseModel):
             elif isinstance(c, EqualConstraint):
                 ka, kb = kind(c.a, label), kind(c.b, label)
                 if ka == "point" or kb == "point" or ka != kb:
-                    raise ValueError(f"{label}: both references must be line edges or both curve edges")
+                    raise ValueError(
+                        f"{label}: both references must be line edges or both curve edges"
+                    )
             elif isinstance(c, DistanceConstraint):
                 if c.b is None and c.axis is None:
                     need(c.a, ("line",), label)
@@ -284,7 +306,9 @@ class CreateSketchParams(BaseModel):
                 kind(c.a, label)
             if isinstance(c, (DistanceConstraint, RadiusConstraint)):
                 if c.name in names:
-                    raise ValueError(f"{label}: constraint name {c.name!r} is used twice")
+                    raise ValueError(
+                        f"{label}: constraint name {c.name!r} is used twice"
+                    )
                 names.add(c.name)
         return self
 
@@ -312,7 +336,9 @@ class AddPadParams(_ExtrudeBase):
     @model_validator(mode="after")
     def _no_through_all(self) -> AddPadParams:
         if self.through_all:
-            raise ValueError("a pad needs a length; through_all is only valid for a pocket")
+            raise ValueError(
+                "a pad needs a length; through_all is only valid for a pocket"
+            )
         return self
 
 
@@ -340,4 +366,8 @@ def normalize_modeling_params(operation: str, params: dict[str, Any]) -> dict[st
         CADError: a quantity has no unit or a wrong unit kind.
         pydantic.ValidationError: any other schema violation.
     """
-    return MODELING_PARAMS[operation].model_validate(params).model_dump(mode="json", exclude_none=True)
+    return (
+        MODELING_PARAMS[operation]
+        .model_validate(params)
+        .model_dump(mode="json", exclude_none=True)
+    )

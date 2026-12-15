@@ -44,14 +44,29 @@ class EventType(StrEnum):
 
 TERMINAL = frozenset({JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED})
 WAITING = frozenset({JobStatus.APPROVAL_REQUIRED, JobStatus.NEEDS_CLARIFICATION})
-TERMINAL_EVENTS = frozenset({EventType.COMPLETED, EventType.FAILED, EventType.CANCELLED})
+TERMINAL_EVENTS = frozenset(
+    {EventType.COMPLETED, EventType.FAILED, EventType.CANCELLED}
+)
 
 TRANSITIONS: dict[JobStatus, frozenset[JobStatus]] = {
-    JobStatus.QUEUED: frozenset({JobStatus.STARTED, JobStatus.CANCELLED, JobStatus.FAILED}),
-    JobStatus.STARTED: frozenset({JobStatus.APPROVAL_REQUIRED, JobStatus.NEEDS_CLARIFICATION, JobStatus.COMPLETED,
-                                  JobStatus.FAILED, JobStatus.CANCELLED}),
-    JobStatus.APPROVAL_REQUIRED: frozenset({JobStatus.QUEUED, JobStatus.CANCELLED, JobStatus.FAILED}),
-    JobStatus.NEEDS_CLARIFICATION: frozenset({JobStatus.QUEUED, JobStatus.CANCELLED, JobStatus.FAILED}),
+    JobStatus.QUEUED: frozenset(
+        {JobStatus.STARTED, JobStatus.CANCELLED, JobStatus.FAILED}
+    ),
+    JobStatus.STARTED: frozenset(
+        {
+            JobStatus.APPROVAL_REQUIRED,
+            JobStatus.NEEDS_CLARIFICATION,
+            JobStatus.COMPLETED,
+            JobStatus.FAILED,
+            JobStatus.CANCELLED,
+        }
+    ),
+    JobStatus.APPROVAL_REQUIRED: frozenset(
+        {JobStatus.QUEUED, JobStatus.CANCELLED, JobStatus.FAILED}
+    ),
+    JobStatus.NEEDS_CLARIFICATION: frozenset(
+        {JobStatus.QUEUED, JobStatus.CANCELLED, JobStatus.FAILED}
+    ),
     JobStatus.COMPLETED: frozenset(),
     JobStatus.FAILED: frozenset(),
     JobStatus.CANCELLED: frozenset(),
@@ -65,5 +80,8 @@ def sources_of(target: JobStatus) -> frozenset[JobStatus]:
 
 def check_transition(current: JobStatus, target: JobStatus) -> None:
     if target not in TRANSITIONS[current]:
-        raise CADError(ErrorCode.CONFLICT, f"A job cannot move from {current.value} to {target.value}.",
-                       details={"status": current.value})
+        raise CADError(
+            ErrorCode.CONFLICT,
+            f"A job cannot move from {current.value} to {target.value}.",
+            details={"status": current.value},
+        )

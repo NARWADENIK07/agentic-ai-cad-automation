@@ -1,4 +1,3 @@
-
 from cad_engine.registry.operation_registry import (
     OperationRegistry,
     OperationRegistryError,

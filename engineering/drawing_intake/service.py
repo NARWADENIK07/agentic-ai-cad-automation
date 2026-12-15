@@ -39,13 +39,24 @@ def read_drawing(
 ) -> DrawingInterpretation:
     """Read a drawing. Raises ``CADError`` (``INVALID_PARAMETERS`` or ``CAPABILITY_UNSUPPORTED``) with ``details.reason``."""
     if not data:
-        raise CADError(ErrorCode.INVALID_PARAMETERS, "The file is empty.", details={"reason": "unreadable"})
+        raise CADError(
+            ErrorCode.INVALID_PARAMETERS,
+            "The file is empty.",
+            details={"reason": "unreadable"},
+        )
     if len(data) > MAX_BYTES:
-        raise CADError(ErrorCode.INVALID_PARAMETERS, "The file is larger than 20 MiB.", details={"reason": "too_large"})
+        raise CADError(
+            ErrorCode.INVALID_PARAMETERS,
+            "The file is larger than 20 MiB.",
+            details={"reason": "too_large"},
+        )
     kind = detect_kind(data)
     if kind is None:
-        raise CADError(ErrorCode.INVALID_PARAMETERS, "Only PDF, PNG and JPEG drawings are read.",
-                       details={"reason": "unsupported_format"})
+        raise CADError(
+            ErrorCode.INVALID_PARAMETERS,
+            "Only PDF, PNG and JPEG drawings are read.",
+            details={"reason": "unsupported_format"},
+        )
     if kind == "pdf":
         return _read_pdf(data, name=name, pdf=pdf, ocr=ocr, proposer=proposer)
     return _read_image(data, name=name, ocr=ocr, proposer=proposer, kind=kind)
@@ -59,10 +70,19 @@ def _ocr(ocr: TextExtractor | None) -> TextExtractor:
     return OcrTextExtractor()
 
 
-def _read_image(data: bytes, *, name: str, ocr: TextExtractor | None, proposer: Proposer | None, kind: str) -> DrawingInterpretation:
+def _read_image(
+    data: bytes,
+    *,
+    name: str,
+    ocr: TextExtractor | None,
+    proposer: Proposer | None,
+    kind: str,
+) -> DrawingInterpretation:
     extractor = _ocr(ocr)
     interp = interpret_boxes(
-        extractor.extract(data), source_name=_label(name), source_sha256=hashlib.sha256(data).hexdigest(),
+        extractor.extract(data),
+        source_name=_label(name),
+        source_sha256=hashlib.sha256(data).hexdigest(),
         engine={"text": getattr(extractor, "name", "unknown"), "kind": kind},
     )
     return assign_roles(interp, list(proposer(data, interp)) if proposer else [])
@@ -72,8 +92,14 @@ def _has_dimensions(interp: DrawingInterpretation) -> bool:
     return any(i.kind in ("length", "diameter", "radius") for i in interp.items)
 
 
-def _read_pdf(data: bytes, *, name: str, pdf: TextExtractor | None, ocr: TextExtractor | None,
-              proposer: Proposer | None) -> DrawingInterpretation:
+def _read_pdf(
+    data: bytes,
+    *,
+    name: str,
+    pdf: TextExtractor | None,
+    ocr: TextExtractor | None,
+    proposer: Proposer | None,
+) -> DrawingInterpretation:
     """Text layer first. Only when it gives no dimensions at all is a page-sized embedded image read by OCR."""
     extractor = pdf or PdfTextExtractor()
     sha = hashlib.sha256(data).hexdigest()
@@ -92,32 +118,50 @@ def _read_pdf(data: bytes, *, name: str, pdf: TextExtractor | None, ocr: TextExt
                 pages = extractor.page_count(data)
             except Exception:  # the text was read already; a page count is only a note
                 pages = 1
-        interp = interpret_boxes(boxes, source_name=_label(name), source_sha256=sha, pages=pages,
-                                 engine={"text": getattr(extractor, "name", "unknown"), "kind": "pdf"})
+        interp = interpret_boxes(
+            boxes,
+            source_name=_label(name),
+            source_sha256=sha,
+            pages=pages,
+            engine={"text": getattr(extractor, "name", "unknown"), "kind": "pdf"},
+        )
         if _has_dimensions(interp):
             if proposer is not None:
-                interp.notes.append("No vision proposals for a PDF with a text layer; roles are guessed conservatively.")
+                interp.notes.append(
+                    "No vision proposals for a PDF with a text layer; roles are guessed conservatively."
+                )
             return assign_roles(interp)
     # no usable text layer: a scan?
     image = embedded_page_image(data)
     if image is None:
         if no_text is not None:
-            raise CADError(ErrorCode.INVALID_PARAMETERS,
-                           "The PDF has no text layer and no page-sized image; upload a PNG or JPEG of the drawing.",
-                           details={"reason": "no_text"}) from no_text
+            raise CADError(
+                ErrorCode.INVALID_PARAMETERS,
+                "The PDF has no text layer and no page-sized image; upload a PNG or JPEG of the drawing.",
+                details={"reason": "no_text"},
+            ) from no_text
         assert interp is not None
-        return assign_roles(interp)  # text without dimensions and no scan: nothing to read, nothing invented
+        return assign_roles(
+            interp
+        )  # text without dimensions and no scan: nothing to read, nothing invented
     scan = _ocr(ocr)
     scanned = interpret_boxes(
-        scan.extract(image), source_name=_label(name), source_sha256=sha, pages=interp.pages if interp else 1,
+        scan.extract(image),
+        source_name=_label(name),
+        source_sha256=sha,
+        pages=interp.pages if interp else 1,
         engine={"text": getattr(scan, "name", "unknown"), "kind": "pdf_scan"},
     )
-    scanned.notes.append("Read by OCR from the page image embedded in the PDF (a scan); every value is OCR output.")
+    scanned.notes.append(
+        "Read by OCR from the page image embedded in the PDF (a scan); every value is OCR output."
+    )
     return assign_roles(scanned, list(proposer(image, scanned)) if proposer else [])
 
 
 def _label(name: str) -> str:
     """A safe display name: last path part, printable, at most 80 characters."""
     base = name.replace("\\", "/").rsplit("/", 1)[-1]
-    cleaned = "".join(c for c in base if c.isprintable() and c not in '<>"')[:80].strip()
+    cleaned = "".join(c for c in base if c.isprintable() and c not in '<>"')[
+        :80
+    ].strip()
     return cleaned or "drawing"

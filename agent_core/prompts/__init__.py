@@ -38,7 +38,10 @@ class Prompt:
             out = out.replace("{{" + key + "}}", value)
         left = re.findall(r"\{\{(\w+)\}\}", out)
         if left:
-            raise CADError(ErrorCode.INTERNAL_ERROR, f"Prompt {self.ref} has unfilled placeholders: {left}")
+            raise CADError(
+                ErrorCode.INTERNAL_ERROR,
+                f"Prompt {self.ref} has unfilled placeholders: {left}",
+            )
         return out
 
 
@@ -51,7 +54,9 @@ def load_prompt(name: str, version: int | None = None) -> Prompt:
             found[int(match["version"])] = path
     chosen = version if version is not None else max(found, default=None)
     if chosen is None or chosen not in found:
-        raise CADError(ErrorCode.INTERNAL_ERROR, f"Prompt {name!r} version {version} not found.")
+        raise CADError(
+            ErrorCode.INTERNAL_ERROR, f"Prompt {name!r} version {version} not found."
+        )
     return Prompt(name, chosen, found[chosen].read_text(encoding="utf-8"))
 
 
@@ -68,4 +73,6 @@ def wrap_untrusted(kind: str, label: str, text: str) -> str:
 
 def wrap_request(text: str) -> str:
     """Wrap the user's request in its own delimiter."""
-    return f"<user_request>\n{_UNTRUSTED_TAG.sub('[tag removed]', text)}\n</user_request>"
+    return (
+        f"<user_request>\n{_UNTRUSTED_TAG.sub('[tag removed]', text)}\n</user_request>"
+    )

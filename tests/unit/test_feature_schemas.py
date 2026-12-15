@@ -45,7 +45,10 @@ def test_hole_without_positions_is_rejected_as_missing_parameter():
     del params["positions"]
     with pytest.raises(ValidationError) as exc:
         normalize_params("add_hole", params)
-    assert any(e["type"] == "missing" and e["loc"] == ("positions",) for e in exc.value.errors())
+    assert any(
+        e["type"] == "missing" and e["loc"] == ("positions",)
+        for e in exc.value.errors()
+    )
 
 
 def test_executor_reports_missing_coordinates_with_the_contract_code(tmp_path):
@@ -74,7 +77,10 @@ def test_hole_needs_exactly_one_of_depth_or_through_all():
         normalize_params("add_hole", hole(through_all=False))
     with pytest.raises(ValidationError):
         normalize_params("add_hole", hole(depth=mm(5)))
-    assert normalize_params("add_hole", hole(through_all=False, depth=mm(5)))["depth"] == 5.0
+    assert (
+        normalize_params("add_hole", hole(through_all=False, depth=mm(5)))["depth"]
+        == 5.0
+    )
 
 
 def test_hole_placement_needs_exactly_one_target():
@@ -83,8 +89,12 @@ def test_hole_placement_needs_exactly_one_target():
     with pytest.raises(ValidationError):
         normalize_params("add_hole", hole(placement={"face": "top", "plane": "XY"}))
     with pytest.raises(ValidationError):
-        normalize_params("add_hole", hole(placement={"face": "top", "plane_offset": mm(3)}))
-    out = normalize_params("add_hole", hole(placement={"plane": "XZ", "plane_offset": mm(3)}))
+        normalize_params(
+            "add_hole", hole(placement={"face": "top", "plane_offset": mm(3)})
+        )
+    out = normalize_params(
+        "add_hole", hole(placement={"plane": "XZ", "plane_offset": mm(3)})
+    )
     assert out["placement"] == {"plane": "XZ", "plane_offset": 3.0}
 
 
@@ -104,12 +114,19 @@ def test_pattern_expands_to_explicit_positions():
     params = hole(through_all=True)
     del params["positions"]
     params["pattern"] = {
-        "origin": pt(10, 10), "count_x": 2, "count_y": 2, "spacing_x": mm(100), "spacing_y": mm(60),
+        "origin": pt(10, 10),
+        "count_x": 2,
+        "count_y": 2,
+        "spacing_x": mm(100),
+        "spacing_y": mm(60),
     }
     out = normalize_params("add_hole", params)
     assert "pattern" not in out
     assert out["positions"] == [
-        {"x": 10.0, "y": 10.0}, {"x": 110.0, "y": 10.0}, {"x": 10.0, "y": 70.0}, {"x": 110.0, "y": 70.0},
+        {"x": 10.0, "y": 10.0},
+        {"x": 110.0, "y": 10.0},
+        {"x": 10.0, "y": 70.0},
+        {"x": 110.0, "y": 70.0},
     ]
 
 
@@ -137,8 +154,12 @@ def test_pattern_needs_spacing_when_repeating():
     ],
 )
 def test_fillet_and_chamfer_accept_geometric_selectors(selector):
-    fillet = normalize_params("create_fillet", {"feature_id": "f1", "selector": selector, "radius": mm(3)})
-    chamfer = normalize_params("create_chamfer", {"feature_id": "c1", "selector": selector, "size": mm(1)})
+    fillet = normalize_params(
+        "create_fillet", {"feature_id": "f1", "selector": selector, "radius": mm(3)}
+    )
+    chamfer = normalize_params(
+        "create_chamfer", {"feature_id": "c1", "selector": selector, "size": mm(1)}
+    )
     assert fillet["radius"] == 3.0 and fillet["selector"]["kind"] == selector["kind"]
     assert chamfer["size"] == 1.0
 
@@ -156,26 +177,42 @@ def test_fillet_and_chamfer_accept_geometric_selectors(selector):
 )
 def test_selectors_reject_names_and_malformed_input(selector):
     with pytest.raises(ValidationError):
-        normalize_params("create_fillet", {"feature_id": "f1", "selector": selector, "radius": mm(3)})
+        normalize_params(
+            "create_fillet", {"feature_id": "f1", "selector": selector, "radius": mm(3)}
+        )
 
 
 def test_fillet_radius_must_be_positive_with_a_unit():
     sel = {"kind": "parallel_to_axis", "axis": "Z"}
     with pytest.raises(ValidationError):
-        normalize_params("create_fillet", {"feature_id": "f1", "selector": sel, "radius": mm(0)})
+        normalize_params(
+            "create_fillet", {"feature_id": "f1", "selector": sel, "radius": mm(0)}
+        )
     with pytest.raises(CADError):
-        normalize_params("create_fillet", {"feature_id": "f1", "selector": sel, "radius": 3})
+        normalize_params(
+            "create_fillet", {"feature_id": "f1", "selector": sel, "radius": 3}
+        )
 
 
 def test_modify_parameter_schema():
     out = normalize_params(
-        "modify_parameter", {"feature_id": "mount_holes_sketch", "parameter": "diameter", "value": mm(10)}
+        "modify_parameter",
+        {"feature_id": "mount_holes_sketch", "parameter": "diameter", "value": mm(10)},
     )
-    assert out == {"feature_id": "mount_holes_sketch", "parameter": "diameter", "value": 10.0}
+    assert out == {
+        "feature_id": "mount_holes_sketch",
+        "parameter": "diameter",
+        "value": 10.0,
+    }
     with pytest.raises(ValidationError):
-        normalize_params("modify_parameter", {"feature_id": "x", "parameter": "Edge7!", "value": mm(1)})
+        normalize_params(
+            "modify_parameter",
+            {"feature_id": "x", "parameter": "Edge7!", "value": mm(1)},
+        )
     with pytest.raises(CADError):
-        normalize_params("modify_parameter", {"feature_id": "x", "parameter": "length", "value": 5})
+        normalize_params(
+            "modify_parameter", {"feature_id": "x", "parameter": "length", "value": 5}
+        )
 
 
 def test_no_public_schema_exposes_cad_internal_names():

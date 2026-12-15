@@ -31,9 +31,13 @@ def recognized_lines(inspection: dict[str, Any] | None) -> list[str]:
             detail = f" diameter {item.get('diameter_mm')} mm"
         elif kind == "extrusion":
             detail = f" length {item.get('length_mm')} mm"
-        lines.append(f"Recognized, not original: {kind}{detail} (confidence {item.get('confidence')}, "
-                     f"fit {item.get('fit_residual_mm')} mm)")
+        lines.append(
+            f"Recognized, not original: {kind}{detail} (confidence {item.get('confidence')}, "
+            f"fit {item.get('fit_residual_mm')} mm)"
+        )
     unrec = (inspection or {}).get("recognized", {}).get("unrecognized", {})
     if unrec.get("face_count"):
-        lines.append(f"Not recognized: {unrec['face_count']} faces ({', '.join(f'{k} {v}' for k, v in unrec.get('by_surface', {}).items())})")
+        lines.append(
+            f"Not recognized: {unrec['face_count']} faces ({', '.join(f'{k} {v}' for k, v in unrec.get('by_surface', {}).items())})"
+        )
     return lines

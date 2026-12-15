@@ -60,7 +60,9 @@ class CapabilityReport(BaseModel):
     cad_version: str
     operations: dict[str, Support]
     features: dict[str, Any] = Field(default_factory=dict)
-    formats: dict[str, list[str]] = Field(default_factory=lambda: {"export": [], "import": []})
+    formats: dict[str, list[str]] = Field(
+        default_factory=lambda: {"export": [], "import": []}
+    )
     # Why an operation is limited or unsupported, by operation name.
     reasons: dict[str, str] = Field(default_factory=dict)
 

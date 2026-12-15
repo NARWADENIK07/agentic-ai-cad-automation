@@ -1,4 +1,3 @@
-
 import json
 import re
 import tempfile
@@ -14,12 +13,7 @@ from backend.app.core.environment_check import (
 )
 
 
-MACRO_PATH = (
-    PROJECT_ROOT
-    / "cad_engine"
-    / "macros"
-    / "create_sphere.FCMacro"
-)
+MACRO_PATH = PROJECT_ROOT / "cad_engine" / "macros" / "create_sphere.FCMacro"
 
 
 class SphereCreationError(RuntimeError):
@@ -40,9 +34,7 @@ def create_sphere(
         raise ValueError("Invalid output filename.")
 
     if not MACRO_PATH.is_file():
-        raise FileNotFoundError(
-            f"Sphere macro not found: {MACRO_PATH}"
-        )
+        raise FileNotFoundError(f"Sphere macro not found: {MACRO_PATH}")
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     request_dir = OUTPUT_DIR / "requests"
@@ -77,9 +69,7 @@ def create_sphere(
         )
 
         if not report["success"]:
-            raise SphereCreationError(
-                f"FreeCAD execution failed: {report['stderr']}"
-            )
+            raise SphereCreationError(f"FreeCAD execution failed: {report['stderr']}")
 
         result_line = next(
             (
@@ -91,20 +81,14 @@ def create_sphere(
         )
 
         if result_line is None:
-            raise SphereCreationError(
-                "FreeCAD did not return a result."
-            )
+            raise SphereCreationError("FreeCAD did not return a result.")
 
         result = json.loads(result_line)
 
         if not result.get("success"):
-            raise SphereCreationError(
-                result.get("error", "Sphere creation failed.")
-            )
+            raise SphereCreationError(result.get("error", "Sphere creation failed."))
 
-        result["execution_duration_seconds"] = (
-            report["duration_seconds"]
-        )
+        result["execution_duration_seconds"] = report["duration_seconds"]
 
         return result
 

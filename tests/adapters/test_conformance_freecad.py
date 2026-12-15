@@ -29,7 +29,10 @@ class TestFreeCADConformance(AdapterConformance):
             # A 50 ms limit cannot start FreeCAD; the probe is stubbed so connect() passes.
             executor = PrimitiveExecutor(workspace, timeout_seconds=0.05)
             stub = ResultEnvelope.ok_result(
-                {"freecad_version": "stub", "modules": dict.fromkeys(("part", "sketcher", "partdesign"), True)}
+                {
+                    "freecad_version": "stub",
+                    "modules": dict.fromkeys(("part", "sketcher", "partdesign"), True),
+                }
             )
             slow = FreeCADAdapter(executor=executor, probe=lambda: stub)
             return slow, OperationRequest(operation="create_box", params=BOX)

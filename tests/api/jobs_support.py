@@ -57,9 +57,18 @@ class SlowAdapter(MockAdapter):
         if self.hang:
             self.in_cad.set()
             result = SubprocessLauncher().launch(
-                [sys.executable, "-c", SLEEPER, str(self.pid_file)], env=dict(os.environ), cwd=self.work_dir,
-                timeout_seconds=120)
+                [sys.executable, "-c", SLEEPER, str(self.pid_file)],
+                env=dict(os.environ),
+                cwd=self.work_dir,
+                timeout_seconds=120,
+            )
             if result.cancelled or result.timed_out:
-                code = ErrorCode.EXECUTION_TIMEOUT if result.timed_out else ErrorCode.EXECUTION_FAILED
-                return ResultEnvelope.fail(code, "The CAD process was stopped.", retryable=False)
+                code = (
+                    ErrorCode.EXECUTION_TIMEOUT
+                    if result.timed_out
+                    else ErrorCode.EXECUTION_FAILED
+                )
+                return ResultEnvelope.fail(
+                    code, "The CAD process was stopped.", retryable=False
+                )
         return super().execute_operation(operation)

@@ -30,8 +30,14 @@ def _same(a: Any, b: Any, tol: float) -> bool:
         return abs(a - b) <= tol
     if isinstance(a, Mapping) and isinstance(b, Mapping):
         return a.keys() == b.keys() and all(_same(a[k], b[k], tol) for k in a)
-    if isinstance(a, Sequence) and isinstance(b, Sequence) and not isinstance(a, str | bytes):
-        return len(a) == len(b) and all(_same(x, y, tol) for x, y in zip(a, b, strict=True))
+    if (
+        isinstance(a, Sequence)
+        and isinstance(b, Sequence)
+        and not isinstance(a, str | bytes)
+    ):
+        return len(a) == len(b) and all(
+            _same(x, y, tol) for x, y in zip(a, b, strict=True)
+        )
     return a == b
 
 
@@ -54,7 +60,9 @@ def feature_impacts(
                 flags.append("failed")
             if a.get("state") != b.get("state"):
                 flags.append("state_changed")
-        changed = a is None or not _same(b.get("parameters"), a.get("parameters"), tol.linear_mm)
+        changed = a is None or not _same(
+            b.get("parameters"), a.get("parameters"), tol.linear_mm
+        )
         out.append(
             FeatureImpact(
                 id=fid,
@@ -73,15 +81,27 @@ def _holes(inspection: Mapping[str, Any]) -> list[HoleSide]:
     holes = (inspection.get("body") or {}).get("holes") or []
     if not holes:
         holes = inspection.get("holes") or []
-    return [HoleSide(diameter_mm=float(h["diameter_mm"]), center_mm=tuple(float(c) for c in h["center_mm"])) for h in holes]
+    return [
+        HoleSide(
+            diameter_mm=float(h["diameter_mm"]),
+            center_mm=tuple(float(c) for c in h["center_mm"]),
+        )
+        for h in holes
+    ]
 
 
-def hole_deltas(before: Mapping[str, Any], after: Mapping[str, Any], tol: Tolerances) -> list[HoleDelta]:
+def hole_deltas(
+    before: Mapping[str, Any], after: Mapping[str, Any], tol: Tolerances
+) -> list[HoleDelta]:
     """Match holes by nearest XY centre (greedy, deterministic); report resize, move, loss, new holes."""
     pending = _holes(after)
     out: list[HoleDelta] = []
     for b in _holes(before):
-        best = min(range(len(pending)), key=lambda i: math.dist(b.center_mm[:2], pending[i].center_mm[:2]), default=None)
+        best = min(
+            range(len(pending)),
+            key=lambda i: math.dist(b.center_mm[:2], pending[i].center_mm[:2]),
+            default=None,
+        )
         if best is None:
             out.append(HoleDelta(before=b, after=None, flags=["lost"]))
             continue
@@ -96,7 +116,9 @@ def hole_deltas(before: Mapping[str, Any], after: Mapping[str, Any], tol: Tolera
     return out
 
 
-def geometry_delta(before: Mapping[str, Any], after: Mapping[str, Any], tol: Tolerances) -> GeometryDelta:
+def geometry_delta(
+    before: Mapping[str, Any], after: Mapping[str, Any], tol: Tolerances
+) -> GeometryDelta:
     bb, ba = before.get("body") or {}, after.get("body") or {}
     box_b = (bb.get("bounding_box_mm") or {}).get("size")
     box_a = (ba.get("bounding_box_mm") or {}).get("size")
@@ -104,7 +126,9 @@ def geometry_delta(before: Mapping[str, Any], after: Mapping[str, Any], tol: Tol
     vb, va = bb.get("volume_mm3"), ba.get("volume_mm3")
     return GeometryDelta(
         bounding_box_mm=BoxDelta(before=box_b, after=box_a, changed=bool(changed)),
-        volume_mm3=Delta(before=vb, after=va, delta=None if vb is None or va is None else va - vb),
+        volume_mm3=Delta(
+            before=vb, after=va, delta=None if vb is None or va is None else va - vb
+        ),
         holes=hole_deltas(before, after, tol),
     )
 
@@ -141,22 +165,40 @@ def build_report(
         geometry = geometry_delta(before, after, tol)
         lost = sum("lost" in h.flags for h in geometry.holes)
         if lost:
-            warnings.append({"code": "HOLE_LOST", "message": f"{lost} hole(s) of the base document are no longer in the result."})
+            warnings.append(
+                {
+                    "code": "HOLE_LOST",
+                    "message": f"{lost} hole(s) of the base document are no longer in the result.",
+                }
+            )
     else:  # nothing was measured: still say what the change would have touched
         fb = feature_map(before)
         impacts = [
             FeatureImpact(
-                id=fid, type=str(fb[fid].get("type", "")), relation="edited" if fid == edited_feature else "downstream",
-                state_before=fb[fid].get("state"), flags=["not_evaluated"],
+                id=fid,
+                type=str(fb[fid].get("type", "")),
+                relation="edited" if fid == edited_feature else "downstream",
+                state_before=fb[fid].get("state"),
+                flags=["not_evaluated"],
             )
             for fid in affected_by(before, edited_feature)
         ]
     outcome = "ok"
     if error is None and after is None:
-        error = {"code": ErrorCode.EXECUTION_FAILED.value, "message": "The dry run produced no result.", "retryable": False, "details": {}}
+        error = {
+            "code": ErrorCode.EXECUTION_FAILED.value,
+            "message": "The dry run produced no result.",
+            "retryable": False,
+            "details": {},
+        }
     broke = [i.id for i in impacts if "failed" in i.flags or "missing_after" in i.flags]
     if error is None and broke:
-        error = {"code": ErrorCode.GEOMETRY_VALIDATION_FAILED.value, "message": "The change breaks: " + ", ".join(broke) + ".", "retryable": False, "details": {"features": broke}}
+        error = {
+            "code": ErrorCode.GEOMETRY_VALIDATION_FAILED.value,
+            "message": "The change breaks: " + ", ".join(broke) + ".",
+            "retryable": False,
+            "details": {"features": broke},
+        }
     if error is not None or (validation or {}).get("status") == "fail":
         outcome = "failed"
     report = ImpactReport(
@@ -175,7 +217,9 @@ def build_report(
     return report.with_hash()
 
 
-def reports_agree(a: ImpactReport, b: ImpactReport, tolerances: Tolerances | None = None) -> bool:
+def reports_agree(
+    a: ImpactReport, b: ImpactReport, tolerances: Tolerances | None = None
+) -> bool:
     """True when two dry runs of the same change measured the same thing (within tolerance).
 
     Used before applying: the approved report and a fresh run must agree, else nothing is promoted.
@@ -184,7 +228,9 @@ def reports_agree(a: ImpactReport, b: ImpactReport, tolerances: Tolerances | Non
     tol = tolerances or Tolerances()
     if a.outcome != b.outcome or a.change != b.change:
         return False
-    sig = lambda r: [(i.id, i.relation, i.state_after, tuple(i.flags)) for i in r.affected_features]  # noqa: E731
+    sig = lambda r: [  # noqa: E731
+        (i.id, i.relation, i.state_after, tuple(i.flags)) for i in r.affected_features
+    ]
     if sig(a) != sig(b):
         return False
     ga, gb = a.geometry, b.geometry
@@ -193,11 +239,19 @@ def reports_agree(a: ImpactReport, b: ImpactReport, tolerances: Tolerances | Non
     if not _same(ga.bounding_box_mm.after, gb.bounding_box_mm.after, tol.linear_mm):
         return False
     va, vb = ga.volume_mm3.after, gb.volume_mm3.after
-    if (va is None) != (vb is None) or (va is not None and abs(va - vb) > tol.volume_relative * max(abs(va), abs(vb), 1.0)):
+    if (va is None) != (vb is None) or (
+        va is not None
+        and abs(va - vb) > tol.volume_relative * max(abs(va), abs(vb), 1.0)
+    ):
         return False
     if len(ga.holes) != len(gb.holes):
         return False
     return all(
-        _same(x.model_dump(mode="json")["after"], y.model_dump(mode="json")["after"], tol.linear_mm) and x.flags == y.flags
+        _same(
+            x.model_dump(mode="json")["after"],
+            y.model_dump(mode="json")["after"],
+            tol.linear_mm,
+        )
+        and x.flags == y.flags
         for x, y in zip(ga.holes, gb.holes, strict=True)
     )

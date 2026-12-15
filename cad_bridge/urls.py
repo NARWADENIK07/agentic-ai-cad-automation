@@ -20,7 +20,9 @@ def _split(server: str) -> tuple[str, str, str]:
         raise InsecureServerError("The server must be an https:// (or wss://) URL.")
     secure = scheme in ("https", "wss")
     if not secure and parts.hostname.lower() not in LOOPBACK:
-        raise InsecureServerError("Plain http:// or ws:// is allowed for localhost only. Use https://.")
+        raise InsecureServerError(
+            "Plain http:// or ws:// is allowed for localhost only. Use https://."
+        )
     if parts.username or parts.password:
         raise InsecureServerError("Do not put credentials in the server URL.")
     return ("https" if secure else "http"), parts.netloc, parts.path.rstrip("/")

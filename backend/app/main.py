@@ -1,4 +1,3 @@
-
 import argparse
 import json
 
@@ -39,19 +38,14 @@ def doctor(json_output: bool = False) -> int:
 
         print("\n" + "=" * 55)
         print(f"Final status: {report['status']}")
-        print(
-            f"Failed checks: {report['failed_checks']}"
-            f"/{report['total_checks']}"
-        )
+        print(f"Failed checks: {report['failed_checks']}/{report['total_checks']}")
         print("=" * 55)
 
     return 0 if report["status"] == "READY" else 1
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Agentic AI CAD Automation CLI"
-    )
+    parser = argparse.ArgumentParser(description="Agentic AI CAD Automation CLI")
 
     subparsers = parser.add_subparsers(
         dest="command",

@@ -17,7 +17,10 @@ class NavigationGuard:
     def decide(self, url: str) -> Decision:
         parts = urlsplit(url.strip())
         scheme = parts.scheme.lower()
-        if scheme not in ("http", "https"):  # file:, javascript:, data:, blob:, ftp: ... never
+        if scheme not in (
+            "http",
+            "https",
+        ):  # file:, javascript:, data:, blob:, ftp: ... never
             return "deny"
         if not parts.hostname or parts.username or parts.password:
             return "deny"

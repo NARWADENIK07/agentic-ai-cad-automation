@@ -41,18 +41,27 @@ PLATE = (120.0, 80.0, 10.0)
 
 def _plate_glb() -> bytes:
     """A 120 x 80 x 10 mm block as a real GLB, written by the runtime's own writer (no geometry kernel involved)."""
-    spec = importlib.util.spec_from_file_location("rt", ROOT / "cad_engine" / "runtime" / "freecad_runtime.py")
+    spec = importlib.util.spec_from_file_location(
+        "rt", ROOT / "cad_engine" / "runtime" / "freecad_runtime.py"
+    )
     assert spec and spec.loader
     runtime = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(runtime)
     x, y, z = PLATE
-    p = {(i, j, k): (i * x, j * y, k * z) for i in (0, 1) for j in (0, 1) for k in (0, 1)}
+    p = {
+        (i, j, k): (i * x, j * y, k * z) for i in (0, 1) for j in (0, 1) for k in (0, 1)
+    }
     quads = [
-        ((0, 0, 0), (0, 1, 0), (1, 1, 0), (1, 0, 0)), ((0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)),
-        ((0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1)), ((0, 1, 0), (0, 1, 1), (1, 1, 1), (1, 1, 0)),
-        ((0, 0, 0), (0, 0, 1), (0, 1, 1), (0, 1, 0)), ((1, 0, 0), (1, 1, 0), (1, 1, 1), (1, 0, 1)),
+        ((0, 0, 0), (0, 1, 0), (1, 1, 0), (1, 0, 0)),
+        ((0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)),
+        ((0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1)),
+        ((0, 1, 0), (0, 1, 1), (1, 1, 1), (1, 1, 0)),
+        ((0, 0, 0), (0, 0, 1), (0, 1, 1), (0, 1, 0)),
+        ((1, 0, 0), (1, 1, 0), (1, 1, 1), (1, 0, 1)),
     ]
-    triangles = [t for a, b, c, d in quads for t in ((p[a], p[b], p[c]), (p[a], p[c], p[d]))]
+    triangles = [
+        t for a, b, c, d in quads for t in ((p[a], p[b], p[c]), (p[a], p[c], p[d]))
+    ]
     return runtime._glb_bytes(triangles, [0, 0, 0], list(PLATE))
 
 
@@ -64,9 +73,14 @@ class GeometryStubAdapter(MockAdapter):
     """
 
     def __init__(self, folder: Path) -> None:
-        super().__init__(export_formats=["FCStd", "STEP", "IGES", "STL", "GLB"], import_formats=["STEP", "IGES"])
+        super().__init__(
+            export_formats=["FCStd", "STEP", "IGES", "STL", "GLB"],
+            import_formats=["STEP", "IGES"],
+        )
         self.folder = folder
-        self.modify_effect = lambda source, params: plate_inspection(params["value"]["value"] if params["parameter"] == "diameter" else 8.0)  # F21
+        self.modify_effect = lambda source, params: plate_inspection(
+            params["value"]["value"] if params["parameter"] == "diameter" else 8.0
+        )  # F21
 
     def import_document(self, name: str, file: Path) -> ResultEnvelope[dict[str, Any]]:
         """F21: an imported document is the 120 x 80 x 10 plate with four 8 mm holes, so a parameter change can be analyzed."""
@@ -75,22 +89,61 @@ class GeometryStubAdapter(MockAdapter):
             self.inspections[name] = plate_inspection(8.0)
         return result
 
-    def import_geometry(self, name: str, file: Path, source_format: str) -> ResultEnvelope[dict[str, Any]]:
+    def import_geometry(
+        self, name: str, file: Path, source_format: str
+    ) -> ResultEnvelope[dict[str, Any]]:
         """F22: a STEP or IGES import is the block as a history-free document with scripted recognized features."""
         result = super().import_geometry(name, file, source_format)
         if result.ok:
-            self.inspections[name]["body"] = {"id": "ImportedShape", "tip": None, "solid_count": 1, "volume_mm3": 120 * 80 * 10.0,
-                                              "bounding_box_mm": {"min": [0, 0, 0], "max": list(PLATE), "size": list(PLATE)}, "holes": []}
+            self.inspections[name]["body"] = {
+                "id": "ImportedShape",
+                "tip": None,
+                "solid_count": 1,
+                "volume_mm3": 120 * 80 * 10.0,
+                "bounding_box_mm": {
+                    "min": [0, 0, 0],
+                    "max": list(PLATE),
+                    "size": list(PLATE),
+                },
+                "holes": [],
+            }
             self.inspections[name]["recognized"] = {
-                "status": "ok", "method": "geometry_v0", "faces_total": 12, "note": "Recognized from the geometry only.",
+                "status": "ok",
+                "method": "geometry_v0",
+                "faces_total": 12,
+                "note": "Recognized from the geometry only.",
                 "features": [
-                    {"id": "recognized_hole_1", "type": "hole", "origin": "recognized_not_original", "confidence": "high",
-                     "fit_residual_mm": 0.0, "diameter_mm": 8.0},
-                    {"id": "recognized_hole_2", "type": "hole", "origin": "recognized_not_original", "confidence": "low",
-                     "fit_residual_mm": 0.05, "diameter_mm": 6.0},
-                    {"id": "recognized_extrusion_1", "type": "extrusion", "origin": "recognized_not_original", "confidence": "high",
-                     "fit_residual_mm": 0.0, "length_mm": 10.0}],
-                "unrecognized": {"face_count": 2, "by_surface": {"Cone": 2}, "reasons": []}}
+                    {
+                        "id": "recognized_hole_1",
+                        "type": "hole",
+                        "origin": "recognized_not_original",
+                        "confidence": "high",
+                        "fit_residual_mm": 0.0,
+                        "diameter_mm": 8.0,
+                    },
+                    {
+                        "id": "recognized_hole_2",
+                        "type": "hole",
+                        "origin": "recognized_not_original",
+                        "confidence": "low",
+                        "fit_residual_mm": 0.05,
+                        "diameter_mm": 6.0,
+                    },
+                    {
+                        "id": "recognized_extrusion_1",
+                        "type": "extrusion",
+                        "origin": "recognized_not_original",
+                        "confidence": "high",
+                        "fit_residual_mm": 0.0,
+                        "length_mm": 10.0,
+                    },
+                ],
+                "unrecognized": {
+                    "face_count": 2,
+                    "by_surface": {"Cone": 2},
+                    "reasons": [],
+                },
+            }
         return result
 
     def get_capabilities(self):  # noqa: ANN201
@@ -100,38 +153,89 @@ class GeometryStubAdapter(MockAdapter):
         return result
 
     def _inspection(self, name: str) -> dict[str, Any]:
-        if name in self.inspections:  # F21: a scripted plate inspection with features and holes
+        if (
+            name in self.inspections
+        ):  # F21: a scripted plate inspection with features and holes
             return super()._inspection(name)
         data = super()._inspection(name)
-        data["body"] = {"id": "Body", "solid_count": 1, "volume_mm3": 120 * 80 * 10.0,
-                        "bounding_box_mm": {"min": [0, 0, 0], "max": list(PLATE), "size": list(PLATE)}}
+        data["body"] = {
+            "id": "Body",
+            "solid_count": 1,
+            "volume_mm3": 120 * 80 * 10.0,
+            "bounding_box_mm": {
+                "min": [0, 0, 0],
+                "max": list(PLATE),
+                "size": list(PLATE),
+            },
+        }
         return data
 
     def export_document(self, request) -> ResultEnvelope[dict[str, Any]]:  # noqa: ANN001
-        if request.document.name not in self.documents or request.target_format not in ("FCStd", "STEP", "IGES", "STL", "GLB"):
+        if request.document.name not in self.documents or request.target_format not in (
+            "FCStd",
+            "STEP",
+            "IGES",
+            "STL",
+            "GLB",
+        ):
             return super().export_document(request)
         self.folder.mkdir(parents=True, exist_ok=True)
         stem = request.document.name
         if request.target_format == "GLB":
             path = self.folder / f"{stem}.glb"
             path.write_bytes(_plate_glb())
-            return ResultEnvelope.ok_result({"format": "GLB", "file": path.as_posix(), "triangle_count": 12,
-                                             "bounds_mm": {"min": [0, 0, 0], "max": list(PLATE)}})
+            return ResultEnvelope.ok_result(
+                {
+                    "format": "GLB",
+                    "file": path.as_posix(),
+                    "triangle_count": 12,
+                    "bounds_mm": {"min": [0, 0, 0], "max": list(PLATE)},
+                }
+            )
         if request.target_format in ("STEP", "IGES", "STL"):
             fmt = request.target_format
             path = self.folder / f"{stem}.{fmt.lower()}"
-            path.write_text({"STEP": "ISO-10303-21;\nHEADER;\nENDSEC;\nEND-ISO-10303-21;\n", "IGES": " " * 72 + "S0000001\n" + " " * 72 + "T0000001\n",
-                             "STL": "solid x\n facet normal 0 0 1\nendsolid x\n"}[fmt], encoding="utf-8")
-            facts = {"bbox_mm": {"size": list(PLATE)}, "volume_mm3": 120 * 80 * 10.0, "solid_count": 1}
-            return ResultEnvelope.ok_result({"format": fmt, "file": path.as_posix(), "size_bytes": path.stat().st_size,
-                                             "round_trip": {"format": fmt, "mesh": fmt == "STL", "before": facts, "after": facts}})
+            path.write_text(
+                {
+                    "STEP": "ISO-10303-21;\nHEADER;\nENDSEC;\nEND-ISO-10303-21;\n",
+                    "IGES": " " * 72 + "S0000001\n" + " " * 72 + "T0000001\n",
+                    "STL": "solid x\n facet normal 0 0 1\nendsolid x\n",
+                }[fmt],
+                encoding="utf-8",
+            )
+            facts = {
+                "bbox_mm": {"size": list(PLATE)},
+                "volume_mm3": 120 * 80 * 10.0,
+                "solid_count": 1,
+            }
+            return ResultEnvelope.ok_result(
+                {
+                    "format": fmt,
+                    "file": path.as_posix(),
+                    "size_bytes": path.stat().st_size,
+                    "round_trip": {
+                        "format": fmt,
+                        "mesh": fmt == "STL",
+                        "before": facts,
+                        "after": facts,
+                    },
+                }
+            )
         else:
             path = self.folder / f"{stem}.FCStd"
             buffer = io.BytesIO()
             with zipfile.ZipFile(buffer, "w") as archive:
-                archive.writestr("Document.xml", f"<Document name='{stem}'/>")  # content differs per document, so a change is a real new revision
+                archive.writestr(
+                    "Document.xml", f"<Document name='{stem}'/>"
+                )  # content differs per document, so a change is a real new revision
             path.write_bytes(buffer.getvalue())
-        return ResultEnvelope.ok_result({"format": request.target_format, "file": path.as_posix(), "size_bytes": path.stat().st_size})
+        return ResultEnvelope.ok_result(
+            {
+                "format": request.target_format,
+                "file": path.as_posix(),
+                "size_bytes": path.stat().st_size,
+            }
+        )
 
 
 def _field(field: str, value: Any, unit: str | None, span: str) -> dict[str, Any]:
@@ -141,11 +245,15 @@ def _field(field: str, value: Any, unit: str | None, span: str) -> dict[str, Any
 def flagship_script() -> list[dict[str, Any]]:
     return [
         {"intent": "create_mounting_plate", "confidence": 0.9, "reason": "e2e"},
-        {"fields": [
-            _field("plate_length", 120, "mm", "120 × 80 × 10 mm"), _field("plate_width", 80, "mm", "80 × 10 mm"),
-            _field("plate_thickness", 10, "mm", "10 mm"), _field("hole_count", 4, None, "four"),
-            _field("hole_diameter", 8, "mm", "8 mm holes"),
-        ]},
+        {
+            "fields": [
+                _field("plate_length", 120, "mm", "120 × 80 × 10 mm"),
+                _field("plate_width", 80, "mm", "80 × 10 mm"),
+                _field("plate_thickness", 10, "mm", "10 mm"),
+                _field("hole_count", 4, None, "four"),
+                _field("hole_diameter", 8, "mm", "8 mm holes"),
+            ]
+        },
     ]
 
 
@@ -156,12 +264,23 @@ def routed_script() -> list[Any]:
         return "In document plate set" in " ".join(m.content for m in messages)
 
     def classify(messages: list[Any]) -> dict[str, Any]:
-        return {"intent": "modify_parameter" if modify(messages) else "create_mounting_plate", "confidence": 0.9, "reason": "e2e"}
+        return {
+            "intent": "modify_parameter"
+            if modify(messages)
+            else "create_mounting_plate",
+            "confidence": 0.9,
+            "reason": "e2e",
+        }
 
     def extract(messages: list[Any]) -> dict[str, Any]:
         if modify(messages):
-            return {"fields": [_field("document_name", "plate", None, "plate"), _field("parameter_name", "diameter", None, "diameter"),
-                               _field("new_value", 10, "mm", "10 mm")]}
+            return {
+                "fields": [
+                    _field("document_name", "plate", None, "plate"),
+                    _field("parameter_name", "diameter", None, "diameter"),
+                    _field("new_value", 10, "mm", "10 mm"),
+                ]
+            }
         return {"fields": flagship_script()[1]["fields"]}
 
     return [classify, extract]
@@ -171,11 +290,14 @@ def build_runtime(folder: Path) -> ApiRuntime:
     url = f"sqlite:///{(folder / 'e2e.sqlite3').as_posix()}"
     upgrade(url)
     registry = AdapterRegistry()
-    registry.register_instance(GeometryStubAdapter(folder / 'stub_exports'))
+    registry.register_instance(GeometryStubAdapter(folder / "stub_exports"))
     return ApiRuntime(
-        session_factory=make_session_factory(make_engine(url)), workspace=folder / "ws", adapters=registry,
+        session_factory=make_session_factory(make_engine(url)),
+        workspace=folder / "ws",
+        adapters=registry,
         gateway_factory=lambda: LLMGateway(FakeProvider(routed_script())),
-        default_adapter="mock", event_poll_seconds=0.05,
+        default_adapter="mock",
+        event_poll_seconds=0.05,
         auth_settings=AuthSettings(secret="e" * 48, rate_limit=1000),
     )
 
@@ -193,12 +315,21 @@ def add_test_routes(app: Any, runtime: ApiRuntime) -> None:
 
     @app.post("/__test/revise")
     def revise(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:  # noqa: B008
-        store = DbRevisionStore(runtime.session_factory, runtime.workspace / "store", "usr_harness")
+        store = DbRevisionStore(
+            runtime.session_factory, runtime.workspace / "store", "usr_harness"
+        )
         manifest = store.get_manifest(payload["project"], payload["document"])
-        record = store.rollback_to(payload["project"], payload["document"], manifest.head_revision_id, actor="usr_harness")
+        record = store.rollback_to(
+            payload["project"],
+            payload["document"],
+            manifest.head_revision_id,
+            actor="usr_harness",
+        )
         if payload.get("report") is not None:
             with runtime.session_factory.begin() as session:
-                session.get(CadRevision, record.revision_id).validation_report = payload["report"]
+                session.get(
+                    CadRevision, record.revision_id
+                ).validation_report = payload["report"]
         return {"revision_id": record.revision_id, "number": record.number}
 
 

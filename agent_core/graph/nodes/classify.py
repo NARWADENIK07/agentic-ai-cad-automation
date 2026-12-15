@@ -12,7 +12,12 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from agent_core.graph.deps import AgentDeps
-from agent_core.graph.nodes._util import audit_with, envelope_error, error_dict, failure_update
+from agent_core.graph.nodes._util import (
+    audit_with,
+    envelope_error,
+    error_dict,
+    failure_update,
+)
 from agent_core.graph.state import AgentState
 from agent_core.prompts import load_prompt, wrap_request
 from agent_core.requirements import INTENTS
@@ -45,12 +50,25 @@ def make_classify_intent(deps: AgentDeps):
         if not res.ok or res.data is None:
             return failure_update(envelope_error(res))
         got: IntentClassification = res.data.value
-        audit = audit_with(state, prompt.ref, res.data.usage, deps.gateway.provider.info.model_id)
+        audit = audit_with(
+            state, prompt.ref, res.data.usage, deps.gateway.provider.info.model_id
+        )
         name = got.intent.strip().lower()
-        if name not in INTENTS or not INTENTS[name].executable or got.confidence < deps.min_intent_confidence:
-            _log.info("request classified as unsupported", extra={"fields": {"request_id": state.get("request_id")}})
+        if (
+            name not in INTENTS
+            or not INTENTS[name].executable
+            or got.confidence < deps.min_intent_confidence
+        ):
+            _log.info(
+                "request classified as unsupported",
+                extra={"fields": {"request_id": state.get("request_id")}},
+            )
             return {
-                "intent": {"name": "unsupported", "confidence": got.confidence, "reason": got.reason},
+                "intent": {
+                    "name": "unsupported",
+                    "confidence": got.confidence,
+                    "reason": got.reason,
+                },
                 "audit_context": audit,
                 **failure_update(
                     error_dict(
@@ -62,7 +80,11 @@ def make_classify_intent(deps: AgentDeps):
             }
         return {
             "status": "classified",
-            "intent": {"name": name, "confidence": got.confidence, "reason": got.reason},
+            "intent": {
+                "name": name,
+                "confidence": got.confidence,
+                "reason": got.reason,
+            },
             "audit_context": audit,
             "error": None,
         }

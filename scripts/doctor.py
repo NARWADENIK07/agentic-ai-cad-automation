@@ -135,36 +135,42 @@ def check_required_packages() -> list[dict[str, Any]]:
         version = _package_version(name)
 
         if version is None:
-            checks.append({
-                "id": f"package:{name}",
-                "name": f"Package {name}",
-                "required": True,
-                "status": "FAIL",
-                "message": "Not installed. Run: pip install -r requirements.txt",
-            })
+            checks.append(
+                {
+                    "id": f"package:{name}",
+                    "name": f"Package {name}",
+                    "required": True,
+                    "status": "FAIL",
+                    "message": "Not installed. Run: pip install -r requirements.txt",
+                }
+            )
             continue
 
         major = _major_version(version)
 
         if minimum_major is not None and (major is None or major < minimum_major):
-            checks.append({
+            checks.append(
+                {
+                    "id": f"package:{name}",
+                    "name": f"Package {name}",
+                    "required": True,
+                    "status": "FAIL",
+                    "version": version,
+                    "message": f"Version {minimum_major}.x or newer is required.",
+                }
+            )
+            continue
+
+        checks.append(
+            {
                 "id": f"package:{name}",
                 "name": f"Package {name}",
                 "required": True,
-                "status": "FAIL",
+                "status": "PASS",
                 "version": version,
-                "message": f"Version {minimum_major}.x or newer is required.",
-            })
-            continue
-
-        checks.append({
-            "id": f"package:{name}",
-            "name": f"Package {name}",
-            "required": True,
-            "status": "PASS",
-            "version": version,
-            "message": "Installed.",
-        })
+                "message": "Installed.",
+            }
+        )
 
     return checks
 
@@ -176,18 +182,20 @@ def check_optional_packages() -> list[dict[str, Any]]:
     for name in OPTIONAL_PACKAGES:
         version = _package_version(name)
 
-        checks.append({
-            "id": f"optional-package:{name}",
-            "name": f"Optional package {name}",
-            "required": False,
-            "status": "PASS" if version else "WARN",
-            **({"version": version} if version else {}),
-            "message": (
-                "Installed."
-                if version
-                else "Not installed. Needed by a later feature."
-            ),
-        })
+        checks.append(
+            {
+                "id": f"optional-package:{name}",
+                "name": f"Optional package {name}",
+                "required": False,
+                "status": "PASS" if version else "WARN",
+                **({"version": version} if version else {}),
+                "message": (
+                    "Installed."
+                    if version
+                    else "Not installed. Needed by a later feature."
+                ),
+            }
+        )
 
     return checks
 
@@ -255,17 +263,19 @@ def check_optional_services() -> list[dict[str, Any]]:
     for name, port in OPTIONAL_SERVICES.items():
         reachable = _probe_port(port)
 
-        checks.append({
-            "id": f"service:{name.lower()}",
-            "name": f"Optional service {name}",
-            "required": False,
-            "status": "PASS" if reachable else "WARN",
-            "message": (
-                f"Reachable on 127.0.0.1:{port}."
-                if reachable
-                else f"Not running on 127.0.0.1:{port}. Optional."
-            ),
-        })
+        checks.append(
+            {
+                "id": f"service:{name.lower()}",
+                "name": f"Optional service {name}",
+                "required": False,
+                "status": "PASS" if reachable else "WARN",
+                "message": (
+                    f"Reachable on 127.0.0.1:{port}."
+                    if reachable
+                    else f"Not running on 127.0.0.1:{port}. Optional."
+                ),
+            }
+        )
 
     return checks
 
@@ -318,8 +328,7 @@ def build_report() -> dict[str, Any]:
         check.setdefault("required", True)
 
     failed = [
-        check for check in checks
-        if check["required"] and check["status"] == "FAIL"
+        check for check in checks if check["required"] and check["status"] == "FAIL"
     ]
     warnings = [check for check in checks if check["status"] == "WARN"]
 
@@ -359,9 +368,7 @@ def _print_readable(report: dict[str, Any]) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description="Check the development environment."
-    )
+    parser = argparse.ArgumentParser(description="Check the development environment.")
     parser.add_argument(
         "--json",
         action="store_true",

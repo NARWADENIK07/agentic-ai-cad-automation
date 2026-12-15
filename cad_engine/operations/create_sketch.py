@@ -1,4 +1,3 @@
-
 import json
 import re
 import tempfile
@@ -17,12 +16,7 @@ from backend.app.core.environment_check import (
 )
 
 
-MACRO_PATH = (
-    PROJECT_ROOT
-    / "cad_engine"
-    / "macros"
-    / "create_sketch.FCMacro"
-)
+MACRO_PATH = PROJECT_ROOT / "cad_engine" / "macros" / "create_sketch.FCMacro"
 
 
 class SketchCreationError(RuntimeError):
@@ -45,9 +39,7 @@ def create_sketch(
 
     # 2. Check macro availability
     if not MACRO_PATH.is_file():
-        raise FileNotFoundError(
-            f"Sketch macro not found: {MACRO_PATH}"
-        )
+        raise FileNotFoundError(f"Sketch macro not found: {MACRO_PATH}")
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     request_dir = OUTPUT_DIR / "requests"
@@ -85,9 +77,7 @@ def create_sketch(
         )
 
         if not report["success"]:
-            raise SketchCreationError(
-                f"FreeCAD execution failed: {report['stderr']}"
-            )
+            raise SketchCreationError(f"FreeCAD execution failed: {report['stderr']}")
 
         # 6. Extract structured result
         result_line = next(
@@ -100,21 +90,15 @@ def create_sketch(
         )
 
         if result_line is None:
-            raise SketchCreationError(
-                "FreeCAD did not return a result."
-            )
+            raise SketchCreationError("FreeCAD did not return a result.")
 
         result = json.loads(result_line)
 
         if not result.get("success"):
-            raise SketchCreationError(
-                result.get("error", "Sketch creation failed.")
-            )
+            raise SketchCreationError(result.get("error", "Sketch creation failed."))
 
         # 7. Include execution duration
-        result["execution_duration_seconds"] = (
-            report["duration_seconds"]
-        )
+        result["execution_duration_seconds"] = report["duration_seconds"]
 
         return result
 

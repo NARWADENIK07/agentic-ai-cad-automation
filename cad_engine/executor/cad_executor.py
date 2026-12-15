@@ -1,4 +1,3 @@
-
 import json
 import subprocess
 import time
@@ -47,14 +46,10 @@ class CADExecutor:
         macro = Path(macro_path).expanduser().resolve()
 
         if not macro.is_file():
-            raise CADExecutionError(
-                f"Macro file does not exist: {macro}"
-            )
+            raise CADExecutionError(f"Macro file does not exist: {macro}")
 
         if macro.suffix.lower() != ".fcmacro":
-            raise CADExecutionError(
-                "Expected a FreeCAD .FCMacro file."
-            )
+            raise CADExecutionError("Expected a FreeCAD .FCMacro file.")
 
         if arguments is None:
             arguments = []
@@ -92,11 +87,7 @@ class CADExecutor:
 
             report = {
                 "success": result.returncode == 0,
-                "status": (
-                    "SUCCESS"
-                    if result.returncode == 0
-                    else "FAILED"
-                ),
+                "status": ("SUCCESS" if result.returncode == 0 else "FAILED"),
                 "return_code": result.returncode,
                 "macro": str(macro),
                 "freecad_executable": str(self.freecad_cmd),
@@ -125,9 +116,7 @@ class CADExecutor:
             }
 
         except OSError as exc:
-            raise CADExecutionError(
-                f"Could not start FreeCAD: {exc}"
-            ) from exc
+            raise CADExecutionError(f"Could not start FreeCAD: {exc}") from exc
 
         log_path = self._save_log(report)
         report["log_file"] = str(log_path)
@@ -149,14 +138,15 @@ class CADExecutor:
         log_dir = OUTPUT_DIR / "logs"
         log_dir.mkdir(parents=True, exist_ok=True)
 
-        timestamp = datetime.now().strftime(
-            "%Y%m%d_%H%M%S_%f"
-        )
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
 
         log_path = log_dir / f"cad_execution_{timestamp}.json"
 
         # F30-03: the report keeps the raw output (the caller parses it); the file on disk keeps it scrubbed
-        logged = {k: scrub_text(v) if k in ("stdout", "stderr") and isinstance(v, str) else v for k, v in report.items()}
+        logged = {
+            k: scrub_text(v) if k in ("stdout", "stderr") and isinstance(v, str) else v
+            for k, v in report.items()
+        }
         log_path.write_text(
             json.dumps(logged, indent=4),
             encoding="utf-8",

@@ -35,19 +35,44 @@ def digest(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def issue_access_token(secret: str, user_id: str, session_id: str, ttl_seconds: int, now: float | None = None) -> str:
+def issue_access_token(
+    secret: str,
+    user_id: str,
+    session_id: str,
+    ttl_seconds: int,
+    now: float | None = None,
+) -> str:
     issued = int(now if now is not None else time.time())
-    return jwt.encode({"iss": ISSUER, "sub": user_id, "sid": session_id, "typ": "access", "iat": issued,
-                       "exp": issued + ttl_seconds}, secret, algorithm=ALGORITHM)
+    return jwt.encode(
+        {
+            "iss": ISSUER,
+            "sub": user_id,
+            "sid": session_id,
+            "typ": "access",
+            "iat": issued,
+            "exp": issued + ttl_seconds,
+        },
+        secret,
+        algorithm=ALGORITHM,
+    )
 
 
 def read_access_token(secret: str, token: str) -> AccessClaims | None:
     """Claims of a valid, unexpired access token, else ``None`` (never raises on bad input)."""
     try:
-        claims = jwt.decode(token, secret, algorithms=[ALGORITHM], issuer=ISSUER,
-                            options={"require": ["exp", "iat", "sub", "sid"]})
+        claims = jwt.decode(
+            token,
+            secret,
+            algorithms=[ALGORITHM],
+            issuer=ISSUER,
+            options={"require": ["exp", "iat", "sub", "sid"]},
+        )
     except jwt.PyJWTError:
         return None
-    if claims.get("typ") != "access" or not isinstance(claims["sub"], str) or not isinstance(claims["sid"], str):
+    if (
+        claims.get("typ") != "access"
+        or not isinstance(claims["sub"], str)
+        or not isinstance(claims["sid"], str)
+    ):
         return None
     return AccessClaims(claims["sub"], claims["sid"], int(claims["exp"]))

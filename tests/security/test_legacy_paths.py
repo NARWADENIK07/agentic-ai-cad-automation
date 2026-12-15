@@ -26,7 +26,9 @@ def make_fcstd(path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr("Document.xml", "<Document/>")
-    path.with_suffix(".STEP").write_text("ISO-10303-21; step data")  # the pad and pocket paths need the sibling STEP
+    path.with_suffix(".STEP").write_text(
+        "ISO-10303-21; step data"
+    )  # the pad and pocket paths need the sibling STEP
     return path
 
 
@@ -56,18 +58,28 @@ POCKET, PAD = Op("create_pocket"), Op("append_pad")
 
 
 def calls_for(manager: DocumentManager, method: str, path: Path) -> None:
-    arguments = (path,) if method == "inspect_document" else (path, POCKET if method == "apply_pocket" else PAD)
+    arguments = (
+        (path,)
+        if method == "inspect_document"
+        else (path, POCKET if method == "apply_pocket" else PAD)
+    )
     getattr(manager, method)(*arguments)
 
 
 @pytest.mark.parametrize("method", ["inspect_document", "apply_pocket", "apply_pad"])
-def test_a_document_outside_the_output_folder_is_refused_before_any_process(world, method: str):
+def test_a_document_outside_the_output_folder_is_refused_before_any_process(
+    world, method: str
+):
     manager, spy, out, tmp = world
     outside = make_fcstd(tmp / "elsewhere" / "secret.FCStd")
     with pytest.raises(Exception) as caught:  # noqa: PT011 - the legacy code raises ValueError or its own error type
         calls_for(manager, method, outside)
-    assert spy.calls == 0, f"{method}: a process was started for a file outside the output folder ({caught.value!r})"
-    assert untouched(outside.parent, {"secret.FCStd", "secret.STEP"}), "files were created next to a document outside the output folder"
+    assert spy.calls == 0, (
+        f"{method}: a process was started for a file outside the output folder ({caught.value!r})"
+    )
+    assert untouched(outside.parent, {"secret.FCStd", "secret.STEP"}), (
+        "files were created next to a document outside the output folder"
+    )
 
 
 @pytest.mark.parametrize("method", ["inspect_document", "apply_pocket", "apply_pad"])
@@ -82,7 +94,9 @@ def test_a_path_that_climbs_out_or_is_a_link_is_refused(world, method: str):
 
 
 @pytest.mark.parametrize("method", ["inspect_document", "apply_pocket", "apply_pad"])
-def test_a_document_inside_the_output_folder_still_reaches_the_executor(world, method: str):
+def test_a_document_inside_the_output_folder_still_reaches_the_executor(
+    world, method: str
+):
     manager, spy, out, tmp = world
     inside = make_fcstd(out / "plate.FCStd")
     with pytest.raises(Exception):  # noqa: B017, PT011 - the spy reports failure, which the manager raises

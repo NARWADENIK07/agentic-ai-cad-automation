@@ -86,7 +86,9 @@ def test_invalid_output_after_repair_is_llm_output_invalid():
 
 
 def test_repair_message_does_not_echo_bad_values():
-    fake = FakeProvider([{"length_mm": "SECRET-VALUE", "holes": 1}, {"length_mm": 1, "holes": 1}])
+    fake = FakeProvider(
+        [{"length_mm": "SECRET-VALUE", "holes": 1}, {"length_mm": 1, "holes": 1}]
+    )
     gw, _ = _gateway(fake)
     gw.structured(USER, Plate)
     assert "SECRET-VALUE" not in fake.calls[1].messages[-1].content.replace(
@@ -107,12 +109,18 @@ def test_retries_are_bounded():
     fake = FakeProvider([_transient()] * 5)
     gw, sleeps = _gateway(fake)
     res = gw.chat(USER)
-    assert not res.ok and res.error.code == ErrorCode.LLM_UNAVAILABLE and res.error.retryable
+    assert (
+        not res.ok
+        and res.error.code == ErrorCode.LLM_UNAVAILABLE
+        and res.error.retryable
+    )
     assert len(fake.calls) == 3 and len(sleeps) == 2
 
 
 def test_non_transient_errors_are_not_retried():
-    fake = FakeProvider([CADError(ErrorCode.LLM_UNAVAILABLE, "bad model", retryable=False), "x"])
+    fake = FakeProvider(
+        [CADError(ErrorCode.LLM_UNAVAILABLE, "bad model", retryable=False), "x"]
+    )
     gw, sleeps = _gateway(fake)
     res = gw.chat(USER)
     assert not res.ok and len(fake.calls) == 1 and sleeps == []
@@ -155,7 +163,10 @@ def test_local_provider_always_allowed():
 # ---------------------------------------------------------------------- ollama
 def _ollama(handler, base_url="http://localhost:11434"):
     return OllamaProvider(
-        base_url=base_url, model="m", transport=httpx.MockTransport(handler), context_size=4096
+        base_url=base_url,
+        model="m",
+        transport=httpx.MockTransport(handler),
+        context_size=4096,
     )
 
 
@@ -167,13 +178,20 @@ def test_ollama_request_and_response_shape():
         seen["body"] = json.loads(request.content)
         return httpx.Response(
             200,
-            json={"message": {"content": '{"length_mm": 1, "holes": 2}'},
-                  "prompt_eval_count": 7, "eval_count": 3},
+            json={
+                "message": {"content": '{"length_mm": 1, "holes": 2}'},
+                "prompt_eval_count": 7,
+                "eval_count": 3,
+            },
         )
 
     gw, _ = _gateway(_ollama(handler))
     res = gw.structured(USER, Plate)
-    assert res.ok and res.data.usage.prompt_tokens == 7 and res.data.usage.completion_tokens == 3
+    assert (
+        res.ok
+        and res.data.usage.prompt_tokens == 7
+        and res.data.usage.completion_tokens == 3
+    )
     assert seen["url"] == "http://localhost:11434/api/chat"
     assert seen["body"]["format"] == Plate.model_json_schema()
     assert seen["body"]["stream"] is False and seen["body"]["model"] == "m"
@@ -234,8 +252,10 @@ def test_ollama_is_local_only_for_loopback_hosts():
 
 
 # ------------------------------------------------------------------ cloud stubs
-@pytest.mark.parametrize("cls,var", [(AnthropicProvider, "ANTHROPIC_API_KEY"),
-                                     (OpenAIProvider, "OPENAI_API_KEY")])
+@pytest.mark.parametrize(
+    "cls,var",
+    [(AnthropicProvider, "ANTHROPIC_API_KEY"), (OpenAIProvider, "OPENAI_API_KEY")],
+)
 def test_cloud_stub_without_key_says_not_configured(cls, var):
     provider = cls(model="m", environ={})
     assert not provider.info.is_local
@@ -246,7 +266,9 @@ def test_cloud_stub_without_key_says_not_configured(cls, var):
 
 
 def test_cloud_stub_with_key_is_not_implemented_and_does_not_leak_key():
-    provider = AnthropicProvider(model="m", environ={"ANTHROPIC_API_KEY": "sk-live-abcdef123456"})
+    provider = AnthropicProvider(
+        model="m", environ={"ANTHROPIC_API_KEY": "sk-live-abcdef123456"}
+    )
     gw, _ = _gateway(provider, policy=PrivacyPolicy(allow_external_data_transfer=True))
     res = gw.chat(USER)
     assert res.error.details["reason"] == "not_implemented"
@@ -276,7 +298,9 @@ def test_config_rejects_secret_literals_and_unknown_provider(tmp_path: Path):
     )
     with pytest.raises(CADError) as exc:
         load_providers_config(bad)
-    assert exc.value.code == ErrorCode.INVALID_PARAMETERS and "sk-123" not in str(exc.value.details)
+    assert exc.value.code == ErrorCode.INVALID_PARAMETERS and "sk-123" not in str(
+        exc.value.details
+    )
     with pytest.raises(CADError):
         build_gateway(provider_name="nope", environ={})
 

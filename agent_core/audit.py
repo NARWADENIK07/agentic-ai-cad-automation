@@ -19,8 +19,16 @@ from common.ids import IdPrefix, new_id
 from common.logging import redact
 
 AUDIT_KINDS = (
-    "plan_created", "policy_decided", "approval_requested", "approval_decided", "operation_attempt",
-    "validation", "recovery_decision", "artifact", "revision_promoted", "run_finished",
+    "plan_created",
+    "policy_decided",
+    "approval_requested",
+    "approval_decided",
+    "operation_attempt",
+    "validation",
+    "recovery_decision",
+    "artifact",
+    "revision_promoted",
+    "run_finished",
 )
 
 
@@ -36,13 +44,20 @@ class AuditEvent(BaseModel):
 
 
 class AuditSink(Protocol):
-    def record(self, request_id: str, kind: str, actor: str, data: dict[str, Any]) -> AuditEvent: ...
+    def record(
+        self, request_id: str, kind: str, actor: str, data: dict[str, Any]
+    ) -> AuditEvent: ...
 
     def events(self, request_id: str | None = None) -> list[AuditEvent]: ...
 
 
 def _event(request_id: str, kind: str, actor: str, data: dict[str, Any]) -> AuditEvent:
-    return AuditEvent(request_id=request_id, kind=kind, actor=actor, data=redact(json.loads(json.dumps(data, default=str))))
+    return AuditEvent(
+        request_id=request_id,
+        kind=kind,
+        actor=actor,
+        data=redact(json.loads(json.dumps(data, default=str))),
+    )
 
 
 class InMemoryAuditSink:
@@ -50,7 +65,9 @@ class InMemoryAuditSink:
         self._events: list[AuditEvent] = []
         self._lock = threading.Lock()
 
-    def record(self, request_id: str, kind: str, actor: str, data: dict[str, Any]) -> AuditEvent:
+    def record(
+        self, request_id: str, kind: str, actor: str, data: dict[str, Any]
+    ) -> AuditEvent:
         event = _event(request_id, kind, actor, data)
         with self._lock:
             self._events.append(event)
@@ -69,7 +86,9 @@ class FileAuditSink:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
 
-    def record(self, request_id: str, kind: str, actor: str, data: dict[str, Any]) -> AuditEvent:
+    def record(
+        self, request_id: str, kind: str, actor: str, data: dict[str, Any]
+    ) -> AuditEvent:
         event = _event(request_id, kind, actor, data)
         line = event.model_dump_json() + "\n"
         with self._lock, self.path.open("a", encoding="utf-8") as handle:
@@ -79,5 +98,9 @@ class FileAuditSink:
     def events(self, request_id: str | None = None) -> list[AuditEvent]:
         if not self.path.is_file():
             return []
-        out = [AuditEvent.model_validate_json(line) for line in self.path.read_text(encoding="utf-8").splitlines() if line]
+        out = [
+            AuditEvent.model_validate_json(line)
+            for line in self.path.read_text(encoding="utf-8").splitlines()
+            if line
+        ]
         return [e for e in out if request_id in (None, e.request_id)]

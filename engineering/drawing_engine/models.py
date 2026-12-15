@@ -35,7 +35,17 @@ FRAME_MARGIN_MM = 10.0  # border between the sheet edge and the drawing frame
 TITLE_BLOCK_HEIGHT_MM = 20.0  # reserved strip inside the frame, bottom
 # Standard drawing scales (ISO 5455), largest first. Only these are ever chosen automatically.
 STANDARD_SCALES: tuple[float, ...] = (
-    10.0, 5.0, 2.0, 1.0, 1 / 2, 1 / 5, 1 / 10, 1 / 20, 1 / 50, 1 / 100, 1 / 200,
+    10.0,
+    5.0,
+    2.0,
+    1.0,
+    1 / 2,
+    1 / 5,
+    1 / 10,
+    1 / 20,
+    1 / 50,
+    1 / 100,
+    1 / 200,
 )
 MAX_HOLES_DIMENSIONED = 16
 SCALE_TOLERANCE = 1e-6
@@ -119,7 +129,11 @@ class DimensionModel(BaseModel):
     @property
     def text(self) -> str:
         """The text drawn on the sheet: ``120.00``, or ``Ø6.00`` for a diameter."""
-        return f"Ø{self.value_mm:.2f}" if self.kind == "diameter" else f"{self.value_mm:.2f}"
+        return (
+            f"Ø{self.value_mm:.2f}"
+            if self.kind == "diameter"
+            else f"{self.value_mm:.2f}"
+        )
 
 
 class SkippedItem(BaseModel):

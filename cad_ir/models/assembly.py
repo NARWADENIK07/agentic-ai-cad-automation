@@ -40,7 +40,9 @@ class Component(IRModel):
     placement: Placement = Field(default_factory=Placement)
     grounded: bool = False
     suppressed: bool = False
-    blocked_by: list[str] = Field(default_factory=list, description="Computed: 'field:<name>'.")
+    blocked_by: list[str] = Field(
+        default_factory=list, description="Computed: 'field:<name>'."
+    )
 
 
 class Joint(IRModel):
@@ -51,7 +53,9 @@ class Joint(IRModel):
     reference_a: FaceSelector | None = None
     reference_b: FaceSelector | None = None
     suppressed: bool = False
-    blocked_by: list[str] = Field(default_factory=list, description="Computed: 'field:<name>'.")
+    blocked_by: list[str] = Field(
+        default_factory=list, description="Computed: 'field:<name>'."
+    )
 
 
 class AssemblyIR(IRModel):
@@ -68,15 +72,21 @@ class AssemblyIR(IRModel):
         seen: set[str] = set()
         for item in [*self.components, *self.joints]:
             if item.id in seen:
-                raise ValueError(f"duplicate id {item.id!r}; ids are unique across components and joints")
+                raise ValueError(
+                    f"duplicate id {item.id!r}; ids are unique across components and joints"
+                )
             seen.add(item.id)
         ids = {c.id for c in self.components}
         for j in self.joints:
             for end in (j.component_a, j.component_b):
                 if end not in ids:
-                    raise ValueError(f"joint {j.id!r} connects unknown component {end!r}")
+                    raise ValueError(
+                        f"joint {j.id!r} connects unknown component {end!r}"
+                    )
             if j.component_a == j.component_b:
-                raise ValueError(f"joint {j.id!r} connects component {j.component_a!r} to itself")
+                raise ValueError(
+                    f"joint {j.id!r} connects component {j.component_a!r} to itself"
+                )
         for c in self.components:  # derived, never trusted from the input
             c.blocked_by = []
             p = c.placement
@@ -85,7 +95,11 @@ class AssemblyIR(IRModel):
             elif c.grounded and p.position_mm is None:
                 c.blocked_by.append("field:placement")
         for j in self.joints:
-            j.blocked_by = [f"field:{k}" for k in ("reference_a", "reference_b") if getattr(j, k) is None]
+            j.blocked_by = [
+                f"field:{k}"
+                for k in ("reference_a", "reference_b")
+                if getattr(j, k) is None
+            ]
         return self
 
     def components_by_id(self) -> dict[str, Component]:
@@ -93,6 +107,16 @@ class AssemblyIR(IRModel):
 
     def blockers(self) -> dict[str, list[str]]:
         """Items (not suppressed) that still lack a required value: ``{id: ['field:...']}``."""
-        out = {c.id: c.blocked_by for c in self.components if c.blocked_by and not c.suppressed}
-        out.update({j.id: j.blocked_by for j in self.joints if j.blocked_by and not j.suppressed})
+        out = {
+            c.id: c.blocked_by
+            for c in self.components
+            if c.blocked_by and not c.suppressed
+        }
+        out.update(
+            {
+                j.id: j.blocked_by
+                for j in self.joints
+                if j.blocked_by and not j.suppressed
+            }
+        )
         return out

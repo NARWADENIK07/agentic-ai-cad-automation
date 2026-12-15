@@ -1,4 +1,3 @@
-
 from typing import Any, Callable
 
 from pydantic import BaseModel
@@ -45,9 +44,7 @@ class OperationRegistry:
         handler = self._handlers.get(operation_name)
 
         if handler is None:
-            raise OperationRegistryError(
-                f"Unsupported CAD operation: {operation_name}"
-            )
+            raise OperationRegistryError(f"Unsupported CAD operation: {operation_name}")
 
         return handler
 

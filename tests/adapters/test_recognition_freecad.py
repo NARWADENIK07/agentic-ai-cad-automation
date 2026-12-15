@@ -15,7 +15,7 @@ from cad_engine.executor.primitives import PrimitiveExecutor
 
 pytestmark = pytest.mark.freecad
 
-SCRIPT = '''
+SCRIPT = """
 import math, sys
 import FreeCAD as App, Part
 V = App.Vector
@@ -53,7 +53,7 @@ for name, shape in shapes.items():
     obj = doc.addObject("Part::Feature", name)
     obj.Shape = shape
     Part.export([obj], out + name + ".step")
-'''
+"""
 
 
 @pytest.fixture(scope="module")
@@ -64,10 +64,21 @@ def lab():
     script = root / "make_shapes.py"
     source = SCRIPT.replace("OUT", repr((root / "files").as_posix() + "/"))
     # FreeCAD swallows exceptions of a script it runs; keep the traceback so a failure is visible
-    wrapped = "import traceback\ntry:\n" + "\n".join("    " + line for line in source.splitlines())
-    wrapped += "\nexcept BaseException:\n    open(%r, 'w').write(traceback.format_exc())\n" % (root / "error.txt").as_posix()
+    wrapped = "import traceback\ntry:\n" + "\n".join(
+        "    " + line for line in source.splitlines()
+    )
+    wrapped += (
+        "\nexcept BaseException:\n    open(%r, 'w').write(traceback.format_exc())\n"
+        % (root / "error.txt").as_posix()
+    )
     script.write_text(wrapped, encoding="utf-8")
-    subprocess.run([str(ex.freecad_cmd), str(script)], check=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=180)
+    subprocess.run(
+        [str(ex.freecad_cmd), str(script)],
+        check=True,
+        capture_output=True,
+        stdin=subprocess.DEVNULL,
+        timeout=180,
+    )
     assert not (root / "error.txt").exists(), (root / "error.txt").read_text()
     yield ex, root / "files"
     shutil.rmtree(root, ignore_errors=True)
@@ -101,16 +112,27 @@ def test_flagship_plate_keeps_high_confidence(lab):
     rec = recognized(lab, "plate")
     assert_invariants(rec)
     holes = of(rec, "hole")
-    assert len(holes) == 4 and all(h["confidence"] == "high" and h["diameter_mm"] == pytest.approx(8, abs=0.01) for h in holes)
+    assert len(holes) == 4 and all(
+        h["confidence"] == "high" and h["diameter_mm"] == pytest.approx(8, abs=0.01)
+        for h in holes
+    )
     (ext,) = of(rec, "extrusion")
-    assert ext["confidence"] == "high" and ext["axis"] == [0.0, 0.0, 1.0] and ext["length_mm"] == pytest.approx(10, abs=0.01)
+    assert (
+        ext["confidence"] == "high"
+        and ext["axis"] == [0.0, 0.0, 1.0]
+        and ext["length_mm"] == pytest.approx(10, abs=0.01)
+    )
     assert not ext["axis_ambiguous"] and rec["unrecognized"]["face_count"] == 0
 
 
 def test_plain_block_is_an_ambiguous_extrusion_so_low(lab):
     rec = recognized(lab, "box")
     (ext,) = of(rec, "extrusion")
-    assert ext["confidence"] == "low" and ext["axis_ambiguous"] and len(ext["alternative_axes"]) == 2
+    assert (
+        ext["confidence"] == "low"
+        and ext["axis_ambiguous"]
+        and len(ext["alternative_axes"]) == 2
+    )
 
 
 def test_tilted_hole_reports_its_real_axis_and_no_extrusion(lab):
@@ -119,7 +141,9 @@ def test_tilted_hole_reports_its_real_axis_and_no_extrusion(lab):
     (hole,) = of(rec, "hole")
     # an exact fit stays confident: only a real uncertainty (see the perturbed and countersink cases) lowers it
     assert hole["confidence"] == "high" and hole["fit_residual_mm"] == 0.0
-    assert hole["axis_aligned"] is False and abs(hole["axis"][0]) == pytest.approx(0.0523, abs=0.002)
+    assert hole["axis_aligned"] is False and abs(hole["axis"][0]) == pytest.approx(
+        0.0523, abs=0.002
+    )
     assert of(rec, "extrusion") == []
 
 
@@ -127,13 +151,18 @@ def test_countersink_caps_confidence_and_leaves_the_cone_unrecognized(lab):
     rec = recognized(lab, "countersink")
     (hole,) = of(rec, "hole")
     assert hole["confidence"] == "low" and any("cone" in n for n in hole["notes"])
-    assert rec["unrecognized"]["by_surface"].get("Cone", 0) >= 1 and of(rec, "extrusion") == []
+    assert (
+        rec["unrecognized"]["by_surface"].get("Cone", 0) >= 1
+        and of(rec, "extrusion") == []
+    )
 
 
 def test_slot_is_not_a_hole(lab):
     rec = recognized(lab, "slot")
     assert of(rec, "hole") == []
-    assert any("partial cylinder" in r["reason"] for r in rec["unrecognized"]["reasons"])
+    assert any(
+        "partial cylinder" in r["reason"] for r in rec["unrecognized"]["reasons"]
+    )
     # the slot is part of the profile, so the extrusion explains its faces; it is still never a hole
     assert len(of(rec, "extrusion")) == 1
 
@@ -149,27 +178,38 @@ def test_not_an_extrusion_means_no_extrusion(lab, name):
     rec = recognized(lab, name)
     assert_invariants(rec)
     assert of(rec, "extrusion") == []
-    assert all(f["confidence"] != "high" for f in rec["features"] if f["type"] == "extrusion")
+    assert all(
+        f["confidence"] != "high" for f in rec["features"] if f["type"] == "extrusion"
+    )
     assert rec["unrecognized"]["face_count"] > 0
 
 
 def test_free_form_solid_recognizes_nothing(lab):
     rec = recognized(lab, "loft")
-    assert rec["features"] == [] and rec["unrecognized"]["face_count"] == rec["faces_total"]
+    assert (
+        rec["features"] == []
+        and rec["unrecognized"]["face_count"] == rec["faces_total"]
+    )
 
 
 def test_perturbed_radius_is_downgraded_to_low(lab):
     rec = recognized(lab, "perturbed")
     (hole,) = of(rec, "hole")
-    assert hole["confidence"] == "low" and hole["fit_residual_mm"] == pytest.approx(0.05, abs=0.005)
+    assert hole["confidence"] == "low" and hole["fit_residual_mm"] == pytest.approx(
+        0.05, abs=0.005
+    )
     assert_invariants(rec)
 
 
 def test_blind_hole_bottom_is_explained(lab):
     rec = recognized(lab, "blind")
     (hole,) = of(rec, "hole")
-    assert hole["depth_mm"] == pytest.approx(6, abs=0.01) and any("blind" in n for n in hole["notes"])
-    assert of(rec, "extrusion") == []  # the bottom is a second flat face parallel to the ends
+    assert hole["depth_mm"] == pytest.approx(6, abs=0.01) and any(
+        "blind" in n for n in hole["notes"]
+    )
+    assert (
+        of(rec, "extrusion") == []
+    )  # the bottom is a second flat face parallel to the ends
 
 
 def test_rounded_vertical_corners_are_still_an_extrusion(lab):

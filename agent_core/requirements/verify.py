@@ -40,9 +40,12 @@ class ExtractedField(BaseModel):
 
     field: str
     value: float | int | str | list[list[float]] | None = Field(
-        default=None, description="The value exactly as written in the source, not converted."
+        default=None,
+        description="The value exactly as written in the source, not converted.",
     )
-    unit: str | None = Field(default=None, description="The unit exactly as written, or null.")
+    unit: str | None = Field(
+        default=None, description="The unit exactly as written, or null."
+    )
     source_span: str | None = Field(
         default=None, description="The exact words in the source that state the value."
     )
@@ -84,7 +87,9 @@ def _issue(field: str, reason: str, question: str, **details: Any) -> MissingIte
     return MissingItem(field=field, reason=reason, question=question, details=details)  # type: ignore[arg-type]
 
 
-def _build_one(spec: FieldSpec, item: ExtractedField, source: Source) -> Requirement | MissingItem | None:
+def _build_one(
+    spec: FieldSpec, item: ExtractedField, source: Source
+) -> Requirement | MissingItem | None:
     span = item.source_span or ""
     value = item.value
     if value is None:
@@ -93,7 +98,11 @@ def _build_one(spec: FieldSpec, item: ExtractedField, source: Source) -> Require
             "source": source.label, "span": span.strip()}  # fmt: skip
 
     if spec.kind is Kind.LENGTH:
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+        ):
             return None
         if not number_in_text(float(value), span):
             return None
@@ -130,7 +139,11 @@ def _build_one(spec: FieldSpec, item: ExtractedField, source: Source) -> Require
         return Requirement(**base, value=value.strip().lower())
 
     if spec.kind is Kind.TEXT:
-        if not isinstance(value, str) or not value.strip() or len(value) > MAX_TEXT_LENGTH:
+        if (
+            not isinstance(value, str)
+            or not value.strip()
+            or len(value) > MAX_TEXT_LENGTH
+        ):
             return None
         if _norm(value) not in _norm(source.text):
             return None
@@ -145,9 +158,17 @@ def _build_one(spec: FieldSpec, item: ExtractedField, source: Source) -> Require
         return None
     unit = canonical_unit(item.unit)
     if item.unit is None:
-        return _issue(spec.name, "unit_missing", f"The {spec.label} have no unit. Which unit: mm, cm, m, in or ft?")
+        return _issue(
+            spec.name,
+            "unit_missing",
+            f"The {spec.label} have no unit. Which unit: mm, cm, m, in or ft?",
+        )
     if unit is None:
-        return _issue(spec.name, "unit_invalid", f"The unit {item.unit!r} is not supported. Use mm, cm, m, in or ft.")
+        return _issue(
+            spec.name,
+            "unit_invalid",
+            f"The unit {item.unit!r} is not supported. Use mm, cm, m, in or ft.",
+        )
     pairs = [[float(c) * LENGTH_TO_MM[unit] for c in p] for p in value]
     return Requirement(**base, value=pairs, unit="mm")
 
@@ -156,17 +177,21 @@ def _same(a: Requirement, b: Requirement) -> bool:
     tol = Tolerances().linear_mm
     if isinstance(a.value, list) and isinstance(b.value, list):
         return len(a.value) == len(b.value) and all(
-            abs(x - y) <= tol for p, q in zip(a.value, b.value, strict=True) for x, y in zip(p, q, strict=True)
+            abs(x - y) <= tol
+            for p, q in zip(a.value, b.value, strict=True)
+            for x, y in zip(p, q, strict=True)
         )
     if isinstance(a.value, str) or isinstance(b.value, str):
         return _norm(str(a.value)) == _norm(str(b.value))
-    return abs(float(a.value) - float(b.value)) <= (tol if a.kind == Kind.LENGTH.value else 0)  # type: ignore[arg-type]
+    return abs(float(a.value) - float(b.value)) <= (
+        tol if a.kind == Kind.LENGTH.value else 0
+    )  # type: ignore[arg-type]
 
 
 def _display(req: Requirement) -> str:
     if isinstance(req.value, float) and req.unit:
-        return f"{req.value:g} {req.unit} (\"{req.span}\")"
-    return f"{req.value} (\"{req.span}\")"
+        return f'{req.value:g} {req.unit} ("{req.span}")'
+    return f'{req.value} ("{req.span}")'
 
 
 def build_requirements(
@@ -189,7 +214,9 @@ def build_requirements(
         (unit problems, conflicts) that ``find_missing`` turns into questions.
     """
     allowed = set(INTENTS[intent].field_names)
-    sources = [Source("request", request)] + [Source(f"attachment:{n}", t) for n, t in attachments or []]
+    sources = [Source("request", request)] + [
+        Source(f"attachment:{n}", t) for n, t in attachments or []
+    ]
     candidates: dict[str, list[Requirement]] = {}
     issues: list[MissingItem] = []
     for item in extraction.fields:
@@ -221,5 +248,7 @@ def build_requirements(
                 )
             )
     # A unit problem on a field that another entry already settled is noise.
-    issues = [i for i in issues if i.reason == "conflict" or i.field not in requirements]
+    issues = [
+        i for i in issues if i.reason == "conflict" or i.field not in requirements
+    ]
     return requirements, issues

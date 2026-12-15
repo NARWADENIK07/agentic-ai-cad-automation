@@ -10,7 +10,11 @@ _HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 
 
 def _paragraphs(text: str) -> list[str]:
-    return [p.strip() for p in re.split(r"\n\s*\n", text.replace("\r\n", "\n").replace("\r", "\n")) if p.strip()]
+    return [
+        p.strip()
+        for p in re.split(r"\n\s*\n", text.replace("\r\n", "\n").replace("\r", "\n"))
+        if p.strip()
+    ]
 
 
 def load_text(text: str) -> LoadedDocument:

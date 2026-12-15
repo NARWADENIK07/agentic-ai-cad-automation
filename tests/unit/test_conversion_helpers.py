@@ -47,25 +47,50 @@ def test_a_mesh_gets_the_looser_volume_tolerance_and_is_never_exact():
 
 
 def test_the_app_overrules_a_runtime_that_says_pass_over_bad_numbers():
-    raw = {"format": "STEP", "status": "pass", "mesh": False,
-           "before": {"bbox_mm": {"size": [120, 80, 10]}, "volume_mm3": 94869.0, "solid_count": 1},
-           "after": {"bbox_mm": {"size": [120, 80, 10]}, "volume_mm3": 90000.0, "solid_count": 1}}
+    raw = {
+        "format": "STEP",
+        "status": "pass",
+        "mesh": False,
+        "before": {
+            "bbox_mm": {"size": [120, 80, 10]},
+            "volume_mm3": 94869.0,
+            "solid_count": 1,
+        },
+        "after": {
+            "bbox_mm": {"size": [120, 80, 10]},
+            "volume_mm3": 90000.0,
+            "solid_count": 1,
+        },
+    }
     assert report_from_runtime(raw).status == "fail"
 
 
 def test_wording_never_promises_history_and_marks_stl_inexact():
     for fmt in ("STEP", "IGES", "STL"):
         assert "feature history" in " ".join(CONVERSION_LIMITS[fmt]["loses"])
-    assert CONVERSION_LIMITS["STL"]["exact"] is False and CONVERSION_LIMITS["STL"]["mesh"] is True
+    assert (
+        CONVERSION_LIMITS["STL"]["exact"] is False
+        and CONVERSION_LIMITS["STL"]["mesh"] is True
+    )
     assert limits_for("whatever")["exact"] is False
-    assert normalize_format(".stp") == "STEP" and normalize_format("igs") == "IGES" and normalize_format("fcstd") == "FCStd"
+    assert (
+        normalize_format(".stp") == "STEP"
+        and normalize_format("igs") == "IGES"
+        and normalize_format("fcstd") == "FCStd"
+    )
 
 
 def test_provenance_is_never_assumed():
-    assert not is_history_free(None) and not is_history_free({}) and not is_history_free({"provenance": {}})
+    assert (
+        not is_history_free(None)
+        and not is_history_free({})
+        and not is_history_free({"provenance": {}})
+    )
     assert not is_history_free({"provenance": {"feature_history": "full"}})
     imported = {"provenance": {"feature_history": "none"}}
-    assert is_history_free(imported) and limitation_lines(imported) == [HISTORY_FREE_LIMITATION]
+    assert is_history_free(imported) and limitation_lines(imported) == [
+        HISTORY_FREE_LIMITATION
+    ]
     assert limitation_lines({"provenance": {"feature_history": "full"}}) == []
 
 
@@ -73,14 +98,36 @@ def test_recognized_lines_are_always_labelled():
     inspection = {
         "provenance": {"feature_history": "none"},
         "recognized": {
-            "features": [{"type": "hole", "diameter_mm": 8.0, "confidence": "high", "fit_residual_mm": 0.0},
-                         {"type": "extrusion", "length_mm": 10.0, "confidence": "low", "fit_residual_mm": 0.02}],
+            "features": [
+                {
+                    "type": "hole",
+                    "diameter_mm": 8.0,
+                    "confidence": "high",
+                    "fit_residual_mm": 0.0,
+                },
+                {
+                    "type": "extrusion",
+                    "length_mm": 10.0,
+                    "confidence": "low",
+                    "fit_residual_mm": 0.02,
+                },
+            ],
             "unrecognized": {"face_count": 3, "by_surface": {"Cone": 3}},
         },
     }
     lines = recognized_lines(inspection)
-    assert len(lines) == 3 and all(ln.startswith(("Recognized, not original", "Not recognized")) for ln in lines)
-    assert recognized_lines({"provenance": {"feature_history": "full"}, "recognized": inspection["recognized"]}) == []
+    assert len(lines) == 3 and all(
+        ln.startswith(("Recognized, not original", "Not recognized")) for ln in lines
+    )
+    assert (
+        recognized_lines(
+            {
+                "provenance": {"feature_history": "full"},
+                "recognized": inspection["recognized"],
+            }
+        )
+        == []
+    )
 
 
 @pytest.mark.parametrize("name", ["STEP", "IGES", "STL", "FCStd"])

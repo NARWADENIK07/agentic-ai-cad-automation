@@ -20,8 +20,19 @@ from pathlib import Path
 MAX_LINES = 5_000
 MAX_BYTES = 1024 * 1024
 EXEMPT = (
-    "*.png", "*.jpg", "*.pdf", "*.gif", "*.ico", "*.woff2", "*.glb", "*.step", "*.FCStd",
-    "package-lock.json", "*/package-lock.json", "docs/openapi.json", "apps/web/src/services/api-schema.ts",
+    "*.png",
+    "*.jpg",
+    "*.pdf",
+    "*.gif",
+    "*.ico",
+    "*.woff2",
+    "*.glb",
+    "*.step",
+    "*.FCStd",
+    "package-lock.json",
+    "*/package-lock.json",
+    "docs/openapi.json",
+    "apps/web/src/services/api-schema.ts",
 )
 
 
@@ -38,17 +49,25 @@ def violations(changes: list[Change], allowed: set[str] | None = None) -> list[s
     allowed = allowed or set()
     out: list[str] = []
     for c in changes:
-        if c.path in allowed or any(fnmatch.fnmatch(c.path, pattern) for pattern in EXEMPT):
+        if c.path in allowed or any(
+            fnmatch.fnmatch(c.path, pattern) for pattern in EXEMPT
+        ):
             continue
         if c.added - c.deleted > MAX_LINES:
-            out.append(f"{c.path}: grows by {c.added - c.deleted} lines (limit {MAX_LINES})")
+            out.append(
+                f"{c.path}: grows by {c.added - c.deleted} lines (limit {MAX_LINES})"
+            )
         elif c.new_bytes - c.old_bytes > MAX_BYTES:
-            out.append(f"{c.path}: grows by {c.new_bytes - c.old_bytes} bytes (limit {MAX_BYTES})")
+            out.append(
+                f"{c.path}: grows by {c.new_bytes - c.old_bytes} bytes (limit {MAX_BYTES})"
+            )
     return out
 
 
 def _git(*args: str) -> str:
-    return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
+    return subprocess.run(
+        ["git", *args], capture_output=True, text=True, check=True
+    ).stdout
 
 
 def _size(spec: str) -> int:
@@ -64,7 +83,11 @@ def staged_changes() -> list[Change]:
         added, deleted, path = row.split("\t", 2)
         if added == "-":  # binary: only the byte limit applies
             added = deleted = "0"
-        changes.append(Change(path, int(added), int(deleted), _size(f"HEAD:{path}"), _size(f":{path}")))
+        changes.append(
+            Change(
+                path, int(added), int(deleted), _size(f"HEAD:{path}"), _size(f":{path}")
+            )
+        )
     return changes
 
 
@@ -73,7 +96,11 @@ def main(argv: list[str] | None = None) -> int:
     if "--install" in args:
         hook = Path(".githooks/pre-commit")
         hook.parent.mkdir(exist_ok=True)
-        hook.write_text('#!/bin/sh\nexec python3 scripts/check_growth.py\n', encoding="utf-8", newline="\n")
+        hook.write_text(
+            "#!/bin/sh\nexec python3 scripts/check_growth.py\n",
+            encoding="utf-8",
+            newline="\n",
+        )
         hook.chmod(0o755)
         subprocess.run(["git", "config", "core.hooksPath", ".githooks"], check=True)
         print("installed: git now runs scripts/check_growth.py before each commit")
@@ -83,7 +110,10 @@ def main(argv: list[str] | None = None) -> int:
     for line in bad:
         print(f"commit refused, {line}", file=sys.stderr)
     if bad:
-        print("If this is intended: set CADSTUDIO_ALLOW_GROWTH=<path> for one commit, and say why in the message.", file=sys.stderr)
+        print(
+            "If this is intended: set CADSTUDIO_ALLOW_GROWTH=<path> for one commit, and say why in the message.",
+            file=sys.stderr,
+        )
     return 1 if bad else 0
 
 

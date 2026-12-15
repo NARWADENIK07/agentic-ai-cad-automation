@@ -15,7 +15,11 @@ _TOKEN = re.compile(r"[a-z0-9]+")
 
 
 def _stem(word: str) -> str:
-    return word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word
+    return (
+        word[:-1]
+        if len(word) > 3 and word.endswith("s") and not word.endswith("ss")
+        else word
+    )
 
 
 class HashingEmbedder:
@@ -30,8 +34,11 @@ class HashingEmbedder:
         words = [_stem(w) for w in _TOKEN.findall(text.lower())]
         features = words + [f"{a}_{b}" for a, b in zip(words, words[1:], strict=False)]
         vec = [0.0] * self.dimension
-        buckets = Counter(int.from_bytes(hashlib.blake2b(f.encode(), digest_size=8).digest(), "big") % self.dimension
-                          for f in features)
+        buckets = Counter(
+            int.from_bytes(hashlib.blake2b(f.encode(), digest_size=8).digest(), "big")
+            % self.dimension
+            for f in features
+        )
         for bucket, count in buckets.items():
             vec[bucket] = 1.0 + math.log(count)
         norm = math.sqrt(sum(v * v for v in vec))

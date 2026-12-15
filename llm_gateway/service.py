@@ -102,7 +102,8 @@ class LLMGateway:
             value, problems = self._parse(first.text, schema)
             if value is not None:
                 return ResultEnvelope.ok_result(
-                    StructuredResult(value=value, usage=usage), diagnostics=self._diag(started)
+                    StructuredResult(value=value, usage=usage),
+                    diagnostics=self._diag(started),
                 )
             repair = [
                 *messages,
@@ -128,7 +129,11 @@ class LLMGateway:
                 ErrorCode.LLM_OUTPUT_INVALID,
                 "The model did not return a valid structured answer.",
                 retryable=False,
-                details={"schema": schema.__name__, "attempts": 2, "problems": problems},
+                details={
+                    "schema": schema.__name__,
+                    "attempts": 2,
+                    "problems": problems,
+                },
             )
         except CADError as exc:
             return ResultEnvelope.from_error(exc, diagnostics=self._diag(started))
@@ -147,11 +152,17 @@ class LLMGateway:
                 ErrorCode.PERMISSION_DENIED,
                 "This project does not allow sending data to an external model provider.",
                 retryable=False,
-                details={"provider": info.provider_id, "reason": "external_transfer_not_allowed"},
+                details={
+                    "provider": info.provider_id,
+                    "reason": "external_transfer_not_allowed",
+                },
             )
 
     def _call(
-        self, messages: list[Message], json_schema: dict[str, Any] | None, temperature: float
+        self,
+        messages: list[Message],
+        json_schema: dict[str, Any] | None,
+        temperature: float,
     ) -> ChatResult:
         """One logical call with bounded retries on transient errors only."""
         delay = self._retry.backoff_seconds
@@ -183,7 +194,9 @@ class LLMGateway:
             return result
         raise AssertionError("unreachable")  # pragma: no cover
 
-    def _log_exchange(self, messages: list[Message], result: ChatResult, attempt: int) -> None:
+    def _log_exchange(
+        self, messages: list[Message], result: ChatResult, attempt: int
+    ) -> None:
         info = self._provider.info
         extra: dict[str, Any] = {
             "provider": info.provider_id,
@@ -194,7 +207,14 @@ class LLMGateway:
         }
         if self._policy.log_content:
             extra["prompt"] = redact(
-                [{"role": m.role, "content": scrub_text(m.content), "images": len(m.images)} for m in messages]
+                [
+                    {
+                        "role": m.role,
+                        "content": scrub_text(m.content),
+                        "images": len(m.images),
+                    }
+                    for m in messages
+                ]
             )
             extra["response"] = scrub_text(result.text)
         _log.info("llm call", extra={"fields": extra})

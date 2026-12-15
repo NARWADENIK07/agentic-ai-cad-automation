@@ -7,7 +7,11 @@ from agent_core.requirements.answers import apply_answers
 from agent_core.requirements.fields import FIELDS, INTENTS, FieldSpec, IntentSpec, Kind
 from agent_core.requirements.models import MissingItem, Requirement
 from agent_core.requirements.rules import find_missing
-from agent_core.requirements.verify import ExtractedField, ExtractionResult, build_requirements
+from agent_core.requirements.verify import (
+    ExtractedField,
+    ExtractionResult,
+    build_requirements,
+)
 
 __all__ = [
     "FIELDS",

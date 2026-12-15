@@ -10,7 +10,9 @@ from cad_ir.models.assembly import AssemblyIR
 from cad_ir.models.ir import CADIR
 
 SCHEMA_PATH = Path(__file__).resolve().parents[2] / "schemas" / "cad_ir_0.1.json"
-ASSEMBLY_SCHEMA_PATH = Path(__file__).resolve().parents[2] / "schemas" / "cad_ir_0.2.json"
+ASSEMBLY_SCHEMA_PATH = (
+    Path(__file__).resolve().parents[2] / "schemas" / "cad_ir_0.2.json"
+)
 
 
 def json_schema() -> dict[str, Any]:

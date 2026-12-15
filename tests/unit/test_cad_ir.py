@@ -49,7 +49,9 @@ def test_plate_positions_null_blocks_the_hole_feature():
     report = build_report(ir)
     assert not report.ok
     assert [f.feature_id for f in report.blocked] == ["mount_holes"]
-    assert report.operations[-1].feature_id == "base_pad"  # nothing invented for the holes
+    assert (
+        report.operations[-1].feature_id == "base_pad"
+    )  # nothing invented for the holes
     with pytest.raises(CADError) as info:
         translate_to_operations(ir)
     assert info.value.code == ErrorCode.CLARIFICATION_REQUIRED
@@ -65,7 +67,10 @@ def test_plate_with_positions_translates_in_dependency_order():
     ]
     assert [f.status for f in report.features] == ["translated"] * 3
     sketch = report.operations[0].params
-    assert [c["name"] for c in sketch["constraints"] if c["type"] == "distance"] == ["plate_length", "plate_width"]
+    assert [c["name"] for c in sketch["constraints"] if c["type"] == "distance"] == [
+        "plate_length",
+        "plate_width",
+    ]
     assert len(report.operations[2].params["positions"]) == 4
 
 
@@ -77,9 +82,13 @@ def test_golden_operations_fixture():
 
 def test_null_parameter_value_blocks_every_feature_that_references_it():
     data = fixture("mounting_plate")
-    next(p for p in data["parameters"] if p["id"] == "plate_thickness").update(value=None, confirmed=False)
+    next(p for p in data["parameters"] if p["id"] == "plate_thickness").update(
+        value=None, confirmed=False
+    )
     ir = parse_cad_ir(data)
-    assert feature(ir.model_dump(), "base_pad")["status"] == "blocked_missing_parameters"
+    assert (
+        feature(ir.model_dump(), "base_pad")["status"] == "blocked_missing_parameters"
+    )
     report = build_report(ir)
     holes = next(f for f in report.features if f.feature_id == "mount_holes")
     assert holes.blocked_by == ["feature:base_pad"]
@@ -159,7 +168,11 @@ def test_units_are_normalized_and_required():
     data = fixture("mounting_plate")
     data["parameters"][0].update(value=12, unit="cm", tolerance=0.1)
     p = parse_cad_ir(data).parameters[0]
-    assert (p.value, p.unit, p.tolerance) == (pytest.approx(120), "mm", pytest.approx(1.0))
+    assert (p.value, p.unit, p.tolerance) == (
+        pytest.approx(120),
+        "mm",
+        pytest.approx(1.0),
+    )
     data["parameters"][0]["unit"] = "furlong"
     assert "not accepted" in reasons(invalid(data))
     del data["parameters"][0]["unit"]
@@ -205,7 +218,9 @@ def test_unknown_field_rejected_but_x_extensions_preserved():
 
 def test_wrong_schema_version_and_bad_json():
     data = fixture("mounting_plate")
-    data["schema_version"] = "0.3"  # 0.2 is the assembly schema since F23; a part document claiming it is a different error
+    data["schema_version"] = (
+        "0.3"  # 0.2 is the assembly schema since F23; a part document claiming it is a different error
+    )
     assert "schema_version" in invalid(data).details["problems"][0]["path"]
     with pytest.raises(CADError) as info:
         loads("{nope")
@@ -221,7 +236,9 @@ def test_round_trip_is_stable():
 
 
 def test_committed_json_schema_is_current():
-    assert SCHEMA_PATH.read_text(encoding="utf-8") == render(), "run: python -m cad_ir.serialization.schema"
+    assert SCHEMA_PATH.read_text(encoding="utf-8") == render(), (
+        "run: python -m cad_ir.serialization.schema"
+    )
     schema = json.loads(render())
     assert schema["properties"]["schema_version"]["const"] == "0.1"
 
@@ -242,7 +259,10 @@ def test_fillet_and_chamfer_translate_natively():
          "parameters": {"selector": {"kind": "bbox_corner", "x": "min", "y": "min", "z": "max"}, "size": mm(1)}},
     ]  # fmt: skip
     report = translate_to_operations(parse_cad_ir(data))
-    assert [o.operation for o in report.operations][-2:] == ["create_fillet", "create_chamfer"]
+    assert [o.operation for o in report.operations][-2:] == [
+        "create_fillet",
+        "create_chamfer",
+    ]
     assert {f.feature_id: f.status for f in report.features}["edge_fillet"] == "native"
 
 
@@ -258,7 +278,10 @@ def test_pocket_and_circle_sketch_and_limited_status():
     status = {f.feature_id: f for f in report.features}
     assert status["boss_sketch"].status == "limited"
     assert "pinned" in status["boss_sketch"].notes[0]
-    assert [o.operation for o in report.operations][-2:] == ["create_sketch", "add_pocket"]
+    assert [o.operation for o in report.operations][-2:] == [
+        "create_sketch",
+        "add_pocket",
+    ]
 
 
 def test_square_sketch_reuses_one_dimension_with_an_equal_constraint():
@@ -270,7 +293,14 @@ def test_square_sketch_reuses_one_dimension_with_an_equal_constraint():
 
 def test_unsupported_type_fails_loudly():
     data = fixture("mounting_plate")
-    data["features"].append({"id": "spin", "type": "revolve", "depends_on": ["base_pad"], "parameters": {"angle": 90}})
+    data["features"].append(
+        {
+            "id": "spin",
+            "type": "revolve",
+            "depends_on": ["base_pad"],
+            "parameters": {"angle": 90},
+        }
+    )
     ir = parse_cad_ir(data)
     assert ir.features[-1].status == "unsupported"
     with pytest.raises(CADError) as info:
@@ -299,27 +329,59 @@ def test_fillet_without_a_solid_or_branching_history_is_unsupported():
 def test_primitive_alone_translates_and_mixed_with_sketches_does_not():
     data = fixture("mounting_plate")
     data["features"] = [
-        {"id": "block", "type": "box", "parameters": {"length": mm(10), "width": mm(20), "height": mm(30)}}
+        {
+            "id": "block",
+            "type": "box",
+            "parameters": {"length": mm(10), "width": mm(20), "height": mm(30)},
+        }
     ]
     data["coordinate_systems"] = []
     report = translate_to_operations(parse_cad_ir(data))
-    assert report.operations[0].operation == "create_box" and report.features[0].status == "native"
-    data["features"].append({"id": "cyl", "type": "cylinder", "parameters": {"radius": mm(2), "height": mm(3)}})
+    assert (
+        report.operations[0].operation == "create_box"
+        and report.features[0].status == "native"
+    )
+    data["features"].append(
+        {
+            "id": "cyl",
+            "type": "cylinder",
+            "parameters": {"radius": mm(2), "height": mm(3)},
+        }
+    )
     assert build_report(parse_cad_ir(data)).features[1].status == "unsupported"
     mixed = fixture("mounting_plate")
-    mixed["features"].append({"id": "block", "type": "box", "parameters": {"length": mm(1), "width": mm(1), "height": mm(1)}})
-    assert {f.feature_id: f.status for f in build_report(parse_cad_ir(mixed)).features}["base_pad"] == "unsupported"
+    mixed["features"].append(
+        {
+            "id": "block",
+            "type": "box",
+            "parameters": {"length": mm(1), "width": mm(1), "height": mm(1)},
+        }
+    )
+    assert {f.feature_id: f.status for f in build_report(parse_cad_ir(mixed)).features}[
+        "base_pad"
+    ] == "unsupported"
 
 
 def test_constraints_and_expectations_are_reported_as_ignored():
     data = fixture("mounting_plate")
-    data["constraints"] = [{"id": "keep_symmetric", "type": "symmetric", "targets": ["mount_holes"]}]
+    data["constraints"] = [
+        {"id": "keep_symmetric", "type": "symmetric", "targets": ["mount_holes"]}
+    ]
     data["validation_expectations"] = [
-        {"id": "expect_height", "type": "bbox_z", "expected": 1, "unit": "cm", "tolerance": 0.001}
+        {
+            "id": "expect_height",
+            "type": "bbox_z",
+            "expected": 1,
+            "unit": "cm",
+            "tolerance": 0.001,
+        }
     ]
     ir = parse_cad_ir(data)
     assert ir.validation_expectations[0].expected == pytest.approx(10)
-    assert translate_to_operations(ir).ignored == ["constraint:keep_symmetric", "validation_expectation:expect_height"]
+    assert translate_to_operations(ir).ignored == [
+        "constraint:keep_symmetric",
+        "validation_expectation:expect_height",
+    ]
 
 
 def test_translation_does_not_mutate_the_ir():
@@ -339,5 +401,7 @@ def test_importing_cad_ir_imports_no_cad_library_or_adapter():
         "assert not bad, bad\n"
         "assert not any(m.startswith('cad_engine.executor') or m == 'cad_engine.runtime' for m in sys.modules)\n"
     )
-    done = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
+    done = subprocess.run(
+        [sys.executable, "-I", "-c", code], capture_output=True, text=True
+    )
     assert done.returncode == 0, done.stderr

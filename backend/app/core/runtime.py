@@ -54,8 +54,11 @@ MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 MAX_UNPACKED_BYTES = 500 * 1024 * 1024
 
 # adapter id -> (module, class); imported lazily, by name.
-BUILTIN_ADAPTERS = {"freecad": ("cad_adapters.freecad", "FreeCADAdapter"), "mock": ("cad_adapters.mock", "MockAdapter"),
-                    "onshape": ("cad_adapters.onshape", "OnshapeAdapter")}
+BUILTIN_ADAPTERS = {
+    "freecad": ("cad_adapters.freecad", "FreeCADAdapter"),
+    "mock": ("cad_adapters.mock", "MockAdapter"),
+    "onshape": ("cad_adapters.onshape", "OnshapeAdapter"),
+}
 
 
 @dataclass
@@ -72,24 +75,38 @@ class ApiRuntime:
     job_workers: int = 2
     job_timeout_seconds: float = 900.0
     schedule_tick_seconds: float = 5.0  # F27: how often deferred jobs are checked
-    tolerances: Tolerances = field(default_factory=Tolerances)  # F22: comparison tolerances for conversion round trips
-    change_call_timeout_seconds: float = 30.0  # F21: cap for each CAD process of a change request (D-032)
+    tolerances: Tolerances = field(
+        default_factory=Tolerances
+    )  # F22: comparison tolerances for conversion round trips
+    change_call_timeout_seconds: float = (
+        30.0  # F21: cap for each CAD process of a change request (D-032)
+    )
     event_poll_seconds: float = 0.2
     queue: Any = None  # a ``JobQueue``; created on first use unless a test sets one
     _checkpointer: Any = None
     auth_mode: str = "required"  # "required" | "local" (see module doc)
-    auth_settings: AuthSettings | None = None  # None: a random per-process secret (tokens die with the process)
+    auth_settings: AuthSettings | None = (
+        None  # None: a random per-process secret (tokens die with the process)
+    )
     _auth: AuthService | None = None
-    bridge_options: dict[str, Any] = field(default_factory=dict)  # F19: ``BridgeHub``/``BridgeService`` keyword arguments (tests)
+    bridge_options: dict[str, Any] = field(
+        default_factory=dict
+    )  # F19: ``BridgeHub``/``BridgeService`` keyword arguments (tests)
     _bridge: Any = None
-    knowledge_embedder: Any = None  # F26: an ``Embedder``; None builds one from the environment on first use
+    knowledge_embedder: Any = (
+        None  # F26: an ``Embedder``; None builds one from the environment on first use
+    )
     knowledge_store: Any = None  # F26: a ``VectorStore``; None builds Chroma (or an in-memory store without the package)
-    _knowledge_ready: set[tuple[str, str, str]] = field(default_factory=set)  # (project, embedder, document) known indexed
+    _knowledge_ready: set[tuple[str, str, str]] = field(
+        default_factory=set
+    )  # (project, embedder, document) known indexed
 
     def __post_init__(self) -> None:
         self.workspace = self.workspace.resolve()
         if self.auth_mode not in AUTH_MODES:
-            raise CADError(ErrorCode.INVALID_PARAMETERS, f"auth_mode must be one of {AUTH_MODES}.")
+            raise CADError(
+                ErrorCode.INVALID_PARAMETERS, f"auth_mode must be one of {AUTH_MODES}."
+            )
         for sub in ("cad", "store", "artifacts", "uploads"):
             (self.workspace / sub).mkdir(parents=True, exist_ok=True)
 
@@ -121,18 +138,34 @@ class ApiRuntime:
             if self.knowledge_embedder is None:
                 from knowledge_engine.embeddings import HashingEmbedder, OllamaEmbedder
 
-                kind = os.environ.get("CADSTUDIO_KNOWLEDGE_EMBEDDER", "ollama").strip().lower()
+                kind = (
+                    os.environ.get("CADSTUDIO_KNOWLEDGE_EMBEDDER", "ollama")
+                    .strip()
+                    .lower()
+                )
                 if kind == "ollama":
-                    self.knowledge_embedder = OllamaEmbedder(model=os.environ.get("CADSTUDIO_KNOWLEDGE_MODEL", "nomic-embed-text"))
+                    self.knowledge_embedder = OllamaEmbedder(
+                        model=os.environ.get(
+                            "CADSTUDIO_KNOWLEDGE_MODEL", "nomic-embed-text"
+                        )
+                    )
                 elif kind == "hashing":
                     self.knowledge_embedder = HashingEmbedder()
                 else:
-                    raise CADError(ErrorCode.INVALID_PARAMETERS, "CADSTUDIO_KNOWLEDGE_EMBEDDER must be hashing or ollama.")
+                    raise CADError(
+                        ErrorCode.INVALID_PARAMETERS,
+                        "CADSTUDIO_KNOWLEDGE_EMBEDDER must be hashing or ollama.",
+                    )
             if self.knowledge_store is None:
-                from knowledge_engine.vector_store import ChromaVectorStore, InMemoryVectorStore
+                from knowledge_engine.vector_store import (
+                    ChromaVectorStore,
+                    InMemoryVectorStore,
+                )
 
                 try:
-                    self.knowledge_store = ChromaVectorStore(self.workspace / "knowledge" / "_index")
+                    self.knowledge_store = ChromaVectorStore(
+                        self.workspace / "knowledge" / "_index"
+                    )
                 except CADError:
                     self.knowledge_store = InMemoryVectorStore()
             return self.knowledge_embedder, self.knowledge_store
@@ -141,7 +174,9 @@ class ApiRuntime:
         """The authentication service (created on first use)."""
         with self._lock:
             if self._auth is None:
-                settings = self.auth_settings or AuthSettings(secret=secrets.token_urlsafe(48))
+                settings = self.auth_settings or AuthSettings(
+                    secret=secrets.token_urlsafe(48)
+                )
                 self._auth = AuthService(self.session_factory, settings)
             return self._auth
 
@@ -149,17 +184,31 @@ class ApiRuntime:
         """The local-CAD-bridge hub (F19), created on first use. ``hub.service`` holds the pairing and device rules."""
         with self._lock:
             if self._bridge is None:
-                from backend.app.bridge import BridgeHub, BridgeService  # local: keeps import time small
+                from backend.app.bridge import (
+                    BridgeHub,
+                    BridgeService,
+                )  # local: keeps import time small
 
                 options = dict(self.bridge_options)
                 clock = options.pop("clock", None)
-                service = BridgeService(self.session_factory, clock=clock,
-                                        attempts=(self.auth_settings.rate_limit if self.auth_settings else 10),
-                                        window_seconds=(self.auth_settings.rate_window_seconds if self.auth_settings else 60.0))
+                service = BridgeService(
+                    self.session_factory,
+                    clock=clock,
+                    attempts=(
+                        self.auth_settings.rate_limit if self.auth_settings else 10
+                    ),
+                    window_seconds=(
+                        self.auth_settings.rate_window_seconds
+                        if self.auth_settings
+                        else 60.0
+                    ),
+                )
                 self._bridge = BridgeHub(service, self.workspace, **options)
             return self._bridge
 
-    def bridge_adapter(self, actor: str, project_id: str, adapter_id: str) -> CADAdapter:
+    def bridge_adapter(
+        self, actor: str, project_id: str, adapter_id: str
+    ) -> CADAdapter:
         """The adapter for ``bridge`` or ``bridge:<device id>``: the caller's own device, never anyone else's.
 
         No device online gives an adapter that fails with a retryable ``SESSION_UNAVAILABLE`` on its first call.
@@ -174,21 +223,31 @@ class ApiRuntime:
         else:
             online = sorted(hub.online_devices(actor))
             if len(online) > 1:
-                raise CADError(ErrorCode.INVALID_PARAMETERS, "More than one of your bridges is online. Name one as bridge:<device id>.",
-                               details={"devices": online})
+                raise CADError(
+                    ErrorCode.INVALID_PARAMETERS,
+                    "More than one of your bridges is online. Name one as bridge:<device id>.",
+                    details={"devices": online},
+                )
             device_id = online[0] if online else None
-        return RemoteBridgeAdapter(hub, user_id=actor, project_id=project_id, device_id=device_id)
+        return RemoteBridgeAdapter(
+            hub, user_id=actor, project_id=project_id, device_id=device_id
+        )
 
     def job_queue(self) -> Any:
         """The job queue (``backend.app.jobs.JobQueue``). The first call creates the in-process
         queue and recovers jobs a previous process left behind."""
         with self._lock:
             if self.queue is None:
-                from backend.app.jobs import InProcessJobQueue  # local: jobs imports this module
+                from backend.app.jobs import (
+                    InProcessJobQueue,
+                )  # local: jobs imports this module
 
-                self.queue = InProcessJobQueue(self, max_workers=self.job_workers,
-                                               default_timeout_seconds=self.job_timeout_seconds,
-                                               schedule_tick_seconds=self.schedule_tick_seconds)
+                self.queue = InProcessJobQueue(
+                    self,
+                    max_workers=self.job_workers,
+                    default_timeout_seconds=self.job_timeout_seconds,
+                    schedule_tick_seconds=self.schedule_tick_seconds,
+                )
                 self.queue.recover()
             return self.queue
 
@@ -204,7 +263,9 @@ class ApiRuntime:
 
     @staticmethod
     def is_bridge(adapter_id: str) -> bool:
-        return adapter_id == BRIDGE_ADAPTER or adapter_id.startswith(BRIDGE_ADAPTER + ":")
+        return adapter_id == BRIDGE_ADAPTER or adapter_id.startswith(
+            BRIDGE_ADAPTER + ":"
+        )
 
     def adapter(self, adapter_id: str) -> CADAdapter:
         """The adapter, connected on first use. ``CADError`` if it is unknown or cannot connect."""
@@ -212,7 +273,11 @@ class ApiRuntime:
             if adapter_id in self._connected:
                 return self._connected[adapter_id]
             adapter = self.adapters.get(adapter_id)
-            result = adapter.connect(AdapterConfig(workspace_root=str(self.workspace / "cad"), timeout_seconds=120))
+            result = adapter.connect(
+                AdapterConfig(
+                    workspace_root=str(self.workspace / "cad"), timeout_seconds=120
+                )
+            )
             if not result.ok:
                 error = result.error
                 raise CADError(
@@ -227,7 +292,9 @@ class ApiRuntime:
 def builtin_registry() -> AdapterRegistry:
     registry = AdapterRegistry()
     for adapter_id, (module, cls) in BUILTIN_ADAPTERS.items():
-        registry.register(adapter_id, lambda m=module, c=cls: getattr(importlib.import_module(m), c)())
+        registry.register(
+            adapter_id, lambda m=module, c=cls: getattr(importlib.import_module(m), c)()
+        )
     return registry
 
 
@@ -235,13 +302,28 @@ def ensure_local_actor(factory: sessionmaker[Session]) -> None:
     """Create the single local user, its organization and membership if missing."""
     with factory.begin() as session:
         if session.get(User, LOCAL_ACTOR) is None:
-            session.add(User(id=LOCAL_ACTOR, email="local@cadstudio.local", display_name="Local user"))
+            session.add(
+                User(
+                    id=LOCAL_ACTOR,
+                    email="local@cadstudio.local",
+                    display_name="Local user",
+                )
+            )
         if session.get(Organization, LOCAL_ORG) is None:
             session.add(Organization(id=LOCAL_ORG, name="Local"))
         session.flush()
-        if session.scalars(select(Membership).where(
-                Membership.organization_id == LOCAL_ORG, Membership.user_id == LOCAL_ACTOR)).first() is None:
-            session.add(Membership(organization_id=LOCAL_ORG, user_id=LOCAL_ACTOR, role="owner"))
+        if (
+            session.scalars(
+                select(Membership).where(
+                    Membership.organization_id == LOCAL_ORG,
+                    Membership.user_id == LOCAL_ACTOR,
+                )
+            ).first()
+            is None
+        ):
+            session.add(
+                Membership(organization_id=LOCAL_ORG, user_id=LOCAL_ACTOR, role="owner")
+            )
 
 
 def _signing_secret(workspace: Path) -> str:
@@ -264,13 +346,18 @@ def runtime_from_environment() -> ApiRuntime:
     factory = make_session_factory(make_engine(url))
     mode = os.environ.get(AUTH_MODE_ENV, "required").strip().lower()
     if mode == "local":
-        ensure_local_actor(factory)  # the single-user desktop mode only; never created in "required" mode
+        ensure_local_actor(
+            factory
+        )  # the single-user desktop mode only; never created in "required" mode
     workspace = Path(os.environ.get(WORKSPACE_ENV) or DEFAULT_WORKSPACE)
     return ApiRuntime(
         session_factory=factory,
         workspace=workspace,
         adapters=builtin_registry(),
         auth_mode=mode,
-        auth_settings=AuthSettings(secret=_signing_secret(workspace.resolve()),
-                                   registration_open=os.environ.get(REGISTRATION_ENV, "open").lower() != "closed"),
+        auth_settings=AuthSettings(
+            secret=_signing_secret(workspace.resolve()),
+            registration_open=os.environ.get(REGISTRATION_ENV, "open").lower()
+            != "closed",
+        ),
     )

@@ -35,11 +35,15 @@ def meters(mm: float) -> float:
 def sketch_feature(sketch_id: str, params: dict[str, Any]) -> dict[str, Any]:
     """``BTMSketch-151`` for a normalized ``create_sketch`` payload (rectangles and circles only)."""
     if params.get("plane") not in PLANE_NAMES:
-        raise _unsupported("Only the XY, XZ and YZ origin planes are supported on Onshape.")
+        raise _unsupported(
+            "Only the XY, XZ and YZ origin planes are supported on Onshape."
+        )
     if params.get("plane_offset", 0.0) != 0.0:
         raise _unsupported("A sketch plane offset is not supported on Onshape.")
     if params.get("constraints"):
-        raise _unsupported("Sketch constraints are not supported on Onshape; the sketch would be under-defined.")
+        raise _unsupported(
+            "Sketch constraints are not supported on Onshape; the sketch would be under-defined."
+        )
     entities: list[dict[str, Any]] = []
     for index, item in enumerate(params["geometry"]):
         kind = item.get("type")
@@ -89,7 +93,9 @@ def _circle(sketch_id: str, index: int, item: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _rectangle(sketch_id: str, index: int, item: dict[str, Any]) -> list[dict[str, Any]]:
+def _rectangle(
+    sketch_id: str, index: int, item: dict[str, Any]
+) -> list[dict[str, Any]]:
     x0, y0 = item["origin"]["x"], item["origin"]["y"]
     x1, y1 = x0 + item["width"], y0 + item["height"]
     corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
@@ -118,7 +124,9 @@ def _rectangle(sketch_id: str, index: int, item: dict[str, Any]) -> list[dict[st
     return lines
 
 
-def extrude_feature(feature_id: str, sketch_feature_id: str, depth_mm: float, *, remove: bool) -> dict[str, Any]:
+def extrude_feature(
+    feature_id: str, sketch_feature_id: str, depth_mm: float, *, remove: bool
+) -> dict[str, Any]:
     """``BTMFeature-134`` extrude of a sketch's regions; ``remove`` cuts instead of adding a new body."""
     return {
         "btType": "BTFeatureDefinitionCall-1406",
@@ -128,7 +136,12 @@ def extrude_feature(feature_id: str, sketch_feature_id: str, depth_mm: float, *,
             "name": feature_id,
             "suppressed": False,
             "parameters": [
-                {"btType": "BTMParameterEnum-145", "parameterId": "bodyType", "value": "SOLID", "enumName": "ExtendedToolBodyType"},
+                {
+                    "btType": "BTMParameterEnum-145",
+                    "parameterId": "bodyType",
+                    "value": "SOLID",
+                    "enumName": "ExtendedToolBodyType",
+                },
                 {
                     "btType": "BTMParameterEnum-145",
                     "parameterId": "operationType",
@@ -138,10 +151,24 @@ def extrude_feature(feature_id: str, sketch_feature_id: str, depth_mm: float, *,
                 {
                     "btType": "BTMParameterQueryList-148",
                     "parameterId": "entities",
-                    "queries": [{"btType": "BTMIndividualSketchRegionQuery-140", "featureId": sketch_feature_id}],
+                    "queries": [
+                        {
+                            "btType": "BTMIndividualSketchRegionQuery-140",
+                            "featureId": sketch_feature_id,
+                        }
+                    ],
                 },
-                {"btType": "BTMParameterEnum-145", "parameterId": "endBound", "value": "BLIND", "enumName": "BoundingType"},
-                {"btType": "BTMParameterQuantity-147", "parameterId": "depth", "expression": f"{depth_mm:g} mm"},
+                {
+                    "btType": "BTMParameterEnum-145",
+                    "parameterId": "endBound",
+                    "value": "BLIND",
+                    "enumName": "BoundingType",
+                },
+                {
+                    "btType": "BTMParameterQuantity-147",
+                    "parameterId": "depth",
+                    "expression": f"{depth_mm:g} mm",
+                },
             ],
         },
     }
@@ -151,19 +178,50 @@ def refuse_unmapped_extrude_options(params: dict[str, Any]) -> None:
     """Reversed, mid-plane and through-all extrudes have no documented JSON: refuse, never approximate."""
     for key in ("reversed", "midplane", "through_all"):
         if params.get(key):
-            raise _unsupported(f"'{key}' is not supported on Onshape (the public docs show only a blind, one-sided extrude).")
+            raise _unsupported(
+                f"'{key}' is not supported on Onshape (the public docs show only a blind, one-sided extrude)."
+            )
 
 
 def primitive_steps(operation: str, params: dict[str, Any]) -> list[dict[str, Any]]:
     """Steps (normalized operations) that build a box or cylinder as sketch + extrude, origin at 0,0."""
     if operation == "create_box":
-        geometry = [{"type": "rectangle", "origin": {"x": 0.0, "y": 0.0}, "width": params["length"], "height": params["width"]}]
+        geometry = [
+            {
+                "type": "rectangle",
+                "origin": {"x": 0.0, "y": 0.0},
+                "width": params["length"],
+                "height": params["width"],
+            }
+        ]
         height = params["height"]
     elif operation == "create_cylinder":
-        geometry = [{"type": "circle", "center": {"x": 0.0, "y": 0.0}, "radius": params["radius"]}]
+        geometry = [
+            {
+                "type": "circle",
+                "center": {"x": 0.0, "y": 0.0},
+                "radius": params["radius"],
+            }
+        ]
         height = params["height"]
     else:
         raise _unsupported(f"'{operation}' is not supported on Onshape.")
-    sketch = {"operation": "create_sketch", "params": {"sketch_id": "base_sketch", "plane": "XY", "plane_offset": 0.0, "geometry": geometry, "constraints": []}}
-    pad = {"operation": "add_pad", "params": {"feature_id": "base_solid", "sketch_id": "base_sketch", "length": height}}
+    sketch = {
+        "operation": "create_sketch",
+        "params": {
+            "sketch_id": "base_sketch",
+            "plane": "XY",
+            "plane_offset": 0.0,
+            "geometry": geometry,
+            "constraints": [],
+        },
+    }
+    pad = {
+        "operation": "add_pad",
+        "params": {
+            "feature_id": "base_solid",
+            "sketch_id": "base_sketch",
+            "length": height,
+        },
+    }
     return [sketch, pad]

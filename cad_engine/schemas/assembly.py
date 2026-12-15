@@ -158,4 +158,8 @@ def normalize_assembly_params(operation: str, params: dict[str, Any]) -> dict[st
         CADError: a quantity has no unit or a wrong unit kind.
         pydantic.ValidationError: any other schema violation.
     """
-    return ASSEMBLY_PARAMS[operation].model_validate(params).model_dump(mode="json", exclude_none=True)
+    return (
+        ASSEMBLY_PARAMS[operation]
+        .model_validate(params)
+        .model_dump(mode="json", exclude_none=True)
+    )

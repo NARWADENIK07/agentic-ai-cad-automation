@@ -20,7 +20,9 @@ class CancelToken:
     """Set by ``cancel()`` or by passing its deadline (monotonic clock, seconds)."""
 
     def __init__(self, timeout_seconds: float | None = None) -> None:
-        self._deadline = None if timeout_seconds is None else time.monotonic() + timeout_seconds
+        self._deadline = (
+            None if timeout_seconds is None else time.monotonic() + timeout_seconds
+        )
         self._cancelled = False
 
     def cancel(self) -> None:
@@ -35,7 +37,9 @@ class CancelToken:
         return None
 
 
-_call_cap: ContextVar[float | None] = ContextVar("cadstudio_call_timeout_cap", default=None)
+_call_cap: ContextVar[float | None] = ContextVar(
+    "cadstudio_call_timeout_cap", default=None
+)
 
 
 def call_timeout_cap() -> float | None:
@@ -60,7 +64,9 @@ def use_call_timeout(seconds: float) -> Iterator[float]:
         _call_cap.reset(marker)
 
 
-_current: ContextVar[CancelToken | None] = ContextVar("cadstudio_cancel_token", default=None)
+_current: ContextVar[CancelToken | None] = ContextVar(
+    "cadstudio_cancel_token", default=None
+)
 
 
 def current_token() -> CancelToken | None:

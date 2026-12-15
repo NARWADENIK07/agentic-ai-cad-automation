@@ -11,8 +11,11 @@ _TERM_KEYS = {"param", "scale"}
 
 
 def _bad(path: str, reason: str) -> CADError:
-    return CADError(ErrorCode.INVALID_PARAMETERS, "A workflow reference is not valid.",
-                    details={"path": path, "reason": reason})
+    return CADError(
+        ErrorCode.INVALID_PARAMETERS,
+        "A workflow reference is not valid.",
+        details={"path": path, "reason": reason},
+    )
 
 
 def is_ref(value: Any) -> bool:
@@ -20,7 +23,12 @@ def is_ref(value: Any) -> bool:
 
 
 def _number(x: Any) -> bool:
-    return isinstance(x, (int, float)) and not isinstance(x, bool) and x == x and abs(x) != float("inf")
+    return (
+        isinstance(x, (int, float))
+        and not isinstance(x, bool)
+        and x == x
+        and abs(x) != float("inf")
+    )
 
 
 def terms_of(ref: dict[str, Any], path: str) -> tuple[list[tuple[str, float]], float]:
@@ -34,7 +42,11 @@ def terms_of(ref: dict[str, Any], path: str) -> tuple[list[tuple[str, float]], f
             raise _bad(path, "bad_terms")
         out: list[tuple[str, float]] = []
         for i, term in enumerate(raw):
-            if not isinstance(term, dict) or set(term) - _TERM_KEYS or not isinstance(term.get("param"), str):
+            if (
+                not isinstance(term, dict)
+                or set(term) - _TERM_KEYS
+                or not isinstance(term.get("param"), str)
+            ):
                 raise _bad(f"{path}/terms/{i}", "bad_term")
             scale = term.get("scale", 1)
             if not _number(scale):
