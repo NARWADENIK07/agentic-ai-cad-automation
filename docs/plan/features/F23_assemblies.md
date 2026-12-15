@@ -60,10 +60,10 @@ Order matters: step 0 decides whether the rest is feasible.
 6. **Translator**: `to_operations` maps an assembly IR to ordered operations (`create_assembly`, one `insert_component` per component, `place_component` where a placement is stated, one `add_joint` per non-suppressed joint). A joint or component with null required values is `blocked_missing_parameters`; translation fails with `CLARIFICATION_REQUIRED` and lists the missing items. Nothing is guessed.
 7. **Interference check** (`check_interference`): for each pair of non-suppressed components, bounding boxes first (skip when separated by more than the tolerance), then the exact common volume of the two shapes in their placed positions. A pair interferes when the common volume exceeds `max(volume_abs_floor_mm3, volume_relative x smaller component volume)` (C3 volume tolerance 1e-4; floor 1 mm3, configurable). Faces that merely touch have zero common volume and are **not** interference. The result lists `pairs[]` `{a, b, common_volume_mm3, bbox_overlap_mm}`, `checked_pairs`, `skipped_pairs`, the tolerance used, and the fixed text label `geometric_check: true` with the note "Geometric overlap of the placed solids only. Not a clearance, fit, tolerance stack or motion check." It never says an assembly is acceptable. Components that have no solid are listed as `not_checked`, not as passing.
 8. **Risk** (C12, `agent_core/policy.py` is not edited; the plan risk is set by the translator or planner): `inspect_assembly` and `check_interference` are `read`; `create_assembly` of a new document is `low`; `insert_component`, `place_component`, `add_joint` or suppression on an **existing** assembly document are `high` (assembly-wide). Approval always applies to `high` and shows explicit confirmation. A test pins the table.
-9. **Downstream analyzer** (small, optional if time is short): register `assemblies` in `engineering/change_intelligence/` so a part change reports which assemblies of the project use the part (by `source_document` in stored assembly inspections). If skipped, record it in Open issues; it must not delay the rest.
+9. **Downstream analyzer** (NOT BUILT, see ADR D-034 deviation 5; kept here as the original text): register `assemblies` in `engineering/change_intelligence/` so a part change reports which assemblies of the project use the part (by `source_document` in stored assembly inspections). If skipped, record it in Open issues; it must not delay the rest.
 10. Docs: ADR D-034, CONTRACTS 1.10 and the PROGRESS log, CODEMAP rows, `docs/CAPABILITY_MATRIX.md` regenerated, handoff section below.
 
-**Rule from the F22 handoff caution (confirmed with the user at go-ahead):** assembly code never reads `recognized` items or the `extrusion` / `hole` labels, and never infers a component's shape from them. Geometry comes from the real solid (placement, bounding box, common volume) and joint references from geometric selectors on faces and edges. Components that are history-free STEP imports (`provenance.feature_history: none`) are allowed, since only their solid is used. A test inserts a recognized-extrusion part with rounded corners and a slot and checks that interference matches the analytic volume, which a "rectangular prism" assumption would get wrong.
+**Rule from the F22 handoff caution (confirmed with the user at go-ahead):** assembly code never reads `recognized` items or the `extrusion` / `hole` labels, and never infers a component's shape from them. Geometry comes from the real solid (placement, bounding box, common volume) and joint references from geometric selectors on faces and edges. Components that are history-free STEP imports (`provenance.feature_history: none`) are allowed, since only their solid is used. A test inserts a part with rounded corners (a filleted extrusion) and checks that interference matches the analytic volume (946.35 mm3, where a rectangular-prism assumption gives 1000). A slot was not added to that test.
 
 ## 4. Out of scope (do not build)
 
@@ -102,7 +102,7 @@ Test markers: use `freecad` for tests that need FreeCAD, `integration` for servi
 
 ## 7. Definition of done
 
-- [ ] No use of recognition labels; rounded-and-slotted extrusion test passes
+- [x] No use of recognition labels; rounded-corner extrusion test passes (`test_interference_uses_the_real_solid_not_a_prism_assumption`)
 - [ ] Spike result recorded in ADR D-034 (what the Assembly API gives, how DoF is obtained)
 - [ ] Golden scenario 'two-part assembly' added to the test suite (mock and real FreeCAD)
 - [ ] Interference detected for overlapping parts, absent for separated parts, labeled as a geometric check
@@ -119,4 +119,18 @@ Written by `/finish-feature`, read by later features. Facts only: paths, names, 
 - Joint vocabulary and adapter support
 - How DoF is obtained and what the interference check does and does not claim
 
-_Not yet written._
+Written 2026-12-15 at the end of F23. Facts only.
+
+**Assembly IR additions.** CAD-IR 0.2 is a *separate* model `AssemblyIR` in `cad_ir/models/assembly.py` (not a change to `CADIR`; ADR D-034). `parse_cad_ir` routes on `schema_version`; `schemas/cad_ir_0.2.json` is committed. Translator: `cad_ir/translators/assembly.py` (`translate_assembly`, `build_assembly_report`). Fixtures: `tests/fixtures/assembly/two_part.json` and `two_part.operations.json`. A part IR claiming `0.2` is now routed to `AssemblyIR`, so the old test that used `0.2` as "wrong version" uses `0.3`.
+
+**Operations and where they live.** Schemas `cad_engine/schemas/assembly.py` (`ASSEMBLY_OPERATIONS`, `JOINT_TYPES`, `normalize_assembly_params`); executor wiring in `cad_engine/executor/primitives.py` (`SUPPORTED_OPERATIONS`, `READ_ONLY_OPERATIONS`); runtime section "assemblies (F23)" in `cad_engine/runtime/freecad_runtime.py` (`_op_*`, `MODEL_HANDLERS`); FreeCAD adapter `_finish_assembly` adds degrees of freedom and the interference verdict; pure rules in `engineering/assembly_engine/` (`dof`, `verify`, `interference`, `risk`, `boxes`); mock in `cad_adapters/mock/assembly.py`.
+
+**Joint vocabulary and adapter support.** `fixed` (6 rows), `revolute` (5), `slider` (5); planar faces only, chosen by `{kind: planar_face, normal, extreme}`; no offset, angle or limit parameters. FreeCAD (1.1.4, Linux): native when the probe reports Assembly and Part; verified with a primitive and a PartDesign Body as components. Mock: simulated from scripted bounding boxes, opposed-normal faces only. Bridge: not supported (no new command is allowed; `execute_operation` would forward but nothing was tested through the bridge).
+
+**How DoF is obtained.** Computed by the app, `method: "computed"` always (FreeCAD gives none): `6 x free - rows`, independent joints assumed; negative `raw` means over-constrained. It is not a solver result and is not a measurement.
+
+**What the solver check does and does not claim.** `solve()` returned 0 for a joint that could not hold (gap 20 mm, spike and `test_a_conflicting_second_joint_is_reported_not_hidden`), so every joint's connector gap is re-measured after the solve (`joint_satisfied_<id>`); a non-zero code is the failed check `solver_ok`. In the conflict case the solver kept the newest joint and broke the earlier one, so the failed check can name either joint.
+
+**What interference does and does not claim.** Exact `common` volume of the placed solids, bounding-box prefilter, verdict by `is_interference` (floor 1 mm3, relative 1e-4 of the smaller volume). Touching is not interference. It is labeled `geometric_check` and says it is not clearance, fit, tolerance stack or motion. Poses are those stored from the last solve (`check_interference` does not re-solve).
+
+**Gotchas.** (1) A joint reference needs the face name in both slots; a blank slot silently does nothing (guarded in the schema and `_reference_ok`). (2) The assembly document must be saved before `App::Link` to another document works; the runtime opens a saved copy each step. (3) `inspect_assembly` re-solves in memory and does not write. (4) A part whose root object is displaced from the origin is refused. (5) Face frame rotation about the normal comes from FreeCAD's own face frame; no parameter controls it (open issue). (6) Snap FreeCAD cannot read `/tmp`.

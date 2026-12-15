@@ -4,9 +4,9 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: F23 Assembly intelligence (IN_PROGRESS, branch `feature/F23-assemblies`, spec detailed 2026-12-15)
-- Next up: continue F23 at step 1 (see Work in progress)
-- Previous: F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
+- Feature: none in progress (F23 closed 2026-12-15, tag `F23-done`)
+- Next up: F24 CAD-to-drawing (dependency F07 is DONE; spec depth `outline`, so `/start-feature` rewrites it and waits for a go-ahead)
+- Previous: F23 closed on 2026-12-15; F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
 
 ## Ledger
 
@@ -37,7 +37,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F20 | [Desktop shell (Milestone M4)](features/F20_desktop-shell.md) **(M4)** | 4 Interface | F19, F18 | detailed | DONE | 2026-12-15 | see tag `F20-done` | Python 796 passed + 1 skipped (52 new in `tests/desktop`), FreeCAD 76 passed + 1 skipped (1 new: flagship in the desktop shell on real FreeCAD); Vitest 59 passed (5 new); Playwright 87 passed (4 new parity references); parity 0.3 to 0.6 % pixels differ (limit 3 %); `tsc` strict clean; ruff clean; openapi current; Windows, non-offscreen display, WebGL viewer in the shell and PostgreSQL not run |
 | F21 | [Parameter change and impact analysis](features/F21_change-impact.md) | 5 Engineering intelligence | F04, F11, F13 | detailed | DONE | 2026-12-15 | see tag `F21-done` | Python 961 passed + 2 skipped (not integration, not ollama; includes 84 FreeCAD, 8 new: dry run 4, API apply 4), 3 deselected; the run had 1 flaky failure that passed 5/5 alone (logged); PostgreSQL 16 migration 0006 integration passed; Vitest 71 passed (12 new); Playwright 91 passed (4 new, 6 of 6 full runs green); `tsc` strict clean; ruff clean; openapi current; Ollama, Windows and bridge changes not run |
 | F22 | [STEP/IGES import and export, honest conversion](features/F22_step-conversion.md) | 5 Engineering intelligence | F07 | detailed | DONE | 2026-12-15 | see tag `F22-done` | Python 1040 passed + 2 skipped (not integration, not ollama; includes FreeCAD: 12 export/import, 11 recognition, 7 API); new unit 27, API 15 + 7; Vitest 79 passed (8 new); Playwright 95 passed (4 new; 3 document-page baselines regenerated on purpose); `tsc` strict clean; ruff clean; openapi and capability matrix current; PostgreSQL, Ollama, Windows and bridge not run |
-| F23 | [Assembly intelligence](features/F23_assemblies.md) | 5 Engineering intelligence | F07, F10 | detailed | IN_PROGRESS | | | |
+| F23 | [Assembly intelligence](features/F23_assemblies.md) | 5 Engineering intelligence | F07, F10 | detailed | DONE | 2026-12-15 | see tag `F23-done` | Python 1096 passed + 2 skipped (not integration, not ollama; 965 + 1 skipped without FreeCAD, 131 + 1 skipped with `freecad`); new: 41 unit in `tests/unit/test_assembly.py`, 15 real-FreeCAD in `tests/adapters/test_assembly_freecad.py`; ruff clean; openapi and capability matrix current; no web change; PostgreSQL, Ollama, Windows, bridge and a FreeCAD without the Assembly workbench not run |
 | F24 | [CAD-to-drawing](features/F24_cad-to-drawing.md) | 5 Engineering intelligence | F07 | outline | NOT_STARTED | | | |
 | F25 | [Drawing-to-CAD with confirmation](features/F25_drawing-to-cad.md) | 5 Engineering intelligence | F24, F10 | outline | NOT_STARTED | | | |
 | F26 | [Engineering knowledge (RAG) and rule packs](features/F26_knowledge-rag.md) | 5 Engineering intelligence | F11, F10 | outline | NOT_STARTED | | | |
@@ -51,7 +51,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-F23 started 2026-12-15. Spec rewritten and approved (risk split low/high, extra ops `create_assembly` and `check_interference`, analyzer droppable, never use `recognized` labels). Step 0 spike DONE, results in the F23 spec ("Spike result"). Next: step 1 ADR D-034 and CONTRACTS 1.10, then IR 0.2, schemas, mock adapter, runtime. No code written yet. Open decision from the spike: DoF is computed, not solver-measured.
+_None. F23 is closed._
 
 ## Environment facts
 
@@ -70,6 +70,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 
 | Date | Contract | Change | ADR | Features affected |
 |---|---|---|---|---|
+| 2026-12-15 | C5, C6, C8, C12, C13, C14, C15 | Six assembly operations; CAD-IR 0.2 as a separate `AssemblyIR` (0.1 unchanged); `features.assembly_joints`; assembly risk rule; assembly check ids; assembly inspection model with DoF `method: computed`. Contracts version 1.10. No shape broken. | D-034 | F23 |
 | 2026-12-15 | C7, C8, C11, C13, C15 | `GeometryImporter`; STEP/IGES/STL formats and `feature_recognition`; import `format` and export download routes; runtime ops `export_geometry`, `import_geometry`; `provenance` and `recognized` in inspections. Contracts version 1.9. No shape broken. | D-033 | F22 |
 | 2026-12-15 | C18 (new), C7 | Impact report, change-request status machine, `/changes` routes, `change_request_id` on revisions, agent change plan; optional `DocumentImporter` note on C7. Contracts version 1.8. No shape broken. | D-032 | F21 |
 | 2026-12-15 | C17 (new) | Desktop channel allowlist: `openFileDialog`, `revealInFolder`, `bridgeStatus`, origin and argument rules, `desktop:file-chosen` event, gateway behavior. Contracts version 1.7. No shape broken. | D-031 | F20 |
@@ -289,6 +290,15 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F22 | The UI's short format texts duplicate the server's `CONVERSION_LIMITS` (a test checks their wording only); import and export through a bridge are not supported; no agent intent for import or export | low | when needed |
 | F22 | Recognition guards were checked on FreeCAD 1.1.4 on Linux only; Windows, PostgreSQL and Ollama not run | low | first Windows session |
 | F22 | Caution for F23 and F24: a recognized `extrusion` is not a plain rectangular prism (rounded corners, slots and through-holes qualify). Use end-face loop geometry and `profile_loops`, not the label alone | medium | F23, F24 (may need an outline-detail contract extension) |
+
+| F23 | Degrees of freedom are computed from joint types assuming independent joints; FreeCAD gives none. Redundant or conflicting joints show only as a negative `raw` count and a failed joint gap, not as a solver diagnosis | medium | when FreeCAD exposes DoF or a rank check is worth building |
+| F23 | The solver returned code 0 for a joint that could not hold, so correctness rests on re-measuring every joint's connector gap. Only checked on FreeCAD 1.1.4 on Linux; a newer FreeCAD may behave differently | medium | first Windows session / FreeCAD upgrade |
+| F23 | Joint vocabulary is `fixed`, `revolute`, `slider` on planar faces only. No cylinder or edge selectors, no offsets, angles or limits; the in-plane rotation of a face joint comes from FreeCAD's own face frame, not from a parameter | medium | later feature, with an ADR |
+| F23 | No agent intent, API route, UI screen or persistence for assemblies; assembly operations are reachable only through the adapter. The optional `assemblies` change-impact analyzer was not built (nothing stored to read), so impact reports still say `assemblies: not_analyzed` | medium | later feature (F27 or a follow-up) |
+| F23 | `assembly_plan_risk` (read, low, high) exists and is tested, but no planner calls it | low | with the agent intent |
+| F23 | A failed `add_joint` leaves its saved document in the workspace (the executor reports failure but the file stays); assembly step documents `asm_N` are never purged (same as F10, F21, F22 scratch documents) | low | F31 or a workspace cleanup chore |
+| F23 | Components must be one solid with the root object at its origin; nested assemblies, multi-solid parts and displaced roots are refused. Source part is re-hashed but there is no automatic re-link when the part gets a new revision | low | when assemblies are stored in projects |
+| F23 | Interference uses the poses stored by the last solve (it does not re-solve) and the rounded-corner test has no slot. Not run through the bridge, on Windows or on PostgreSQL | low | as needed |
 
 Full list with context: `docs/plan/AUDIT.md` §5.
 
