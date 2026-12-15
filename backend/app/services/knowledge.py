@@ -21,6 +21,7 @@ from backend.app.database.models import KnowledgeDocument, RulePackRow
 from backend.app.repositories.base import Scope
 from backend.app.repositories.knowledge import KnowledgeDocumentRepository, RulePackRepository
 from backend.app.repositories.runs import AuditRepository
+from backend.app.services import idempotency
 from backend.app.services.pagination import Page, paginate
 from backend.app.services.projects import ProjectService
 from common.errors import CADError, ErrorCode
@@ -162,6 +163,17 @@ class KnowledgeService:
         self.runtime._knowledge_ready.add((scope.project_id, embedder.id, document_id))
         return view
 
+    def add_once(self, project_id: str, filename: str, data: bytes, key: str | None) -> tuple[dict[str, Any], bool]:
+        """``add`` under an ``Idempotency-Key``: the same key and file returns the stored view (``replayed``)."""
+        scope = self.projects.scope(project_id, Action.KNOWLEDGE_WRITE)  # the role is checked before any replay
+        body = {"name": clean_name(filename), "sha256": hashlib.sha256(data).hexdigest()}
+
+        def create() -> tuple[str, dict[str, Any]]:
+            view = self.add(project_id, filename, data)
+            return view["id"], view
+
+        return idempotency.run_once(self.runtime.session_factory, scope.project_id, "knowledge.add", key, body, create)
+
     def list(self, project_id: str, limit: int, cursor: str | None) -> Page[dict[str, Any]]:
         scope = self.projects.scope(project_id, Action.KNOWLEDGE_READ)
         with self.runtime.session_factory() as session:
@@ -262,6 +274,16 @@ class KnowledgeService:
             path.unlink(missing_ok=True)
             raise
         return self._pack_view(scope, view_row)
+
+    def add_rule_pack_once(self, project_id: str, data: bytes, key: str | None) -> tuple[dict[str, Any], bool]:
+        scope = self.projects.scope(project_id, Action.KNOWLEDGE_WRITE)
+
+        def create() -> tuple[str, dict[str, Any]]:
+            view = self.add_rule_pack(project_id, data)
+            return view["id"], view
+
+        return idempotency.run_once(self.runtime.session_factory, scope.project_id, "rules.add", key,
+                                    {"sha256": hashlib.sha256(data).hexdigest()}, create)
 
     def list_rule_packs(self, project_id: str, active_only: bool = False) -> list[dict[str, Any]]:
         scope = self.projects.scope(project_id, Action.KNOWLEDGE_READ)

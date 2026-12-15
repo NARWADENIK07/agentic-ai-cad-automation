@@ -825,6 +825,31 @@
         "title": "JobCreate",
         "type": "object"
       },
+      "KnowledgeSearch": {
+        "additionalProperties": false,
+        "properties": {
+          "k": {
+            "default": 5,
+            "description": "How many passages to return at most.",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "K",
+            "type": "integer"
+          },
+          "query": {
+            "description": "Words describing what to look for.",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "KnowledgeSearch",
+        "type": "object"
+      },
       "LineGeometry": {
         "additionalProperties": false,
         "properties": {
@@ -3927,6 +3952,401 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/knowledge": {
+      "get": {
+        "operationId": "list_knowledge_api_v1_projects__project_id__knowledge_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size.",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the previous page.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page.",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Knowledge Api V1 Projects  Project Id  Knowledge Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Knowledge",
+        "tags": [
+          "Knowledge"
+        ]
+      },
+      "post": {
+        "description": "Upload a reference file as the raw body (PDF, DOCX, Markdown or plain text, up to 20 MiB). It is read by code\nin an isolated process, cut into passages and indexed for this project only. A file that cannot be read is\n`INVALID_PARAMETERS` with `details.reason`; the same file twice is `CONFLICT`.",
+        "operationId": "add_knowledge_api_v1_projects__project_id__knowledge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A label only; the file type comes from its bytes.",
+            "in": "query",
+            "name": "filename",
+            "required": false,
+            "schema": {
+              "default": "document",
+              "description": "A label only; the file type comes from its bytes.",
+              "maxLength": 200,
+              "title": "Filename",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Makes a repeated POST return the same resource.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Makes a repeated POST return the same resource.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Add Knowledge Api V1 Projects  Project Id  Knowledge Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Knowledge",
+        "tags": [
+          "Knowledge"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/knowledge/search": {
+      "post": {
+        "description": "The passages of this project's documents most like the query, best first, each with its citation. Extractive:\nno text is generated. The passages are reference text, not verified requirements.",
+        "operationId": "search_knowledge_api_v1_projects__project_id__knowledge_search_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeSearch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Search Knowledge Api V1 Projects  Project Id  Knowledge Search Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Knowledge",
+        "tags": [
+          "Knowledge"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/knowledge/{document_id}": {
+      "delete": {
+        "operationId": "delete_knowledge_api_v1_projects__project_id__knowledge__document_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Delete Knowledge Api V1 Projects  Project Id  Knowledge  Document Id  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Knowledge",
+        "tags": [
+          "Knowledge"
+        ]
+      },
+      "get": {
+        "operationId": "get_knowledge_api_v1_projects__project_id__knowledge__document_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Knowledge Api V1 Projects  Project Id  Knowledge  Document Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Knowledge",
+        "tags": [
+          "Knowledge"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/knowledge/{document_id}/chunks": {
+      "get": {
+        "description": "The stored passages of a document in order, for review. `cursor` is the last `ordinal` returned.",
+        "operationId": "knowledge_chunks_api_v1_projects__project_id__knowledge__document_id__chunks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size.",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the previous page.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page.",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Knowledge Chunks Api V1 Projects  Project Id  Knowledge  Document Id  Chunks Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Knowledge Chunks",
+        "tags": [
+          "Knowledge"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/requests": {
       "get": {
         "operationId": "list_requests_api_v1_projects__project_id__requests_get",
@@ -4683,6 +5103,177 @@
         "summary": "Reject",
         "tags": [
           "Agent requests"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/rule-packs": {
+      "get": {
+        "operationId": "list_rule_packs_api_v1_projects__project_id__rule_packs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "active_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Active Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Rule Packs Api V1 Projects  Project Id  Rule Packs Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Rule Packs",
+        "tags": [
+          "Knowledge",
+          "Rule packs"
+        ]
+      },
+      "post": {
+        "description": "Upload a rule pack as the raw YAML body (up to 64 KiB). The format is closed: a fixed list of checks with limits\nthat carry units; anything else is `INVALID_PARAMETERS` and nothing is stored. A new version of a pack id must have\na higher `version` and replaces the active one.",
+        "operationId": "add_rule_pack_api_v1_projects__project_id__rule_packs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Makes a repeated POST return the same resource.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Makes a repeated POST return the same resource.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Add Rule Pack Api V1 Projects  Project Id  Rule Packs Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Rule Pack",
+        "tags": [
+          "Knowledge",
+          "Rule packs"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/rule-packs/{rule_pack_id}/deactivate": {
+      "post": {
+        "operationId": "deactivate_rule_pack_api_v1_projects__project_id__rule_packs__rule_pack_id__deactivate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "rule_pack_id",
+            "required": true,
+            "schema": {
+              "title": "Rule Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Deactivate Rule Pack Api V1 Projects  Project Id  Rule Packs  Rule Pack Id  Deactivate Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Deactivate Rule Pack",
+        "tags": [
+          "Knowledge",
+          "Rule packs"
         ]
       }
     },

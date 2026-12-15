@@ -57,9 +57,10 @@ def view(drawing_id: str, interp: DrawingInterpretation, kind: str, project_id: 
     }
 
 
-async def read_body(chunks: AsyncIterator[bytes], declared_length: int | None, limit: int = MAX_BYTES) -> bytes:
+async def read_body(chunks: AsyncIterator[bytes], declared_length: int | None, limit: int = MAX_BYTES,
+                    what: str = "drawing") -> bytes:
     """The request body in memory, aborting as soon as ``limit`` is passed."""
-    too_big = CADError(ErrorCode.INVALID_PARAMETERS, f"The drawing is larger than {limit} bytes.",
+    too_big = CADError(ErrorCode.INVALID_PARAMETERS, f"The {what} is larger than {limit} bytes.",
                        details={"reason": "too_large", "limit_bytes": limit})
     if declared_length is not None and declared_length > limit:
         raise too_big

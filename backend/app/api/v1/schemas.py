@@ -89,6 +89,11 @@ class ChangeCreate(_Body):
     new_value: dict[str, float | str] = Field(description='A C3 length, e.g. `{"value": 10, "unit": "mm"}`.')
 
 
+class KnowledgeSearch(_Body):
+    query: str = Field(min_length=1, max_length=500, description="Words describing what to look for.")
+    k: int = Field(default=5, ge=1, le=20, description="How many passages to return at most.")
+
+
 class ChangeApprove(_Body):
     report_hash: str = Field(min_length=8, max_length=80, description="`report_hash` of the impact report the reviewer saw.")
 

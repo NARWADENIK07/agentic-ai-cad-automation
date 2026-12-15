@@ -43,6 +43,13 @@ def routes(project: str) -> list[tuple[str, str, dict | None, int]]:
         ("POST", f"{p}/jobs", {"text": "x", "adapter_id": "nope"}, 404),
         ("GET", f"{p}/jobs/{JOB}", None, 404),
         ("GET", f"{p}/jobs/{JOB}/events", None, 404),
+        ("GET", f"{p}/knowledge/art_{'0' * 32}", None, 404),
+        ("GET", f"{p}/knowledge/art_{'0' * 32}/chunks", None, 404),
+        ("DELETE", f"{p}/knowledge/art_{'0' * 32}", None, 404),
+        ("POST", f"{p}/knowledge/search", {"query": ""}, 422),
+        ("POST", f"{p}/knowledge/search", {"query": "x", "k": 99}, 422),
+        ("POST", f"{p}/knowledge/search", {"query": "x", "extra": 1}, 422),
+        ("POST", f"{p}/rule-packs/art_{'0' * 32}/deactivate", None, 404),
     ]
 
 
