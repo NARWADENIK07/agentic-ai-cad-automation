@@ -1,6 +1,6 @@
 /** Calls for the project, document, revision, job, audit, settings and organization screens (F18). Shapes: docs/openapi.json. */
 import { request, requestUpload } from "./api";
-import type { JobEvent } from "./chat-api";
+import type { ImpactReportData, JobEvent } from "./chat-api";
 
 export type Role = "owner" | "admin" | "engineer" | "reviewer" | "viewer";
 
@@ -32,8 +32,26 @@ export interface Rev {
   adapter_id: string | null;
   operation_ids: string[];
   validation_status: string;
+  change_request_id?: string | null;
   actor: string;
   created_at: string;
+}
+
+/** A change request with its latest impact report (F21). */
+export interface ChangeView {
+  id: string;
+  document: string | null;
+  status: "draft" | "analyzed" | "approved" | "rejected" | "applied" | "stale" | "failed";
+  base_revision_id: string | null;
+  result_revision_id: string | null;
+  created_by: string;
+  created_at: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  error: { code: string; message: string } | null;
+  report: ImpactReportData | null;
+  report_hash: string | null;
+  approvable: boolean;
 }
 
 export interface CheckSide {
@@ -147,6 +165,7 @@ export const adminApi = {
   project: (id: string) => request<ProjectRow>("GET", P(id)),
   documents: (id: string) => items(request<{ items: DocumentRow[] }>("GET", `${P(id)}/documents?limit=200`)),
   document: (id: string, name: string) => request<DocumentRow>("GET", D(id, name)),
+  change: (id: string, changeId: string) => request<ChangeView>("GET", `${P(id)}/changes/${encodeURIComponent(changeId)}`),
   importDocument: (id: string, name: string, file: Blob) => requestUpload<{ document: string }>(`${D(id, name)}/import`, file),
   revisions: (id: string, name: string) => items(request<{ items: Rev[] }>("GET", `${D(id, name)}/revisions?limit=200`)),
   diff: (id: string, name: string, from: string, to: string) =>

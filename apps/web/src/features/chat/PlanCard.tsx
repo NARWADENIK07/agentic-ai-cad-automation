@@ -4,6 +4,7 @@ import { Card } from "../../components/ui/Card";
 import { Chip } from "../../components/ui/Chip";
 import { Dialog } from "../../components/ui/Dialog";
 import { WarnIcon } from "../../components/ui/icons";
+import { ImpactReportView } from "../changes/ImpactReport";
 import { assumedIds, canApprove, dependsOn, formatQuantity, paramLines, provenance, type ChatItem } from "./model";
 
 type Item = Extract<ChatItem, { kind: "plan" }>;
@@ -63,6 +64,12 @@ export function PlanCard({ item, onApprove, onReject, onEdit }: Props) {
         })}
       </ul>
 
+      {plan.change ? (
+        <>
+          <h4 className="card__sub">Impact on the current revision</h4>
+          <ImpactReportView report={plan.change.report} />
+        </>
+      ) : (<>
       <h4 className="card__sub">Operations</h4>
       <ol className="ops">
         {plan.steps.map((s) => {
@@ -75,7 +82,7 @@ export function PlanCard({ item, onApprove, onReject, onEdit }: Props) {
             </li>
           );
         })}
-      </ol>
+      </ol></>)}
 
       {plan.assumptions.length > 0 && (<><h4 className="card__sub">Assumptions</h4><ul className="limits">{plan.assumptions.map((a) => <li key={a}>{a}</li>)}</ul></>)}
       {plan.limitations.length > 0 && (<><h4 className="card__sub">Limits</h4><ul className="limits">{plan.limitations.map((a) => <li key={a}>{a}</li>)}</ul></>)}
@@ -130,6 +137,7 @@ export function ConfirmByName({ open, name, onClose, onConfirm }: { open: boolea
 /** Edit sends only the values that changed, keyed by parameter id; the agent re-checks them and plans again. */
 function EditPlan({ open, item, onClose, onSubmit }: { open: boolean; item: Item; onClose: () => void; onSubmit: (a: Record<string, string>) => void }) {
   const params = item.approval.plan.parameters;
+  if (item.approval.plan.change) return <EditChange open={open} item={item} onClose={onClose} onSubmit={onSubmit} />;
   const original = (p: (typeof params)[number]) => (p.value === null ? "" : `${p.value} ${p.unit}`.trim());
   const [values, setValues] = useState<Record<string, string>>({});
   const typed = (id: string) => (values[id] ?? "").trim();
@@ -155,6 +163,33 @@ function EditPlan({ open, item, onClose, onSubmit }: { open: boolean; item: Item
           </label>
         ))}
       </div>
+    </Dialog>
+  );
+}
+
+/** A change plan has one value to edit: the new value. The agent re-runs the impact analysis with it. */
+function EditChange({ open, item, onClose, onSubmit }: { open: boolean; item: Item; onClose: () => void; onSubmit: (a: Record<string, string>) => void }) {
+  const change = item.approval.plan.change!.report.change;
+  const original = `${change.new_mm.toFixed(2)} mm`;
+  const [value, setValue] = useState(original);
+  const typed = value.trim();
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Edit the new value"
+      description="Enter another value with its unit. The impact is measured again on a copy and you approve the new result."
+      actions={
+        <>
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" disabled={typed === "" || typed === original} onClick={() => onSubmit({ new_value: typed })}>Measure again</Button>
+        </>
+      }
+    >
+      <label className="field">
+        <span>New value of {change.feature_id}.{change.parameter}</span>
+        <input className="ask__input mono" value={value} onChange={(e) => setValue(e.target.value)} autoComplete="off" />
+      </label>
     </Dialog>
   );
 }

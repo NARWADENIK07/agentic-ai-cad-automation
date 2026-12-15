@@ -7,6 +7,8 @@ import { useToast } from "../../components/ui/Toast";
 import { CheckIcon, CrossIcon, DashIcon, WarnIcon } from "../../components/ui/icons";
 import { ApiError, requestBytes } from "../../services/api";
 import { adminApi, type Diff, type Rev } from "../../services/admin-api";
+import { ImpactReportView } from "../changes/ImpactReport";
+import { STATUS_LABEL } from "../changes/model";
 import { formatSize, revisionTag } from "../artifacts/model";
 import { KIND_LABEL, can, formatWhen, showValue, summarizeDiff } from "./model";
 import { useProject } from "./Projects";
@@ -73,6 +75,19 @@ function RollbackDialog({ projectId, doc, target, onClose, onDone }: { projectId
   );
 }
 
+/** The change request that made a revision, with the impact report that was approved (F21). */
+function ChangeDialog({ projectId, changeId, onClose }: { projectId: string; changeId: string | null; onClose: () => void }) {
+  const change = useLoad(() => (changeId ? adminApi.change(projectId, changeId) : Promise.resolve(null)), `change:${projectId}:${changeId}`);
+  if (!changeId) return null;
+  const c = change.data;
+  return (
+    <Dialog open onClose={onClose} title="Change request" description={c ? `${STATUS_LABEL[c.status] ?? c.status}. Created by ${c.created_by}${c.decided_by ? `, decided by ${c.decided_by} on ${formatWhen(c.decided_at)}` : ""}.` : "Loading the impact report."}>
+      {change.error ? <ErrorNote error={change.error} onRetry={change.reload} /> : c?.report ? <ImpactReportView report={c.report} /> : <p className="muted">{c ? "This change request has no report." : "Loading…"}</p>}
+      <div className="ui-dialog__actions"><Button variant="secondary" onClick={onClose}>Close</Button></div>
+    </Dialog>
+  );
+}
+
 export function DiffView({ diff }: { diff: Diff }) {
   const s = summarizeDiff(diff);
   return (
@@ -114,6 +129,7 @@ export function DocumentPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [rollback, setRollback] = useState<Rev | null>(null);
+  const [shownChange, setShownChange] = useState<string | null>(null);
   const toast = useToast();
   const role = project.data?.role ?? null;
   const head = doc.data?.head_revision_id ?? null;
@@ -155,12 +171,13 @@ export function DocumentPage() {
                   {rows.map((r) => (
                     <tr key={r.id} data-testid={`rev-${r.number}`}>
                       <th scope="row"><Chip className="mono" tone={r.id === head ? "selected" : "neutral"}>{revisionTag(r.number)}</Chip> {r.id === head && <span className="muted">Current</span>}</th>
-                      <td>{KIND_LABEL[r.kind] ?? r.kind}</td>
+                      <td>{KIND_LABEL[r.kind] ?? r.kind}{r.change_request_id && <> <Chip tone="neutral">Parameter change</Chip></>}</td>
                       <td><Status value={r.validation_status} /></td>
                       <td>{formatSize(r.size_bytes)}</td>
                       <td className="mono">{r.actor}</td>
                       <td>{formatWhen(r.created_at)}</td>
                       <td className="actions">
+                        {r.change_request_id && <Button variant="ghost" onClick={() => setShownChange(r.change_request_id!)} aria-label={`Impact report of ${revisionTag(r.number)}`}>Impact report</Button>}
                         <Button variant="ghost" onClick={() => void download(r)} aria-label={`Download ${revisionTag(r.number)}`}>Download</Button>
                         {can(role, "rollback") && r.id !== head && <Button variant="ghost" onClick={() => setRollback(r)} aria-label={`Roll back to ${revisionTag(r.number)}`}>Roll back</Button>}
                       </td>
@@ -183,6 +200,7 @@ export function DocumentPage() {
           )
         }
       </Async>
+      <ChangeDialog projectId={projectId} changeId={shownChange} onClose={() => setShownChange(null)} />
       <RollbackDialog projectId={projectId} doc={name} target={rollback} onClose={() => setRollback(null)} onDone={refresh} />
     </Page>
   );

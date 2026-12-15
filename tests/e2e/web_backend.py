@@ -5,7 +5,7 @@ Run: ``python tests/e2e/web_backend.py --port 8765`` (Playwright starts it, see 
 - Database and workspace are a fresh temporary folder; nothing is written outside it.
 - Authentication is the real one (mode ``required``, open registration): the tests register a user.
 - The adapter is a ``MockAdapter`` that writes small real files (a block mesh, a STEP header, a zipped FCStd) so previews and downloads work.
-- The model is a ``FakeProvider`` that answers the flagship request, exactly as in ``tests/api``. A fresh provider is
+- The model is a ``FakeProvider`` that answers the flagship request, exactly as in ``tests/api``, or a parameter change when the text starts "In document plate set" (F21). A fresh provider is
   built for every graph run, so any number of requests work. Every request is read as the flagship plate.
 """
 
@@ -33,6 +33,7 @@ from backend.app.database.migrate import upgrade  # noqa: E402
 from cad_adapters.base import AdapterRegistry  # noqa: E402
 from cad_adapters.mock import MockAdapter  # noqa: E402
 from common.results import ResultEnvelope  # noqa: E402
+from tests.api.changes_support import plate as plate_inspection  # noqa: E402
 from llm_gateway import FakeProvider, LLMGateway  # noqa: E402
 
 PLATE = (120.0, 80.0, 10.0)
@@ -65,6 +66,14 @@ class GeometryStubAdapter(MockAdapter):
     def __init__(self, folder: Path) -> None:
         super().__init__(export_formats=["FCStd", "STEP", "GLB"])
         self.folder = folder
+        self.modify_effect = lambda source, params: plate_inspection(params["value"]["value"] if params["parameter"] == "diameter" else 8.0)  # F21
+
+    def import_document(self, name: str, file: Path) -> ResultEnvelope[dict[str, Any]]:
+        """F21: an imported document is the 120 x 80 x 10 plate with four 8 mm holes, so a parameter change can be analyzed."""
+        result = super().import_document(name, file)
+        if result.ok:
+            self.inspections[name] = plate_inspection(8.0)
+        return result
 
     def get_capabilities(self):  # noqa: ANN201
         result = super().get_capabilities()
@@ -73,6 +82,8 @@ class GeometryStubAdapter(MockAdapter):
         return result
 
     def _inspection(self, name: str) -> dict[str, Any]:
+        if name in self.inspections:  # F21: a scripted plate inspection with features and holes
+            return super()._inspection(name)
         data = super()._inspection(name)
         data["body"] = {"id": "Body", "solid_count": 1, "volume_mm3": 120 * 80 * 10.0,
                         "bounding_box_mm": {"min": [0, 0, 0], "max": list(PLATE), "size": list(PLATE)}}
@@ -95,7 +106,7 @@ class GeometryStubAdapter(MockAdapter):
             path = self.folder / f"{stem}.FCStd"
             buffer = io.BytesIO()
             with zipfile.ZipFile(buffer, "w") as archive:
-                archive.writestr("Document.xml", "<Document/>")
+                archive.writestr("Document.xml", f"<Document name='{stem}'/>")  # content differs per document, so a change is a real new revision
             path.write_bytes(buffer.getvalue())
         return ResultEnvelope.ok_result({"format": request.target_format, "file": path.as_posix(), "size_bytes": path.stat().st_size})
 
@@ -115,6 +126,24 @@ def flagship_script() -> list[dict[str, Any]]:
     ]
 
 
+def routed_script() -> list[Any]:
+    """Two scripted answers that read the request: a parameter change on ``plate`` or, otherwise, the flagship plate."""
+
+    def modify(messages: list[Any]) -> bool:
+        return "In document plate set" in " ".join(m.content for m in messages)
+
+    def classify(messages: list[Any]) -> dict[str, Any]:
+        return {"intent": "modify_parameter" if modify(messages) else "create_mounting_plate", "confidence": 0.9, "reason": "e2e"}
+
+    def extract(messages: list[Any]) -> dict[str, Any]:
+        if modify(messages):
+            return {"fields": [_field("document_name", "plate", None, "plate"), _field("parameter_name", "diameter", None, "diameter"),
+                               _field("new_value", 10, "mm", "10 mm")]}
+        return {"fields": flagship_script()[1]["fields"]}
+
+    return [classify, extract]
+
+
 def build_runtime(folder: Path) -> ApiRuntime:
     url = f"sqlite:///{(folder / 'e2e.sqlite3').as_posix()}"
     upgrade(url)
@@ -122,7 +151,7 @@ def build_runtime(folder: Path) -> ApiRuntime:
     registry.register_instance(GeometryStubAdapter(folder / 'stub_exports'))
     return ApiRuntime(
         session_factory=make_session_factory(make_engine(url)), workspace=folder / "ws", adapters=registry,
-        gateway_factory=lambda: LLMGateway(FakeProvider(flagship_script())),
+        gateway_factory=lambda: LLMGateway(FakeProvider(routed_script())),
         default_adapter="mock", event_poll_seconds=0.05,
         auth_settings=AuthSettings(secret="e" * 48, rate_limit=1000),
     )

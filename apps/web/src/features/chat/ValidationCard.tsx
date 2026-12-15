@@ -20,6 +20,13 @@ export function ValidationCard({ item }: { item: Item }) {
   return (
     <Card className="card card--validation" role="region" aria-label="Validation">
       <h3 className="card__title">Validation</h3>
+      {report.change && report.change.change && (
+        <p data-testid="change-applied">
+          Change {report.change.status === "applied" ? "applied" : report.change.status}: <span className="mono">{report.change.change.feature_id}.{report.change.change.parameter}</span>
+          {report.change.change.old_mm !== null && <> from <span className="mono">{report.change.change.old_mm.toFixed(2)} mm</span></>} to <span className="mono">{report.change.change.new_mm.toFixed(2)} mm</span>
+          {report.revision ? <>, saved as revision <span className="mono">r{String(report.revision.number).padStart(4, "0")}</span></> : null}.
+        </p>
+      )}
       <p className="muted" data-testid="validation-summary">{summary}</p>
       <div className="table-wrap" tabIndex={0} role="region" aria-label="Check results">
         <table className="checks">

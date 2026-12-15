@@ -1,0 +1,138 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "../../components/ui/Toast";
+import type { Approval, ImpactReportData, Plan } from "../../services/chat-api";
+import { PlanCard } from "../chat/PlanCard";
+import { ImpactReportView } from "./ImpactReport";
+import { changeLine, downstreamRows, featureRows, geometryRows, holeRows, outcomeLine, warningLines } from "./model";
+
+const hole = (d: number, x: number) => ({ diameter_mm: d, center_mm: [x, 10, 0] });
+const NOT = (kind: string, reason: string) => ({ kind, status: "not_analyzed" as const, reason, items: [] });
+
+const report = (over: Partial<ImpactReportData> = {}): ImpactReportData => ({
+  report_version: 1, document: "plate", base_revision_id: "rev_1",
+  change: { feature_id: "holes_sketch", parameter: "diameter", old_mm: 8, new_mm: 10 },
+  outcome: "ok", error: null,
+  affected_features: [
+    { id: "holes_sketch", type: "sketch", relation: "edited", state_before: "valid", state_after: "valid", changed: true, flags: [] },
+    { id: "holes", type: "pocket", relation: "downstream", state_before: "valid", state_after: "valid", changed: false, flags: [] },
+  ],
+  geometry: {
+    bounding_box_mm: { before: [120, 80, 10], after: [120, 80, 10], changed: false },
+    volume_mm3: { before: 94992.4, after: 93861.4, delta: -1131.0 },
+    holes: [{ before: hole(8, 10), after: hole(10, 10), flags: ["resized"] }, { before: hole(8, 110), after: hole(10, 110), flags: ["resized"] }],
+  },
+  validation: { status: "pass", checks: [] }, warnings: [],
+  downstream: [
+    { kind: "features", status: "analyzed", reason: "", items: ["holes_sketch", "holes"] },
+    NOT("assemblies", "Assembly analysis is not available yet."), NOT("drawings", "Drawing analysis is not available yet."),
+    NOT("exports", "Existing exports of this document were not looked up."), NOT("references_in_other_documents", "Cross-document references are not analyzed yet."),
+  ],
+  report_hash: "sha256:abc", ...over,
+});
+
+describe("impact report model", () => {
+  it("states the change with old and new value in mm", () => {
+    expect(changeLine(report())).toBe("holes_sketch.diameter: 8.00 mm → 10.00 mm");
+    expect(changeLine(report({ change: { feature_id: "a", parameter: "b", old_mm: null, new_mm: 5 } }))).toBe("a.b: 5.00 mm");
+  });
+  it("gives before and after geometry with a signed volume difference", () => {
+    const [box, volume] = geometryRows(report());
+    expect(box).toMatchObject({ label: "Bounding box", before: "120.00 × 80.00 × 10.00 mm", changed: false });
+    expect(volume).toMatchObject({ before: "94992.4 mm³", after: "93861.4 mm³ (−1131.0 mm³)", changed: true });
+    expect(geometryRows(report({ geometry: null }))).toEqual([]);
+  });
+  it("labels each feature's role and result, and marks failures", () => {
+    const rows = featureRows(report({ affected_features: [
+      { id: "s", type: "sketch", relation: "edited", state_before: "valid", state_after: "valid", changed: true, flags: [] },
+      { id: "p", type: "pocket", relation: "downstream", state_before: "valid", state_after: "error", changed: true, flags: ["failed", "state_changed"] },
+      { id: "q", type: "pad", relation: "downstream", state_before: "valid", state_after: null, changed: false, flags: ["not_evaluated"] },
+    ] }));
+    expect(rows.map((r) => [r.role, r.result, r.bad])).toEqual([["Changed here", "Values changed", false], ["Depends on it", "Failed, State changed", true], ["Depends on it", "Not evaluated", false]]);
+    expect(rows[1]).toMatchObject({ before: "Valid", after: "Error" });
+  });
+  it("describes holes that resized, moved or disappeared", () => {
+    const rows = holeRows(report({ geometry: { ...report().geometry!, holes: [
+      { before: hole(8, 10), after: hole(10, 10), flags: ["resized"] }, { before: hole(8, 110), after: null, flags: ["lost"] }, { before: null, after: hole(5, 60), flags: ["new"] },
+    ] } }));
+    expect(rows.map((r) => r.note)).toEqual(["Size changed", "No longer present", "New"]);
+    expect(rows[1]).toMatchObject({ before: "Ø 8.00 mm at (110.0, 10.0)", after: "—" });
+  });
+  it("never shows an unanalyzed downstream kind as none", () => {
+    const rows = downstreamRows(report());
+    expect(rows.filter((r) => !r.analyzed).map((r) => r.kind)).toEqual(["Assemblies", "Drawings", "Existing exports", "References in other documents"]);
+    expect(rows.find((r) => r.kind === "Assemblies")!.text).toBe("Assembly analysis is not available yet.");
+    expect(rows[0]).toMatchObject({ kind: "Features", analyzed: true, text: "holes_sketch, holes" });
+  });
+  it("turns warning codes into plain sentences and passes unknown ones through", () => {
+    expect(warningLines(report({ warnings: [{ code: "HOLE_LOST", message: "x" }, { code: "OTHER", message: "Custom text." }] }))).toEqual([
+      "A hole of the current revision is no longer in the result.", "Custom text.",
+    ]);
+  });
+  it("says why a failed change cannot be applied", () => {
+    expect(outcomeLine(report({ outcome: "failed", error: { code: "GEOMETRY_VALIDATION_FAILED", message: "Geometry validation failed." } }))).toBe("The change cannot be applied: Geometry validation failed.");
+  });
+});
+
+describe("impact report view", () => {
+  it("renders the change, geometry, features, holes and the not-analyzed list as text", () => {
+    render(<ImpactReportView report={report()} />);
+    expect(screen.getByTestId("impact-change")).toHaveTextContent("holes_sketch.diameter: 8.00 mm → 10.00 mm");
+    const geometry = screen.getByRole("table", { name: "Geometry before and after" });
+    expect(within(geometry).getByRole("row", { name: /Volume/ })).toHaveTextContent("93861.4 mm³ (−1131.0 mm³)");
+    expect(within(screen.getByRole("table", { name: "Features affected" })).getAllByRole("row")).toHaveLength(3);
+    expect(within(screen.getByRole("table", { name: "Holes before and after" })).getAllByRole("row")).toHaveLength(3);
+    const downstream = screen.getByRole("list", { name: "Downstream" });
+    expect(within(downstream).getAllByText("Not analyzed")).toHaveLength(4);
+    expect(screen.getByText(/say nothing about strength, safety or compliance/)).toBeInTheDocument();
+  });
+  it("announces a failed report with an alert and shows failed features with words, not only color", () => {
+    render(<ImpactReportView report={report({ outcome: "failed", error: { code: "GEOMETRY_VALIDATION_FAILED", message: "Geometry validation failed." },
+      affected_features: [{ id: "holes", type: "pocket", relation: "downstream", state_before: "valid", state_after: "error", changed: true, flags: ["failed"] }] })} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("The change cannot be applied: Geometry validation failed.");
+    expect(screen.getByRole("row", { name: /holes/ })).toHaveTextContent("Failed");
+  });
+  it("lists warnings", () => {
+    render(<ImpactReportView report={report({ warnings: [{ code: "HOLE_LOST" }] })} />);
+    expect(within(screen.getByRole("list", { name: "Warnings" })).getByText(/no longer in the result/)).toBeInTheDocument();
+  });
+});
+
+describe("plan card for a change", () => {
+  const plan = (): Plan => ({
+    plan_id: "plan_1", document_name: "plate", risk: "modify", summary: "Change holes_sketch.diameter from 8 mm to 10 mm. Impact analysis on a copy: 2 features affected.",
+    parameters: [{ id: "diameter", name: "diameter", value: 10, unit: "mm", source: "user", confirmed: true }],
+    steps: [{ step: 0, feature_id: "holes_sketch", operation: "modify_parameter", operation_id: "op_1", description: "Change holes_sketch.diameter from 8 mm to 10 mm.", translation: "native", params: {} }],
+    expectations: [], expected_outputs: ["A new revision of the document, saved only after you approve and validation passes."], assumptions: [],
+    limitations: ["Not analyzed: assemblies, drawings, exports, references_in_other_documents."],
+    change: { change_id: "chg_1", report_hash: "sha256:abc", report: report() },
+  });
+  const approval = (p: Plan): Approval => ({ plan: p, plan_hash: "h", policy: { risk: "modify", approval_required: true, explicit_confirmation: false, reasons: ["The plan edits an existing document; approval is always required."] } });
+  const setup = () => {
+    const fns = { onApprove: vi.fn(), onReject: vi.fn(), onEdit: vi.fn() };
+    render(<ToastProvider><PlanCard item={{ id: "plan-1", kind: "plan", requestId: "req_1", approval: approval(plan()), decision: "pending" }} {...fns} /></ToastProvider>);
+    return fns;
+  };
+  it("puts the impact report in the plan, in place of the operation list, and keeps the approval gate", async () => {
+    const fns = setup();
+    expect(screen.getByText("Risk: modify")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Impact report" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Operations" })).not.toBeInTheDocument();
+    expect(screen.getByText(/approval is always required/)).toBeInTheDocument();
+    expect(screen.getByText(/Not analyzed: assemblies/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Approve and run" }));
+    expect(fns.onApprove).toHaveBeenCalledOnce();
+  });
+  it("edit offers the one value that can change and sends it as new_value", async () => {
+    const fns = setup();
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const input = screen.getByLabelText("New value of holes_sketch.diameter");
+    expect(input).toHaveValue("10.00 mm");
+    expect(screen.getByRole("button", { name: "Measure again" })).toBeDisabled();
+    await userEvent.clear(input);
+    await userEvent.type(input, "12 mm");
+    await userEvent.click(screen.getByRole("button", { name: "Measure again" }));
+    expect(fns.onEdit).toHaveBeenCalledWith({ new_value: "12 mm" });
+  });
+});

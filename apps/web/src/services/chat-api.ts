@@ -36,7 +36,33 @@ export interface Expectation {
   tolerance: number | null;
 }
 
+/** F21 impact report (CONTRACTS C18). Lengths mm, volumes mm3. */
+export interface ImpactFeature { id: string; type: string; relation: "edited" | "downstream"; state_before: string | null; state_after: string | null; changed: boolean; flags: string[] }
+export interface ImpactHole { diameter_mm: number; center_mm: number[] }
+export interface ImpactReportData {
+  report_version: number;
+  document: string;
+  base_revision_id: string | null;
+  change: { feature_id: string; parameter: string; old_mm: number | null; new_mm: number };
+  outcome: "ok" | "failed";
+  error: { code: string; message: string; retryable?: boolean } | null;
+  affected_features: ImpactFeature[];
+  geometry: {
+    bounding_box_mm: { before: number[] | null; after: number[] | null; changed: boolean };
+    volume_mm3: { before: number | null; after: number | null; delta: number | null };
+    holes: { before: ImpactHole | null; after: ImpactHole | null; flags: string[] }[];
+  } | null;
+  validation: { status: string; checks: unknown[] } | null;
+  warnings: { code?: string; message?: string }[];
+  downstream: { kind: string; status: "analyzed" | "not_analyzed"; reason: string; items: string[] }[];
+  report_hash: string;
+}
+
+export interface PlanChange { change_id: string; report_hash: string; report: ImpactReportData }
+
 export interface Plan {
+  /** Present when the plan modifies an existing document (F21): the reviewed impact report. */
+  change?: PlanChange;
   plan_id: string;
   document_name: string;
   risk: "read" | "low" | "modify" | "high";
@@ -118,6 +144,7 @@ export interface RevisionView {
   size_bytes: number;
   kind: string;
   validation_status: string | null;
+  change_request_id?: string | null;
   actor: string;
   created_at: string;
 }
@@ -135,6 +162,7 @@ export interface Report {
   error: { code: string; message: string } | null;
   disclaimer: string;
   inspection?: Inspection | null;
+  change?: { change_id: string; status: string; document: string | null; change: ImpactReportData["change"] | null; affected_features: string[]; volume_delta_mm3: number | null; warnings: string[]; not_analyzed: string[] } | null;
 }
 
 export interface PublicError {

@@ -1,0 +1,17 @@
+.impact { display: flex; flex-direction: column; gap: var(--space-3); }
+.impact__change { margin: 0; font-size: 15px; }
+.impact__outcome { margin: 0; display: flex; gap: var(--space-2); align-items: center; font-size: 14px; }
+.impact__outcome svg { width: 16px; height: 16px; flex: none; }
+.impact__outcome--bad { color: var(--danger); }
+.impact__table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.impact__table th, .impact__table td { padding: var(--space-2) var(--space-3); text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); font-weight: 400; }
+.impact__table thead th { color: var(--text-muted); font-size: 13px; font-weight: 500; }
+.impact__table tbody th[scope="row"] { font-weight: 500; }
+.impact__table tr[data-changed="true"] { background: var(--accent-soft); }
+.impact__warnings { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-1); font-size: 14px; color: var(--warning); }
+.impact__warnings li { display: flex; gap: var(--space-2); align-items: center; }
+.impact__warnings svg { width: 16px; height: 16px; flex: none; }
+.impact__downstream { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-2); font-size: 14px; }
+.impact__downstream li { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: center; }
+.impact__downstream li > span:first-child { min-width: 180px; font-weight: 500; }
+@media (max-width: 899px) { .impact__table { display: block; overflow-x: auto; } }
