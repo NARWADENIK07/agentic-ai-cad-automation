@@ -52,21 +52,21 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 
 **F21 (started 2026-12-15, branch `feature/F21-change-impact`)**
 
-Commits so far: `d34b1cb` flaky-test note; `53c65b1` detailed spec; `39b295b` pure `engineering/change_intelligence/` package; `bf829dd` IN_PROGRESS; `a84485a` dry run, `import_document`, FreeCAD-verified reports.
+Commits so far (newest last): `d34b1cb` flaky-test note; `53c65b1` detailed spec; `39b295b` pure package; `bf829dd`/`f12b9fc` progress notes; `a84485a` dry run + `import_document`; `ade2882` migration 0006 + `IdPrefix.IMPACT`; `c07b268` `ChangeService` + routes + roles; `78ce767` self-approval issue; `3a1e773` 30 s per-call timeout + FreeCAD API tests + sync-vs-job issue; then the agent intent commit (see `git log`).
 
-Built (spec section 3, items 1 and the adapter part of 2):
-- `engineering/change_intelligence/`: `models.py` (`ImpactReport`, `ChangeSpec`, `ChangeRecord`, `FeatureImpact`, `GeometryDelta`, `DownstreamItem`, `compute_hash`; `approvable` false for a failed outcome), `graph.py` (`dependency_map`, `affected_by`, `owner_of`, `parameter_names`), `compare.py` (`build_report`; `HOLE_LOST` warning; failed reports list features as `not_evaluated`), `analyzers.py` (registry; missing or raising analyzer gives `not_analyzed`), `states.py` (`check_transition`), `dry_run.py` (`run_dry_run(adapter, base_file, spec, tag)` -> `DryRun(report, document, ...)`; imports `<tag>_base`, writes `<tag>_chg`, never raises for expected failures).
-- Adapters: optional `DocumentImporter` protocol (`import_document(name, file)`, never overwrites, `CONFLICT` if the name exists) in `cad_adapters/base/adapter.py`; implemented by `FreeCADAdapter` and `MockAdapter`. Not by the bridge adapter (a change on a bridge returns `CAPABILITY_UNSUPPORTED`). MockAdapter gained `inspections` and `modify_effect` for scripted C15 data.
-- Tests: `tests/unit/test_change_intelligence.py` (33), `tests/adapters/test_change_impact_freecad.py` (4, `freecad`, real FreeCAD: hole 8 to 10 mm gives volume delta -1130.97 mm3 within 0.1 %, base file hash unchanged; 200 mm hole fails validation; hole moved off the plate warns; unknown parameter `NOT_FOUND`). Full run: 910 passed, 2 skipped (integration and ollama excluded); ruff clean.
+Done (spec section 3 items 1 to 6, 8 partly):
+- Pure `engineering/change_intelligence/` (models, graph incl. `find_parameter`/`addressable_parameters`, compare incl. `reports_agree`, analyzers registry, states, `dry_run.py`).
+- Optional `DocumentImporter` adapter protocol (`import_document`), FreeCAD + Mock implement it; bridge does not.
+- Migration 0006 (verified on SQLite and on PostgreSQL 16: columns present, no drift, full downgrade). Models: `change_requests` (+`base_revision_id result_revision_id decided_by decided_at error`), `impact_reports` (+`report_hash`), `cad_revisions.change_request_id`.
+- `backend/app/services/changes.py` `ChangeService` (create, list, get, resolve, approve = decide + apply, reject), `change_gateway.py` (`ServiceChangeGateway`), routes `api/v1/changes.py`, actions `change.read|create|decide` (reviewer and above decide, engineer and above create).
+- 30 s per-call CAD cap: `common.cancellation.use_call_timeout`, `PrimitiveExecutor._effective_timeout`, `ApiRuntime.change_call_timeout_seconds`.
+- Agent: `agent_core/changes.py` (`ChangeGateway`, `build_change_plan`), nodes `prepare_change`, `change_approval`, `apply_change` (only when `AgentDeps.changes` is set; `build_request_graph` sets it), report gains `change`. Approval always required; auto-run never skips it.
+- Tests: unit 47 (`test_change_intelligence.py`), agent 13 (`test_change_flow.py`), API 19 (`test_changes.py`), FreeCAD API 4 (`test_changes_freecad.py`), FreeCAD adapter 4 (`test_change_impact_freecad.py`), executor cap 2. Full run: 961 passed, 2 skipped (integration, ollama excluded); ruff clean; openapi and `api-schema.ts` current.
 
-Caveats and decisions to record:
-- Real inspection shape matched the hand-built fixtures (`body.holes`, `parameters.dimensions`, feature `state`).
-- A change that deletes a hole is `ok` with a `HOLE_LOST` warning, not a failure (one-line change in `build_report` if it should block).
-- `IdPrefix.IMPORT` is `imp_` and the `ImpactReport` table comment also says `imp_`: collision to resolve (new prefix) before ids are generated.
-- Not yet written: CODEMAP rows, ADR D-032 (C18 impact report, `DocumentImporter` addition to C7, id prefix), CONTRACTS C18.
-- Not started: migration 0006, `ChangeService` (stage base revision via `DbRevisionStore`, call `run_dry_run`, discard staging, apply and promote), API routes, agent `modify_parameter` intent, UI, Vitest and Playwright tests.
-
-Next: migration 0006 and the DB-backed `ChangeService`.
+Still to do before F21 can close:
+1. UI: plan card renders the impact report (before/after table, affected features, not-analyzed list, failure banner); document page shows the linked change on a revision. Vitest + one Playwright flow (light and dark baselines). Types: `api-schema.ts` has the routes; `result_revision` and `plan.change` are untyped dicts.
+2. Docs: CONTRACTS C18 (report schema, states, routes, `DocumentImporter` note on C7, `change_request_id` on revisions, `imp_` = impact report), ADR D-032, CODEMAP rows, spec handoff section (schema + how to add a downstream analyzer), PROGRESS ledger row and Open issues (below).
+3. Open issues to log at finish: agent approve runs `ChangeService` as the request creator, not the approver (same as plan approval's actor); scratch documents `<tag>_base/_chg/r` stay in the adapter workspace (F10 issue); the change dry run is synchronous (logged); two timing flakes seen in API tests (`settle` race F13, and `test_cancelling_a_job_that_waits_for_approval...` once in a combined run, passes 14/14 alone); a hole deleted by a change is a warning, not a failure.
 
 ## Environment facts
 
