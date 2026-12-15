@@ -138,3 +138,14 @@ def test_export_of_unknown_document_or_format(world):
     assert api.client.post(f"{doc_url(project, 'nope')}/export", json={"format": "STEP"}).status_code == 404
     upload(api, project, STEP_BYTES)
     assert api.client.post(f"{doc_url(project)}/export", json={"format": "OBJ"}).status_code == 422
+
+
+def test_a_change_request_on_an_imported_document_is_told_there_are_no_parameters(world):
+    from backend.app.services.changes import ChangeService
+
+    api, project, _ = world
+    upload(api, project, STEP_BYTES)
+    found = ChangeService(api.runtime, api.user_id).resolve(project, "part", "diameter")
+    assert found["feature_history"] == "none" and found["matches"] == []
+    upload(api, project, fcstd_bytes(), fmt="fcstd", name="native")
+    assert ChangeService(api.runtime, api.user_id).resolve(project, "native", "diameter")["feature_history"] in (None, "full")

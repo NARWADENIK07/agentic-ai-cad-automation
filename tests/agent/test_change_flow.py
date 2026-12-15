@@ -211,3 +211,15 @@ def test_other_intents_do_not_touch_the_gateway(tmp_path, intent_script):
     env, _ = env_with(tmp_path, gw, script=flagship_script())
     start_request(env.graph, user_request=FLAGSHIP, **IDS)
     assert gw.calls == []
+
+
+def test_a_history_free_document_gets_a_clear_answer_not_a_parameter_question(tmp_path):
+    """F22: an imported STEP has no parameters. The agent says so and never asks 'which parameter?'."""
+    gw = FakeGateway()
+    gw.resolve = lambda document, name: {"matches": [], "available": [], "feature_history": "none"}  # type: ignore[method-assign]
+    env, _ = env_with(tmp_path, gw)
+    result = start_request(env.graph, user_request=REQUEST, **IDS)
+    assert result.status == "failed" and result.missing_information == []
+    assert result.report["error"]["code"] == "CAPABILITY_UNSUPPORTED"
+    assert "geometry only" in result.report["error"]["message"] and "inferred" in result.report["error"]["message"]
+    assert gw.calls == []  # the stand-in resolve records nothing; analyze and decide were never called

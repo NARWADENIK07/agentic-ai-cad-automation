@@ -17,7 +17,8 @@ class ChangeGateway(Protocol):
     """What the graph needs from the change workflow. Every method may raise ``CADError``."""
 
     def resolve(self, document: str, parameter_name: str) -> dict[str, Any]:
-        """``{"matches": [{feature_id, parameter, value_mm, label}], "available": [label]}`` for the head revision."""
+        """``{"matches": [{feature_id, parameter, value_mm, label}], "available": [label], "feature_history": "none"|"full"|None}``
+        for the head revision. ``"none"`` (F22, imported geometry) means there is nothing to change by parameter."""
         ...
 
     def analyze(self, document: str, feature_id: str, parameter: str, new_value_mm: float) -> dict[str, Any]:

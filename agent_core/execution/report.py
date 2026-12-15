@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from engineering.conversion import limitation_lines
+
 DISCLAIMER = (
     "Checks are geometric (size, solid validity, hole diameter and position). "
     "This report makes no statement about strength, safety, compliance or manufacturability."
@@ -45,7 +47,7 @@ def _inspection_summary(inspection: dict[str, Any] | None) -> dict[str, Any] | N
     """The body facts and feature order of the final re-inspection (C15), for the feature tree (F17)."""
     if not isinstance(inspection, dict):
         return None
-    return {key: inspection[key] for key in ("body", "features") if inspection.get(key) is not None} or None
+    return {key: inspection[key] for key in ("body", "features", "provenance", "recognized") if inspection.get(key) is not None} or None
 
 
 def build_report(state: dict[str, Any], extra_limitations: list[str] | None = None) -> dict[str, Any]:
@@ -58,6 +60,9 @@ def build_report(state: dict[str, Any], extra_limitations: list[str] | None = No
     executed = [r for r in results if r.get("ok")]
     limitations = list(plan.get("limitations") or []) + list(extra_limitations or [])
     limitations += [n for n in (state.get("artifact_notes") or []) if n not in limitations]
+    for line in limitation_lines(state.get("inspection")):  # F22: never imply that imported geometry is parametric
+        if line not in limitations:
+            limitations.append(line)
     if any(c.get("status") == "unmeasured" for v in validations for c in v.get("report", {}).get("checks", [])):
         limitations.append("Some expectations could not be measured by this adapter; they are not reported as passed.")
     if any(v.get("source") == "operation_report" for v in validations):

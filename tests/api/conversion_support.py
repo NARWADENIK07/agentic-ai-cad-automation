@@ -48,7 +48,13 @@ class ConversionMock(MockAdapter):
     def import_document(self, name: str, file: Path) -> ResultEnvelope[dict[str, Any]]:
         result = super().import_document(name, file)
         if result.ok:
-            self.inspections[name] = {"body": {"id": "Body"}, "features": [], "provenance": {"feature_history": "full"}}
+            import zipfile as _zip
+
+            try:  # the fake native file says whether it came from geometry only, like the real ``doc.Meta``
+                history = "none" if b"history='none'" in _zip.ZipFile(file).read("Document.xml") else "full"
+            except (OSError, KeyError, _zip.BadZipFile):
+                history = "full"
+            self.inspections[name] = {"body": {"id": "Body"}, "features": [], "provenance": {"feature_history": history}}
         return result
 
     def export_document(self, request: ExportRequest) -> ResultEnvelope[dict[str, Any]]:
@@ -59,7 +65,8 @@ class ConversionMock(MockAdapter):
         if fmt == "FCStd":
             buffer = io.BytesIO()
             with zipfile.ZipFile(buffer, "w") as archive:
-                archive.writestr("Document.xml", f"<Document name='{name}'/>")
+                none = self.inspections.get(name, {}).get("provenance", {}).get("feature_history") == "none"
+                archive.writestr("Document.xml", f"<Document name='{name}'" + (" history='none'" if none else "") + "/>")
             path = self.folder / f"{name}.FCStd"
             path.write_bytes(buffer.getvalue())
             return ResultEnvelope.ok_result({"format": "FCStd", "file": path.as_posix(), "size_bytes": path.stat().st_size})

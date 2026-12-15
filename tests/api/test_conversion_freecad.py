@@ -76,3 +76,15 @@ def test_a_corrupt_step_is_import_failed_with_no_revision_and_no_document(world,
     assert response.status_code == 422 and response.json()["error"]["code"] == "IMPORT_FAILED"
     assert api.client.get(url(project, "bad")).status_code == 404
     assert [d["name"] for d in api.client.get(f"{V1}/projects/{project}/documents").json()["items"]] == ["plate"]
+
+
+def test_resolve_on_an_imported_step_reports_no_history_instead_of_guessing(world):
+    from backend.app.services.changes import ChangeService
+
+    api, project = world
+    exported = api.client.post(f"{url(project, 'plate')}/export", json={"format": "STEP"}).json()
+    step = api.client.get(exported["download_url"]).content
+    assert api.client.post(f"{url(project, 'copy')}/import?format=step&adapter_id=freecad", content=step, headers=OCTET).status_code == 201
+    found = ChangeService(api.runtime, api.user_id).resolve(project, "copy", "diameter")
+    assert found["feature_history"] == "none" and found["matches"] == [] and found["available"] == []
+    assert ChangeService(api.runtime, api.user_id).resolve(project, "plate", "diameter")["feature_history"] == "full"

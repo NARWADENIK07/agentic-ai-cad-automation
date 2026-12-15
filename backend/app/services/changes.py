@@ -214,7 +214,9 @@ class ChangeService:
         finally:
             self._discard(staging)
         return {"matches": find_parameter(inspected.data, parameter_name),
-                "available": [p["label"] for p in addressable_parameters(inspected.data)]}
+                "available": [p["label"] for p in addressable_parameters(inspected.data)],
+                # F22: a document imported from STEP or IGES has no parameters to change; the caller says so
+                "feature_history": (inspected.data.get("provenance") or {}).get("feature_history")}
 
     def list(self, project_id: str, limit: int, cursor: str | None) -> Page[dict[str, Any]]:
         scope = self.projects.scope(project_id, Action.CHANGE_READ)

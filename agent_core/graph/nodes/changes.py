@@ -24,6 +24,7 @@ from agent_core.graph.state import AgentState
 from agent_core.planning.plan import plan_hash
 from agent_core.requirements import MissingItem, apply_answers
 from common.errors import CADError, ErrorCode
+from engineering.conversion import HISTORY_FREE_LIMITATION
 
 POLICY = {"risk": "modify", "approval_required": True, "explicit_confirmation": False,
           "reasons": ["The plan edits an existing document; approval is always required."]}
@@ -55,6 +56,11 @@ def make_prepare_change(deps: AgentDeps):
             found = gateway.resolve(document, name)
         except CADError as exc:
             return _error_update(exc)
+        if found.get("feature_history") == "none":  # F22: say what the document is instead of asking "which parameter?"
+            return failure_update(error_dict(
+                ErrorCode.CAPABILITY_UNSUPPORTED,
+                f"'{document}' was imported as geometry only, so it has no parameters to change. " + HISTORY_FREE_LIMITATION,
+                reason="history_free"))
         matches = found.get("matches") or []
         if len(matches) != 1:
             labels = [m["label"] for m in matches] or list(found.get("available") or [])
