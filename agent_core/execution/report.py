@@ -50,6 +50,17 @@ def _inspection_summary(inspection: dict[str, Any] | None) -> dict[str, Any] | N
     return {key: inspection[key] for key in ("body", "features", "provenance", "recognized") if inspection.get(key) is not None} or None
 
 
+def _rules_summary(validations: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The rule pack source of the validation results, with each check's rule id, pack, limit and measured value (F26)."""
+    source = next((v for v in validations if v.get("source") == "rule_packs"), None)
+    if source is None:
+        return None
+    rep = source["report"]
+    keys = ("id", "rule_id", "pack_id", "pack_version", "severity", "expected", "measured", "unit", "status", "message", "citation")
+    return {"status": rep["status"], "note": rep.get("note"), "packs": rep.get("packs", []),
+            "checks": [{k: c.get(k) for k in keys} for c in rep["checks"]]}
+
+
 def build_report(state: dict[str, Any], extra_limitations: list[str] | None = None) -> dict[str, Any]:
     """A JSON-safe report dict from the agent state."""
     plan = state.get("execution_plan") or {}
@@ -69,6 +80,9 @@ def build_report(state: dict[str, Any], extra_limitations: list[str] | None = No
         limitations.append(
             "The saved document could not be re-inspected independently; the operation's own validation report was used."
         )
+    rules = _rules_summary(validations)
+    if rules:
+        limitations.append("Rule pack results are configured checks against limits your project chose. They are not a compliance result.")
     return {
         "outcome": (CHANGE_OUTCOMES if state.get("change") else OUTCOMES).get(status, OUTCOMES.get(status, status)),
         "status": status,
@@ -91,6 +105,7 @@ def build_report(state: dict[str, Any], extra_limitations: list[str] | None = No
             for v in validations
         ],
         "artifacts": [{k: a[k] for k in ("kind", "path", "sha256")} for a in state.get("artifacts") or []],
+        "rules": rules,
         "inspection": _inspection_summary(state.get("inspection")),
         "change": _change_summary(state.get("change")),
         "revision": state.get("revision"),
@@ -112,6 +127,9 @@ def render_report(report: dict[str, Any]) -> str:
     for v in report["validated"]:
         passed = sum(c["status"] == "pass" for c in v["checks"])
         lines.append(f"Validation ({v['source']}): {v['status']} - {passed}/{len(v['checks'])} checks passed.")
+    if report.get("rules"):
+        lines += [f"  Configured check ({c['pack_id']} v{c['pack_version']}, rule {c['rule_id']}): {c['status']}"
+                  for c in report["rules"]["checks"] if c["status"] != "pass"]
     if report["revision"]:
         lines.append(f"Saved revision {report['revision']['number']} ({report['revision']['revision_id']}).")
     lines += [f"Artifact: {a['kind']} {a['path']}" for a in report["artifacts"]]

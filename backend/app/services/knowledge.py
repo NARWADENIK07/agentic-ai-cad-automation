@@ -230,6 +230,22 @@ class KnowledgeService:
             out["not_searched"] = unsearchable
         return out
 
+    def hints(self, project_id: str, query: str, k: int = 2) -> list[dict[str, Any]]:
+        """Passages for the agent's clarification hints. Empty (and silent) when the project has no documents; one audit
+        row with counts when there are hits. Never raises for a project without knowledge."""
+        scope = self.projects.scope(project_id, Action.KNOWLEDGE_READ)
+        with self.runtime.session_factory() as session:
+            rows = KnowledgeDocumentRepository(session, scope).active()
+        if not rows:
+            return []
+        embedder, store = self.runtime.knowledge_backend()
+        self._ensure_indexed(scope, rows)
+        facts = {r.id: DocumentFacts(document_id=r.id, name=r.name, sha256=r.sha256) for r in rows}
+        hits = Retriever(embedder, store).search(scope, query, facts, k=k)
+        if hits:
+            self._audit(scope, "knowledge.hinted", hits=len(hits), documents=len(rows))
+        return [h.model_dump(mode="json") for h in hits]
+
     # ---- rule packs -----------------------------------------------------------------
     def _pack_view(self, scope: Scope, row: RulePackRow) -> dict[str, Any]:
         view: dict[str, Any] = {"id": row.id, "project_id": row.project_id, "pack_id": row.pack_id, "version": row.version,

@@ -68,7 +68,7 @@ class Env:
     """
 
     def __init__(self, tmp_path: Path, *, adapter: MockAdapter | None = None, script: list[Any] | None = None,
-                 auto_run: bool = False, **exec_kwargs: Any) -> None:
+                 auto_run: bool = False, knowledge: Any = None, hint_floor: float = 0.2, **exec_kwargs: Any) -> None:
         self.adapter = adapter or MockAdapter()
         assert self.adapter.connect(AdapterConfig(workspace_root=str(tmp_path / "ws"))).ok
         self.factory = None
@@ -82,7 +82,8 @@ class Env:
             auto_run_low_risk=auto_run, **exec_kwargs,
         )
         self.provider = FakeProvider(script if script is not None else flagship_script())
-        self.deps = AgentDeps(gateway=LLMGateway(self.provider), execution=self.execution)
+        self.deps = AgentDeps(gateway=LLMGateway(self.provider), execution=self.execution, knowledge=knowledge,
+                               hint_floor=hint_floor)
         self.graph = build_graph(self.deps, InMemorySaver())
 
     def kinds(self, request_id: str) -> list[str]:

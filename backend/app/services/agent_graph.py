@@ -16,6 +16,8 @@ from backend.app.repositories.audit_sink import DbAuditSink
 from backend.app.repositories.base import Scope
 from backend.app.repositories.revision_store import DbRevisionStore
 from backend.app.services.change_gateway import ServiceChangeGateway
+from backend.app.services.knowledge import load_active_packs
+from backend.app.services.knowledge_source import ServiceKnowledgeSource
 
 PRIVATE_KEYS = {"path", "file", "storage_key", "directory", "working_path"}
 
@@ -53,7 +55,10 @@ def build_request_graph(runtime: ApiRuntime, scope: Scope, adapter_id: str, *, c
         audit=DbAuditSink(runtime.session_factory, scope),
         artifacts_dir=runtime.workspace / "artifacts",
         actor=scope.actor,
+        # F26: only a run that can execute loads the packs. A pack that fails its integrity check fails the job loudly.
+        rules=tuple(load_active_packs(runtime, scope)) if connect else (),
     )
     deps = AgentDeps(gateway=runtime.gateway_factory(), execution=execution,
-                     changes=ServiceChangeGateway(runtime, scope.actor, scope.project_id))
+                     changes=ServiceChangeGateway(runtime, scope.actor, scope.project_id),
+                     knowledge=ServiceKnowledgeSource(runtime, scope.actor, scope.project_id))
     return build_graph(deps, runtime.checkpointer())

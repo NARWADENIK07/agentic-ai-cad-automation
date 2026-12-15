@@ -21,6 +21,7 @@ from agent_core.graph.nodes._util import (
     load_requirements,
 )
 from agent_core.graph.state import AgentState
+from agent_core.knowledge_hints import add_hints
 from agent_core.requirements import apply_answers
 from common.errors import ErrorCode
 
@@ -41,6 +42,7 @@ def make_clarify(deps: AgentDeps):
             {"field": m["field"], "question": m["question"], "choices": m.get("choices", [])}
             for m in state.get("missing_information") or []
         ]
+        questions = add_hints(questions, deps.knowledge, deps.hint_floor)  # display only, never read back
         reply = interrupt({"type": "clarification", "request_id": state.get("request_id"), "questions": questions})
         if not isinstance(reply, dict) or reply.get("cancel"):
             return {"status": "cancelled", "error": None}

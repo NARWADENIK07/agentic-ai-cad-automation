@@ -14,6 +14,7 @@ from agent_core.graph.state import AgentState
 from agent_core.planning import ExecutionPlan, plan_hash
 from agent_core.recovery import decide_recovery
 from cad_adapters.base import CapabilityReport, DocumentRef
+from engineering.rule_packs import RuleContext, evaluate_packs
 from common.errors import ErrorCode
 
 _RANK = {"pass": 0, "warn": 1, "fail": 2}
@@ -111,10 +112,17 @@ def make_validate_model(deps: AgentDeps):
         for key, value in measurements_from({"geometry": last_ok.get("geometry")}).items():
             measured.setdefault(key, value)
         results.append({"source": "plan_expectations", "report": check_expectations(plan.expectations, measured)})
+        if deps.execution.rules:  # F26: configured checks from the project's rule packs, evaluated by code on measured numbers
+            intent = (state.get("intent") or {}).get("name")
+            context = RuleContext(intent=intent, outline="rectangular" if intent == "create_mounting_plate" else "unknown")
+            rules = evaluate_packs(list(deps.execution.rules), measured, context, deps.execution.tolerances.linear_mm)
+            if rules["applied_rules"]:
+                results.append({"source": "rule_packs", "report": rules})
         worst = max((r["report"]["status"] for r in results), key=lambda s: _RANK.get(s, 1))
         deps.execution.audit.record(
             state["request_id"], "validation", deps.execution.actor,
             {"status": worst, "sources": [{"source": r["source"], "status": r["report"]["status"],
+                                           **({"packs": r["report"]["packs"]} if r["source"] == "rule_packs" else {}),
                                            "failed": [c["id"] for c in r["report"]["checks"] if c["status"] == "fail"]} for r in results]},
         )
         update: dict[str, Any] = {"validation_results": results}

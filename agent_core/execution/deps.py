@@ -9,6 +9,7 @@ from agent_core.audit import AuditSink
 from agent_core.recovery import RecoveryPolicy
 from cad_adapters.base import CADAdapter
 from common.config import Tolerances
+from engineering.rule_packs import RulePack
 from storage.revisions import RevisionStore
 
 
@@ -27,3 +28,4 @@ class ExecutionDeps:
     auto_run_low_risk: bool = False
     recovery: RecoveryPolicy = field(default_factory=RecoveryPolicy)
     tolerances: Tolerances = field(default_factory=Tolerances)
+    rules: tuple[RulePack, ...] = ()  # F26: active rule packs, evaluated by code in validate_model
