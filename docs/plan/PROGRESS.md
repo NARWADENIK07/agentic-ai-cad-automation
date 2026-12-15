@@ -52,18 +52,21 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 
 **F21 (started 2026-12-15, branch `feature/F21-change-impact`)**
 
-Commits so far: `d34b1cb` flaky-test note in Open issues; `53c65b1` detailed F21 spec; `39b295b` pure `engineering/change_intelligence/` package.
+Commits so far: `d34b1cb` flaky-test note; `53c65b1` detailed spec; `39b295b` pure `engineering/change_intelligence/` package; `bf829dd` IN_PROGRESS; `a84485a` dry run, `import_document`, FreeCAD-verified reports.
 
-Built (spec section 3, item 1 only):
-- `engineering/change_intelligence/`: `models.py` (`ImpactReport`, `ChangeSpec`, `ChangeRecord`, `FeatureImpact`, `GeometryDelta`, `DownstreamItem`, `compute_hash`; `approvable` is false for a failed outcome), `graph.py` (`dependency_map`, `affected_by`, `owner_of`, `parameter_names`), `compare.py` (`feature_impacts`, `hole_deltas`, `geometry_delta`, `build_report`), `analyzers.py` (registry, `REQUIRED_KINDS`, `run_all`; missing or raising analyzer gives `not_analyzed`), `states.py` (`TRANSITIONS`, `check_transition`).
-- `tests/unit/test_change_intelligence.py`: 28 passed. Ruff clean.
+Built (spec section 3, items 1 and the adapter part of 2):
+- `engineering/change_intelligence/`: `models.py` (`ImpactReport`, `ChangeSpec`, `ChangeRecord`, `FeatureImpact`, `GeometryDelta`, `DownstreamItem`, `compute_hash`; `approvable` false for a failed outcome), `graph.py` (`dependency_map`, `affected_by`, `owner_of`, `parameter_names`), `compare.py` (`build_report`; `HOLE_LOST` warning; failed reports list features as `not_evaluated`), `analyzers.py` (registry; missing or raising analyzer gives `not_analyzed`), `states.py` (`check_transition`), `dry_run.py` (`run_dry_run(adapter, base_file, spec, tag)` -> `DryRun(report, document, ...)`; imports `<tag>_base`, writes `<tag>_chg`, never raises for expected failures).
+- Adapters: optional `DocumentImporter` protocol (`import_document(name, file)`, never overwrites, `CONFLICT` if the name exists) in `cad_adapters/base/adapter.py`; implemented by `FreeCADAdapter` and `MockAdapter`. Not by the bridge adapter (a change on a bridge returns `CAPABILITY_UNSUPPORTED`). MockAdapter gained `inspections` and `modify_effect` for scripted C15 data.
+- Tests: `tests/unit/test_change_intelligence.py` (33), `tests/adapters/test_change_impact_freecad.py` (4, `freecad`, real FreeCAD: hole 8 to 10 mm gives volume delta -1130.97 mm3 within 0.1 %, base file hash unchanged; 200 mm hole fails validation; hole moved off the plate warns; unknown parameter `NOT_FOUND`). Full run: 910 passed, 2 skipped (integration and ollama excluded); ruff clean.
 
-Caveats:
-- Test fixtures are hand-built C15 inspections. Nothing has been checked against real FreeCAD output yet (shape of `body.holes`, `parameters.dimensions`, feature `state` after a failed recompute are assumptions from CONTRACTS C15).
-- `IdPrefix.IMPORT` is `imp_` and the `ImpactReport` table comment also says `imp_`: collision to resolve (new prefix via ADR D-032) before ids are generated.
-- Not yet recorded: CODEMAP, ADR D-032, CONTRACTS C18. Full suites not re-run since the package was added.
+Caveats and decisions to record:
+- Real inspection shape matched the hand-built fixtures (`body.holes`, `parameters.dimensions`, feature `state`).
+- A change that deletes a hole is `ok` with a `HOLE_LOST` warning, not a failure (one-line change in `build_report` if it should block).
+- `IdPrefix.IMPORT` is `imp_` and the `ImpactReport` table comment also says `imp_`: collision to resolve (new prefix) before ids are generated.
+- Not yet written: CODEMAP rows, ADR D-032 (C18 impact report, `DocumentImporter` addition to C7, id prefix), CONTRACTS C18.
+- Not started: migration 0006, `ChangeService` (stage base revision via `DbRevisionStore`, call `run_dry_run`, discard staging, apply and promote), API routes, agent `modify_parameter` intent, UI, Vitest and Playwright tests.
 
-Next: dry-run service (stage base revision, copy working file into the adapter workspace, run `modify_parameter`, inspect before and after, build report, discard staging), then migration 0006, API, agent intent, UI. Open question: how a staged revision reaches the adapter workspace.
+Next: migration 0006 and the DB-backed `ChangeService`.
 
 ## Environment facts
 
