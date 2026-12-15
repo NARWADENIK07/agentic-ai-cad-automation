@@ -28,6 +28,10 @@ class Requirement(BaseModel):
     provenance: Provenance
     source: str = Field(description="request | answer | attachment:<name>")
     span: str
+    confirmed: bool = Field(
+        default=False,
+        description="A person confirmed this value (F25). Only meaningful for provenance extracted; user text counts as confirmed.",
+    )
 
 
 class MissingItem(BaseModel):

@@ -7,7 +7,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 ItemKind = Literal["length", "diameter", "radius", "scale", "unit_note"]
-ItemStatus = Literal["ok", "uncertain", "conflict"]
+ItemStatus = Literal["ok", "uncertain", "conflict", "rejected"]
 BoxSource = Literal["pdf_text", "ocr"]
 
 CONFIDENCE_FLOOR = 0.85  # OCR text below this is uncertain (ADR D-036)
@@ -59,6 +59,7 @@ class InterpretedItem(BaseModel):
     candidates: list[dict[str, Any]] = Field(default_factory=list)
     field: str | None = None
     critical: bool = False
+    confirmed: bool = False
 
 
 class DrawingInterpretation(BaseModel):
@@ -77,8 +78,18 @@ class DrawingInterpretation(BaseModel):
 
     @property
     def pending_ids(self) -> list[str]:
-        """Items that block building: every non-ok dimension item and every critical item."""
+        """Items that block building: every dimension item that is not ok or is critical, until confirmed.
+
+        A critical item (one that feeds a requirement) stays pending even when it reads clean, so an unflagged
+        misread (a diameter whose sign was lost) is still seen by a person. Rejected items never block.
+        """
         return [
             i.id for i in self.items
-            if i.kind in ("length", "diameter", "radius") and (i.status != "ok" or i.critical)
+            if i.kind in ("length", "diameter", "radius") and i.status != "rejected" and not i.confirmed
+            and (i.status != "ok" or i.critical)
         ]
+
+    @property
+    def ready(self) -> bool:
+        """True only when nothing is pending."""
+        return not self.pending_ids

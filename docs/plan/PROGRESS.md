@@ -51,7 +51,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-F25 in progress. Done and committed: spike + ADR D-036 (proposed); `engineering/drawing_intake/` (`models`, `parse`, `extract`: PdfTextExtractor, FakeTextExtractor) with 29 unit tests in `tests/unit/test_drawing_intake.py` (non-FreeCAD suite 1026 passed, 1 skipped); fixtures `tests/fixtures/drawing_intake/` (flagship PDF, 200 and 100 dpi PNGs, recorded RapidOCR output, truth list). `pypdf` and numpy installed in `.venv` from `requirements-vision.txt`. Next: `ocr.py` (RapidOCR, optional) + preprocess, `assign.py`, `confirm.py`, `to_requirements.py`, then gateway images, `Requirement.confirmed` + `ir_builder`, graph nodes, CLI, API, accuracy report.
+F25 in progress. Committed: spike + ADR D-036 (proposed); `engineering/drawing_intake/` (`models`, `parse`, `extract` PdfTextExtractor/Fake, `preprocess`, `ocr` RapidOCR, `assign`, `confirm`, `to_requirements`); `Requirement.confirmed` (default False; `ir_builder` NOT yet reading it); tests `tests/unit/test_drawing_intake{,_roles,_ocr}.py` (47; non-FreeCAD suite 1044 passed, 1 skipped); fixtures `tests/fixtures/drawing_intake/`. Optional packages installed in `.venv` from `requirements-vision.txt`. Next: gateway `Message.images` + Ollama + vision proposer (`vision.py`), `ir_builder`/policy read `confirmed` for extracted values, graph nodes `interpret_drawing` + `confirm_drawing`, CLI `--drawing`, API upload, accuracy report, ADR D-036 accept, CONTRACTS 1.12, CODEMAP.
 
 ## Environment facts
 
