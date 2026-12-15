@@ -5,6 +5,7 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 ## Current focus
 
 - Feature: none in progress (F22 closed 2026-12-15, tag `F22-done`)
+- Next up: F23 Assembly intelligence (dependencies F07 and F10 are DONE; spec depth `outline`, so `/start-feature` rewrites it and waits for a go-ahead)
 - Previous: F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
 
 ## Ledger
