@@ -50,7 +50,11 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-F22 started. Spec rewritten (detailed) incl. recognition guards. Build order: 1 runtime+executor, 2 inspection C15, 3 adapter/mock/capabilities, 4 engineering/conversion, 5 API, 6 agent wording, 7 UI, 8 docs. Done so far: step 1a runtime `export_geometry` (STEP/IGES/STL, round trip, file deleted on failure), `import_geometry` (Body-less `ImportedShape`, `doc.Meta` feature_history=none, IGES solid recovered from closed shell only), executor `export_geometry`/`import_geometry`/`_header_ok`; tests `tests/adapters/test_conversion_freecad.py` (12), `tests/unit/test_conversion_headers.py` (5). NEXT: step 1b recognition v0 in the runtime with the guards (spec section 3.1), then step 2 (C15 inspection `provenance`/`recognized`). Findings: IGES re-reads as a face Compound (0 solids), so it is closed into a solid; STL volume matches within 0.001 percent at deflection 0.1 percent of bbox diagonal.
+F22 in progress. Branch `feature/F22-step-conversion`. Spec (detailed, with recognition guards) is in the feature file.
+Done: step 1 runtime + executor (`export_geometry`, `import_geometry`, `_header_ok`); recognition v0 (`_recognize_features` in `cad_engine/runtime/freecad_runtime.py`, guards: confidence only from measured residual, stepped bores / partial cylinders / tapered / stepped / top-filleted are not holes or extrusions, plain block is an ambiguous extrusion = low); step 2 C15 (`inspect_document` on a history-free doc returns `provenance` and `recognized`; native docs get `provenance.feature_history: "full"`).
+Tests: `tests/adapters/test_conversion_freecad.py` (12), `test_recognition_freecad.py` (13), `tests/unit/test_conversion_headers.py` (5), `test_recognition_confidence.py` (12).
+NEXT: step 3 adapter/mock/capabilities (`GeometryImporter`, `export_document` STEP/IGES/STL, `formats.import`, `features.feature_recognition`), then 4 `engineering/conversion/`, 5 API, 6 agent wording, 7 UI, 8 docs/ADR D-033/CONTRACTS 1.9/CODEMAP.
+Gotchas: a FreeCAD script file named `build.py` is silently not run (use another name); run scripts with `stdin=DEVNULL`; IGES re-reads as a face compound (0 solids) so a closed shell is turned into a solid; vertical corner-rounded plates ARE extrusions, top-edge-filleted ones are not; a tilted hole is reported with its true axis and `axis_aligned: false` (not downgraded: the fit is exact).
 
 ## Environment facts
 
