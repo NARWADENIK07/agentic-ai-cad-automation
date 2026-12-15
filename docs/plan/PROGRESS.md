@@ -267,6 +267,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F20 | Window close quits the app; no minimize-to-tray; tray not available on every Linux desktop (shell then runs without it) | low | F31 |
 | F20 | Repo incident: 18 zero-byte git objects, an empty `dist` and one empty file appeared once during the session; cause unknown | low | watch; `git fsck` |
 | F14 | ~~Legacy routes are local-mode only~~ not removed by F20 (spec did not ask); still pending | low | F30 |
+| F13 | Flaky: `tests/api/test_flow.py::test_reject_ends_without_execution` failed once in a full run (view showed `awaiting: None` while the job was already `needs_clarification`); passes alone 5/5 and on the F20 commit 3/3. Suspected race in `settle` in `tests/api/api_support.py`. Parked, not fixed | low | when it recurs |
 
 Full list with context: `docs/plan/AUDIT.md` §5.
 
