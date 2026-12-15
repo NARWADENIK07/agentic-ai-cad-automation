@@ -50,7 +50,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-F22 started. Spec rewritten (detailed) incl. recognition guards. Build order: 1 runtime+executor, 2 inspection C15, 3 adapter/mock/capabilities, 4 engineering/conversion, 5 API, 6 agent wording, 7 UI, 8 docs. Done so far: none.
+F22 started. Spec rewritten (detailed) incl. recognition guards. Build order: 1 runtime+executor, 2 inspection C15, 3 adapter/mock/capabilities, 4 engineering/conversion, 5 API, 6 agent wording, 7 UI, 8 docs. Done so far: step 1a runtime `export_geometry` (STEP/IGES/STL, round trip, file deleted on failure), `import_geometry` (Body-less `ImportedShape`, `doc.Meta` feature_history=none, IGES solid recovered from closed shell only), executor `export_geometry`/`import_geometry`/`_header_ok`; tests `tests/adapters/test_conversion_freecad.py` (12), `tests/unit/test_conversion_headers.py` (5). NEXT: step 1b recognition v0 in the runtime with the guards (spec section 3.1), then step 2 (C15 inspection `provenance`/`recognized`). Findings: IGES re-reads as a face Compound (0 solids), so it is closed into a solid; STL volume matches within 0.001 percent at deflection 0.1 percent of bbox diagonal.
 
 ## Environment facts
 

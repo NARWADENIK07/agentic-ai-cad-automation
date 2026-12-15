@@ -16,6 +16,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import time
 import zipfile
 from pathlib import Path
@@ -53,12 +54,35 @@ PRIMITIVE_OPERATIONS = ("create_box", "create_cylinder", "create_sphere", "creat
 # write a new one (``create_sketch`` may start from nothing). ``inspect_document``
 # is read-only and writes nothing.
 MODELING_OPERATIONS = tuple(ALL_MODELING_PARAMS)
-# ``probe_runtime``, ``export_step`` and ``export_preview`` are reachable only through their own methods, never ``execute``.
-READ_ONLY_OPERATIONS = ("inspect_document", "probe_runtime", "export_step", "export_preview")
+# ``probe_runtime``, ``export_step``, ``export_geometry``, ``export_preview`` and ``import_geometry`` are reachable only through their own methods, never ``execute``.
+READ_ONLY_OPERATIONS = ("inspect_document", "probe_runtime", "export_step", "export_geometry", "export_preview")
+EXPORT_EXTENSIONS = {"STEP": ".step", "IGES": ".iges", "STL": ".stl"}
+IMPORT_EXTENSIONS = {"STEP": ".step", "IGES": ".iges"}
+MAX_IMPORT_BYTES = 50 * 1024 * 1024
 SUPPORTED_OPERATIONS = PRIMITIVE_OPERATIONS + MODELING_OPERATIONS
 _DOCUMENT_NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,80}")
 
 logger = get_logger(__name__)
+
+
+def _header_ok(fmt: str, path: Path) -> bool:
+    """Cheap format check on a file's first bytes (F22). Not a proof the geometry is valid."""
+    try:
+        with path.open("rb") as handle:
+            head = handle.read(4096)
+        if fmt == "STEP":
+            return head.lstrip().startswith(b"ISO-10303-21")
+        if fmt == "IGES":
+            first = head.decode("latin-1").splitlines()[0] if head else ""
+            return len(first) >= 73 and first[72] == "S"
+        if fmt == "STL":
+            if head.lstrip().startswith(b"solid") and b"facet" in head:
+                return True
+            size = path.stat().st_size
+            return len(head) >= 84 and size == 84 + 50 * struct.unpack("<I", head[80:84])[0]
+    except (OSError, UnicodeDecodeError, IndexError):
+        return False
+    return False
 
 
 def _fingerprint(
@@ -214,11 +238,19 @@ class PrimitiveExecutor:
         )
 
     def export_step(self, source_document: str, target_name: str) -> ResultEnvelope[dict[str, Any]]:
-        """Write ``<workspace>/exports/<target_name>.step`` from a saved document (F10).
+        """STEP export (F10); a thin wrapper over :meth:`export_geometry`."""
+        return self.export_geometry(source_document, target_name, "STEP")
 
-        The source is never modified and an existing export is never overwritten. The
-        runtime re-reads the STEP file and compares the volume; the file must also exist
-        and start with the STEP header here. ``data`` holds ``file`` and ``size_bytes``.
+    def export_geometry(
+        self, source_document: str, target_name: str, target_format: str, mesh_volume_relative: float | None = None
+    ) -> ResultEnvelope[dict[str, Any]]:
+        """Write ``<workspace>/exports/<target_name>.<ext>`` (STEP, IGES or STL) from a saved document (F22).
+
+        The source is never modified and an existing export is never overwritten. The runtime
+        checks the file header and re-reads the file; this method checks again that the file exists,
+        is non-empty and has the right header. ``data`` holds ``file``, ``size_bytes``, ``format``
+        and ``round_trip`` (before and after bounding box in mm, volume in mm3, solid count, checks,
+        ``mesh`` and ``exact``). A file that fails verification is deleted, never returned.
         """
         start = time.perf_counter()
         op_id = new_id(IdPrefix.OPERATION)
@@ -228,7 +260,13 @@ class PrimitiveExecutor:
                 operation_id=op_id, adapter_id="freecad", duration_ms=int((time.perf_counter() - start) * 1000)
             )
 
+        fmt = target_format.upper()
         try:
+            if fmt not in EXPORT_EXTENSIONS:
+                raise CADError(
+                    ErrorCode.EXPORT_UNSUPPORTED, f"Export to {target_format} is not supported.",
+                    details={"supported": sorted(EXPORT_EXTENSIONS)},
+                )
             source = self._document_path(source_document)
             if not _DOCUMENT_NAME_RE.fullmatch(target_name):
                 raise CADError(ErrorCode.INVALID_PARAMETERS, "Document name is not allowed.")
@@ -240,19 +278,87 @@ class PrimitiveExecutor:
             return ResultEnvelope.fail(
                 ErrorCode.CAD_NOT_INSTALLED, "FreeCAD was not found. Install it or set FREECAD_CMD.", diagnostics=diag()
             )
-        target = (self.workspace_root / "exports" / f"{target_name}.step").resolve()
+        target = (self.workspace_root / "exports" / f"{target_name}{EXPORT_EXTENSIONS[fmt]}").resolve()
         if not target.is_relative_to(self.workspace_root):
             return ResultEnvelope.fail(ErrorCode.INVALID_PARAMETERS, "Path is outside the workspace.", diagnostics=diag())
-        result = self._run(op_id, "export_step", {}, target, diag, source)
+        params: dict[str, Any] = {"format": fmt}
+        if mesh_volume_relative is not None:
+            params["mesh_volume_relative"] = float(mesh_volume_relative)
+        result = self._run(op_id, "export_geometry", params, target, diag, source)
         if result.ok:
-            try:
-                with target.open("rb") as handle:
-                    header_ok = handle.read(32).lstrip().startswith(b"ISO-10303-21")
-            except OSError:
-                header_ok = False
-            if not header_ok or target.stat().st_size == 0:
+            if not target.is_file() or target.stat().st_size == 0 or not _header_ok(fmt, target):
+                target.unlink(missing_ok=True)
                 return ResultEnvelope.fail(
-                    ErrorCode.EXPORT_FAILED, "The exported STEP file failed verification.", diagnostics=diag()
+                    ErrorCode.EXPORT_FAILED, f"The exported {fmt} file failed verification.", diagnostics=diag()
+                )
+        return result
+
+    def import_geometry(self, file: str | Path, name: str, source_format: str) -> ResultEnvelope[dict[str, Any]]:
+        """Read a STEP or IGES file into the new history-free document ``name`` (F22).
+
+        The file is checked here first (exists, not empty, at most ``MAX_IMPORT_BYTES``, header)
+        and copied into ``<workspace>/imports`` so FreeCAD only reads inside the workspace; the
+        copy is removed afterwards. Failures are ``IMPORT_FAILED`` with ``details.reason`` (``unreadable``,
+        ``empty``, ``too_large``, ``no_solid``, ``invalid_shape``) and leave no document behind.
+        An existing document name is ``CONFLICT``. ``data`` is the runtime report (``geometry``,
+        ``feature_history: "none"``, ``source_sha256``, ``validation``).
+        """
+        start = time.perf_counter()
+        op_id = new_id(IdPrefix.OPERATION)
+
+        def diag() -> Diagnostics:
+            return Diagnostics(
+                operation_id=op_id, adapter_id="freecad", duration_ms=int((time.perf_counter() - start) * 1000)
+            )
+
+        fmt = source_format.upper()
+
+        def bad(reason: str, message: str) -> ResultEnvelope[dict[str, Any]]:
+            return ResultEnvelope.fail(
+                ErrorCode.IMPORT_FAILED, message, details={"reason": reason, "format": fmt}, diagnostics=diag()
+            )
+
+        try:
+            if fmt not in IMPORT_EXTENSIONS:
+                raise CADError(
+                    ErrorCode.IMPORT_FAILED, f"Import of {source_format} is not supported.",
+                    details={"reason": "unsupported_format", "supported": sorted(IMPORT_EXTENSIONS)},
+                )
+            target = self._document_path(name)
+        except CADError as exc:
+            return ResultEnvelope.from_error(exc, diagnostics=diag())
+        source = Path(file)
+        if not source.is_file():
+            return bad("unreadable", "The file to import does not exist.")
+        size = source.stat().st_size
+        if size == 0:
+            return bad("empty", "The file is empty.")
+        if size > MAX_IMPORT_BYTES:
+            return bad("too_large", "The file is too large to import.")
+        if not _header_ok(fmt, source):
+            return bad("unreadable", f"The file is not a valid {fmt} file.")
+        if target.exists():
+            return ResultEnvelope.fail(
+                ErrorCode.CONFLICT, "Document already exists; it is never overwritten.", diagnostics=diag()
+            )
+        if self.freecad_cmd is None or not self.freecad_cmd.is_file():
+            return ResultEnvelope.fail(
+                ErrorCode.CAD_NOT_INSTALLED, "FreeCAD was not found. Install it or set FREECAD_CMD.", diagnostics=diag()
+            )
+        staged = self.workspace_root / "imports" / f"{op_id}{IMPORT_EXTENSIONS[fmt]}"
+        staged.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, staged)
+        try:
+            result = self._run(op_id, "import_geometry", {"format": fmt}, target, diag, staged)
+        finally:
+            staged.unlink(missing_ok=True)
+        if not result.ok:
+            target.unlink(missing_ok=True)  # a failed import never leaves a document
+            if result.error is not None and result.error.code == ErrorCode.CAD_PROCESS_FAILED:
+                # FreeCAD died or gave no answer while reading: treat an unreadable file as an import failure
+                return ResultEnvelope.fail(
+                    ErrorCode.IMPORT_FAILED, f"FreeCAD could not read the {fmt} file.",
+                    details={"reason": "unreadable", "format": fmt}, diagnostics=diag(),
                 )
         return result
 
