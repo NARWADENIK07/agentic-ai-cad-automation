@@ -4,7 +4,7 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress (F21 closed 2026-12-15, tag `F21-done`)
+- Feature: F22 STEP/IGES import and export, honest conversion (IN_PROGRESS, branch `feature/F22-step-conversion`)
 - Previous: F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
 
 ## Ledger
@@ -35,7 +35,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F19 | [Local CAD bridge](features/F19_local-bridge.md) | 4 Interface | F14, F13 | detailed | DONE | 2026-12-15 | see tag `F19-done` | Python 744 passed + 1 skipped (101 new in `tests/bridge`, real loopback server and client, hostile-bridge and port tests), FreeCAD 75 passed + 1 skipped (1 new: flagship through the bridge with real FreeCAD, STEP hash equal on both sides); Vitest 54 passed; Playwright 83 passed; `tsc` clean; ruff clean; openapi and `api-schema.ts` regenerated; migration 0005 on SQLite only; Windows and PostgreSQL not run |
 | F20 | [Desktop shell (Milestone M4)](features/F20_desktop-shell.md) **(M4)** | 4 Interface | F19, F18 | detailed | DONE | 2026-12-15 | see tag `F20-done` | Python 796 passed + 1 skipped (52 new in `tests/desktop`), FreeCAD 76 passed + 1 skipped (1 new: flagship in the desktop shell on real FreeCAD); Vitest 59 passed (5 new); Playwright 87 passed (4 new parity references); parity 0.3 to 0.6 % pixels differ (limit 3 %); `tsc` strict clean; ruff clean; openapi current; Windows, non-offscreen display, WebGL viewer in the shell and PostgreSQL not run |
 | F21 | [Parameter change and impact analysis](features/F21_change-impact.md) | 5 Engineering intelligence | F04, F11, F13 | detailed | DONE | 2026-12-15 | see tag `F21-done` | Python 961 passed + 2 skipped (not integration, not ollama; includes 84 FreeCAD, 8 new: dry run 4, API apply 4), 3 deselected; the run had 1 flaky failure that passed 5/5 alone (logged); PostgreSQL 16 migration 0006 integration passed; Vitest 71 passed (12 new); Playwright 91 passed (4 new, 6 of 6 full runs green); `tsc` strict clean; ruff clean; openapi current; Ollama, Windows and bridge changes not run |
-| F22 | [STEP/IGES import and export, honest conversion](features/F22_step-conversion.md) | 5 Engineering intelligence | F07 | outline | NOT_STARTED | | | |
+| F22 | [STEP/IGES import and export, honest conversion](features/F22_step-conversion.md) | 5 Engineering intelligence | F07 | detailed | IN_PROGRESS | | | |
 | F23 | [Assembly intelligence](features/F23_assemblies.md) | 5 Engineering intelligence | F07, F10 | outline | NOT_STARTED | | | |
 | F24 | [CAD-to-drawing](features/F24_cad-to-drawing.md) | 5 Engineering intelligence | F07 | outline | NOT_STARTED | | | |
 | F25 | [Drawing-to-CAD with confirmation](features/F25_drawing-to-cad.md) | 5 Engineering intelligence | F24, F10 | outline | NOT_STARTED | | | |
@@ -50,7 +50,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-_None. F21 is closed._
+F22 started. Spec rewritten (detailed) incl. recognition guards. Build order: 1 runtime+executor, 2 inspection C15, 3 adapter/mock/capabilities, 4 engineering/conversion, 5 API, 6 agent wording, 7 UI, 8 docs. Done so far: none.
 
 ## Environment facts
 

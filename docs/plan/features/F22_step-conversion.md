@@ -4,50 +4,64 @@
 |---|---|
 | Phase | 5 Engineering intelligence |
 | Depends on | F07 |
-| Spec depth | outline |
+| Spec depth | detailed |
 | Branch | `feature/F22-step-conversion` |
-
-> **Outline spec.** It is intentionally short. `/start-feature` will inspect the real code, rewrite this file as a detailed spec (same headings), summarise the changes, and wait for your go-ahead before building.
-
-> **Cold start.** You have no memory of earlier sessions. Run `/start-feature F22`. Read `CLAUDE.md` rules, `docs/plan/PROGRESS.md`, `docs/plan/CONTRACTS.md`, `docs/plan/CODEMAP.md`, then only the files listed in section 2. Do not open other feature files.
 
 ## 1. Goal
 
-Move geometry in and out reliably, and be explicit about what is not recovered: STEP carries boundary geometry, not feature history.
+Move geometry in and out reliably, and be explicit about what is not recovered: STEP, IGES and STL carry boundary geometry, not feature history. An imported file is a **history-free solid**. Everything the system says about it (inspection, report, API, UI) must say so.
 
 ## 2. Read first
 
-- `docs/plan/CONTRACTS.md` C7, C8
-- `docs/plan/CODEMAP.md` (adapter export)
+- `docs/plan/CONTRACTS.md` C7, C8, C13, C15
+- `docs/plan/CODEMAP.md` (adapter export, runtime, uploads)
+- `cad_engine/runtime/freecad_runtime.py` (`_export_step`, `_measure_holes`, `inspect_document`), `cad_engine/executor/primitives.py` (`export_step`), `cad_adapters/freecad/adapter.py`, `backend/app/services/uploads.py`, `backend/app/services/documents.py`
 
-## 3. Build
+## 3. Build (order)
 
-- Export STEP, IGES and STL from native documents through the adapter; verify files exist, are non-empty, and re-import within tolerance.
-- Import STEP as a geometry-only document labeled `feature_history: none`.
-- Feature recognition v0 (cylindrical holes, simple extrusions) with clear labeling: 'recognized, not original'. Confidence and what was not recognized are reported.
-- Round-trip validation: bounding box, volume and solid count before and after.
-- Agent responses never imply that an imported STEP is parametric.
+1. **Runtime and executor (FreeCAD side).**
+   - `export_step` is generalized into `export_geometry` (formats `STEP`, `IGES`, `STL`; `export_step` kept as a thin wrapper). Output `<workspace>/exports/<name>.<ext>`, never overwritten, source never saved. Each file is checked for header (`ISO-10303-21`; IGES start/terminate records; STL ascii `solid` or binary size = 84 + 50 x triangles), non-empty, and **re-imported**: volume, bounding box and solid count compared with tolerances from the request (default from `Tolerances`). STL is a mesh: volume is compared with a looser relative tolerance (0.5 %) and the result says `mesh: true`, `exact: false`. Failure is `EXPORT_FAILED` with the measured values in `details`.
+   - New read-write operation `import_geometry` (own method `PrimitiveExecutor.import_geometry(file, name)`, not reachable through `execute`): reads STEP/IGES into a new `.FCStd` containing one `Part::Feature` named `ImportedShape` and no Body; writes `doc.Meta` keys `cadstudio_feature_history=none`, `cadstudio_source_format`, `cadstudio_source_sha256`. Checks: file exists, at least one solid, shape valid, solid count, volume > 0, bbox. Missing, empty, corrupt or shell-only files return `IMPORT_FAILED` (`details.reason`: `unreadable`, `no_solid`, `empty`, `too_large`) and write no document. IGES/STEP units are converted by FreeCAD to mm; the result records it.
+   - Feature recognition v0, in the runtime, only for documents whose `feature_history` is `none`: `recognized_features` = cylindrical holes (reuse `_measure_holes`: diameter, center, axis, depth) and, when the solid is a prism (two parallel planar end faces joined by faces parallel to the axis), one `extrusion` with axis and length. Each item has `origin: "recognized_not_original"` and `confidence` (`high` for analytic cylinder/plane matches, otherwise `low`). `unrecognized` reports counts of faces by surface type that no feature explains (fillets, bores with inner steps, free-form). Never claims design intent, order or parameters.
+
+   **Recognition guards (a recognizer that is silently wrong is worse than one that is unsure):** confidence comes from measured fit, never from surface type alone. `high` needs a full 360 degree cylinder, radius residual under 0.01 mm and an axis consistent with the face normals; anything weaker is `low` or unrecognized. A hole needs a cylindrical wall with full span; partial arcs, slots, cones (countersinks) and stepped bores are not holes and go to `unrecognized` with a reason. An extrusion needs exactly two planar end faces and every lateral face parallel to the axis within a stated angle tolerance; tapered, stepped, filleted-outline and free-form solids are not extrusions. Conflicting evidence reports less, never a guess. Mostly B-spline solids return no recognized features. Every recognized item carries a numeric `fit_residual_mm`.
+2. **Inspection model (C15, additive).** `inspect_document` on an imported document returns `provenance` {`feature_history: "none"`, `source_format`, `source_sha256`, `imported: true`}, `body` built from `ImportedShape` (id `ImportedShape`), `features: []`, plus `recognized`: {`features`, `unrecognized`, `note`}. Native documents get `provenance.feature_history: "full"`.
+3. **Adapter (C7, C8).** `FreeCADAdapter.export_document` accepts `STEP`, `IGES`, `STL`, `FCStd`, `GLB`. `import_document` stays FCStd copy (F21); new optional protocol `GeometryImporter.import_geometry(name, file, source_format)` in `cad_adapters/base`, implemented by FreeCAD and Mock, not by the bridge (`CAPABILITY_UNSUPPORTED`). Capability report: `formats.export` lists what the Part module supports (probed, not hard-coded), `formats.import` = `["FCStd", "STEP", "IGES"]` when Part is present; `export_document` reason text updated; `features.feature_recognition: true`. Mock mirrors this with deterministic data.
+4. **Round-trip validation** (`engineering/conversion/`, pure, no CAD library): `RoundTripReport` (before/after bbox, volume, solid count, per-check status, tolerance, `exact`), `compare_round_trip()`, `CONVERSION_LIMITS` (the one list of wording: what each format keeps and loses). The adapter fills it from the runtime's numbers; the report is stored with the export artifact.
+5. **API (C11, additive).** `POST .../documents/{name}/import?format=fcstd|step|iges` (default `fcstd`, existing behavior kept). STEP/IGES upload uses the same size limit and streaming, is checked by header before FreeCAD sees it, runs `import_geometry` on a scratch copy, and only on success creates revision 1 (`kind=initial`, `validation_status` from the import checks). A failed import creates no revision, no document row and leaves no file. `POST .../documents/{name}/export` takes `format` STEP|IGES|STL|FCStd and returns the file plus the round-trip report and `limits`. Document and inspect views carry `provenance`. Roles: import `engineer+`, export `viewer+` (as today).
+6. **Agent wording.** No new intent. `agent_core/execution/report.py` and the change flow add the limitation line from `CONVERSION_LIMITS` whenever the document has `feature_history: none`: "Imported geometry has no feature history; recognized features are inferred, not original." `modify_parameter` on such a document resolves no parameter and stops with a clear clarification/limit message (via the existing `find_parameter` path), never a guess.
+7. **UI (small).** Document page: a "Geometry only" chip and the limits text for history-free documents; recognized features shown under "Recognized, not original"; import dialog accepts `.step .stp .iges .igs`; export menu offers STEP, IGES, STL with the one-line limit of each. Vitest plus one Playwright flow on the stub backend.
 
 ## 4. Out of scope (do not build)
 
-- Full history reconstruction
-- Mesh repair
+- Full history reconstruction, parametric re-creation of imported geometry
+- Mesh repair, STL import, mesh-to-solid
+- Assemblies and multi-body STEP structure (F23); colors, layers, PMI
+- Import through the bridge; agent intents for import/export
+- Changes to the revision store schema
 
 ## 5. Contracts touched
 
-Uses C8 format lists.
+C7 (optional `GeometryImporter`), C8 (format lists, `feature_recognition`), C13 (runtime ops `export_geometry`, `import_geometry`; `export_step` kept), C15 (`provenance`, `recognized`), C11 (import `format`, export `format`). One ADR (D-033), Contracts version 1.9, no shape broken. `IMPORT_FAILED` and `EXPORT_*` codes already exist; no new code.
 
 ## 6. Tests required
 
-- Round trip of the flagship plate within tolerance
-- Imported STEP is labeled history-free in the inspection model
-- A corrupt file returns `IMPORT_FAILED` and creates no revision
+- Unit (no FreeCAD): `compare_round_trip` pass/fail and tolerance edges; limits wording; header checks for STEP/IGES/STL; Mock adapter conformance for new formats; capability report from probe data; recognition result model; API import validation order (bad header, oversize, empty).
+- FreeCAD: flagship plate exported to STEP, IGES and STL and re-imported within tolerance (bbox 120 x 80 x 10, volume, 1 solid); STEP import creates a Body-less document with `feature_history: none`; recognition finds the 4 corner holes and the extrusion on the imported plate, reports `recognized_not_original`; a filleted part leaves `unrecognized` faces; **negative recognition tests:** a hole at a small angle to Z, a countersink cone, a half-cylinder slot, a tapered prism, a stepped prism, a filleted-outline plate and a lofted/B-spline solid are never reported `high` (and never as hole or extrusion where the guards say no); a perturbed-radius cylinder is downgraded to `low`; the flagship plate keeps `high` for 4 holes and the extrusion; unit test of the confidence function at each threshold; invariant: no `high` item above the residual limit and none without `fit_residual_mm`; corrupt, empty, truncated and shell-only STEP return `IMPORT_FAILED`.
+- API: imported STEP is history-free in the inspect view; corrupt file returns `IMPORT_FAILED` (422), no revision and no document row; export returns report and limits; existing FCStd import tests unchanged; a modify request on an imported document is refused with the history-free message.
+- Web: Vitest for wording model; Playwright for import STEP then view chip and recognized list.
+- Existing suites keep passing (Python, Vitest, Playwright).
 
 Test markers: use `freecad` for tests that need FreeCAD, `integration` for services such as PostgreSQL, `ollama` for a running model server. Everything else must run with no external dependency.
 
 ## 7. Definition of done
 
+- [ ] STEP, IGES and STL export verified by re-import with a stored round-trip report; STL marked as mesh and inexact
+- [ ] STEP and IGES import yields a Body-less document labeled `feature_history: none` in `doc.Meta`, inspection, API and UI
+- [ ] Recognition v0 reports holes and simple extrusions with `recognized_not_original`, confidence and unrecognized counts
+- [ ] A corrupt file returns `IMPORT_FAILED` and creates no revision
 - [ ] Conversion limits documented in CODEMAP and shown in the UI/report wording
+- [ ] ADR D-033, CONTRACTS 1.9, CODEMAP, PROGRESS updated
 - [ ] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
 
 ## 8. Handoff
