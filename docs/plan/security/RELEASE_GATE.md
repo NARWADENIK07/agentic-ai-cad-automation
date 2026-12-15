@@ -1,0 +1,29 @@
+# Release gate (F30)
+
+Rule: a row says `pass` only with a run (command, date, result) in the Evidence column. `not run` is not pass. Updated as work proceeds; the last update is in git history.
+
+## Failing-first log
+
+Each new security test is run once against the unfixed behaviour and the output kept here, then the fix is made.
+
+| Test | Finding | Red run (before fix) | Green run (after fix) |
+|---|---|---|---|
+| `tests/security/test_process_environment.py::test_server_secrets_do_not_reach_the_cad_process` | F30-01 | 2026-12-16, `python -m pytest tests/security`: **1 failed, 1 passed**. `AssertionError: secrets inherited by the CAD process: ['ANTHROPIC_API_KEY', 'AWS_SECRET_ACCESS_KEY', 'CADSTUDIO_AUTH_SECRET', 'CADSTUDIO_DATABASE_URL', 'GITHUB_TOKEN', 'ONSHAPE_ACCESS_KEY', 'ONSHAPE_SECRET_KEY', 'OPENAI_API_KEY']` (the test was written and run before any change to `primitives.py`) | pending |
+
+## Gate items
+
+| # | Item | Evidence | Status |
+|---|---|---|---|
+| 1 | No unrestricted code paths: no `exec`, `eval`, shell or arbitrary Python from model or user text (rule 4) | Process-launch review P1 to P8 in `THREAT_MODEL.md` (grep over non-test code found no shell and no `eval`/`exec` outside the Qt loop); existing `tests/unit/test_macro_export.py`, `tests/bridge/test_network.py:283` | partial: review done, no new test yet |
+| 2 | CAD processes get a minimal environment, bounded output | F30-01, F30-02, F30-03 | open |
+| 3 | Project authorization on every route | existing `tests/api/test_auth.py` sweeps; planned `tests/security/test_cross_project.py` | not run (new test) |
+| 4 | Bridge protected | D-030 T1 to T7 in `tests/bridge/`; F30-05 | partial: existing tests not re-run in this feature yet |
+| 5 | Safe file handling (paths, uploads) | path review H1 to H8 in `THREAT_MODEL.md`; planned `test_path_fuzz.py`, `test_upload_abuse.py` | review done, tests not run |
+| 6 | Redacted logs | existing `test_passwords_and_tokens_never_reach_logs_or_storage`; planned `test_redaction.py` | not run (new test) |
+| 7 | Untrusted data is never instructions (rule 9) | planned `test_injection_fixtures.py` | not run |
+| 8 | Dependencies scanned: npm | `npm audit` in `apps/web` on 2026-12-16: 0 vulnerabilities (info 0, low 0, moderate 0, high 0, critical 0; 174 packages) | pass (for that date) |
+| 9 | Dependencies scanned: Python | `pip-audit` not installed | not run |
+| 10 | Staged copies, never overwrite a user document (rule 7) | existing F05 tests; not re-checked here | not run |
+| 11 | FreeCAD not imported into the app venv (rule 8) | existing isolation test in `tests/unit` (F07); not re-run here | not run |
+| 12 | Security suite runs in CI | `.github/workflows/security.yml` to be written; cannot be run here | not run |
+| 13 | Windows | no machine | not run |
