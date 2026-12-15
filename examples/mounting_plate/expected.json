@@ -1,0 +1,76 @@
+{
+  "_comment": "Derived from input.json by formula (volume = L*W*T - 4*pi*(D/2)^2*T; holes at the four corners, edge_offset from each edge), then confirmed by an independent FreeCAD measurement. Not copied from a run.",
+  "checked_on": "2026-12-16",
+  "tolerance": {
+    "length_mm": 0.01,
+    "volume_relative": 0.0001
+  },
+  "runs": {
+    "original": {
+      "bbox_mm": [
+        120,
+        80,
+        10
+      ],
+      "hole_count": 4,
+      "hole_diameters_mm": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "hole_centers_mm": [
+        [
+          10,
+          10
+        ],
+        [
+          10,
+          70
+        ],
+        [
+          110,
+          10
+        ],
+        [
+          110,
+          70
+        ]
+      ],
+      "volume_mm3": 93989.381
+    },
+    "larger": {
+      "bbox_mm": [
+        150,
+        90,
+        12
+      ],
+      "hole_count": 4,
+      "hole_diameters_mm": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "hole_centers_mm": [
+        [
+          12,
+          12
+        ],
+        [
+          12,
+          78
+        ],
+        [
+          138,
+          12
+        ],
+        [
+          138,
+          78
+        ]
+      ],
+      "volume_mm3": 159587.257
+    }
+  }
+}

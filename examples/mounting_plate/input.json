@@ -1,0 +1,11 @@
+{
+  "_comment": "Every number the example uses is here. The script adds none. Lengths in millimetres.",
+  "project": "Example: mounting plate",
+  "document": "plate_example",
+  "email": "example@cadstudio.invalid",
+  "password": "example-password-change-me",
+  "runs": [
+    {"name": "original", "document": "plate_original", "values": {"plate_length": 120, "plate_width": 80, "plate_thickness": 10, "hole_diameter": 8, "edge_offset": 10}},
+    {"name": "larger", "document": "plate_larger", "values": {"plate_length": 150, "plate_width": 90, "plate_thickness": 12, "hole_diameter": 8, "edge_offset": 12}}
+  ]
+}
