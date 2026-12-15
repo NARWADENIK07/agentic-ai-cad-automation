@@ -1,0 +1,6 @@
+{
+  "_comment": "Every number the example uses is here. Lengths in millimetres. Corner fillets are applied to the base before the riser is added.",
+  "base": {"length": 80, "width": 40, "thickness": 6, "corner_fillet_radius": 5},
+  "riser": {"x": 10, "y": 0, "length": 60, "width": 12, "height": 24},
+  "holes": {"diameter": 6, "centers": [[15, 28], [65, 28]]}
+}

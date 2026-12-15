@@ -1,0 +1,7 @@
+{
+  "_comment": "By hand from input.json: the plan dimensions the part overall in X, Y and Z (3) and each of the 4 holes by diameter, X and Y position (4 x 3 = 12), so 15 values on the sheet. All must be read back cleanly; none may be read wrongly without a flag.",
+  "checked_on": "2026-12-16",
+  "dimensions_on_sheet": 15,
+  "clean_correct": 15,
+  "silent_wrong": 0
+}

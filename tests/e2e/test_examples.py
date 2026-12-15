@@ -118,3 +118,82 @@ def test_mounting_plate_on_freecad(freecad_api: Api) -> None:
         == []
     )
     assert set(measured) == {"original", "larger"}
+
+
+# ---- the three adapter examples ---------------------------------------------------------------------------
+
+
+def test_bracket_expected_numbers_follow_from_the_input() -> None:
+    module = _load("bracket")
+    folder = ROOT / "examples" / "bracket"
+    want = load_json(folder / "expected.json")
+    formula = module.expected(load_json(folder / "input.json"))
+    assert (
+        want["bbox_mm"] == formula["bbox_mm"]
+        and want["hole_centers_mm"] == formula["hole_centers_mm"]
+    )
+    assert want["hole_count"] == formula["hole_count"]
+    assert want["volume_mm3"] == pytest.approx(formula["volume_mm3"], abs=0.001)
+
+
+def test_assembly_and_drawing_expectations_follow_from_the_input() -> None:
+    assembly = _load("two_part_assembly")
+    spec = load_json(ROOT / "examples" / "two_part_assembly" / "input.json")
+    want = assembly.expected(spec)
+    assert want["block_b_min_mm"] == [5, 5, 10] and want["block_b_max_mm"] == [
+        15,
+        15,
+        20,
+    ]
+    assert want["degrees_of_freedom"] == {"fixed": 0, "slider": 1}
+    drawing = load_json(ROOT / "examples" / "drawing_roundtrip" / "expected.json")
+    holes = 4  # one at each corner (input.json: offset_from_edges)
+    assert drawing["dimensions_on_sheet"] == 3 + holes * 3
+    assert (
+        drawing["clean_correct"] == drawing["dimensions_on_sheet"]
+        and drawing["silent_wrong"] == 0
+    )
+
+
+@pytest.fixture
+def workspace():
+    from backend.app.core.environment_check import OUTPUT_DIR
+
+    path = (
+        OUTPUT_DIR / "test_workspaces" / uuid.uuid4().hex
+    )  # the Snap FreeCAD cannot read /tmp
+    path.mkdir(parents=True)
+    yield path
+    shutil.rmtree(path, ignore_errors=True)
+
+
+@pytest.mark.freecad
+@pytest.mark.parametrize("name", ["bracket", "two_part_assembly", "drawing_roundtrip"])
+def test_adapter_example_on_freecad(name: str, workspace: Path) -> None:
+    _, problems = _load(name).run_example(workspace)
+    assert problems == []
+
+
+def test_compare_catches_a_wrong_number() -> None:
+    """The comparison is not vacuous: a wrong expected volume or hole centre is reported."""
+    module = _load("bracket")
+    want = load_json(ROOT / "examples" / "bracket" / "expected.json")
+    good = {
+        "bbox_mm": want["bbox_mm"],
+        "hole_count": 2,
+        "hole_centers_mm": want["hole_centers_mm"],
+        "volume_mm3": want["volume_mm3"],
+    }
+    assert module.compare(good, want, want["tolerance"]) == []
+    assert module.compare(
+        {**good, "volume_mm3": good["volume_mm3"] * 1.01}, want, want["tolerance"]
+    )
+    assert module.compare(
+        {**good, "hole_centers_mm": [[15, 28], [66, 28]]}, want, want["tolerance"]
+    )
+    plate = _load("mounting_plate")
+    expected = load_json(ROOT / "examples" / "mounting_plate" / "expected.json")
+    measured = {k: dict(v) for k, v in expected["runs"].items()}
+    assert plate.compare(measured, expected) == []
+    measured["larger"]["hole_count"] = 3
+    assert plate.compare(measured, expected)

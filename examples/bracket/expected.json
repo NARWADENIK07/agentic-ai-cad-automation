@@ -1,0 +1,25 @@
+{
+  "_comment": "Derived from input.json by formula (expected() in run.py), then confirmed by an independent FreeCAD inspection of the saved document. Not copied from a run.",
+  "checked_on": "2026-12-16",
+  "tolerance": {
+    "length_mm": 0.01,
+    "volume_relative": 0.0001
+  },
+  "bbox_mm": [
+    80,
+    40,
+    30
+  ],
+  "hole_count": 2,
+  "hole_centers_mm": [
+    [
+      15,
+      28
+    ],
+    [
+      65,
+      28
+    ]
+  ],
+  "volume_mm3": 36011.947
+}

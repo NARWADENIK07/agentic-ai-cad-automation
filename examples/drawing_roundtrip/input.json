@@ -1,0 +1,9 @@
+{
+  "_comment": "Every number the example uses is here. Lengths in millimetres. The drawing's dimension values are chosen by the drawing engine from the measured part, not typed in.",
+  "plate": {"length": 120, "width": 80, "thickness": 10},
+  "holes": {"diameter": 8, "offset_from_edges": 10},
+  "sheet": "A3",
+  "scale": 0.5,
+  "views": ["front", "top"],
+  "sheet_unit": "mm"
+}

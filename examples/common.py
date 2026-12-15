@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import time
+import uuid
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -150,3 +151,8 @@ def volume_mm3(result: dict[str, Any]) -> float:
 
 def within(measured: float, expected: float, tolerance: float) -> bool:
     return abs(measured - expected) <= tolerance
+
+
+def fresh_workspace(name: str) -> Path:
+    """A new, empty folder ``output/examples/<name>/<id>`` under the current directory (documents are never overwritten)."""
+    return Path("output") / "examples" / name / uuid.uuid4().hex[:8]
