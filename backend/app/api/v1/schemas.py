@@ -41,7 +41,7 @@ class RejectBody(_Body):
 
 
 class ExportBody(_Body):
-    format: Literal["FCStd", "STEP", "IGES"] = "FCStd"
+    format: Literal["FCStd", "STEP", "IGES", "STL"] = "FCStd"
     revision_id: str | None = Field(default=None, max_length=48)
 
 

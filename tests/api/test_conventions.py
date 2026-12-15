@@ -28,7 +28,9 @@ def routes(project: str) -> list[tuple[str, str, dict | None, int]]:
         ("GET", f"{p}/documents/missing/inspect", None, 404),
         ("GET", f"{p}/documents/bad.name", None, 422),
         ("POST", f"{p}/documents/missing/export", {"format": "FCStd"}, 404),
-        ("POST", f"{p}/documents/missing/export", {"format": "STL"}, 422),
+        ("POST", f"{p}/documents/missing/export", {"format": "STL"}, 404),  # F22: STL is a real format now
+        ("POST", f"{p}/documents/missing/export", {"format": "OBJ"}, 422),
+        ("GET", f"{p}/documents/missing/exports/art_{'0' * 32}/download", None, 404),
         ("POST", f"{p}/requests", {"text": ""}, 422),
         ("POST", f"{p}/requests", {"text": "x", "adapter_id": "nope"}, 404),
         ("GET", f"{p}/requests/{BAD}", None, 404),

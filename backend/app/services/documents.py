@@ -25,7 +25,7 @@ from common.logging import redact
 from backend.app.database.base import utc_now
 from storage.revisions.paths import check_name
 
-EXPORT_FORMATS = ("FCStd",)
+EXPORT_FORMATS = ("FCStd",)  # stored copies; STEP, IGES and STL go through ``ConversionService`` (F22)
 
 
 def revision_view(row: Any) -> dict[str, Any]:
@@ -111,8 +111,15 @@ class DocumentService:
             view = revision_view(row)
             report = row.validation_report
         self._store().revision_path(scope.project_id, name, view["id"])  # raises on a tampered or missing file
-        return {"document": name, "revision": view, "validation_report": report, "integrity": "verified",
-                "source": "stored_revision"}
+        report = report or {}
+        provenance = report.get("provenance") if isinstance(report, dict) else None
+        out = {"document": name, "revision": view, "validation_report": report, "integrity": "verified",
+               "source": "stored_revision",
+               # F22: only what was stored; a revision with no stored provenance is "unknown", never assumed native
+               "provenance": provenance or {"feature_history": "unknown"}}
+        if isinstance(report, dict) and report.get("recognized") is not None:
+            out["recognized"] = report["recognized"]
+        return out
 
     def _revision_row(self, session: Any, scope: Scope, doc: Any, revision_id: str) -> Any:
         row = RevisionRepository(session, scope).get(revision_id)
@@ -191,6 +198,10 @@ class DocumentService:
         return self._store().revision_path(scope.project_id, name, revision_id), view
 
     def export(self, project_id: str, name: str, target_format: str, revision_id: str | None) -> dict[str, Any]:
+        if target_format in ("STEP", "IGES", "STL"):
+            from backend.app.services.conversion import ConversionService
+
+            return ConversionService(self.runtime, self.actor).export(project_id, name, target_format, revision_id)
         if target_format not in EXPORT_FORMATS:
             raise CADError(ErrorCode.EXPORT_UNSUPPORTED, f"Export to {target_format} is not available for stored documents yet.",
                            details={"supported": list(EXPORT_FORMATS)})

@@ -35,6 +35,7 @@ from backend.app.database.models import Membership, Organization, User
 from backend.app.database.session import default_database_url
 from backend.app.auth.service import AuthService, AuthSettings
 from cad_adapters.base import AdapterConfig, AdapterRegistry, CADAdapter
+from common.config import Tolerances
 from common.errors import CADError, ErrorCode
 from agent_core.graph import sqlite_checkpointer
 from llm_gateway import LLMGateway, build_gateway
@@ -69,6 +70,7 @@ class ApiRuntime:
     _lock: threading.Lock = field(default_factory=threading.Lock)
     job_workers: int = 2
     job_timeout_seconds: float = 900.0
+    tolerances: Tolerances = field(default_factory=Tolerances)  # F22: comparison tolerances for conversion round trips
     change_call_timeout_seconds: float = 30.0  # F21: cap for each CAD process of a change request (D-032)
     event_poll_seconds: float = 0.2
     queue: Any = None  # a ``JobQueue``; created on first use unless a test sets one
