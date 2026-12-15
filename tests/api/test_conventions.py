@@ -104,6 +104,7 @@ def test_idempotency_key_returns_the_same_request(api: Api):
     assert second.status_code == 200 and second.headers["idempotent-replay"] == "true"
     assert second.json()["id"] == first.json()["id"]
     assert len(api.client.get(f"{V1}/projects/{project}/requests").json()["items"]) == 1
+    api.settle(project, first.json()["id"])  # the worker consumes the script in the background; wait for it
     assert api.provider.remaining == 0
 
 

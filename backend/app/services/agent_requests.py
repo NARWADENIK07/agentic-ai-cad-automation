@@ -138,10 +138,14 @@ class AgentRequestService:
     def get(self, project_id: str, request_id: str) -> dict[str, Any]:
         scope = self.projects.scope(project_id, Action.REQUEST_READ)
         row = self._row(scope, request_id)
+        # Order matters: a worker writes the checkpoint first and moves the job to a paused or final status after it.
+        # Reading the job first means a paused status always comes with a checkpoint at least as new; the other
+        # order could show "no pending question" next to `needs_clarification`.
+        job_fields = self._job_fields(scope, request_id)
         with self.runtime.session_factory() as session:
             texts = {"conversation_id": row.conversation_id, **self._texts(session, scope, row)}
-        return {**self._view(read_result(self._graph(scope, row.adapter_id), request_id), project_id), **texts,
-                **self._job_fields(scope, request_id)}
+        view = self._view(read_result(self._graph(scope, row.adapter_id), request_id), project_id)
+        return {**view, **texts, **job_fields}
 
     def clarify(self, project_id: str, request_id: str, answers: dict[str, str] | None) -> dict[str, Any]:
         """Answer the pending questions; ``answers=None`` cancels the request. Queues the job."""
