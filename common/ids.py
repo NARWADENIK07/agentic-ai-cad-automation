@@ -34,6 +34,8 @@ class IdPrefix(StrEnum):
     CHANGE = "chg_"
     IMPACT = "imp_"  # impact report (F21, D-032); the prefix was reserved in C4 without a meaning
     AUDIT = "aud_"
+    WORKFLOW = "wf_"  # saved workflow (F27, D-038)
+    BATCH = "bat_"  # batch run (F27, D-038)
 
 
 class ParsedId(NamedTuple):

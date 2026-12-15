@@ -1,6 +1,6 @@
 # CONTRACTS — shared interfaces
 
-**Version:** 1.13 (frozen at 1.0 at the end of F10, ADR D-021; 1.1 adds C11 implementation notes, ADR D-023; 1.2 adds C10 implementation notes, ADR D-024; 1.3 adds C2/C11 authentication notes, ADR D-025; 1.4 adds the preview artifact: C8, C11, C13 notes, ADR D-028; 1.5 adds the project-screen routes and actions: C11 notes, ADR D-029; 1.6 adds C16 bridge protocol, ADR D-030; 1.7 adds C17 desktop channel allowlist, ADR D-031; 1.8 adds C18 impact report and change requests, plus an optional `DocumentImporter` note on C7, ADR D-032; 1.9 adds conversion: `GeometryImporter` on C7, formats on C8, runtime ops on C13, `provenance` and `recognized` on C15, import and export routes on C11, ADR D-033; 1.10 adds assemblies: C5 names, C6 schema 0.2, C8 `assembly_joints`, C12 rule, C13 operations, C14 check ids, C15 assembly model, ADR D-034; 1.11 adds drawings: C5 names, C8 rows, C12 note, C13 operations, C14 check ids, C15 drawing data, ADR D-035; 1.12 adds drawing intake: C19 new, C6 confirmation gate, C9 and C10 pause notes, C11 routes, ADR D-036; 1.13 adds knowledge and rule packs: C20 new, C11 routes, C14 rule checks, C2 usage notes, ADR D-037). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
+**Version:** 1.14 (1.14 adds workflows and batches: C21 new, C4 prefixes `wf_` `bat_`, C10 and C12 notes, C11 routes, ADR D-038; frozen at 1.0 at the end of F10, ADR D-021; 1.1 adds C11 implementation notes, ADR D-023; 1.2 adds C10 implementation notes, ADR D-024; 1.3 adds C2/C11 authentication notes, ADR D-025; 1.4 adds the preview artifact: C8, C11, C13 notes, ADR D-028; 1.5 adds the project-screen routes and actions: C11 notes, ADR D-029; 1.6 adds C16 bridge protocol, ADR D-030; 1.7 adds C17 desktop channel allowlist, ADR D-031; 1.8 adds C18 impact report and change requests, plus an optional `DocumentImporter` note on C7, ADR D-032; 1.9 adds conversion: `GeometryImporter` on C7, formats on C8, runtime ops on C13, `provenance` and `recognized` on C15, import and export routes on C11, ADR D-033; 1.10 adds assemblies: C5 names, C6 schema 0.2, C8 `assembly_joints`, C12 rule, C13 operations, C14 check ids, C15 assembly model, ADR D-034; 1.11 adds drawings: C5 names, C8 rows, C12 note, C13 operations, C14 check ids, C15 drawing data, ADR D-035; 1.12 adds drawing intake: C19 new, C6 confirmation gate, C9 and C10 pause notes, C11 routes, ADR D-036; 1.13 adds knowledge and rule packs: C20 new, C11 routes, C14 rule checks, C2 usage notes, ADR D-037). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
 **Change rule:** edit only with an ADR in `DECISIONS.md`, a version bump here, updated tests, and a line in PROGRESS.md → Contract changes log. Where an older document uses a different name, this file wins. F00 may map existing code names onto these; existing code names win for operations that already exist, and the mapping is recorded under C5.
 
 ---
@@ -377,3 +377,27 @@ Uploaded documents are untrusted data. Retrieved passages are **display data onl
 - **C14 additive:** rule checks have ids `rule_<pack>_<rule>` (`_<k>` per hole, 1-based) and the extra keys `rule_id pack_id pack_version configured citation severity`; `expected` may be `{min, max}`. The report source `rule_packs` lists the packs used. Results are labeled "configured checks, not compliance". An unmeasurable check is `unmeasured` (overall `warn`).
 - **C2 usage:** `INVALID_PARAMETERS` reasons above; `CAPABILITY_UNSUPPORTED` with `details.reason = knowledge_packages_missing`; `LLM_UNAVAILABLE` (retryable) when the embedder is unreachable; `LLM_OUTPUT_INVALID` for a malformed embedding answer.
 - **Audit:** kinds `knowledge.added|removed|searched|hinted`, `rules.added|deactivated`, holding counts and ids only, never passage text.
+
+## C21 Workflows and batches (F27, ADR D-038)
+
+A workflow is data. It never contains code, and an imported file is untrusted.
+
+```json
+{"schema_version": "1", "name": "Mounting plate", "description": "plain text, 500 chars",
+ "parameters": [{"id": "width", "label": "Width", "kind": "length", "unit": "mm", "default": null, "min": 10, "max": 1000}],
+ "steps": [{"id": "s1", "operation": "create_sketch", "params": {"plane": "XY", "geometry": [{"type": "rectangle", "width": {"param": "width", "unit": "mm"}}]}}],
+ "expectations": [{"id": "e1", "type": "bbox_x", "expected": {"param": "width"}, "unit": "mm", "tolerance": 0.01}],
+ "source": {"request_id": null, "plan_hash": null}}
+```
+
+- **Operations:** exactly `create_box create_cylinder create_sphere create_cone create_sketch add_pad add_pocket add_hole create_fillet create_chamfer`. Anything else is `UNKNOWN_OPERATION` with `details.path`.
+- **Substitution:** a value is a literal or `{"param": id}` or `{"param": id, "scale": number}`; the result is a number (a quantity keeps its unit). Every referenced id is declared, every declared parameter is used, `min <= default <= max`. A parameter with no default and no value is `MISSING_REQUIRED_PARAMETER` (`details.parameters`). Step ids are unique and references point to earlier steps.
+- **Limits:** 60 steps, 40 parameters, 256 KiB, names 80 and descriptions 500 printable characters, duplicate JSON keys refused. `content_hash` = SHA-256 of canonical JSON; an imported hash must match (`INVALID_PARAMETERS`, `reason=hash_mismatch`).
+- **Run:** instantiate to an `ExecutionPlan` (parameter `source` is `user` or `default`, so C12 approval and assumptions apply), approval by `plan_hash`, then the F10 node functions. Job kinds `workflow_run`, `batch_run`.
+- **Batch:** `{"id": "bat_...", "workflow_id", "workflow_version", "status", "stop_on_first_failure", "batch_hash", "items": [{"index", "values", "plan_hash", "status", "revision_id", "validation_status", "error", "started_at", "finished_at"}]}`. Batch status: `awaiting_confirmation running completed completed_with_errors failed cancelled`. Item status: `queued running completed failed cancelled skipped`. At most 200 items. Confirm body `{"batch_hash", "confirm_item_count"}`; wrong hash `APPROVAL_REQUIRED`, wrong count `INVALID_PARAMETERS`.
+- **Risk (C12):** a batch is `high`; confirmation needs `batch.confirm` (reviewer and above). A single run follows the plan's own risk.
+- **Events (C10):** batch progress is `progress {phase: "batch_item", index, total, status}`. `run_at` is UTC, at most 30 days ahead, one-shot.
+- **Actions:** `workflow.read` (viewer+), `workflow.write`, `workflow.run` (engineer+), `batch.confirm` (reviewer+).
+- **Routes** (prefix `/api/v1/projects/{project_id}`): `POST/GET /workflows`, `GET/PUT/DELETE /workflows/{id}` (`PUT` needs `If-Match: <content_hash>`), `POST /workflows/{id}/dry-run|runs|export|import|macro`, `POST/GET /batches`, `GET /batches/{id}`, `POST /batches/{id}/confirm|cancel`. Exact shapes: `docs/openapi.json`.
+- **Macro:** deterministic text download built from a closed template table; never stored for execution and never run by the app.
+

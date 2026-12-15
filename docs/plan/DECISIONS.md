@@ -491,3 +491,16 @@ Rule packs (steps 3 and 6): a closed vocabulary of six checks (`min_hole_edge_di
 Hints (step 6): hints sit on clarification questions from fixed per-field queries. A failing source gives `hints: []` and a note; it never blocks the question. The note says the passages are the closest by similarity and may not be the most relevant (changed after review: the gold set showed wrong paraphrase hits scoring 0.63 to 0.66, above the 0.6 floor, so wording must not imply confidence).
 Gold-set pins (step 7): the tests pin floors at the measured values (hashing: plain 7/7 in the top 3, top 1 at least 5/10, top 3 at least 8/10, paraphrase at least 1/3; nomic: top 1 at least 8/10). The first draft of the spec required every question in the top 3 for hashing; it was revised after measurement and the questions were not tuned.
 Consequences: knowledge upload needs a running Ollama by default; ingestion is synchronous inside the request; there is no retention policy or purge job (a deleted document loses its files and index entries, rule pack files stay); no web UI yet.
+
+## D-038 Workflows and batches: data over code, node functions reused, batches need a second person
+Status: Accepted · Date: 2026-12-15 · Feature: F27
+Decision: a workflow is validated data (`WorkflowDefinition`, schema version "1"): ordered steps over a registry of exactly 10 operations (`create_box create_cylinder create_sphere create_cone create_sketch add_pad add_pocket add_hole create_fillet create_chamfer`), values are literals or `{"param": id[, "scale": n]}`. No expressions, templates, conditionals or loops.
+D-1 Substitution is whole-value only, plus an optional numeric `scale` (for example width / 2). Nothing else is computed.
+D-2 A batch is always `high` risk and runs only after a confirmation by a reviewer or above (`batch.confirm`); an engineer cannot confirm. This closes the self-approval gap (F21 note) for batches only; plan approval is unchanged.
+D-3 Batches are parameter sweeps that create new documents. Batches over existing documents are not built: every registry operation creates or extends a new document, and editing existing ones is a change request (F21).
+D-4 Batch items run sequentially in one job (one CAD process at a time).
+D-5 "Schedule" is a one-shot deferred start (`run_at`, at most 30 days ahead, checked by a timer thread in the in-process queue). No recurrence, cron or external scheduler (CLAUDE.md rule 12).
+Run path: the post-run stages exist only as graph nodes that are plain functions of `(state, deps)`. The workflow runner builds a minimal `AgentState` and calls `make_execute`, `make_inspect`, `make_validate_model`, `make_artifacts`, `make_report` in order, so a workflow run cannot drift from agent behavior. No automatic retry in v1.
+Import is untrusted data: size cap, duplicate-key rejection, schema, registry and hash checks. Macro export is a deterministic template output; the app never runs a macro.
+Consequences: new tables, migration 0008, `execution_jobs.not_before`, prefixes `wf_` and `bat_` (C4), C21 (contracts 1.14).
+
