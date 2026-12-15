@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../../stores/auth";
+import { useChat } from "../../stores/chat";
 import { useTheme, type ThemeMode } from "../../stores/theme";
 import { IconButton } from "../ui/Button";
 import { Menu } from "../ui/Menu";
@@ -18,6 +19,7 @@ export function Sidebar({ rail, onToggle, onNavigate }: { rail: boolean; onToggl
   const profile = useAuth((s) => s.profile);
   const signOut = useAuth((s) => s.signOut);
   const { mode, setMode } = useTheme();
+  const recents = useChat((c) => c.recents);
 
   return (
     <nav className={`sidebar ${rail ? "sidebar--rail" : ""}`} aria-label="Main">
@@ -43,7 +45,19 @@ export function Sidebar({ rail, onToggle, onNavigate }: { rail: boolean; onToggl
           </section>
           <section aria-labelledby="sb-recents">
             <h2 id="sb-recents" className="sidebar__heading">Recents</h2>
-            <p className="sidebar__empty">No conversations yet.</p>
+            {recents.length === 0 ? (
+              <p className="sidebar__empty">No conversations yet.</p>
+            ) : (
+              <ul className="sidebar__list">
+                {recents.map((r) => (
+                  <li key={r.conversationId}>
+                    <Link to={`/c/${r.conversationId}`} className="sidebar__row sidebar__recent" onClick={onNavigate}>
+                      <span className="sidebar__account">{r.title}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         </div>
       )}

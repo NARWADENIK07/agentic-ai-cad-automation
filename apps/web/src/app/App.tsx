@@ -4,7 +4,7 @@ import { Shell } from "../components/shell/Shell";
 import { Skeleton } from "../components/ui/Skeleton";
 import { ToastProvider } from "../components/ui/Toast";
 import { LoginPage, RegisterPage } from "../features/auth/AuthPages";
-import { Home } from "../features/home/Home";
+import { ChatPage } from "../features/chat/ChatPage";
 import { useAuth } from "../stores/auth";
 
 function RequireAuth() {
@@ -32,7 +32,8 @@ export function App() {
           <Route path="/register" element={<RegisterPage />} />
           <Route element={<RequireAuth />}>
             <Route element={<Shell />}>
-              <Route index element={<Home />} />
+              <Route index element={<ChatPage />} />
+              <Route path="c/:conversationId" element={<ChatPage />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

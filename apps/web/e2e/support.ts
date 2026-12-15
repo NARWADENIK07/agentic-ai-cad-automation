@@ -15,6 +15,7 @@ export async function mockApi(page: Page, opts: { signedIn?: boolean; theme?: "l
     },
     [opts.signedIn ?? false, opts.theme ?? null] as const,
   );
+  await mockChatBasics(page);
   await page.route("**/api/v1/auth/**", async (route) => {
     const path = new URL(route.request().url()).pathname.replace("/api/v1/auth", "");
     if (path === "/me") {
@@ -26,6 +27,48 @@ export async function mockApi(page: Page, opts: { signedIn?: boolean; theme?: "l
       return opts.loginError ? json(route, 401, apiError("AUTHENTICATION_REQUIRED", "Email or password is not correct. Check both, then try again.")) : json(route, 200, PAIR);
     }
     if (path === "/logout") return route.fulfill({ status: 204 });
+    return json(route, 404, apiError("NOT_FOUND", "Not found."));
+  });
+}
+
+const DIAG = { status: "ok", adapters: ["mock"], default_adapter: "mock", model: { id: "test-model", is_local: true } };
+
+/** Chat endpoints with nothing in them, so shell tests never reach for a backend. */
+export async function mockChatBasics(page: Page) {
+  await page.route("**/api/v1/diagnostics", (route) => json(route, 200, DIAG));
+  await page.route("**/api/v1/projects**", (route) => {
+    const path = new URL(route.request().url()).pathname.replace("/api/v1", "");
+    if (path === "/projects" && route.request().method() === "POST") return json(route, 201, { id: "proj_1", name: "My designs" });
+    if (path === "/projects") return json(route, 200, { items: [{ id: "proj_1", name: "My designs" }], next_cursor: null });
+    if (path.endsWith("/requests")) return json(route, 200, { items: [], next_cursor: null });
+    return json(route, 404, apiError("NOT_FOUND", "Not found."));
+  });
+}
+
+export interface MockRequest {
+  id: string;
+  conversation_id: string;
+  text: string;
+  created_at: string;
+  view: Record<string, unknown>;
+}
+
+/** Serve conversations from fixtures: list, view and (empty) events. POSTs are answered by `onPost`, or refused. */
+export async function mockConversations(page: Page, requests: MockRequest[], onPost?: (path: string, body: unknown) => unknown) {
+  await page.route("**/api/v1/projects/proj_1/**", (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname.replace("/api/v1/projects/proj_1", "");
+    if (req.method() === "POST") {
+      const answer = onPost?.(path, req.postDataJSON());
+      return answer === undefined ? json(route, 404, apiError("NOT_FOUND", "Not found.")) : json(route, 202, answer);
+    }
+    if (path === "/requests") {
+      return json(route, 200, { items: requests.map(({ view: _v, ...r }) => ({ ...r, title: r.text.slice(0, 80) })), next_cursor: null });
+    }
+    const one = /^\/requests\/([^/]+)$/.exec(path);
+    const hit = one && requests.find((r) => r.id === one[1]);
+    if (hit) return json(route, 200, { id: hit.id, conversation_id: hit.conversation_id, text: hit.text, status: "x", awaiting: null, questions: [], approval: null, plan: null, report: null, error: null, job_id: `job_${hit.id}`, job_status: "completed", ...hit.view });
+    if (/\/jobs\/[^/]+\/events$/.test(path)) return json(route, 200, { items: [], next_cursor: null });
     return json(route, 404, apiError("NOT_FOUND", "Not found."));
   });
 }

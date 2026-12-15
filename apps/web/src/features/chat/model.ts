@@ -1,0 +1,184 @@
+/** Pure helpers and types for the chat workspace. No React, no network. */
+import type { Check, Plan, PlanParameter, PlanStep, PublicError, Question, Report, Approval } from "../../services/chat-api";
+
+export interface StepNode {
+  key: string;
+  label: string;
+  at: string;
+}
+
+export interface Operation {
+  step: number;
+  operation: string;
+  description: string;
+  params: string[];
+  status: "done" | "failed" | "not_run";
+  attempts: number;
+}
+
+export type ChatItem =
+  | { id: string; kind: "user"; text: string }
+  | { id: string; kind: "assistant"; text: string; animate: boolean }
+  | { id: string; kind: "steps"; nodes: StepNode[]; operations: Operation[]; open: boolean; startedAt: string; endedAt: string | null; live: boolean }
+  | { id: string; kind: "clarification"; requestId: string; questions: Question[]; answered: Record<string, string> | null }
+  | { id: string; kind: "plan"; requestId: string; approval: Approval; decision: "pending" | "approved" | "rejected" | "edited" }
+  | { id: string; kind: "validation"; report: Report; tolerances: Record<string, { tolerance: number; unit: string | null }> }
+  | { id: string; kind: "error"; error: PublicError; retryText: string | null };
+
+/** Labels for the graph nodes shown in the tool-step row. */
+export const NODE_LABEL: Record<string, string> = {
+  classify_intent: "Read the request",
+  extract_requirements: "Extracted the dimensions",
+  validate_requirements: "Checked what is missing",
+  clarify: "Asked a question",
+  build_cad_ir: "Built the design model",
+  plan: "Wrote the plan",
+  capability_check: "Checked the CAD system supports it",
+  policy_check: "Checked whether approval is needed",
+  approval: "Waited for approval",
+  execute: "Ran the operations",
+  recover: "Retried a step",
+  inspect: "Inspected the result",
+  validate_model: "Measured the result",
+  artifacts: "Saved the revision",
+  report: "Wrote the report",
+};
+
+const QUESTION_LEAD = "I need one more thing to continue.";
+
+export const COPY = {
+  clarifyLead: (n: number) => (n === 1 ? QUESTION_LEAD : `I need ${n} more things to continue.`),
+  planReady: "The plan is ready. Review it, then approve it to run.",
+  stopped: "Stopped. Nothing further was run.",
+  rejected: "Rejected. Nothing was run.",
+  cancelledClarify: "Cancelled. Nothing was run.",
+};
+
+/** `120.00 mm`: value and unit, always (DESIGN_SYSTEM section 6). Counts have no unit. */
+export function formatQuantity(value: number | null, unit: string): string {
+  if (value === null) return "not set";
+  const text = unit === "" || unit === "count" ? String(value) : value.toFixed(2);
+  return unit && unit !== "count" ? `${text} ${unit}` : text;
+}
+
+type Quantity = { value: number; unit: string };
+const isQuantity = (v: unknown): v is Quantity =>
+  typeof v === "object" && v !== null && typeof (v as Quantity).value === "number" && typeof (v as Quantity).unit === "string";
+
+/** One flat `key: value` line per parameter of an operation; nested shapes are summarised, never dumped. */
+export function paramLines(params: Record<string, unknown>): string[] {
+  const lines: string[] = [];
+  for (const [key, v] of Object.entries(params)) {
+    if (v === null || v === undefined) continue;
+    if (isQuantity(v)) lines.push(`${key}: ${formatQuantity(v.value, v.unit)}`);
+    else if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") lines.push(`${key}: ${String(v)}`);
+    else if (Array.isArray(v)) lines.push(`${key}: ${v.length} ${v.length === 1 ? "item" : "items"}`);
+    else if (typeof v === "object") {
+      const inner = Object.entries(v as Record<string, unknown>).filter(([, x]) => typeof x === "string" || typeof x === "number");
+      lines.push(`${key}: ${inner.map(([k, x]) => `${k} ${String(x)}`).join(", ") || "set"}`);
+    }
+  }
+  return lines;
+}
+
+export type Provenance = { label: string; tone: "neutral" | "warning"; assumed: boolean };
+
+/** The provenance chip of a parameter (DESIGN_SYSTEM section 6). An unconfirmed parameter is never shown as user-given. */
+export function provenance(p: PlanParameter): Provenance {
+  if (p.source === "default" || !p.confirmed) return { label: "Assumed", tone: "warning", assumed: true };
+  if (p.source === "user") return { label: "You specified", tone: "neutral", assumed: false };
+  if (p.source === "extracted") return { label: "Extracted from your message", tone: "neutral", assumed: false };
+  return { label: "Derived", tone: "neutral", assumed: false };
+}
+
+/** Parameter ids that must be confirmed by the user before Approve is enabled. */
+export function assumedIds(plan: Plan): string[] {
+  return plan.parameters.filter((p) => provenance(p).assumed).map((p) => p.id);
+}
+
+/** Approve is allowed when every assumed parameter has been confirmed in the card. */
+export function canApprove(plan: Plan, confirmed: ReadonlySet<string>): boolean {
+  return assumedIds(plan).every((id) => confirmed.has(id));
+}
+
+/** Operations of a finished run, joined with the plan steps for the timeline. */
+export function buildOperations(report: Report | null, plan: Plan | null): Operation[] {
+  const steps: PlanStep[] = plan?.steps ?? [];
+  const failedStep = report?.error ? report.executed.length : -1;
+  const done = new Map<number, { operation: string; attempts: number }>();
+  for (const e of report?.executed ?? []) done.set(e.step, { operation: e.operation, attempts: e.attempt });
+  const rows: Operation[] = steps.map((s) => ({
+    step: s.step,
+    operation: s.operation,
+    description: s.description,
+    params: paramLines(s.params),
+    status: done.has(s.step) ? "done" : s.step === failedStep ? "failed" : "not_run",
+    attempts: done.get(s.step)?.attempts ?? 0,
+  }));
+  if (rows.length === 0 && report) {
+    return report.executed.map((e, i) => ({ step: e.step, operation: e.operation, description: report.plan.steps[i] ?? e.operation, params: [], status: "done", attempts: e.attempt }));
+  }
+  return rows;
+}
+
+export function durationSeconds(from: string, to: string | null): number | null {
+  if (!to) return null;
+  const ms = Date.parse(to) - Date.parse(from);
+  return Number.isFinite(ms) && ms >= 0 ? ms / 1000 : null;
+}
+
+export function stepsSummary(item: Extract<ChatItem, { kind: "steps" }>): string {
+  if (item.operations.length > 0) {
+    const ran = item.operations.filter((o) => o.status === "done").length;
+    return ran === item.operations.length ? `Ran ${ran} ${ran === 1 ? "operation" : "operations"}` : `Ran ${ran} of ${item.operations.length} operations`;
+  }
+  if (item.live) return "Working…";
+  return `${item.nodes.length} ${item.nodes.length === 1 ? "step" : "steps"}`;
+}
+
+const fmt = (v: Check["expected"]): string => (v === null ? "—" : Array.isArray(v) ? `(${v.map((n) => n.toFixed(2)).join(", ")})` : Number.isInteger(v) ? String(v) : v.toFixed(2));
+export const formatCheckValue = fmt;
+
+export function checkLabel(id: string): string {
+  const known: Record<string, string> = {
+    exp_bbox_x: "Length (X)", exp_bbox_y: "Width (Y)", exp_bbox_z: "Height (Z)", exp_solid_count: "Solid count",
+    exp_hole_count: "Hole count", exp_hole_diameter: "Hole diameter", mock_recorded: "Operations recorded",
+  };
+  if (known[id]) return known[id];
+  const hole = /^hole_(\d+)_center$/.exec(id);
+  if (hole) return `Hole ${hole[1]} center`;
+  return id.replace(/^exp_/, "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+}
+
+/** Why a code failed, in one line, and what to do next (DESIGN_SYSTEM section 8). The server's message stays the headline. */
+export const ERROR_HELP: Record<string, { why: string; next: string }> = {
+  LLM_UNAVAILABLE: { why: "The model did not answer.", next: "Check that the model server is running, then retry." },
+  LLM_OUTPUT_INVALID: { why: "The model answered in a form the app cannot use.", next: "Retry, or rephrase the request with explicit dimensions." },
+  SESSION_UNAVAILABLE: { why: "The CAD system is not connected.", next: "Start it, then retry." },
+  EXECUTION_TIMEOUT: { why: "A CAD step took longer than its time limit.", next: "Retry. If it repeats, simplify the part." },
+  EXECUTION_FAILED: { why: "A CAD step failed.", next: "Review the plan, then retry." },
+  CAPABILITY_UNSUPPORTED: { why: "The connected CAD system cannot do this yet.", next: "Change the request or pick another CAD system." },
+  APPROVAL_REQUIRED: { why: "The plan changed after you saw it.", next: "Review the new plan, then approve it." },
+  VALIDATION_FAILED: { why: "The result did not match the plan.", next: "Review the checks, then edit the plan." },
+  PERMISSION_DENIED: { why: "Your role does not allow this.", next: "Ask a project owner for access." },
+  AUTHENTICATION_REQUIRED: { why: "Your session ended.", next: "Sign in again." },
+};
+
+export function errorHelp(error: PublicError): { why: string; next: string } {
+  return ERROR_HELP[error.code] ?? { why: `Code ${error.code}.`, next: error.retryable ? "Retry in a moment." : "Change the request, then try again." };
+}
+
+/** Tolerance by check id, from the plan's expectations (the report itself does not carry it). */
+export function tolerancesOf(plan: Plan | null): Record<string, { tolerance: number; unit: string | null }> {
+  const out: Record<string, { tolerance: number; unit: string | null }> = {};
+  for (const e of plan?.expectations ?? []) if (e.tolerance !== null) out[e.id] = { tolerance: e.tolerance, unit: e.unit };
+  return out;
+}
+
+/** Step ids this step builds on: any string parameter that names an earlier feature. */
+export function dependsOn(step: PlanStep, steps: PlanStep[]): string[] {
+  const ids = new Set(steps.filter((s) => s.step < step.step).map((s) => s.feature_id));
+  return [...new Set(Object.values(step.params).filter((v): v is string => typeof v === "string" && ids.has(v)))];
+}
+
+export const humanize = (s: string): string => s.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());

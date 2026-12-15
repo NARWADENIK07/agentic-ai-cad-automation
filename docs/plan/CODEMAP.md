@@ -51,13 +51,13 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 
 | What | Command or path |
 |---|---|
-| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (619 passed, 1 skipped; add `and not ollama` when a model server is running) |
+| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (620 passed, 1 skipped; add `and not ollama` when a model server is running) |
 | FreeCAD tests | `python -m pytest -m freecad` (72 passed, 1 skipped) |
-| All tests | `python -m pytest` (691 passed, 2 skipped; plus 2 ollama) |
+| All tests | `python -m pytest` (692 passed, 2 skipped; plus 2 ollama) |
 | Live Ollama test | `python -m pytest -m ollama` (skips when no server) |
 | Lint | `python -m ruff check .` (rules `E4,E7,E9,F` in `pyproject.toml`) |
 | Health check | `python scripts/doctor.py` (`--json` for machine output) |
-| Web app (F15) | `cd apps/web && npm ci && npm run dev` (needs Node 22; API at `CADSTUDIO_API_URL`). `npm test`, `npm run e2e`, `npm run build`; see `apps/web/README.md` |
+| Web app (F15) | `cd apps/web && npm ci && npm run dev` (needs Node 22; API at `CADSTUDIO_API_URL`). `npm test` (35), `npm run e2e` (38: starts the API from `tests/e2e/web_backend.py` too), `npm run build`; see `apps/web/README.md` |
 | Health check via CLI | `python -m backend.app.main doctor` (older CLI, same environment checks) |
 | FreeCAD smoke test | `python scripts/smoke_test.py` |
 | API app (FastAPI) | `backend/app/api/` → `app` (run: `uvicorn backend.app.api:app`; env `CADSTUDIO_DATABASE_URL`, `CADSTUDIO_API_WORKSPACE`; docs at `/docs`) |
@@ -194,8 +194,14 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `apps/web/src/components/shell/` | `Shell` (3 columns; `useBreakpoint` wide >=1200, mid 900-1199 rail + overlay panel 55 %, narrow drawer + full-screen sheet), `Sidebar` (new chat, projects and recents empty states, Settings menu = theme, Account menu = sign out), `ArtifactPanel` (tabs Preview, Feature tree, Checks, Files, History; Esc closes and returns focus; F17/F18 fill the tabs) | `Shell`, `ArtifactPanel`, `Sidebar`, `Wordmark` | F15 | `e2e/shell.spec.ts` |
 | `apps/web/src/stores/` | `theme.ts` (`useTheme`: `mode`, `setMode`, `cycle`, `forUser`; `initTheme()`), `auth.ts` (`useAuth`: `status`, `bootstrap`, `signIn`, `register`, `signOut`; single-flight refresh), `layout.ts` (sidebar and panel open state, panel width) | zustand hooks | F15 | `stores.test.ts` (10) |
 | `apps/web/src/services/` | `api.ts` (`request`, `api.login/register/refresh/logout/me`, `ApiError`, `setTokenSource`), `api-schema.ts` (generated, do not edit) | `api` | F15 | `stores.test.ts` |
-| `apps/web/src/features/` | `auth/AuthPages.tsx` (`LoginPage`, `RegisterPage`), `home/Home.tsx` (serif greeting, composer, suggestion chips; `onSend` prop is wired by F16). Routes in `app/App.tsx`: `/login`, `/register`, `/` (guarded, inside `Shell`) | — | F15 | e2e |
-| `apps/web/e2e/` | `support.ts` (`mockApi`), `shell.spec.ts` (10), `screenshots.spec.ts` (5 tests, 6 baselines in `__screenshots__/`) | — | F15 | — |
+| `apps/web/src/features/` | `auth/AuthPages.tsx` (`LoginPage`, `RegisterPage`), `home/Home.tsx` (serif greeting, composer, suggestion chips; `onSend` prop is wired by F16). Routes in `app/App.tsx`: `/login`, `/register`, `/` and `/c/:conversationId` (guarded, inside `Shell`, both `ChatPage`) | — | F15 | e2e |
+| `apps/web/e2e/` | `support.ts` (`mockApi`, now also `mockChatBasics`), `shell.spec.ts` (10), `screenshots.spec.ts` (5 tests, 6 baselines in `__screenshots__/`) | — | F15 | — |
+| `apps/web/src/services/chat-api.ts`, `job-stream.ts` | F16: typed calls and shapes for requests, plan, report, events (`chatApi.create/get/clarify/approve/reject/edit/cancel/events/diagnostics`); `followJob({projectId, jobId, after, onEvent, onState})` = WebSocket with token in the first message, reconnect at the last sequence, polling fallback | `chatApi`, `followJob` | F16 | `chat.test.tsx`, `e2e/chat.spec.ts` |
+| `apps/web/src/stores/chat.ts` | Conversation state: `items` (user, assistant, steps, clarification, plan, validation, error), `run` (`idle|running|waiting`), `stream`, `recents`, `model`, `adapter`; actions `send answer approve reject edit stop retry open reset init`. Events drawn as steps; cards fetched from the request view at pause/finish; repeats rejected by `lastSequence`. `settled()` for tests | `useChat` | F16 | `chat.test.tsx` (14) |
+| `apps/web/src/features/chat/` | `ChatPage` (`/` and `/c/:conversationId`, live region `data-testid=announcer`), `Composer` (auto-grow, attach menu (disabled items), CAD and model chips, Send -> Stop), `Message` (`StreamingText`, copy), `ToolSteps`, `ClarificationCard`, `PlanCard` (+ `ConfirmByName`, edit dialog), `ValidationCard`, `ErrorCard`, `model.ts` (pure: `provenance`, `canApprove`, `buildOperations`, `paramLines`, `formatQuantity`, `ERROR_HELP`, `COPY`), `chat.css`. **To add a card:** add a `ChatItem` kind in `model.ts`, a component, a `case` in `ChatPage`, a fixture in `e2e/chat-fixtures.ts` and a screenshot in `chat-cards.spec.ts` | — | F16 | `chat.test.tsx`, `e2e/chat*.spec.ts` |
+| `apps/web/e2e/chat.spec.ts`, `chat-cards.spec.ts`, `chat-fixtures.ts`, `support.ts` | F16: flagship, assumed-parameter gate, reconnect, keyboard-only, Stop, axe (6 tests, real API); 15 card/dialog baselines light and dark, axe per card, layout at 1024 and 390 (17 tests, mocks). `mockConversations(page, requests, onPost)` serves list, view, events | — | F16 | `npm run e2e` (38 in all) |
+| `tests/e2e/web_backend.py` | Real API + MockAdapter + scripted model for the web e2e (`--port`); fresh temp database; real auth | — | F16 | started by `playwright.config.ts` |
+| `backend/app/api/v1/system.py`, `services/agent_requests.py` | (changed) `diagnostics.model`; `conversation_id` in create answers and views; `text` and `title` in views and list | — | F16 | `tests/api/test_flow.py` (11) |
 | `tests/unit/test_common_*.py` | Tests for every `common/` module (196 non-FreeCAD tests in total at F01 end) | — | F01 | — |
 
 ## API v1 routes (F12, F14), prefix `/api/v1`. All except the public ones need `Authorization: Bearer`
@@ -262,7 +268,7 @@ State fields (`AgentState`): `request_id` (also the checkpoint thread id) `user_
 | `tests/unit/` | `test_auth_core.py` (6), `test_persistence.py` (17 + 1 `integration`), `test_doctor.py`, `test_contract_c5_names.py`, `test_common_{errors,results,units,ids,logging,config,isolation}.py`, `test_revisions_store.py` (26), `test_cad_ir.py` (31), `test_adapters.py` (23), `test_llm_gateway.py` (29), `test_llm_ollama_live.py` (1, `ollama`) | `unit`, one `freecad` |
 | `tests/adapters/` | `test_primitives_freecad.py` (8), `test_modeling_freecad.py` (12), `test_features_freecad.py` (15), `test_revisions_freecad.py` (1), `test_cad_ir_freecad.py` (1), `test_conformance_freecad.py` (13), `test_freecad_adapter_probe.py` (3), `test_conformance_mock.py` (13, no FreeCAD, unmarked) real FreeCAD runs (except the mock file), workspace under `output/test_workspaces/` | `freecad` |
 | `tests/agent/` | `test_golden.py`, `test_clarification.py`, `test_golden_ollama.py` (`ollama`), `agent_test_support.py`, `golden/requests.yaml`; F10: `test_execution.py` (18, mock), `test_cli.py` (6), `exec_support.py`, `test_flagship_freecad.py` (2, `freecad`) | `unit`, one `ollama`, 2 `freecad` |
-| `tests/api/` | F14: `test_auth.py` (24), `Api.sign_in/add_member/anonymous`; F12: `test_flow.py` (10), `test_conventions.py` (17), `test_documents.py` (13 + parametrized), `test_openapi.py` (3), `api_support.py` (`settle`, `post_settled`), `conftest.py`; F13: `test_jobs.py` (14), `test_jobs_freecad.py` (1, `freecad`), `jobs_support.py`; 82 tests total | `unit`, one `freecad` |
+| `tests/api/` | (81 tests at F16) F14: `test_auth.py` (24), `Api.sign_in/add_member/anonymous`; F12: `test_flow.py` (10), `test_conventions.py` (17), `test_documents.py` (13 + parametrized), `test_openapi.py` (3), `api_support.py` (`settle`, `post_settled`), `conftest.py`; F13: `test_jobs.py` (14), `test_jobs_freecad.py` (1, `freecad`), `jobs_support.py`; 82 tests total | `unit`, one `freecad` |
 | `tests/e2e/` | not created yet (web tests live in `apps/web`: Vitest in `src/**/*.test.ts(x)`, Playwright in `e2e/`) | — |
 
 Existing flat tests are to be moved into the CLAUDE.md folders when their feature touches them (AUDIT.md §5 issue 4).

@@ -1,0 +1,160 @@
+import { useState } from "react";
+import { Button } from "../../components/ui/Button";
+import { Card } from "../../components/ui/Card";
+import { Chip } from "../../components/ui/Chip";
+import { Dialog } from "../../components/ui/Dialog";
+import { WarnIcon } from "../../components/ui/icons";
+import { assumedIds, canApprove, dependsOn, formatQuantity, paramLines, provenance, type ChatItem } from "./model";
+
+type Item = Extract<ChatItem, { kind: "plan" }>;
+const DECISION = { pending: "", approved: "Approved by you", rejected: "Rejected by you", edited: "Replaced by an edited plan" } as const;
+
+interface Props {
+  item: Item;
+  onApprove: () => void;
+  onReject: () => void;
+  onEdit: (answers: Record<string, string>) => void;
+}
+
+/** Ordered operations, parameters with provenance, risk, and the three decisions. Approve waits for every assumed value to be confirmed. */
+export function PlanCard({ item, onApprove, onReject, onEdit }: Props) {
+  const { plan, policy } = item.approval;
+  const [confirmed, setConfirmed] = useState<ReadonlySet<string>>(new Set());
+  const [typing, setTyping] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const pending = item.decision === "pending";
+  const assumed = assumedIds(plan);
+  const ok = canApprove(plan, confirmed);
+  const highRisk = Boolean(policy?.explicit_confirmation) || plan.risk === "high";
+  const toggle = (id: string) =>
+    setConfirmed((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  return (
+    <Card className="card card--plan" role="region" aria-label="Plan">
+      <header className="card__head">
+        <h3 className="card__title">Plan</h3>
+        <Chip tone={plan.risk === "low" || plan.risk === "read" ? "neutral" : "warning"}>Risk: {plan.risk}</Chip>
+      </header>
+      <p className="prose">{plan.summary}</p>
+      <p className="muted">Document <span className="mono">{plan.document_name}</span></p>
+
+      <h4 className="card__sub">Parameters</h4>
+      <ul className="params-list">
+        {plan.parameters.map((p) => {
+          const prov = provenance(p);
+          return (
+            <li key={p.id} className={prov.assumed ? "param param--assumed" : "param"}>
+              <span className="param__name">{p.name}</span>
+              <span className="mono param__value">{formatQuantity(p.value, p.unit)}</span>
+              <Chip tone={prov.tone} icon={prov.assumed ? <WarnIcon /> : undefined}>{prov.label}</Chip>
+              {prov.assumed && pending && (
+                <label className="param__confirm">
+                  <input type="checkbox" checked={confirmed.has(p.id)} onChange={() => toggle(p.id)} />
+                  Confirm {p.name.toLowerCase()} {formatQuantity(p.value, p.unit)}
+                </label>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      <h4 className="card__sub">Operations</h4>
+      <ol className="ops">
+        {plan.steps.map((s) => {
+          const deps = dependsOn(s, plan.steps);
+          return (
+            <li key={s.operation_id}>
+              <div>{s.description}</div>
+              <div className="mono muted">{s.operation}{s.translation !== "native" ? ` · ${s.translation}` : ""}{deps.length ? ` · depends on ${deps.join(", ")}` : ""}</div>
+              <ul className="mono params">{paramLines(s.params).map((l) => <li key={l}>{l}</li>)}</ul>
+            </li>
+          );
+        })}
+      </ol>
+
+      {plan.assumptions.length > 0 && (<><h4 className="card__sub">Assumptions</h4><ul className="limits">{plan.assumptions.map((a) => <li key={a}>{a}</li>)}</ul></>)}
+      {plan.limitations.length > 0 && (<><h4 className="card__sub">Limits</h4><ul className="limits">{plan.limitations.map((a) => <li key={a}>{a}</li>)}</ul></>)}
+      {plan.risk !== "low" && plan.risk !== "read" && plan.expected_outputs.length > 0 && (
+        <><h4 className="card__sub">What will change</h4><ul className="limits">{plan.expected_outputs.map((a) => <li key={a}>{a}</li>)}</ul></>
+      )}
+      {policy && policy.reasons.length > 0 && <p className="muted">Approval needed: {policy.reasons.join(" ")}</p>}
+
+      {pending ? (
+        <>
+          {!ok && <p className="muted" id={`${item.id}-hint`}>Confirm the assumed {assumed.length === 1 ? "value" : "values"} to approve.</p>}
+          <div className="card__actions">
+            <Button variant="primary" disabled={!ok} aria-describedby={ok ? undefined : `${item.id}-hint`} onClick={() => (highRisk ? setTyping(true) : onApprove())}>Approve and run</Button>
+            <Button onClick={() => setEditing(true)}>Edit</Button>
+            <Button variant="ghost" onClick={onReject}>Reject</Button>
+          </div>
+        </>
+      ) : (
+        <p className="muted" data-testid="plan-decision">{DECISION[item.decision]}</p>
+      )}
+
+      <ConfirmByName open={typing} name={plan.document_name} onClose={() => setTyping(false)} onConfirm={() => { setTyping(false); onApprove(); }} />
+      <EditPlan open={editing} item={item} onClose={() => setEditing(false)} onSubmit={(a) => { setEditing(false); onEdit(a); }} />
+    </Card>
+  );
+}
+
+/** High-risk approval: the user types the document name (DESIGN_SYSTEM section 6). */
+export function ConfirmByName({ open, name, onClose, onConfirm }: { open: boolean; name: string; onClose: () => void; onConfirm: () => void }) {
+  const [typed, setTyped] = useState("");
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Confirm this high-risk plan"
+      description={`This plan can overwrite or change work that is hard to undo. Type ${name} to approve it.`}
+      actions={
+        <>
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" disabled={typed !== name} onClick={onConfirm}>Approve and run</Button>
+        </>
+      }
+    >
+      <label className="field">
+        <span>Document name</span>
+        <input className="ask__input mono" autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+      </label>
+    </Dialog>
+  );
+}
+
+/** Edit sends only the values that changed, keyed by parameter id; the agent re-checks them and plans again. */
+function EditPlan({ open, item, onClose, onSubmit }: { open: boolean; item: Item; onClose: () => void; onSubmit: (a: Record<string, string>) => void }) {
+  const params = item.approval.plan.parameters;
+  const original = (p: (typeof params)[number]) => (p.value === null ? "" : `${p.value} ${p.unit}`.trim());
+  const [values, setValues] = useState<Record<string, string>>({});
+  const typed = (id: string) => (values[id] ?? "").trim();
+  const changed = Object.fromEntries(params.filter((p) => typed(p.id) !== "" && typed(p.id) !== original(p)).map((p) => [p.id, typed(p.id)]));
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Edit values"
+      description="Change a value with its unit. The agent checks it and builds a new plan for you to approve."
+      actions={
+        <>
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" disabled={Object.keys(changed).length === 0} onClick={() => onSubmit(changed)}>Build new plan</Button>
+        </>
+      }
+    >
+      <div className="edit-grid">
+        {params.map((p) => (
+          <label key={p.id} className="field">
+            <span>{p.name}</span>
+            <input className="ask__input mono" value={values[p.id] ?? original(p)} onChange={(e) => setValues((s) => ({ ...s, [p.id]: e.target.value }))} autoComplete="off" />
+          </label>
+        ))}
+      </div>
+    </Dialog>
+  );
+}

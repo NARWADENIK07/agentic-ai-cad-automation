@@ -20,12 +20,22 @@ def health() -> dict[str, str]:
     return {"status": "ok", "service": "agentic-ai-cad-automation", "api_version": "v1"}
 
 
+def _model_info(runtime: Runtime) -> dict[str, Any] | None:
+    """Which model answers (F16: the composer shows Local or Cloud). No endpoint, no key; ``None`` if unconfigured."""
+    try:
+        info = runtime.gateway_factory().provider.info
+    except Exception:  # noqa: BLE001 - diagnostics must not fail because the model is not configured
+        return None
+    return {"id": info.model_id, "is_local": info.is_local}
+
+
 @router.get("/diagnostics", tags=["System"])
 def diagnostics(runtime: Runtime) -> dict[str, Any]:
     """Readiness: database reachable, adapters registered. No paths, no secrets."""
     runtime.ping_database()
     return {"status": "ok", "database": "ok", "adapters": runtime.adapters.discover(),
-            "default_adapter": runtime.default_adapter, "max_upload_bytes": runtime.max_upload_bytes}
+            "default_adapter": runtime.default_adapter, "max_upload_bytes": runtime.max_upload_bytes,
+            "model": _model_info(runtime)}
 
 
 @router.get("/adapters", tags=["Adapters"])

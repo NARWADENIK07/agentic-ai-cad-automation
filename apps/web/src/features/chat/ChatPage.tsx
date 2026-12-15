@@ -1,0 +1,77 @@
+import { useEffect, useRef } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Skeleton } from "../../components/ui/Skeleton";
+import { useToast } from "../../components/ui/Toast";
+import { useChat } from "../../stores/chat";
+import { Home } from "../home/Home";
+import { ClarificationCard } from "./ClarificationCard";
+import { Composer } from "./Composer";
+import { ErrorCard } from "./ErrorCard";
+import { AssistantMessage, UserMessage } from "./Message";
+import { PlanCard } from "./PlanCard";
+import { ToolSteps } from "./ToolSteps";
+import { ValidationCard } from "./ValidationCard";
+import "./chat.css";
+
+/** `/` is a new chat (greeting + centered composer); `/c/:conversationId` is a conversation (thread + docked composer). */
+export function ChatPage() {
+  const { conversationId: routeId } = useParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const chat = useChat();
+  const end = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    void useChat.getState().init();
+  }, []);
+  useEffect(() => {
+    const s = useChat.getState();
+    if (routeId && s.conversationId !== routeId) void s.open(routeId);
+    if (!routeId && (s.conversationId || s.items.length)) s.reset();
+  }, [routeId]);
+  // the first message creates the conversation: move to its address without reloading it
+  useEffect(() => {
+    if (!routeId && chat.conversationId && chat.items.length > 0) navigate(`/c/${chat.conversationId}`, { replace: true });
+  }, [routeId, chat.conversationId, chat.items.length, navigate]);
+  useEffect(() => {
+    if (chat.notice) {
+      toast.show(chat.notice);
+      useChat.setState({ notice: null });
+    }
+  }, [chat.notice, toast]);
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ block: "end" });
+  }, [chat.items]);
+
+  const empty = chat.items.length === 0 && !chat.loading && !routeId;
+  return (
+    <>
+      <div className="sr-only" role="status" aria-live="polite" data-testid="announcer">{chat.announcement}</div>
+      {empty ? (
+        <Home />
+      ) : (
+        <div className="thread">
+          <div className="thread__items" aria-label="Conversation" role="log">
+            {chat.loading && <Skeleton width="60%" height={20} />}
+            {chat.items.map((item) => {
+              switch (item.kind) {
+                case "user": return <UserMessage key={item.id} text={item.text} />;
+                case "assistant": return <AssistantMessage key={item.id} text={item.text} animate={item.animate} />;
+                case "steps": return <ToolSteps key={item.id} item={item} />;
+                case "clarification": return <ClarificationCard key={item.id} item={item} onAnswer={(a) => void chat.answer(a)} />;
+                case "plan": return <PlanCard key={item.id} item={item} onApprove={() => void chat.approve()} onReject={() => void chat.reject()} onEdit={(a) => void chat.edit(a)} />;
+                case "validation": return <ValidationCard key={item.id} item={item} />;
+                case "error": return <ErrorCard key={item.id} item={item} onRetry={() => void chat.retry()} />;
+              }
+            })}
+            <div ref={end} />
+          </div>
+          <div className="thread__dock">
+            {chat.stream === "reconnecting" && <p className="muted" role="status">Reconnecting to the live stream…</p>}
+            <Composer placeholder="Reply, or describe another change…" />
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

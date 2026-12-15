@@ -92,7 +92,7 @@ class AgentRequestService:
                 AgentRequestRepository(session, scope).create(request_id, conv, adapter_id)
             job = self.jobs.enqueue(scope, request_id, {"action": "start", "text": text, "adapter_id": adapter_id,
                                                         "conversation_id": conv}, timeout_seconds)
-            return request_id, self._accepted(project_id, request_id, job.id)
+            return request_id, {**self._accepted(project_id, request_id, job.id), "conversation_id": conv}
 
         return idempotency.run_once(self.runtime.session_factory, project_id, "request", idempotency_key,
                                     {"text": text, "adapter_id": adapter_id, "conversation_id": conversation_id,
@@ -110,13 +110,23 @@ class AgentRequestService:
         with self.runtime.session_factory() as session:
             rows = AgentRequestRepository(session, scope).list(limit=500)
             views = [{"id": r.id, "conversation_id": r.conversation_id, "adapter_id": r.adapter_id,
-                      "created_at": r.created_at} for r in rows]
+                      "created_at": r.created_at, **self._texts(session, scope, r)} for r in rows]
         return paginate(views, lambda v: v["id"], limit, cursor)
+
+    @staticmethod
+    def _texts(session: Any, scope: Scope, row: Any) -> dict[str, Any]:
+        """The conversation title and the text the user sent for this request (what a reloaded chat shows)."""
+        title = ConversationRepository(session, scope).get(row.conversation_id).title
+        text = next((m.content for m in MessageRepository(session, scope).for_conversation(row.conversation_id)
+                     if m.role == "user" and m.data.get("request_id") == row.id), "")
+        return {"title": title, "text": text}
 
     def get(self, project_id: str, request_id: str) -> dict[str, Any]:
         scope = self.projects.scope(project_id, Action.REQUEST_READ)
         row = self._row(scope, request_id)
-        return {**self._view(read_result(self._graph(scope, row.adapter_id), request_id), project_id),
+        with self.runtime.session_factory() as session:
+            texts = {"conversation_id": row.conversation_id, **self._texts(session, scope, row)}
+        return {**self._view(read_result(self._graph(scope, row.adapter_id), request_id), project_id), **texts,
                 **self._job_fields(scope, request_id)}
 
     def clarify(self, project_id: str, request_id: str, answers: dict[str, str] | None) -> dict[str, Any]:

@@ -94,6 +94,7 @@ def test_system_routes_and_adapters(api: Api):
     assert api.client.get(f"{V1}/health").json()["status"] == "ok"
     diag = api.client.get(f"{V1}/diagnostics").json()
     assert diag["database"] == "ok" and diag["adapters"] == ["mock"]
+    assert diag["model"] == {"id": "fake-model", "is_local": True}
     assert api.client.get(f"{V1}/adapters").json()["items"][0]["id"] == "mock"
     caps = api.client.get(f"{V1}/adapters/mock/capabilities").json()
     assert caps["adapter_id"] == "mock" and "create_box" in caps["operations"]
@@ -110,3 +111,22 @@ def test_a_job_is_invisible_in_another_project(api: Api):
     other = api.project("other")
     assert api.client.get(f"{V1}/projects/{other}/jobs/{job['id']}").status_code == 404
     api.settle(project, job["request_id"])
+
+
+def test_request_views_carry_the_text_and_conversation_for_a_reloaded_chat(api: Api):
+    """F16: the web app rebuilds a conversation from the list and the view."""
+    project = api.project()
+    accepted = api.submit(project)
+    assert accepted.json()["conversation_id"].startswith("conv_")
+    view = api.settle(project, accepted.json()["id"])
+    assert view["text"] == FLAGSHIP and view["conversation_id"] == accepted.json()["conversation_id"]
+    item = api.client.get(f"{V1}/projects/{project}/requests").json()["items"][0]
+    assert item["text"] == FLAGSHIP and item["title"] == FLAGSHIP[:80]
+    # a follow-up in the same conversation
+    api.provider.queue(*flagship_script())
+    second = api.client.post(f"{V1}/projects/{project}/requests",
+                             json={"text": "Make it again.", "conversation_id": accepted.json()["conversation_id"]})
+    assert second.status_code == 202 and second.json()["conversation_id"] == accepted.json()["conversation_id"]
+    api.settle(project, second.json()["id"])
+    texts = {i["id"]: i["text"] for i in api.client.get(f"{V1}/projects/{project}/requests").json()["items"]}
+    assert texts[second.json()["id"]] == "Make it again." and texts[accepted.json()["id"]] == FLAGSHIP

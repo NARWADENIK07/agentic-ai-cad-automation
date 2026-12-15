@@ -1,0 +1,419 @@
+/**
+ * Chat state (F16). One conversation is open at a time; each message is one agent request and one background job.
+ * Items are built from two sources only: the C10 job events (progress rows, pause and finish markers) and the request
+ * view fetched when an event says something needs the user (clarification, plan, result). Every event is applied once:
+ * `lastSequence` rejects repeats, so a reconnect can replay without duplicating a card.
+ */
+import { create } from "zustand";
+import { ApiError } from "../services/api";
+import { chatApi, type Diagnostics, type JobEvent, type PublicError, type RequestView } from "../services/chat-api";
+import { followJob, type JobStream } from "../services/job-stream";
+import { buildOperations, COPY, NODE_LABEL, tolerancesOf, type ChatItem } from "../features/chat/model";
+
+const PROJECT_KEY = "cadstudio.project";
+const SKIP_NODES = new Set(["clarify", "approval"]); // the user's turn, not agent work
+
+type Run = "idle" | "running" | "waiting";
+type StreamState = "live" | "reconnecting" | "closed";
+export interface Recent {
+  conversationId: string;
+  title: string;
+}
+
+interface ChatState {
+  projectId: string | null;
+  conversationId: string | null;
+  requestId: string | null;
+  jobId: string | null;
+  lastSequence: number;
+  run: Run;
+  stream: StreamState;
+  items: ChatItem[];
+  announcement: string;
+  notice: string | null; // toast text for the last user action ("Approved")
+  recents: Recent[];
+  model: Diagnostics["model"];
+  adapters: string[];
+  adapter: string | null;
+  loading: boolean;
+
+  init: () => Promise<void>;
+  send: (text: string) => Promise<void>;
+  answer: (answers: Record<string, string> | null) => Promise<void>;
+  approve: () => Promise<void>;
+  reject: () => Promise<void>;
+  edit: (answers: Record<string, string>) => Promise<void>;
+  stop: () => Promise<void>;
+  retry: () => Promise<void>;
+  open: (conversationId: string) => Promise<void>;
+  reset: () => void;
+  refreshRecents: () => Promise<void>;
+}
+
+let streamHandle: JobStream | null = null;
+let chain: Promise<void> = Promise.resolve();
+let counter = 0;
+const uid = (p: string) => `${p}-${++counter}`;
+
+const initial = {
+  projectId: null, conversationId: null, requestId: null, jobId: null, lastSequence: 0, run: "idle" as Run, stream: "closed" as StreamState,
+  items: [] as ChatItem[], announcement: "", notice: null as string | null, loading: false,
+};
+
+export const useChat = create<ChatState>((set, get) => {
+  const patch = (fn: (items: ChatItem[]) => ChatItem[]) => set((s) => ({ items: fn(s.items) }));
+  const push = (item: ChatItem) => patch((items) => [...items, item]);
+  const say = (announcement: string) => set({ announcement });
+  const lastPlan = () => [...get().items].reverse().find((i): i is Extract<ChatItem, { kind: "plan" }> => i.kind === "plan")?.approval.plan ?? null;
+
+  /** The open progress row, or a new one. */
+  const stepsRow = (at: string) => {
+    const items = get().items;
+    const last = items[items.length - 1];
+    if (last?.kind === "steps" && last.live) return;
+    push({ id: uid("steps"), kind: "steps", nodes: [], operations: [], open: false, startedAt: at, endedAt: null, live: true });
+  };
+  const addNode = (key: string, label: string, at: string) => {
+    stepsRow(at);
+    patch((items) =>
+      items.map((i, n) => (n === items.length - 1 && i.kind === "steps" && i.live && !i.nodes.some((x) => x.key === key && x.label === label) ? { ...i, nodes: [...i.nodes, { key, label, at }] } : i)),
+    );
+  };
+  const closeSteps = (at: string, operations?: ReturnType<typeof buildOperations>) =>
+    patch((items) => items.map((i) => (i.kind === "steps" && i.live ? { ...i, live: false, endedAt: at, operations: operations ?? i.operations } : i)));
+
+  const fetchView = async (): Promise<RequestView | null> => {
+    const { projectId, requestId } = get();
+    if (!projectId || !requestId) return null;
+    try {
+      return await chatApi.get(projectId, requestId);
+    } catch {
+      return null;
+    }
+  };
+
+  const fail = (error: PublicError, retryText: string | null) => {
+    push({ id: uid("error"), kind: "error", error, retryText: error.retryable ? retryText : null });
+    set({ run: "idle" });
+    say(`Error. ${error.message}`);
+  };
+  const failFrom = (e: unknown, retryText: string | null) => {
+    if (e instanceof ApiError) fail({ code: e.code, message: e.message, retryable: e.retryable, correlation_id: e.correlationId }, retryText);
+    else fail({ code: "INTERNAL_ERROR", message: "Something went wrong in the app. Reload the page, then retry.", retryable: false }, null);
+  };
+  const lastUserText = () => [...get().items].reverse().find((i) => i.kind === "user")?.text ?? null;
+
+  const process = async (e: JobEvent) => {
+    if (e.sequence <= get().lastSequence) return;
+    set({ lastSequence: e.sequence });
+    const p = e.payload;
+    switch (e.type) {
+      case "queued":
+      case "started":
+        set({ run: "running" });
+        stepsRow(e.timestamp);
+        break;
+      case "progress": {
+        if (typeof p.node === "string" && !SKIP_NODES.has(p.node)) addNode(p.node, NODE_LABEL[p.node] ?? p.node.replace(/_/g, " "), e.timestamp);
+        else if (p.phase === "resumed") {
+          set({ run: "running" });
+          stepsRow(e.timestamp);
+        } else if (p.phase === "clarification_required") {
+          closeSteps(e.timestamp);
+          const view = await fetchView();
+          if (view?.awaiting === "clarification" && view.questions.length > 0) {
+            push({ id: `clar-${e.sequence}`, kind: "clarification", requestId: view.id, questions: view.questions, answered: null });
+            set({ run: "waiting" });
+            say(`${COPY.clarifyLead(view.questions.length)} ${view.questions[0]?.question ?? ""}`);
+          }
+        }
+        break;
+      }
+      case "validation_started":
+        addNode("validation", "Measuring the result", e.timestamp);
+        break;
+      case "approval_required": {
+        closeSteps(e.timestamp);
+        const view = await fetchView();
+        if (view?.awaiting === "approval" && view.approval) {
+          const approval = view.approval;
+          patch((items) => items.map((i) => (i.kind === "plan" && i.decision === "pending" ? { ...i, decision: "edited" as const } : i)));
+          push({ id: `plan-${e.sequence}`, kind: "plan", requestId: view.id, approval, decision: "pending" });
+          set({ run: "waiting" });
+          say(COPY.planReady);
+        }
+        break;
+      }
+      case "completed": {
+        const view = await fetchView();
+        const rejected = p.outcome === "rejected";
+        const plan = view?.plan ?? lastPlan();
+        closeSteps(e.timestamp, view?.report && !rejected ? buildOperations(view.report, plan) : undefined);
+        if (rejected) push({ id: uid("msg"), kind: "assistant", text: COPY.rejected, animate: true });
+        else if (view?.report) {
+          const r = view.report;
+          const saved = r.revision ? ` Saved as revision r${String(r.revision.number).padStart(4, "0")}.` : "";
+          push({ id: uid("msg"), kind: "assistant", text: `${r.outcome}${saved}`, animate: true });
+          if (r.validated.length > 0) push({ id: uid("val"), kind: "validation", report: r, tolerances: tolerancesOf(plan) });
+        }
+        set({ run: "idle" });
+        say(rejected ? COPY.rejected : "The job finished. Validation results are below.");
+        void get().refreshRecents();
+        break;
+      }
+      case "failed": {
+        const view = await fetchView();
+        closeSteps(e.timestamp, view?.report ? buildOperations(view.report, view.plan ?? lastPlan()) : undefined);
+        const error = (p.error as PublicError | undefined) ?? { code: "INTERNAL_ERROR", message: "The job failed.", retryable: false };
+        fail(error, lastUserText());
+        break;
+      }
+      case "cancelled":
+        closeSteps(e.timestamp);
+        push({ id: uid("msg"), kind: "assistant", text: COPY.stopped, animate: true });
+        set({ run: "idle" });
+        say(COPY.stopped);
+        break;
+    }
+  };
+
+  const startStream = (jobId: string, after: number) => {
+    streamHandle?.close();
+    const { projectId } = get();
+    if (!projectId) return;
+    set({ jobId });
+    streamHandle = followJob({
+      projectId,
+      jobId,
+      after,
+      onEvent: (event) => {
+        chain = chain.then(() => process(event)).catch(() => undefined);
+      },
+      onState: (stream) => set({ stream }),
+    });
+  };
+
+  const ensureStream = () => {
+    const { jobId, lastSequence } = get();
+    if (jobId && get().stream === "closed") startStream(jobId, lastSequence);
+  };
+
+  /** One lookup at a time: init and the first send both ask, and must not each create a project. */
+  let projectLookup: Promise<string> | null = null;
+  const ensureProject = (): Promise<string> => {
+    const known = get().projectId;
+    if (known) return Promise.resolve(known);
+    projectLookup ??= (async () => {
+      const projects = await chatApi.projects();
+      const saved = localStorage.getItem(PROJECT_KEY);
+      const chosen = projects.find((p) => p.id === saved) ?? projects[0] ?? (await chatApi.createProject("My designs"));
+      localStorage.setItem(PROJECT_KEY, chosen.id);
+      set({ projectId: chosen.id });
+      return chosen.id;
+    })().finally(() => {
+      projectLookup = null;
+    });
+    return projectLookup;
+  };
+
+  /** A finished or paused request from its view alone (history: no events are replayed). */
+  const itemsFromView = (v: RequestView): ChatItem[] => {
+    const out: ChatItem[] = [];
+    if (v.text) out.push({ id: `u-${v.id}`, kind: "user", text: v.text });
+    if (v.awaiting === "clarification" && v.questions.length > 0) {
+      out.push({ id: `clar-${v.id}`, kind: "clarification", requestId: v.id, questions: v.questions, answered: null });
+    } else if (v.awaiting === "approval" && v.approval) {
+      out.push({ id: `plan-${v.id}`, kind: "plan", requestId: v.id, approval: v.approval, decision: "pending" });
+    } else if (v.plan) {
+      const rejected = v.report?.outcome?.toLowerCase().startsWith("rejected") ?? false;
+      out.push({ id: `plan-${v.id}`, kind: "plan", requestId: v.id, approval: { plan: v.plan, plan_hash: "", policy: null }, decision: rejected ? "rejected" : "approved" });
+    }
+    if (v.report && v.awaiting === null) {
+      const steps = buildOperations(v.report, v.plan);
+      if (steps.length > 0) out.push({ id: `s-${v.id}`, kind: "steps", nodes: [], operations: steps, open: false, startedAt: "", endedAt: "", live: false });
+      out.push({ id: `a-${v.id}`, kind: "assistant", text: v.report.outcome, animate: false });
+      if (v.report.validated.length > 0) out.push({ id: `v-${v.id}`, kind: "validation", report: v.report, tolerances: tolerancesOf(v.plan) });
+    }
+    if (v.error && v.job_status === "failed") out.push({ id: `e-${v.id}`, kind: "error", error: v.error, retryText: v.error.retryable ? v.text ?? null : null });
+    return out;
+  };
+
+  /** Run a user command (clarify, approve, ...) against the current request. */
+  const command = async (call: (project: string, request: string) => Promise<{ job_id: string }>, notice: string | null) => {
+    const { projectId, requestId, jobId } = get();
+    if (!projectId || !requestId) return;
+    try {
+      const accepted = await call(projectId, requestId);
+      set({ run: "running", notice });
+      if (accepted.job_id !== jobId) startStream(accepted.job_id, 0);
+      else ensureStream();
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "APPROVAL_REQUIRED") {
+        // the plan changed since it was shown: show the new one instead of approving blindly
+        const view = await fetchView();
+        if (view?.approval) push({ id: uid("plan"), kind: "plan", requestId: view.id, approval: view.approval, decision: "pending" });
+      }
+      failFrom(e, null);
+      throw e;
+    }
+  };
+
+  const setPlanDecision = (decision: "approved" | "rejected" | "edited") =>
+    patch((items) => items.map((i) => (i.kind === "plan" && i.decision === "pending" ? { ...i, decision } : i)));
+  /** A refused decision: the card is superseded when the plan changed, otherwise it can be decided again. */
+  const undoDecision = (e: unknown) => {
+    const stale = e instanceof ApiError && e.code === "APPROVAL_REQUIRED";
+    patch((items) => {
+      const last = items.map((i) => i.kind === "plan" && i.decision !== "pending").lastIndexOf(true);
+      return items.map((i, n) => (n === last && i.kind === "plan" ? { ...i, decision: stale ? ("edited" as const) : ("pending" as const) } : i));
+    });
+  };
+
+  return {
+    ...initial,
+    recents: [],
+    model: null,
+    adapters: [],
+    adapter: null,
+
+    init: async () => {
+      try {
+        const d = await chatApi.diagnostics();
+        set({ model: d.model, adapters: d.adapters, adapter: d.default_adapter ?? d.adapters[0] ?? null });
+        await get().refreshRecents();
+      } catch {
+        /* the composer chips stay unknown; sending reports the real error */
+      }
+    },
+
+    refreshRecents: async () => {
+      try {
+        const projectId = await ensureProject();
+        const seen = new Map<string, string>();
+        for (const r of [...(await chatApi.list(projectId))].sort((a, b) => b.created_at.localeCompare(a.created_at))) if (!seen.has(r.conversation_id)) seen.set(r.conversation_id, r.title || r.text);
+        set({ recents: [...seen].map(([conversationId, title]) => ({ conversationId, title })) });
+      } catch {
+        /* the sidebar keeps its last list */
+      }
+    },
+
+    send: async (text) => {
+      const body = text.trim();
+      if (!body || get().run === "running") return;
+      push({ id: uid("user"), kind: "user", text: body });
+      set({ run: "running", announcement: "" });
+      try {
+        const projectId = await ensureProject();
+        const accepted = await chatApi.create(projectId, body, get().conversationId, crypto.randomUUID(), get().adapter ?? undefined);
+        chain = Promise.resolve();
+        set({ conversationId: accepted.conversation_id ?? get().conversationId, requestId: accepted.id, lastSequence: 0 });
+        startStream(accepted.job_id, 0);
+        void get().refreshRecents();
+      } catch (e) {
+        failFrom(e, body);
+      }
+    },
+
+    answer: async (answers) => {
+      const cardId = [...get().items].reverse().find((i) => i.kind === "clarification" && i.answered === null)?.id;
+      patch((items) => items.map((i) => (i.id === cardId && i.kind === "clarification" ? { ...i, answered: answers ?? {} } : i)));
+      try {
+        await command((p, r) => chatApi.clarify(p, r, answers), answers ? "Answered" : "Cancelled");
+        if (answers === null) push({ id: uid("msg"), kind: "assistant", text: COPY.cancelledClarify, animate: true });
+      } catch {
+        /* already shown as an error card */
+      }
+    },
+
+    approve: async () => {
+      const plan = [...get().items].reverse().find((i) => i.kind === "plan" && i.decision === "pending");
+      if (!plan || plan.kind !== "plan") return;
+      setPlanDecision("approved");
+      try {
+        await command((p, r) => chatApi.approve(p, r, plan.approval.plan_hash), "Approved");
+      } catch (e) {
+        undoDecision(e); // shown as an error card; a changed plan arrives as a new card
+      }
+    },
+
+    reject: async () => {
+      setPlanDecision("rejected");
+      try {
+        await command((p, r) => chatApi.reject(p, r), "Rejected");
+      } catch (e) {
+        undoDecision(e);
+      }
+    },
+
+    edit: async (answers) => {
+      setPlanDecision("edited");
+      try {
+        await command((p, r) => chatApi.edit(p, r, answers), "Edited");
+      } catch (e) {
+        undoDecision(e);
+      }
+    },
+
+    stop: async () => {
+      const { projectId, jobId } = get();
+      if (!projectId || !jobId) return;
+      try {
+        await chatApi.cancel(projectId, jobId);
+        ensureStream();
+        set({ notice: "Stopped" });
+      } catch (e) {
+        failFrom(e, null);
+      }
+    },
+
+    retry: async () => {
+      const text = lastUserText();
+      if (!text) return;
+      patch((items) => items.filter((i) => i.kind !== "error"));
+      set({ run: "idle" });
+      patch((items) => items.slice(0, items.map((i) => i.kind).lastIndexOf("user")));
+      await get().send(text);
+    },
+
+    open: async (conversationId) => {
+      streamHandle?.close();
+      chain = Promise.resolve();
+      set({ ...initial, loading: true, conversationId, projectId: get().projectId, recents: get().recents });
+      try {
+        const projectId = await ensureProject();
+        const requests = (await chatApi.list(projectId)).filter((r) => r.conversation_id === conversationId).sort((a, b) => a.created_at.localeCompare(b.created_at));
+        const views: RequestView[] = [];
+        for (const r of requests) views.push(await chatApi.get(projectId, r.id));
+        const last = views[views.length - 1];
+        if (!last) {
+          set({ loading: false });
+          return;
+        }
+        const active = last.job_status === "queued" || last.job_status === "started";
+        const items = views.flatMap((v, n) => (active && n === views.length - 1 ? itemsFromView({ ...v, awaiting: null, report: null, plan: null, error: null }).slice(0, 1) : itemsFromView(v)));
+        const run: Run = active ? "running" : last.awaiting ? "waiting" : "idle";
+        set({ items, requestId: last.id, jobId: last.job_id, run, loading: false });
+        if (last.job_id) {
+          if (active) startStream(last.job_id, 0);
+          else {
+            const events = await chatApi.events(projectId, last.job_id, 0);
+            set({ lastSequence: events[events.length - 1]?.sequence ?? 0 });
+          }
+        }
+      } catch (e) {
+        set({ loading: false });
+        failFrom(e, null);
+      }
+    },
+
+    reset: () => {
+      streamHandle?.close();
+      streamHandle = null;
+      chain = Promise.resolve();
+      set({ ...initial, projectId: get().projectId });
+    },
+  };
+});
+
+/** Test hook: wait until every queued event has been applied. */
+export const settled = (): Promise<void> => chain;

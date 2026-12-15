@@ -60,3 +60,5 @@
 .send:disabled { background: var(--surface-sunken); color: var(--text-faint) !important; }
 
 @media (max-width: 899px) { .greeting { font-size: 24px; } .convo { padding-inline: var(--space-4); } }
+.sidebar__list { list-style: none; margin: 0; padding: 0; }
+.sidebar__recent { font-weight: 400; font-size: 14px; }

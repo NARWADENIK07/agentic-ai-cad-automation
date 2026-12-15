@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress (F15 closed on 2026-12-15)
-- Next up: F16 — Chat workspace: clarification, plan approval, tool steps
+- Feature: none in progress (F16 closed on 2026-12-15)
+- Next up: F17 — Artifact panel and 3D viewer
 
 ## Ledger
 
@@ -29,7 +29,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F13 | [Background jobs and live events](features/F13_jobs-events.md) | 3 Platform | F12 | detailed | DONE | 2026-12-15 | see tag `F13-done` | 663 passed, 2 skipped with FreeCAD (591 passed + 1 skipped non-FreeCAD, ollama and integration excluded; 72 passed + 1 skipped FreeCAD); ruff clean; 19 new (14 jobs API, 4 cancellation unit, 1 FreeCAD job flow) and 5 F12 tests updated for 202; migration 0003 on SQLite only; Ollama and PostgreSQL not run |
 | F14 | [Authentication and authorization (Milestone M2)](features/F14_auth.md) **(M2)** | 3 Platform | F13 | detailed | DONE | 2026-12-15 | see tag `F14-done` | 691 passed, 2 skipped with FreeCAD (619 passed + 1 skipped non-FreeCAD, ollama and integration excluded; 72 passed + 1 skipped FreeCAD); ruff clean; 30 new (24 `tests/api/test_auth.py`, 6 `test_auth_core.py`); 1 F12 test and the legacy `tests/test_api.py` setup changed; migration 0004 on SQLite only; PostgreSQL not run |
 | F15 | [Web app shell and Claude-style design system](features/F15_web-shell.md) | 4 Interface | F14 | detailed | DONE | 2026-12-15 | see tag `F15-done` | Vitest 24 passed; Playwright 15 passed (axe light and dark, 6 screenshot baselines); `tsc` strict clean; ruff clean; Python unchanged: 619 passed + 1 skipped, 72 passed + 1 skipped FreeCAD; verified live against the real API; Windows and a 1024 px screenshot not covered |
-| F16 | [Chat workspace: clarification, plan approval, tool steps](features/F16_chat-workspace.md) | 4 Interface | F15, F13 | detailed | NOT_STARTED | | | |
+| F16 | [Chat workspace: clarification, plan approval, tool steps](features/F16_chat-workspace.md) | 4 Interface | F15, F13 | detailed | DONE | 2026-12-15 | see tag `F16-done` | Vitest 35 passed; Playwright 38 passed (flagship on the real API with MockAdapter, assumed-parameter gate, reconnect, keyboard-only, Stop, axe light and dark, 15 new baselines); `tsc` strict clean; ruff clean; Python 620 passed + 1 skipped, FreeCAD API test passed; Windows, live Ollama and a FreeCAD-backed UI run not covered |
 | F17 | [Artifact panel and 3D viewer](features/F17_artifact-viewer.md) | 4 Interface | F16 | detailed | NOT_STARTED | | | |
 | F18 | [Project, document, revision, job and settings screens (Milestone M3)](features/F18_project-screens.md) **(M3)** | 4 Interface | F17 | outline | NOT_STARTED | | | |
 | F19 | [Local CAD bridge](features/F19_local-bridge.md) | 4 Interface | F14, F13 | outline | NOT_STARTED | | | |
@@ -205,8 +205,19 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F14 | Legacy routes are local-mode only (shared output folder, no project scope); they are not migrated to projects | low | remove with F20 |
 | F14 | Migration 0004 and the `member` -> `engineer` rename verified on SQLite only | low | next PostgreSQL run |
 
+| F16 | No token streaming from the backend: assistant text is revealed on the client; live feedback is the tool-step row | low | when the gateway streams (F08 note) |
+| F16 | A reloaded conversation rebuilds from request views: finished steps show the plan's operations, not the original node timeline; an answered clarification card is not shown again | low | F18 if history needs events |
+| F16 | Working project is "the first project" (or "My designs", created on first send); no project switcher | medium | F18 |
+| F16 | Edit sends changed parameter ids as answers; only parameters whose id equals a requirement field work end to end (true for the plate plan) | low | F21 |
+| F16 | Plan card for a plan that modifies an existing document shows `expected_outputs` as "What will change", not a real before/after (modify intents cannot execute yet, F10) | medium | F21 |
+| F16 | Attach menu items are disabled ("not available yet"); no file or drawing intake | low | F22 / F25 |
+| F16 | `GET /requests` loads the conversation title and text per row (N+1 queries, limit 500) | low | F30 |
+| F16 | Stop is proven by a mocked stream in the browser and by F13 server tests; no browser run cancels a real FreeCAD job | low | first FreeCAD UI session |
+| F16 | The `confirmed` ticks for assumed values are local to the card (lost on reload); the server does not record which values the user confirmed | medium | F21 (change requests) or F30 |
+| F16 | The "Open preview" row for narrow screens (F15 issue) is still missing; panel tabs still empty | low | F17 |
+
 | F15 | Refresh token is kept in `localStorage` (readable by page scripts); an httpOnly cookie needs a backend change | medium | F30 |
-| F15 | Composer is visual only: Send disabled, no attach menu, no CAD-system or model chips; sidebar projects/recents are empty states | low | F16 / F18 |
+| F15 | ~~Composer is visual only~~ wired in F16 (send, Stop, chips, recents); sidebar projects list stays empty until F18 | — | done / F18 |
 | F15 | Screenshot baselines are Chromium on Linux only; 1024 px has a behaviour test but no baseline; Windows not run | low | first Windows session / F18 |
 | F15 | No ESLint or Prettier for the web app; `tsc --noEmit` strict is the only static check | low | add with F16 if wanted |
 | F15 | Panel tabs hold empty states only; no 3D viewer; no "Open preview" row in the conversation for narrow screens | low | F16 / F17 |
