@@ -42,7 +42,7 @@ If chat memory and these files disagree, the files win. Never rely on a summary 
 
 ## Definition of done (every feature)
 
-The feature file's DoD is satisfied with evidence · new tests pass · existing tests do not regress · lint is clean · errors use the `CONTRACTS.md` envelope and codes · no secrets in logs · CODEMAP, PROGRESS and DECISIONS updated · committed.
+The feature file's DoD is satisfied with evidence · new tests pass · existing tests do not regress · lint and `ruff format --check .` are clean · errors use the `CONTRACTS.md` envelope and codes · no secrets in logs · CODEMAP, PROGRESS and DECISIONS updated · committed.
 
 ## Dev environment
 
@@ -52,7 +52,7 @@ Default commands (F00 confirms or corrects them here):
 
 - Unit tests: `python -m pytest -m "not freecad and not integration"`
 - FreeCAD tests: `python -m pytest -m freecad`
-- Lint: `python -m ruff check .` · Format: `python -m ruff format .`
+- Lint: `python -m ruff check .` · Format: `python -m ruff format .` · Format gate: `python -m ruff format --check .` (must be clean)
 - Health check: `python scripts/doctor.py`
 
 ## Style

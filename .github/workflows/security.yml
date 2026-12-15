@@ -13,6 +13,7 @@ jobs:
           python-version: "3.14"
       - run: pip install -r requirements-dev.txt
       - run: python -m ruff check .
+      - run: python -m ruff format --check .
       - name: Unit and security tests (no FreeCAD, no services)
         run: python -m pytest -m "not freecad and not integration and not ollama and not onshape" -q
       - name: Security suite alone
