@@ -51,7 +51,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-F25 started 2026-12-15. Build step 1 (spike, ADR D-036, `requirements-vision.txt`) done and committed. Next: step 2 `engineering/drawing_intake/` models, parse, PdfTextExtractor, confirm, to_requirements (unit tests first), then gateway images, Requirement.confirmed + ir_builder, graph nodes, CLI, API, report. No code written yet beyond the ADR.
+F25 in progress. Done and committed: spike + ADR D-036 (proposed); `engineering/drawing_intake/` (`models`, `parse`, `extract`: PdfTextExtractor, FakeTextExtractor) with 29 unit tests in `tests/unit/test_drawing_intake.py` (non-FreeCAD suite 1026 passed, 1 skipped); fixtures `tests/fixtures/drawing_intake/` (flagship PDF, 200 and 100 dpi PNGs, recorded RapidOCR output, truth list). `pypdf` and numpy installed in `.venv` from `requirements-vision.txt`. Next: `ocr.py` (RapidOCR, optional) + preprocess, `assign.py`, `confirm.py`, `to_requirements.py`, then gateway images, `Requirement.confirmed` + `ir_builder`, graph nodes, CLI, API, accuracy report.
 
 ## Environment facts
 

@@ -1,0 +1,7 @@
+{
+  "description": "Ground truth for flagship_plate.pdf (F24 drawing, 6 mm holes): every dimension text on the sheet, as the F24 engine wrote it.",
+  "diameters_mm": [6.0, 6.0, 6.0, 6.0],
+  "lengths_mm": [10.0, 10.0, 10.0, 10.0, 10.0, 70.0, 70.0, 80.0, 110.0, 110.0, 120.0],
+  "scale": "1:1",
+  "unit": "mm"
+}
