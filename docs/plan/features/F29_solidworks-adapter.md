@@ -59,4 +59,4 @@ Written by `/finish-feature`, read by later features. Facts only: paths, names, 
 - Environment requirements
 - Supported operations and known gaps
 
-_Not yet written._
+SKIPPED on 2026-12-16. Access check failed: Linux host, no Windows, no Wine, no SOLIDWORKS install or licence. No code, tests or contracts were changed. M6 rests on the Onshape adapter (F28), tested against a synthetic server only. To build later: Windows with licensed SOLIDWORKS, then rewrite this outline into a detailed spec first.
