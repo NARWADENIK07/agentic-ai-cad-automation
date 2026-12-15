@@ -30,6 +30,35 @@ def image_kind(data: bytes) -> str | None:
     return None
 
 
+def declared_pixels(data: bytes, kind: str) -> int | None:
+    """Width x height as the file header declares it, read without decoding (F30-08). ``None`` when no size is found."""
+    if kind == "png":
+        if len(data) >= 24 and data[12:16] == b"IHDR":
+            return int.from_bytes(data[16:20], "big") * int.from_bytes(data[20:24], "big")
+        return None
+    i, n = 2, len(data)  # JPEG: walk the marker segments to the first start-of-frame
+    while i + 4 <= n:
+        if data[i] != 0xFF:
+            i += 1
+            continue
+        marker = data[i + 1]
+        if marker == 0xFF:
+            i += 1
+            continue
+        if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+            i += 2
+            continue
+        length = int.from_bytes(data[i + 2 : i + 4], "big")
+        if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+            if i + 9 > n:
+                return None
+            return int.from_bytes(data[i + 5 : i + 7], "big") * int.from_bytes(data[i + 7 : i + 9], "big")
+        if length < 2:
+            return None
+        i += 2 + length
+    return None
+
+
 def load_cv() -> tuple[Any, Any]:
     try:
         import cv2
@@ -46,8 +75,14 @@ def decode_gray(data: bytes) -> Any:
     """Grayscale ``uint8`` array. ``INVALID_PARAMETERS`` for a wrong type, too large or unreadable image."""
     if len(data) > MAX_BYTES:
         raise _fail(ErrorCode.INVALID_PARAMETERS, "too_large", "The image is larger than 20 MiB.")
-    if image_kind(data) is None:
+    kind = image_kind(data)
+    if kind is None:
         raise _fail(ErrorCode.INVALID_PARAMETERS, "unsupported_format", "Only PNG and JPEG images are read.")
+    declared = declared_pixels(data, kind)  # F30-08: refuse by the header, before any pixel is allocated
+    if declared is None:
+        raise _fail(ErrorCode.INVALID_PARAMETERS, "unreadable", "The image could not be decoded.")
+    if declared > MAX_PIXELS:
+        raise _fail(ErrorCode.INVALID_PARAMETERS, "too_large", "The image has more than 40 million pixels.")
     cv2, np = load_cv()
     img = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
     if img is None:

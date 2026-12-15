@@ -69,6 +69,8 @@ Guards found so far: `storage/revisions/paths.py::ensure_inside` (resolves links
 | F30-03 | low | legacy `run_macro` inherits the environment and keeps unbounded output in its report | same allowlist and a cap, or register as legacy-only |
 | F30-04 | low (local mode only) | legacy document manager accepts any path | confine or register |
 | F30-06 | medium, **fixed 2026-12-16** | log text, exception text, free-text values and CAD process output were redacted by key name only; a bearer token, key, device secret, JWT or URL password inside text was written as is | `scrub_text` (value patterns) in `common/logging.py`, applied in `redact`, the JSON formatter and `sanitize_output`; tests in `tests/security/test_redaction.py` |
+| F30-07 | low on Linux, medium on Windows, **fixed 2026-12-16** | `check_name` accepted Windows reserved device names (`con`, `nul`, `aux`, `prn`, `com1-9`, `lpt1-9`) | `RESERVED_NAMES` in `storage/revisions/paths.py`. Residual: the bridge protocol's `NAME_RE` and `primitives._DOCUMENT_NAME_RE` do not apply the list (names reach them through `check_name` or the plan; not proven for every path) |
+| F30-08 | medium, **fixed 2026-12-16** | drawing images were fully decoded before the 40 MP check | `declared_pixels` reads the PNG or JPEG header first; the post-decode check stays |
 | F30-05 | low | bridge executor builds `workspace / project_id` from a grant field with no format check | require the `proj_` id format (reuse `parse_id`) and fail the command otherwise |
 
 ## Not covered (see the register when it exists)
