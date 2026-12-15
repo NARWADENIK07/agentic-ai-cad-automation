@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress (F20 closed on 2026-12-15; Milestone M4 reached)
-- Next up: F21 — Parameter change and impact analysis
+- Feature: F21 — Parameter change and impact analysis (IN_PROGRESS, branch `feature/F21-change-impact`)
+- Previous: F20 closed on 2026-12-15 (Milestone M4 reached)
 
 ## Ledger
 
@@ -34,7 +34,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F18 | [Project, document, revision, job and settings screens (Milestone M3)](features/F18_project-screens.md) **(M3)** | 4 Interface | F17 | detailed | DONE | 2026-12-15 | see tag `F18-done` | Vitest 54 passed; Playwright 83 passed (7 behaviour flows on the real API incl. viewer role, 19 screen axe and baseline checks, 1024 and 390 px layouts; 10 + 17 new baselines); Python 642 passed + 1 skipped (16 new, `test_project_screens_api.py`), FreeCAD 74 passed + 1 skipped; `tsc` strict clean; ruff clean; openapi current; Windows, non-Chromium browsers, PostgreSQL and a FreeCAD-backed browser run not covered |
 | F19 | [Local CAD bridge](features/F19_local-bridge.md) | 4 Interface | F14, F13 | detailed | DONE | 2026-12-15 | see tag `F19-done` | Python 744 passed + 1 skipped (101 new in `tests/bridge`, real loopback server and client, hostile-bridge and port tests), FreeCAD 75 passed + 1 skipped (1 new: flagship through the bridge with real FreeCAD, STEP hash equal on both sides); Vitest 54 passed; Playwright 83 passed; `tsc` clean; ruff clean; openapi and `api-schema.ts` regenerated; migration 0005 on SQLite only; Windows and PostgreSQL not run |
 | F20 | [Desktop shell (Milestone M4)](features/F20_desktop-shell.md) **(M4)** | 4 Interface | F19, F18 | detailed | DONE | 2026-12-15 | see tag `F20-done` | Python 796 passed + 1 skipped (52 new in `tests/desktop`), FreeCAD 76 passed + 1 skipped (1 new: flagship in the desktop shell on real FreeCAD); Vitest 59 passed (5 new); Playwright 87 passed (4 new parity references); parity 0.3 to 0.6 % pixels differ (limit 3 %); `tsc` strict clean; ruff clean; openapi current; Windows, non-offscreen display, WebGL viewer in the shell and PostgreSQL not run |
-| F21 | [Parameter change and impact analysis](features/F21_change-impact.md) | 5 Engineering intelligence | F04, F11, F13 | outline | NOT_STARTED | | | |
+| F21 | [Parameter change and impact analysis](features/F21_change-impact.md) | 5 Engineering intelligence | F04, F11, F13 | detailed | IN_PROGRESS | | | |
 | F22 | [STEP/IGES import and export, honest conversion](features/F22_step-conversion.md) | 5 Engineering intelligence | F07 | outline | NOT_STARTED | | | |
 | F23 | [Assembly intelligence](features/F23_assemblies.md) | 5 Engineering intelligence | F07, F10 | outline | NOT_STARTED | | | |
 | F24 | [CAD-to-drawing](features/F24_cad-to-drawing.md) | 5 Engineering intelligence | F07 | outline | NOT_STARTED | | | |
@@ -50,7 +50,20 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-_(none)_
+**F21 (started 2026-12-15, branch `feature/F21-change-impact`)**
+
+Commits so far: `d34b1cb` flaky-test note in Open issues; `53c65b1` detailed F21 spec; `39b295b` pure `engineering/change_intelligence/` package.
+
+Built (spec section 3, item 1 only):
+- `engineering/change_intelligence/`: `models.py` (`ImpactReport`, `ChangeSpec`, `ChangeRecord`, `FeatureImpact`, `GeometryDelta`, `DownstreamItem`, `compute_hash`; `approvable` is false for a failed outcome), `graph.py` (`dependency_map`, `affected_by`, `owner_of`, `parameter_names`), `compare.py` (`feature_impacts`, `hole_deltas`, `geometry_delta`, `build_report`), `analyzers.py` (registry, `REQUIRED_KINDS`, `run_all`; missing or raising analyzer gives `not_analyzed`), `states.py` (`TRANSITIONS`, `check_transition`).
+- `tests/unit/test_change_intelligence.py`: 28 passed. Ruff clean.
+
+Caveats:
+- Test fixtures are hand-built C15 inspections. Nothing has been checked against real FreeCAD output yet (shape of `body.holes`, `parameters.dimensions`, feature `state` after a failed recompute are assumptions from CONTRACTS C15).
+- `IdPrefix.IMPORT` is `imp_` and the `ImpactReport` table comment also says `imp_`: collision to resolve (new prefix via ADR D-032) before ids are generated.
+- Not yet recorded: CODEMAP, ADR D-032, CONTRACTS C18. Full suites not re-run since the package was added.
+
+Next: dry-run service (stage base revision, copy working file into the adapter workspace, run `modify_parameter`, inspect before and after, build report, discard staging), then migration 0006, API, agent intent, UI. Open question: how a staged revision reaches the adapter workspace.
 
 ## Environment facts
 
