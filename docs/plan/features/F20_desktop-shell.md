@@ -4,10 +4,8 @@
 |---|---|
 | Phase | 4 Interface |
 | Depends on | F19, F18 |
-| Spec depth | outline |
+| Spec depth | detailed |
 | Branch | `feature/F20-desktop-shell` |
-
-> **Outline spec.** It is intentionally short. `/start-feature` will inspect the real code, rewrite this file as a detailed spec (same headings), summarise the changes, and wait for your go-ahead before building.
 
 > **Cold start.** You have no memory of earlier sessions. Run `/start-feature F20`. Read `CLAUDE.md` rules, `docs/plan/PROGRESS.md`, `docs/plan/CONTRACTS.md`, `docs/plan/CODEMAP.md`, then only the files listed in section 2. Do not open other feature files.
 
@@ -15,47 +13,79 @@
 
 ## 1. Goal
 
-A PySide6 desktop application that hosts the same Claude-style UI and adds native capabilities: CAD connection status, local file dialogs, bridge control. Reaches Milestone M4.
+A PySide6 desktop application that hosts the same Claude-style web UI (the built `apps/web/dist`) in QtWebEngine and adds a few native capabilities: CAD/bridge status in a tray icon and a status strip, native open-file dialog, reveal in folder. No second UI is written. Reaches Milestone M4.
 
 ## 2. Read first
 
-- `docs/plan/DECISIONS.md` D-006
-- `docs/plan/DESIGN_SYSTEM.md`
-- `docs/plan/CODEMAP.md`
+- `docs/plan/DECISIONS.md` D-006 (and D-008 for the brand rules)
+- `docs/plan/DESIGN_SYSTEM.md` (section on fonts and offline)
+- `docs/plan/CODEMAP.md` (web app, bridge, status port)
+- `cad_bridge/status.py` and `cad_bridge/cli.py` (the loopback status port the shell reads)
 
-## 3. Build
+## 3. Spike result (done at spec time, 2026-12-15)
 
-- Confirm or revise D-006 with a short spike: QtWebEngine hosting the built web app. If it fails, record the fallback in an ADR.
-- `apps/desktop`: main window hosting the web UI; native menu; tray icon with bridge status; CAD connection indicator.
-- A secure JS ↔ Python channel limited to a small allowlist (open file dialog, reveal in folder, bridge status).
-- Offline start: bundled fonts and assets, local model option shown clearly.
-- Same account and project state as the web app.
+PySide6 6.12.1 installs into the app venv (`pip install PySide6==6.12.1`, includes QtWebEngine) and `QWebEngineView` loads a page headless (`QT_QPA_PLATFORM=offscreen`, `--no-sandbox` flag needed only for CI). D-006 is confirmed in principle; it becomes Accepted when the build passes the tests below. Fallback if QtWebEngine fails on a target OS: pure PySide6 widgets from the same tokens (not built now).
 
-## 4. Out of scope (do not build)
+## 4. Design decisions
 
-- Installer and auto-update (F31)
-- Native-widget re-implementation of the UI
+1. **Origin.** The web app uses relative `/api/v1` and `location.host` for WebSockets, and the API has no CORS. The shell therefore runs a small **loopback gateway** (ASGI app on `127.0.0.1`, started by uvicorn in a thread): it serves `apps/web/dist` (SPA fallback to `index.html`) and forwards `/api/**` to the configured server, HTTP through `httpx` and WebSocket through `websockets` (both already installed). The web app is unchanged. Server URL: setting `server_url` (default `http://127.0.0.1:8000`); the same account and project state as the browser because it is the same API.
+2. **Stable origin.** `localStorage` (refresh token) is per origin, so the gateway uses a fixed preferred port (default `47800`, setting `gateway_port`), and falls back to a random free one with a visible notice. The fallback applies to any preferred port, the default and a user-configured `gateway_port` alike; it never aborts the start. The notice states the port that was busy, the port in use, and that **a different port is a different origin, so the user must sign in again for this session** (the saved sign-in returns when the preferred port is free). The notice text is a constant (`PORT_FALLBACK_NOTICE`) in `gateway.py`. The profile is persistent (`QWebEngineProfile` with a storage path under the user data dir).
+3. **Navigation lock.** The view may load only the gateway origin. Any other navigation, new window or `http(s)` link opens in the system browser (`QDesktopServices`) and is denied inside the view. Remote URLs are never loaded, JavaScript dialogs for other origins are ignored, no `file:` access, no web-security relaxations, dev tools off unless `--devtools`.
+4. **Channel allowlist (new contract C17).** One `QWebChannel` object `desktop` exposed **only** to the gateway origin, with three slots and nothing else:
+   - `openFileDialog(kind: "fcstd"|"step"|"any") -> {name, size, data_base64} | null` (the user picks the file; the shell reads it and returns name, size and base64 content; refuses above the API upload limit, which the build step reads from the API code. The page never receives the path. The web app then uploads through the normal import route.)
+   - `revealInFolder(artifact_path: str) -> bool` (only paths inside the shell's download folder or the configured workspace; resolved and checked with `ensure_inside`; no arbitrary path).
+   - `bridgeStatus() -> {state: "offline"|"connecting"|"online"|"unknown", adapter_id, cad_version, device, checked_at}` (reads the bridge status port; also pushed as a signal every 3 s).
+   Every other name, and any call from another origin, is rejected with an error object using C2 (`PERMISSION_DENIED`). A pure-Python `ChannelPolicy` class holds the allowlist and is what the tests drive, so they need no GUI. Arguments are validated with Pydantic; sizes and strings are bounded.
+5. **Bridge status.** The shell never starts CAD or the bridge. It reads the F19 status port (`bridge_status_url`, `bridge_status_token` from the settings file; token stored with 0600 permissions, never logged). A tray icon (`QSystemTrayIcon`) shows the state (grey offline, amber connecting, green online) with a menu: Show window, Bridge status, Quit. A thin native status strip under the web view shows: "CAD: FreeCAD 1.1.4 via bridge Office PC" / "No CAD connected", and **"Model: local (Ollama)"** vs "cloud" from `GET /api/v1/diagnostics` so the local-model option is stated plainly.
+6. **Offline start.** Fonts are already self-hosted in `dist` (61 woff files). With the server unreachable, the shell still opens and shows a native "Cannot reach the server at URL" panel with Retry and Change server; it does not show a blank page. A test blocks all network except loopback and starts the shell.
+7. **Menu.** File (Open CAD file…, Quit), View (Reload, Zoom in/out/reset, Toggle theme is left to the web app), Help (About, Open logs folder). Open CAD file calls the same upload path the web import dialog uses by sending a DOM event `desktop:file-chosen` the web app listens for (small additive change in `apps/web`, covered by a Vitest test).
+8. **Code layout** (`apps/desktop/`; `apps/__init__.py` not needed): `main.py` (entry), `settings.py` (`DesktopSettings`, JSON in the user config dir, env `CADSTUDIO_DESKTOP_HOME`), `gateway.py` (ASGI app + `GatewayServer`), `channel.py` (`ChannelPolicy`, `DesktopChannel` QObject), `bridge_status.py` (poller), `window.py` (`MainWindow`, status strip, error panel), `tray.py`, `navigation.py` (`NavigationGuard` pure). Pure modules import no Qt so they test without a display.
+9. **Dependencies.** Add `PySide6==6.12.1` to `requirements.txt` (already named in F00 as resolving). No other new package.
 
-## 5. Contracts touched
+## 5. Build order
 
-Adds the desktop channel allowlist (log in CONTRACTS).
+1. `settings.py`, `navigation.py`, `channel.py::ChannelPolicy` (pure) with unit tests.
+2. `gateway.py`: static serving, SPA fallback, HTTP and WebSocket forwarding, header allowlist, size limits; tests against a real loopback API (reuse `tests/e2e/web_backend.py` harness or a tiny ASGI stub).
+3. `bridge_status.py` poller against `cad_bridge.status.StatusServer`.
+4. Qt layer: `window.py`, `tray.py`, `DesktopChannel`, menu; offscreen smoke test.
+5. Web additive change: listener for `desktop:file-chosen` in the import dialog; Vitest test.
+6. Docs: D-006 Accepted (ADR addendum D-031), C17 in CONTRACTS (version 1.7), CODEMAP, README section, PROGRESS.
 
 ## 6. Tests required
 
-- Launch smoke test: window opens, UI loads, bridge status visible
-- Channel allowlist: unlisted calls are rejected
-- Flagship flow completes in the desktop shell against FreeCAD (marker `freecad`)
-- Screenshot parity with the web shell
+Markers: `freecad` for FreeCAD, none for the rest. GUI tests set `QT_QPA_PLATFORM=offscreen` and skip with a clear reason if QtWebEngine cannot start.
 
-Test markers: use `freecad` for tests that need FreeCAD, `integration` for services such as PostgreSQL, `ollama` for a running model server. Everything else must run with no external dependency.
+- `tests/desktop/test_channel_policy.py`: allowlist exact; unlisted name rejected; wrong origin rejected; oversized and malformed arguments rejected; `revealInFolder` refuses `../` and absolute paths outside the allowed roots; paths never returned to the page.
+- `tests/desktop/test_navigation.py`: only the gateway origin loads; others go to the system browser; `file:`, `javascript:`, `data:` refused.
+- `tests/desktop/test_gateway.py`: serves `index.html` and an asset; SPA fallback; `/api` HTTP and WebSocket forwarded with correct status and body; hop-by-hop headers stripped; upstream down gives a 502 envelope (C11); no path traversal out of `dist`; secrets not logged.
+- `tests/desktop/test_gateway_port.py`: with the default port 47800 held by another socket, the gateway starts on another port; the same with a user-configured `gateway_port` held; the result carries `fell_back=True`, the busy and actual ports; the notice text contains the busy port, the used port and the words "sign in again"; with the preferred port free there is no fallback and no notice.
+- `tests/desktop/test_bridge_status.py`: maps the status port to the four states; wrong token means `unknown`; unreachable means `offline`.
+- `tests/desktop/test_shell_smoke.py` (offscreen): window opens, the web UI loads from the gateway (title "CAD Studio"), the bridge status strip shows a state, an unlisted channel call is rejected from inside the page, offline server shows the error panel.
+- `tests/desktop/test_flagship_desktop.py` (marker `freecad`): the flagship plate flow runs in the shell against the real API with FreeCAD (driven through the page with `runJavaScript`), ending with a validated revision.
+- Screenshot parity: grab the web view in the shell and the same page in Playwright Chromium at 1280x800; compare with a tolerance of 3 % of pixels (fonts and WebGL are software-rendered) for sign-in, dashboard and chat.
+- Vitest: `desktop:file-chosen` opens the import flow with the file.
+- Existing suites keep passing: Python 744 + 1, FreeCAD 75 + 1, Vitest 54, Playwright 83; ruff clean.
 
-## 7. Definition of done
+## 7. Out of scope (do not build)
+
+- Installer, code signing and auto-update (F31)
+- Native-widget re-implementation of the UI
+- Starting or managing the bridge or the API from the shell (only reads status)
+- Pairing UI and device list screen (kept as F19 issue; the shell shows status only)
+- Windows run (record as not covered)
+
+## 8. Contracts touched
+
+Adds **C17 Desktop channel allowlist** (additions only; ADR D-031; contracts version 1.7).
+
+## 9. Definition of done
 
 - [ ] Milestone M4 recorded in PROGRESS.md
-- [ ] D-006 updated to Accepted or superseded
+- [ ] D-006 updated to Accepted (D-031 records the gateway and channel decisions)
+- [ ] All tests in section 6 pass with evidence; existing suites do not regress
 - [ ] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
 
-## 8. Handoff
+## 10. Handoff
 
 Written by `/finish-feature`, read by later features. Facts only: paths, names, numbers, gotchas. Record:
 
