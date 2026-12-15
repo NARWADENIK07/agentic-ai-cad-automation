@@ -3,7 +3,7 @@
 All notable changes to CAD Studio. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: see
 `docs/release/VERSIONING.md`. The contract version (`docs/plan/CONTRACTS.md`) is stated per release and is separate.
 
-## [0.1.0-beta.1] - unreleased
+## [0.1.0-beta.1] - 2026-12-16
 
 First beta. Contracts version 1.14.
 

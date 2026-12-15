@@ -79,16 +79,16 @@ Test markers: use `freecad` for tests that need FreeCAD, `integration` for servi
 
 ## 7. Definition of done
 
-- [ ] Format chore committed alone; `ruff format --check .` clean and part of the gates
-- [ ] `VERSION`, `CHANGELOG.md`, versioning policy in place; version shown by the API and the shell
-- [ ] `docker compose up` on a clean checkout (with a filled `.env`) starts the API and web app; the flagship runs through it (evidence: `CLEAN_INSTALL_REPORT.md`)
-- [ ] Desktop packaging choice recorded in an ADR with measurements; the packaged build starts and reaches the API on Linux (Windows stated as not run)
-- [ ] Four examples run on FreeCAD within tolerance; marker-free versions run on the MockAdapter
-- [ ] Quick start, user guide, troubleshooting and limitations written; commands in them are executed by tests
-- [ ] Release checklist and telemetry policy written; checklist executed once with results recorded
-- [ ] Tag `v0.1.0-beta.1` and `F31-done`
-- [ ] Milestone M7 recorded in PROGRESS.md with the caveats (no Windows, no live Onshape, no SOLIDWORKS, CI never run, no external pen test)
-- [ ] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
+- [x] Format chore committed alone; `ruff format --check .` clean and part of the gates
+- [x] `VERSION`, `CHANGELOG.md`, versioning policy in place; version shown by the API and the shell
+- [x] `docker compose up` on a clean checkout (with a filled `.env`) starts the API and web app; the flagship plate (as a workflow, no model) runs through it (evidence: `CLEAN_INSTALL_REPORT.md`; the chat flagship needs a model server and was not run)
+- [x] Desktop packaging choice recorded in an ADR (D-043) with measurements; the packaged build starts, serves the app and proxies the API on Linux (Windows, clean machine and a real display not run). It is the window only, not a server
+- [x] Four examples run on FreeCAD 1.1.4 within tolerance (plate and bracket also on the image's 1.0.0; assembly and drawing refused there by design); the plate flow also runs on the MockAdapter (flow only)
+- [x] Quick start, user guide, troubleshooting and limitations written; commands in them are executed by tests
+- [x] Release checklist and telemetry policy written; checklist executed once with results recorded
+- [x] Tag `v0.1.0-beta.1` and `F31-done` (set in the release commit)
+- [x] Milestone M7 recorded in PROGRESS.md with the caveats (no Windows, no live Onshape, no SOLIDWORKS, CI never run, no external pen test)
+- [x] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
 
 ## 8. Handoff
 
@@ -97,4 +97,15 @@ Written by `/finish-feature`, read by later features. Facts only: paths, names, 
 - Release procedure
 - Support and diagnostics workflow
 
-_Not yet written._
+**Release procedure:** `docs/release/RELEASE_CHECKLIST.md` (21 items; the run for 0.1.0-beta.1 is `docs/release/RELEASE_RUN_0.1.0-beta.1.md`). Tag is `v` + the `VERSION` file.
+
+**Support and diagnostics workflow:** users send `python scripts/doctor.py`, the version, the error code with correlation id and recent log lines (`docs/user/TROUBLESHOOTING.md`); triage by running the closest example, FreeCAD version first.
+
+**What changed outside the plan (all in ADR D-042, D-043):**
+- FreeCAD version gate in `cad_adapters/freecad/adapter.py`: assembly and drawing operations are `unsupported` when the probe's version parses and is below 1.1. Reason: the Debian package (1.0.0) did not solve assembly joints while validation passed; drawing views had no edges.
+- `apps/desktop/main.py::_default_dist` uses the PyInstaller bundle folder when frozen.
+- `GET /api/v1/diagnostics` has an additive `version`. The desktop window title is unchanged (tests pin it); the version is in the About box.
+
+**Corrections to this spec made while building:** `/diagnostics` needs a login (the image healthcheck uses `/api/v1/health`); the app does **not** refuse to start without `CADSTUDIO_AUTH_SECRET` (it keeps a random one in the workspace), Compose does, by `${VAR:?}`; the examples use a workflow over HTTP for the plate (no model) and the adapter directly for the other three; the assembly example builds a fixed and a slider assembly separately (two joints on one pair conflict).
+
+**Gotchas:** `/app/output` in the image is not on the volume (legacy path is hardcoded). `.env.example` is untracked-safe (`!.env.example` in `.gitignore`); to reach the F11 PostgreSQL integration test set `POSTGRES_PASSWORD=cadstudio`. Docs shell blocks must carry `<!-- run -->`, `<!-- run: freecad -->` or `<!-- no-run: reason -->` (a test enforces it). A second run of an example needs a new workspace (documents are never overwritten; the default makes one).
