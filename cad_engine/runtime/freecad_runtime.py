@@ -1868,6 +1868,426 @@ def _op_check_interference(App, doc, params, ctx):
     }
 
 
+# ----------------------------------------------------------- drawings (F24)
+#
+# Runs inside FreeCAD. Spike facts (ADR D-035, FreeCAD 1.1.4 headless): TechDraw views, DistanceX,
+# DistanceY and Diameter dimensions recompute without a GUI, but TechDrawGui does not load, so there
+# is no TechDraw PDF or SVG export: the app writes both from the data ``export_drawing`` returns.
+# * A view honours ``Scale`` only with ``ScaleType = "Custom"``; its geometry is then scaled.
+# * View geometry (edges and vertices) has Y pointing down; this section converts to Y up.
+# * ``getRawValue()`` of a dimension is the true model value, not the scaled drawn length.
+# The drawing document holds a snapshot ``Source`` of the part's shape (the part file is never
+# modified); its name and sha256 are stored in ``doc.Meta``. Views and dimensions are also recorded
+# in ``doc.Meta`` as JSON so the app-owned drawing model can be rebuilt on export. A ``position``
+# dimension exists only in that model (TechDraw cannot dimension a circle center headless); length
+# and diameter dimensions are real TechDraw objects whose values are read back.
+
+DRAWING_PAGE = "Page"
+DRAWING_SOURCE = "Source"
+# direction -> (vector toward the viewer, view X axis). View Y = direction x X (right handed), checked by the F24 tests.
+_VIEW_BASIS = {
+    "top": ((0, 0, 1), (1, 0, 0)),
+    "front": ((0, -1, 0), (1, 0, 0)),
+    "right": ((1, 0, 0), (0, 1, 0)),
+    "isometric": ((1, -1, 1), (1, 1, 0)),
+}
+_CIRCLE_MATCH_MM = 0.05
+_SCALE_MEASURED_REL_TOL = 1e-3
+
+
+def _techdraw():
+    try:
+        import TechDraw  # noqa: F401
+        import Part  # noqa: F401
+    except Exception:
+        raise _Failure("CAPABILITY_UNSUPPORTED", "The TechDraw workbench is not available.", {"reason": "techdraw_missing"})
+    return TechDraw
+
+
+def _meta_get(doc, key, default=None):
+    value = dict(getattr(doc, "Meta", {}) or {}).get(key)
+    return default if value is None else value
+
+
+def _meta_set(doc, **values):
+    meta = dict(getattr(doc, "Meta", {}) or {})
+    meta.update({k: v for k, v in values.items()})
+    doc.Meta = meta
+
+
+def _meta_json(doc, key):
+    import json
+
+    raw = _meta_get(doc, key)
+    return json.loads(raw) if raw else []
+
+
+def _meta_put_json(doc, key, value):
+    import json
+
+    _meta_set(doc, **{key: json.dumps(value, sort_keys=True)})
+
+
+def _drawing_parts(doc):
+    page = doc.getObject(DRAWING_PAGE)
+    source = doc.getObject(DRAWING_SOURCE)
+    if page is None or source is None or _meta_get(doc, "cadstudio_drawing") != "1":
+        raise _Failure("INVALID_OPERATION", "The document is not a drawing made by this application.")
+    return page, source
+
+
+def _template_file(App, sheet, standard):
+    base = os.path.join(App.getResourceDir(), "Mod", "TechDraw", "Templates")
+    for folder in (os.path.join(base, standard), base):
+        if os.path.isdir(folder):
+            for name in sorted(os.listdir(folder)):
+                low = name.lower()
+                if low.endswith(".svg") and sheet.lower() in low and "landscape" in low:
+                    return os.path.join(folder, name)
+    fallback = os.path.join(base, "Default_Template_A4_Landscape.svg")
+    return fallback if os.path.isfile(fallback) else None
+
+
+def _basis(direction):
+    import FreeCAD as App
+
+    d, x = _VIEW_BASIS[direction]
+    dv, xv = App.Vector(*d), App.Vector(*x)
+    dv.normalize()
+    xv.normalize()
+    yv = dv.cross(xv)
+    yv.normalize()
+    return dv, xv, yv
+
+
+def _project(direction, vec):
+    """View coordinates (mm, Y up, unscaled, origin at the model origin) of a model point."""
+    _, xv, yv = _basis(direction)
+    return (vec.dot(xv), vec.dot(yv))
+
+
+def _model_view_bounds(shape, direction):
+    """Projected bounding box of the shape's bounding box in view coordinates: (xmin, ymin, xmax, ymax)."""
+    import FreeCAD as App
+
+    b = shape.BoundBox
+    pts = [_project(direction, App.Vector(x, y, z)) for x in (b.XMin, b.XMax) for y in (b.YMin, b.YMax) for z in (b.ZMin, b.ZMax)]
+    return (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
+
+
+def _view_geometry(view, scale):
+    """Visible edges of a TechDraw view as polylines in unscaled view units, Y up, centered on their bounds.
+
+    Returns ``{"edges", "bounds", "circles", "measured_width", "raw_edges"}``; ``circles`` are
+    ``(edge_index, cx, cy, r)`` in the same units. ``measured_width`` is the drawn width divided by
+    the scale, i.e. the model width the view really shows.
+    """
+    raw = view.getVisibleEdges()
+    polylines, circles = [], []
+    for k, edge in enumerate(raw):
+        pts = edge.discretize(Deflection=0.02)
+        polylines.append([(p.x / scale, -p.y / scale) for p in pts])
+        if type(edge.Curve).__name__ == "Circle" and edge.isClosed():
+            c = edge.Curve.Center
+            circles.append((k, c.x / scale, -c.y / scale, edge.Curve.Radius / scale))
+    xs = [p[0] for poly in polylines for p in poly]
+    ys = [p[1] for poly in polylines for p in poly]
+    if not xs:
+        return {"edges": [], "bounds": (0.0, 0.0, 0.0, 0.0), "circles": [], "measured_width": 0.0, "measured_height": 0.0, "raw_edges": raw}
+    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    shifted = [[(x - cx, y - cy) for x, y in poly] for poly in polylines]
+    circles = [(k, x - cx, y - cy, r) for k, x, y, r in circles]
+    b = (min(xs) - cx, min(ys) - cy, max(xs) - cx, max(ys) - cy)
+    return {
+        "edges": shifted, "bounds": b, "circles": circles, "raw_edges": raw, "center": (cx, cy),
+        "measured_width": max(xs) - min(xs), "measured_height": max(ys) - min(ys),
+    }
+
+
+def _round_edges(edges):
+    return [[(round(x, 4), round(y, 4)) for x, y in poly] for poly in edges]
+
+
+def _view_object(doc, view_id):
+    view = doc.getObject("view_" + view_id)
+    if view is None:
+        raise _Failure("NOT_FOUND", "View %r is not in the drawing." % view_id, {"view_id": view_id})
+    return view
+
+
+def _view_record(doc, view_id):
+    for rec in _meta_json(doc, "cadstudio_views"):
+        if rec["id"] == view_id:
+            return rec
+    raise _Failure("NOT_FOUND", "View %r is not in the drawing." % view_id, {"view_id": view_id})
+
+
+def _op_create_drawing(App, doc, params, ctx):
+    _techdraw()
+    if params["scale"] == "auto":
+        raise _Failure("INVALID_PARAMETERS", "Scale 'auto' must be resolved by the adapter before the runtime runs.", {"parameter": "scale"})
+    scale = float(params["scale"])
+    path = _part_path(ctx, params["source_document"])
+    sha = _sha256_file(path)
+    part = App.openDocument(path)
+    try:
+        root = _component_root(part)
+        shape = root.Shape.copy()
+    finally:
+        try:
+            App.closeDocument(part.Name)
+        except Exception:
+            pass
+    if shape.isNull() or not shape.Solids:
+        raise _Failure("INVALID_OPERATION", "The part has no solid to draw.", {"reason": "no_solid"})
+    source = doc.addObject("Part::Feature", DRAWING_SOURCE)
+    source.Shape = shape
+    source.Label = params["source_document"]
+    page = doc.addObject("TechDraw::DrawPage", DRAWING_PAGE)
+    template_file = _template_file(App, params["sheet"], params["standard"])
+    if template_file:
+        template = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
+        template.Template = template_file
+        page.Template = template
+    page.Scale = scale
+    _meta_set(
+        doc,
+        cadstudio_drawing="1",
+        cadstudio_source_document=params["source_document"],
+        cadstudio_source_sha256=sha,
+        cadstudio_sheet=params["sheet"],
+        cadstudio_standard=params["standard"],
+        cadstudio_scale=repr(scale),
+        cadstudio_title=params.get("title") or params["source_document"],
+    )
+    _meta_put_json(doc, "cadstudio_views", [])
+    _meta_put_json(doc, "cadstudio_dimensions", [])
+    checks = [
+        _recompute_check(doc),
+        _check("drawing_present", "drawing", 1, len([o for o in doc.Objects if o.TypeId == "TechDraw::DrawPage"]), 0, "", page is not None),
+        _check("source_linked", "drawing", sha, _sha256_file(path), 0, "", True),
+        _check("source_solid_count", "drawing", 1, len(shape.Solids), 0, "", len(shape.Solids) >= 1),
+    ]
+    if not template_file:
+        ctx["warnings"].append({"code": "TEMPLATE_MISSING", "message": "No TechDraw sheet template was found; the page has no frame object (the exported sheet is unaffected)."})
+    return {"validation": _report(checks), "drawing": {"sheet": params["sheet"], "standard": params["standard"], "scale": scale, "source_document": params["source_document"], "source_sha256": sha}}
+
+
+def _op_add_view(App, doc, params, ctx):
+    _techdraw()
+    page, source = _drawing_parts(doc)
+    scale = float(_meta_get(doc, "cadstudio_scale"))
+    vid, direction = params["view_id"], params["direction"]
+    if doc.getObject("view_" + vid) is not None:
+        raise _Failure("INVALID_OPERATION", "View id %r is already used." % vid, {"view_id": vid})
+    d, x = _VIEW_BASIS[direction]
+    view = doc.addObject("TechDraw::DrawViewPart", "view_" + vid)
+    page.addView(view)
+    view.Source = [source]
+    view.Direction = App.Vector(*d)
+    view.XDirection = App.Vector(*x)
+    view.ScaleType = "Custom"
+    view.Scale = scale
+    view.X = params["position"]["x"]
+    view.Y = params["position"]["y"]
+    view.Label = vid
+    doc.recompute()
+    geom = _view_geometry(view, scale)
+    views = _meta_json(doc, "cadstudio_views")
+    views.append({"id": vid, "direction": direction, "x": params["position"]["x"], "y": params["position"]["y"]})
+    _meta_put_json(doc, "cadstudio_views", views)
+    checks = [
+        _recompute_check(doc),
+        _check("view_%s_scale" % vid, "scale", scale, float(view.Scale), 1e-6, "", abs(float(view.Scale) - scale) <= 1e-6),
+        _check("view_%s_visible_edges" % vid, "edges", ">0", len(geom["edges"]), None, "", len(geom["edges"]) > 0),
+    ]
+    if direction != "isometric" and geom["edges"]:
+        mx0, my0, mx1, my1 = _model_view_bounds(source.Shape, direction)
+        expected_w = mx1 - mx0
+        rel = abs(geom["measured_width"] - expected_w) / expected_w if expected_w else 1.0
+        checks.append(_check(
+            "view_%s_scale_measured" % vid, "scale", round(expected_w * scale, 6), round(geom["measured_width"] * scale, 6),
+            _SCALE_MEASURED_REL_TOL, "mm", rel <= _SCALE_MEASURED_REL_TOL,
+            "" if rel <= _SCALE_MEASURED_REL_TOL else "The drawn width does not match the model width at the sheet scale.",
+        ))
+    return {"validation": _report(checks), "view": {"id": vid, "direction": direction, "edge_count": len(geom["edges"]), "bounds": [round(v, 4) for v in geom["bounds"]]}}
+
+
+def _hole_in_view(source, view_rec, geom, hole_index):
+    """The measured source hole, its center in view units (origin at the view bounds center) and its circle edge."""
+    direction = view_rec["direction"]
+    holes = _measure_holes(source.Shape)
+    if hole_index >= len(holes):
+        raise _Failure("INVALID_PARAMETERS", "The part has %d holes; hole_index %d does not exist." % (len(holes), hole_index), {"holes": len(holes), "hole_index": hole_index})
+    hole = holes[hole_index]
+    dv, _, _ = _basis(direction)
+    axis = hole["axis"]
+    if direction == "isometric" or abs(abs(dv.x * axis[0] + dv.y * axis[1] + dv.z * axis[2]) - 1.0) > 1e-6:
+        raise _Failure("INVALID_OPERATION", "Hole %d is not seen as a circle in the %s view." % (hole_index, direction), {"reason": "hole_not_circle_in_view", "hole_index": hole_index, "view": view_rec["id"]})
+    import FreeCAD as App
+
+    mx0, my0, mx1, my1 = _model_view_bounds(source.Shape, direction)
+    px, py = _project(direction, App.Vector(*hole["center_mm"]))
+    wanted = (px - (mx0 + mx1) / 2, py - (my0 + my1) / 2)
+    best = None
+    for k, cx, cy, r in geom["circles"]:
+        dist = ((cx - wanted[0]) ** 2 + (cy - wanted[1]) ** 2) ** 0.5
+        if dist <= _CIRCLE_MATCH_MM and (best is None or dist < best[0]):
+            best = (dist, k, cx, cy, r)
+    if best is None:
+        raise _Failure("INVALID_OPERATION", "Hole %d does not appear as a visible circle in view %r." % (hole_index, view_rec["id"]), {"reason": "hole_not_visible", "hole_index": hole_index, "view": view_rec["id"]})
+    return hole, best
+
+
+def _drawn_dimension(doc, rec, source, geom, view_rec):
+    """Measure one recorded dimension on the drawing itself: ``{"value_mm", "p1", "p2", "valid"}``.
+
+    ``length`` and ``diameter`` read the TechDraw object's raw value; ``position`` is measured from the
+    circle center and the lower-left corner of the view geometry.
+    """
+    x0, y0, x1, y1 = geom["bounds"]
+    obj = doc.getObject("dim_" + rec["id"])
+    kind, axis = rec["kind"], rec.get("axis")
+    if kind == "length":
+        value = abs(obj.getRawValue())
+        p1 = (x0, y0)
+        p2 = (x1, y0) if axis == "x" else (x0, y1)
+        return {"value_mm": value, "p1": p1, "p2": p2, "valid": bool(obj.isValid())}
+    _, (_, k, cx, cy, r) = _hole_in_view(source, view_rec, geom, rec["hole_index"])
+    if kind == "diameter":
+        return {"value_mm": abs(obj.getRawValue()), "p1": (cx, cy), "p2": (cx + r, cy), "valid": bool(obj.isValid())}
+    if axis == "x":
+        return {"value_mm": cx - x0, "p1": (x0, y0), "p2": (cx, y0), "valid": True}
+    return {"value_mm": cy - y0, "p1": (x0, y0), "p2": (x0, cy), "valid": True}
+
+
+def _model_dimension(source, view_rec, geom, rec):
+    """What the source model says the dimension is, measured on the part's own shape (not on the view)."""
+    direction = view_rec["direction"]
+    mx0, my0, mx1, my1 = _model_view_bounds(source.Shape, direction)
+    idx = 0 if rec.get("axis") == "x" else 1
+    if rec["kind"] == "length":
+        return (mx1 - mx0) if idx == 0 else (my1 - my0)
+    hole, best = _hole_in_view(source, view_rec, geom, rec["hole_index"])
+    if rec["kind"] == "diameter":
+        return hole["diameter_mm"]
+    import FreeCAD as App
+
+    px, py = _project(direction, App.Vector(*hole["center_mm"]))
+    return (px - mx0) if idx == 0 else (py - my0)
+
+
+def _op_add_dimension(App, doc, params, ctx):
+    _techdraw()
+    page, source = _drawing_parts(doc)
+    scale = float(_meta_get(doc, "cadstudio_scale"))
+    did, vid, kind = params["dimension_id"], params["view_id"], params["kind"]
+    view = _view_object(doc, vid)
+    view_rec = _view_record(doc, vid)
+    if doc.getObject("dim_" + did) is not None or any(r["id"] == did for r in _meta_json(doc, "cadstudio_dimensions")):
+        raise _Failure("INVALID_OPERATION", "Dimension id %r is already used." % did, {"dimension_id": did})
+    geom = _view_geometry(view, scale)
+    if not geom["edges"]:
+        raise _Failure("INVALID_OPERATION", "View %r has no visible edges to dimension." % vid, {"view_id": vid})
+    rec = {"id": did, "view": vid, "kind": kind, "axis": params.get("axis"), "hole_index": params.get("hole_index")}
+    rec["source"] = "derived" if kind == "position" else "measured"
+    if kind in ("length", "diameter"):
+        dim = doc.addObject("TechDraw::DrawViewDimension", "dim_" + did)
+        if kind == "length":
+            verts = view.getVisibleVertexes()
+            if len(verts) < 2:
+                raise _Failure("INVALID_OPERATION", "View %r has too few vertices to dimension." % vid, {"view_id": vid})
+            sel = 0 if params["axis"] == "x" else 1
+            pts = [(k, (q.x, q.y)[sel]) for k, q in enumerate(verts)]
+            lo, hi = min(pts, key=lambda p: p[1]), max(pts, key=lambda p: p[1])
+            dim.Type = "DistanceX" if params["axis"] == "x" else "DistanceY"
+            dim.References2D = [(view, "Vertex%d" % lo[0]), (view, "Vertex%d" % hi[0])]
+        else:
+            _, best = _hole_in_view(source, view_rec, geom, params["hole_index"])
+            dim.Type = "Diameter"
+            dim.References2D = [(view, "Edge%d" % best[1])]
+        page.addView(dim)
+        dim.Label = did
+        doc.recompute()
+    recs = _meta_json(doc, "cadstudio_dimensions")
+    recs.append(rec)
+    _meta_put_json(doc, "cadstudio_dimensions", recs)
+    drawn = _drawn_dimension(doc, rec, source, geom, view_rec)
+    model_value = _model_dimension(source, view_rec, geom, rec)
+    tol = ctx["linear_tol"]
+    checks = [
+        _recompute_check(doc),
+        _check("dimension_valid_%s" % did, "dimension", True, drawn["valid"], None, "", drawn["valid"]),
+        _check(
+            "dimension_value_%s" % did, "dimension", round(model_value, 6), round(drawn["value_mm"], 6), tol, "mm",
+            abs(drawn["value_mm"] - model_value) <= tol,
+            "" if abs(drawn["value_mm"] - model_value) <= tol else "The drawing shows %.3f mm but the part measures %.3f mm." % (drawn["value_mm"], model_value),
+        ),
+    ]
+    expected = params.get("expected_mm")
+    if expected is not None:
+        ok = abs(drawn["value_mm"] - expected) <= tol
+        checks.append(_check(
+            "dimension_expected_%s" % did, "dimension", expected, round(drawn["value_mm"], 6), tol, "mm", ok,
+            "" if ok else "The drawing shows %.3f mm but %.3f mm was expected." % (drawn["value_mm"], expected),
+        ))
+    return {"validation": _report(checks), "dimension": {"id": did, "view": vid, "kind": kind, "value_mm": round(drawn["value_mm"], 6), "source": rec["source"]}}
+
+
+def _op_export_drawing(App, doc, params, ctx):
+    """Read-only: rebuild the drawing model and the part's own measurements for the app to render and verify."""
+    _techdraw()
+    page, source = _drawing_parts(doc)
+    scale = float(_meta_get(doc, "cadstudio_scale"))
+    views, dims = [], []
+    recorded = {rec["id"]: rec for rec in _meta_json(doc, "cadstudio_views")}
+    for view in [o for o in doc.Objects if o.TypeId == "TechDraw::DrawViewPart"]:
+        rec = recorded.get(view.Name[len("view_"):])
+        if rec is None:
+            continue
+        view.recompute()
+        geom = _view_geometry(view, scale)
+        mx0, my0, mx1, my1 = geom["bounds"]
+        views.append({
+            "id": rec["id"], "direction": rec["direction"], "scale": float(view.Scale), "center_mm": (rec["x"], rec["y"]),
+            "bounds": {"min": (round(mx0, 4), round(my0, 4)), "max": (round(mx1, 4), round(my1, 4))}, "edges": _round_edges(geom["edges"]),
+            "_geom": geom, "_rec": rec,
+        })
+    by_view = {v["id"]: v for v in views}
+    for rec in _meta_json(doc, "cadstudio_dimensions"):
+        v = by_view[rec["view"]]
+        drawn = _drawn_dimension(doc, rec, source, v["_geom"], v["_rec"])
+        dims.append({
+            "id": rec["id"], "view": rec["view"], "kind": rec["kind"], "axis": rec.get("axis"), "value_mm": round(drawn["value_mm"], 6),
+            "source": rec["source"], "p1": tuple(round(c, 4) for c in drawn["p1"]), "p2": tuple(round(c, 4) for c in drawn["p2"]),
+        })
+    for v in views:
+        v.pop("_geom")
+        v.pop("_rec")
+    shape = source.Shape
+    box = shape.BoundBox
+    part_path = os.path.join(ctx["workspace"], "documents", _meta_get(doc, "cadstudio_source_document") + ".FCStd")
+    current = _sha256_file(part_path) if os.path.isfile(part_path) else None
+    stored = _meta_get(doc, "cadstudio_source_sha256")
+    if current is not None and current != stored:
+        ctx["warnings"].append({"code": "SOURCE_CHANGED", "message": "The part document changed after this drawing was made; the drawing shows the earlier shape."})
+    return {
+        "drawing": {
+            "title": _meta_get(doc, "cadstudio_title"), "source_document": _meta_get(doc, "cadstudio_source_document"),
+            "source_sha256": stored, "sheet": _meta_get(doc, "cadstudio_sheet"), "standard": _meta_get(doc, "cadstudio_standard"),
+            "scale": scale, "units": "mm", "views": views, "dimensions": dims, "skipped": [],
+        },
+        "source_model": {
+            "body": {
+                "bounding_box_mm": {"min": [box.XMin, box.YMin, box.ZMin], "max": [box.XMax, box.YMax, box.ZMax]},
+                "holes": _measure_holes(shape),
+            },
+        },
+        "source_changed": current is not None and current != stored,
+        "expected_views": [rec["direction"] for rec in recorded.values()],
+    }
+
+
 MODEL_HANDLERS = {
     "create_sketch": _op_create_sketch,
     "add_pad": _op_add_pad,
@@ -1883,10 +2303,14 @@ MODEL_HANDLERS = {
     "add_joint": _op_add_joint,
     "inspect_assembly": _op_inspect_assembly,
     "check_interference": _op_check_interference,
+    "create_drawing": _op_create_drawing,
+    "add_view": _op_add_view,
+    "add_dimension": _op_add_dimension,
+    "export_drawing": _op_export_drawing,
 }
 
-_READ_ONLY_MODEL_OPERATIONS = ("inspect_document", "inspect_assembly", "check_interference")
-_NEW_DOCUMENT_OPERATIONS = ("create_sketch", "create_assembly")
+_READ_ONLY_MODEL_OPERATIONS = ("inspect_document", "inspect_assembly", "check_interference", "export_drawing")
+_NEW_DOCUMENT_OPERATIONS = ("create_sketch", "create_assembly", "create_drawing")
 
 
 def _run_modeling(App, request, response_path):

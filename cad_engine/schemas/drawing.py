@@ -1,0 +1,133 @@
+"""Parameter schemas for the drawing operations (CONTRACTS C5, C13, C15; ADR D-035).
+
+``create_drawing`` · ``add_view`` · ``add_dimension`` · ``export_drawing``.
+
+Nothing is defaulted: a missing sheet, standard, scale, view position or dimension kind is
+rejected (CLAUDE.md rule 5). ``scale`` is a positive ratio (``0.5`` is 1:2) or the word ``auto``,
+which the adapter resolves to the largest standard scale that fits **before** the runtime runs
+(the runtime refuses ``auto``). A dimension names a feature by geometry (overall axis in a view,
+hole index of the source inspection), never by a CAD object name.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from cad_engine.schemas.assembly import DocName
+from cad_engine.schemas.sketch import Ident, PositiveLength
+from engineering.drawing_engine.models import STANDARD_SCALES, DimensionKind, SheetName, Standard, ViewDirection
+
+_STRICT = ConfigDict(extra="forbid", allow_inf_nan=False)
+MAX_SCALE = 100.0
+
+
+class SheetPoint(BaseModel):
+    """A point on the sheet in mm from its lower-left corner. Both coordinates are required."""
+
+    model_config = _STRICT
+    x: PositiveLength
+    y: PositiveLength
+
+
+class CreateDrawingParams(BaseModel):
+    """``create_drawing``: a new drawing document for the part document ``source_document``.
+
+    The part is only read; its sha256 is stored in the drawing. ``scale`` is a ratio or ``auto``
+    (then ``views`` lists the directions the sheet must hold, so the fit can be computed).
+    """
+
+    model_config = _STRICT
+    source_document: DocName
+    sheet: SheetName
+    standard: Standard
+    scale: float | Literal["auto"]
+    views: list[ViewDirection] | None = None
+    title: str | None = Field(default=None, max_length=120)
+
+    @model_validator(mode="after")
+    def _scale_rules(self) -> CreateDrawingParams:
+        if isinstance(self.scale, str):
+            if not self.views:
+                raise ValueError("scale 'auto' needs the list of views to fit")
+        elif not (0 < self.scale <= MAX_SCALE) or self.scale != self.scale:
+            raise ValueError(f"scale must be a ratio above 0 and at most {MAX_SCALE:g}")
+        return self
+
+
+class AddViewParams(BaseModel):
+    """``add_view``: one orthographic or isometric view of the source part at the sheet scale."""
+
+    model_config = _STRICT
+    view_id: Ident
+    direction: ViewDirection
+    position: SheetPoint
+
+
+class AddDimensionParams(BaseModel):
+    """``add_dimension``: one dimension on a view, chosen by geometry.
+
+    * ``length``: the overall extent of the view along ``axis`` (``x`` or ``y`` of the view).
+    * ``diameter``: the circle of the source hole number ``hole_index`` (order of ``inspect_document`` holes).
+    * ``position``: the distance of that hole's center from the lower-left corner of the view along ``axis``.
+
+    ``expected_mm`` is optional: the value the plan says the model has. When given, the runtime
+    also checks the drawn value against it (a deliberately wrong expectation fails the call).
+    """
+
+    model_config = _STRICT
+    dimension_id: Ident
+    view_id: Ident
+    kind: DimensionKind
+    axis: Literal["x", "y"] | None = None
+    hole_index: int | None = Field(default=None, ge=0, le=10000)
+    expected_mm: float | None = Field(default=None, ge=0, le=1e6)
+
+    @model_validator(mode="after")
+    def _kind_rules(self) -> AddDimensionParams:
+        if self.kind == "length" and (self.axis is None or self.hole_index is not None):
+            raise ValueError("a length dimension needs an axis and no hole_index")
+        if self.kind == "diameter" and (self.hole_index is None or self.axis is not None):
+            raise ValueError("a diameter dimension needs a hole_index and no axis")
+        if self.kind == "position" and (self.axis is None or self.hole_index is None):
+            raise ValueError("a position dimension needs an axis and a hole_index")
+        return self
+
+
+class ExportDrawingParams(BaseModel):
+    """``export_drawing``: write the drawing to ``<workspace>/exports/<name>.<svg|pdf>``; never overwrites."""
+
+    model_config = _STRICT
+    format: Literal["SVG", "PDF"]
+    name: DocName
+
+
+DRAWING_PARAMS: dict[str, type[BaseModel]] = {
+    "create_drawing": CreateDrawingParams,
+    "add_view": AddViewParams,
+    "add_dimension": AddDimensionParams,
+    "export_drawing": ExportDrawingParams,
+}
+DRAWING_OPERATIONS: tuple[str, ...] = tuple(DRAWING_PARAMS)
+# Read-only on the drawing document: the file is written outside it.
+DRAWING_READ_ONLY: tuple[str, ...] = ("export_drawing",)
+# No source document: starts a new one (the part is named inside the parameters).
+DRAWING_NEW_DOCUMENT: tuple[str, ...] = ("create_drawing",)
+
+
+def normalize_drawing_params(operation: str, params: dict[str, Any]) -> dict[str, Any]:
+    """Validate ``params`` of a drawing operation; return the runtime payload (mm).
+
+    Raises:
+        KeyError: ``operation`` is not a drawing operation.
+        pydantic.ValidationError: any schema violation (missing sheet or scale, null position, ...).
+    """
+    return DRAWING_PARAMS[operation].model_validate(params).model_dump(mode="json", exclude_none=True)
+
+
+__all__ = [
+    "DRAWING_NEW_DOCUMENT", "DRAWING_OPERATIONS", "DRAWING_PARAMS", "DRAWING_READ_ONLY", "STANDARD_SCALES",
+    "AddDimensionParams", "AddViewParams", "CreateDrawingParams", "ExportDrawingParams", "SheetPoint",
+    "normalize_drawing_params",
+]

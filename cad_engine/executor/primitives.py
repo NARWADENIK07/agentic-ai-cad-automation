@@ -44,6 +44,21 @@ from cad_engine.schemas.assembly import (
     ASSEMBLY_READ_ONLY,
     normalize_assembly_params,
 )
+from engineering.drawing_engine import (
+    DrawingModel,
+    drawing_checks,
+    export_checks,
+    overall_status,
+    plan_dimensions,
+    render_pdf,
+    render_svg,
+)
+from cad_engine.schemas.drawing import (
+    DRAWING_NEW_DOCUMENT,
+    DRAWING_OPERATIONS,
+    DRAWING_READ_ONLY,
+    normalize_drawing_params,
+)
 from cad_engine.schemas.features import ALL_MODELING_PARAMS, normalize_params
 from cad_engine.validators.operation_validator import validate_operation
 from common.cancellation import call_timeout_cap
@@ -62,14 +77,14 @@ PRIMITIVE_OPERATIONS = ("create_box", "create_cylinder", "create_sphere", "creat
 MODELING_OPERATIONS = tuple(ALL_MODELING_PARAMS)
 # ``probe_runtime``, ``export_step``, ``export_geometry``, ``export_preview`` and ``import_geometry`` are reachable only through their own methods, never ``execute``.
 READ_ONLY_OPERATIONS = (
-    "inspect_document", "probe_runtime", "export_step", "export_geometry", "export_preview", *ASSEMBLY_READ_ONLY,
+    "inspect_document", "probe_runtime", "export_step", "export_geometry", "export_preview", *ASSEMBLY_READ_ONLY, *DRAWING_READ_ONLY,
 )
 EXPORT_EXTENSIONS = {"STEP": ".step", "IGES": ".iges", "STL": ".stl"}
 IMPORT_EXTENSIONS = {"STEP": ".step", "IGES": ".iges"}
 MAX_IMPORT_BYTES = 50 * 1024 * 1024
 # F23 assembly operations: same read-source, write-new-document pattern, but kept apart from the Body operations
 # (they need the Assembly workbench, not Sketcher/PartDesign).
-SUPPORTED_OPERATIONS = PRIMITIVE_OPERATIONS + MODELING_OPERATIONS + ASSEMBLY_OPERATIONS
+SUPPORTED_OPERATIONS = PRIMITIVE_OPERATIONS + MODELING_OPERATIONS + ASSEMBLY_OPERATIONS + DRAWING_OPERATIONS
 _DOCUMENT_NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,80}")
 
 logger = get_logger(__name__)
@@ -197,7 +212,10 @@ class PrimitiveExecutor:
             if read_only:  # nothing is created, so nothing to make idempotent
                 if not freecad_ready:
                     return missing
-                return self._run(op_id, operation, clean, document_path, diag, source_path)
+                envelope = self._run(op_id, operation, clean, document_path, diag, source_path)
+                if operation == "export_drawing":
+                    return self._finish_export_drawing(envelope, clean, diag)
+                return envelope
 
             fingerprint = _fingerprint(operation, clean, document_path, source_path)
             record = self.workspace_root / "idempotency" / f"{op_id}.json"
@@ -218,6 +236,54 @@ class PrimitiveExecutor:
                     encoding="utf-8",
                 )
             return envelope
+
+    def _finish_export_drawing(self, envelope: ResultEnvelope[dict[str, Any]], params: dict[str, Any], diag) -> ResultEnvelope[dict[str, Any]]:
+        """Verify, render and re-read a drawing export (F24, ADR D-035). The app, not the CAD process, writes the file.
+
+        The runtime returns the drawing model and the part's own measurements. The plan is rebuilt from
+        those measurements, every dimension is compared with it, the file is written (never over an
+        existing one) and read back from disk. Any failed check deletes the file and fails the call.
+        """
+        if not envelope.ok or envelope.data is None:
+            return envelope
+        try:
+            model = DrawingModel.model_validate(envelope.data["drawing"])
+            source_model = envelope.data["source_model"]
+        except (KeyError, ValidationError):
+            return ResultEnvelope.fail(ErrorCode.CAD_PROCESS_FAILED, "FreeCAD returned a drawing that does not match its schema.", diagnostics=diag())
+        directions = [v.direction for v in model.views]
+        plan = plan_dimensions(source_model, directions)
+        model.skipped = plan.skipped
+        checks = drawing_checks(model, list(envelope.data.get("expected_views", directions)), plan.dimensions, self.tolerances.linear_mm)
+        fmt = params["format"]
+        ext = ".svg" if fmt == "SVG" else ".pdf"
+        target = (self.workspace_root / "exports" / f"{params['name']}{ext}").resolve()
+        if not target.is_relative_to(self.workspace_root):
+            return ResultEnvelope.fail(ErrorCode.INVALID_PARAMETERS, "Path is outside the workspace.", diagnostics=diag())
+        if target.exists():
+            return ResultEnvelope.fail(ErrorCode.CONFLICT, "An export with this name already exists; it is never overwritten.", diagnostics=diag())
+        payload = render_svg(model).encode("utf-8") if fmt == "SVG" else render_pdf(model)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(payload)
+        checks += export_checks(fmt, target.read_bytes(), model)
+        status = overall_status(checks)
+        if status != "pass":
+            target.unlink(missing_ok=True)
+            failed = [c["id"] for c in checks if c["status"] != "pass"]
+            return ResultEnvelope.fail(
+                ErrorCode.GEOMETRY_VALIDATION_FAILED, "The drawing does not match the part: " + ", ".join(failed[:6]),
+                details={"failed_checks": failed, "validation": {"status": status, "checks": checks}}, diagnostics=diag())
+        data = {
+            "operation": "export_drawing", "format": fmt, "file": target.as_posix(), "size_bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(), "validation": {"status": status, "checks": checks},
+            "report": {
+                "geometry_only": True, "scale": model.scale, "sheet": model.sheet, "standard": model.standard,
+                "views": [{"id": v.id, "direction": v.direction, "edge_count": len(v.edges)} for v in model.views],
+                "dimensions": [{"id": d.id, "view": d.view, "kind": d.kind, "value_mm": d.value_mm, "source": d.source, "text": d.text} for d in model.dimensions],
+                "skipped": [s.model_dump() for s in model.skipped],
+            },
+        }
+        return ResultEnvelope.ok_result(data, warnings=envelope.warnings, diagnostics=diag())
 
     def probe_runtime(self) -> ResultEnvelope[dict[str, Any]]:
         """Ask the FreeCAD runtime for its version and workbench availability (F07).
@@ -423,6 +489,11 @@ class PrimitiveExecutor:
                 return normalize_assembly_params(operation, params)
             except ValidationError as exc:
                 raise self._invalid(exc, depth=0) from exc
+        if operation in DRAWING_OPERATIONS:
+            try:
+                return normalize_drawing_params(operation, params)
+            except ValidationError as exc:
+                raise self._invalid(exc, depth=0) from exc
         if operation in MODELING_OPERATIONS:
             try:
                 return normalize_params(operation, params)
@@ -454,10 +525,10 @@ class PrimitiveExecutor:
 
     def _source_path(self, operation: str, source_document: str | None) -> Path | None:
         """Resolve the source document of a modeling operation (must already exist)."""
-        if operation not in MODELING_OPERATIONS and operation not in ASSEMBLY_OPERATIONS:
+        if operation not in MODELING_OPERATIONS and operation not in ASSEMBLY_OPERATIONS and operation not in DRAWING_OPERATIONS:
             return None
         if source_document is None:
-            if operation == "create_sketch" or operation in ASSEMBLY_NEW_DOCUMENT:
+            if operation == "create_sketch" or operation in ASSEMBLY_NEW_DOCUMENT or operation in DRAWING_NEW_DOCUMENT:
                 return None
             raise CADError(
                 ErrorCode.MISSING_REQUIRED_PARAMETER,
