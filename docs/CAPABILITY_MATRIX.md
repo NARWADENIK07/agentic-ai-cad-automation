@@ -23,11 +23,11 @@ reports at runtime (CONTRACTS C8). Do not edit by hand. `—` means unsupported.
 
 ## freecad
 
-Features: assembly=True, drawing=True, preview_mesh=True, sketch_constraints=True
-Export formats: FCStd, STEP. Import formats: none.
+Features: assembly=True, drawing=True, feature_recognition=True, preview_mesh=True, sketch_constraints=True
+Export formats: FCStd, STEP, IGES, STL. Import formats: FCStd, STEP, IGES.
 
 | Operation | Level | Why |
 |---|---|---|
-| `export_document` | limited | FCStd (a verified copy) and STEP (written and re-read by FreeCAD, volume compared) are exported; IGES and a full round-trip comparison arrive with F22. |
+| `export_document` | limited | FCStd (a verified copy), STEP, IGES and STL are exported; each file is re-read and its bounding box, volume and solid count compared. STEP and IGES carry boundary geometry, not feature history; STL is a mesh (approximate volume). Assemblies, colors and PMI are not exported. |
 | `save_document` | unsupported | Every operation saves its own new document; revisions are promoted through the revision store. |
 | `validate_document` | translated | Runs inspect_document and returns its validation report. |

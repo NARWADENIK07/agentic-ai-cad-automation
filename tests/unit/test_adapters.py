@@ -69,7 +69,9 @@ def test_capabilities_come_from_the_probe_not_from_constants():
     full = connected_freecad(FULL, "1.2.3").get_capabilities().data
     assert full.cad_version == "1.2.3"
     assert full.operations["add_pad"] == "native" and full.operations["create_box"] == "native"
-    assert full.features == {"sketch_constraints": True, "assembly": False, "drawing": False, "preview_mesh": True}
+    assert full.features == {
+        "sketch_constraints": True, "assembly": False, "drawing": False, "preview_mesh": True, "feature_recognition": True,
+    }
 
     no_body = connected_freecad({**FULL, "partdesign": False}).get_capabilities().data
     assert no_body.operations["create_box"] == "native"
@@ -88,7 +90,8 @@ def test_workbench_detected_as_available_changes_features():
 
 def test_limited_and_translated_levels_are_stated_honestly():
     caps = build_capabilities({"freecad_version": "x", "modules": FULL})
-    assert caps.operations["export_document"] == "limited" and caps.formats["export"] == ["FCStd", "STEP"]
+    assert caps.operations["export_document"] == "limited" and caps.formats["export"] == ["FCStd", "STEP", "IGES", "STL"]
+    assert caps.formats["import"] == ["FCStd", "STEP", "IGES"]
     assert caps.operations["validate_document"] == "translated"
     assert caps.operations["save_document"] == "unsupported"
     assert all(caps.reasons[o] for o, v in caps.operations.items() if v != "native")
@@ -113,7 +116,7 @@ def test_export_of_unlisted_format_is_unsupported():
     from cad_adapters.base import DocumentRef, ExportRequest
 
     adapter = connected_freecad(FULL)
-    result = adapter.export_document(ExportRequest(document=DocumentRef(name="a"), target_format="IGES"))
+    result = adapter.export_document(ExportRequest(document=DocumentRef(name="a"), target_format="OBJ"))
     assert not result.ok and result.error.code == ErrorCode.EXPORT_UNSUPPORTED
 
 
@@ -121,6 +124,40 @@ def test_step_is_listed_only_when_the_part_module_exists():
     with_part = build_capabilities({"freecad_version": "x", "modules": FULL})
     without = build_capabilities({"freecad_version": "x", "modules": {**FULL, "part": False}})
     assert "STEP" in with_part.formats["export"] and "STEP" not in without.formats["export"]
+    assert without.formats["export"] == ["FCStd"] and without.formats["import"] == ["FCStd"]
+    assert without.features["feature_recognition"] is False
+
+
+def test_interchange_formats_need_the_part_module_and_unknown_import_is_refused(tmp_path):
+    from cad_adapters.base import DocumentRef, ExportRequest, GeometryImporter
+
+    adapter = connected_freecad({**FULL, "part": False})
+    exported = adapter.export_document(ExportRequest(document=DocumentRef(name="a"), target_format="IGES"))
+    assert not exported.ok and exported.error.code == ErrorCode.EXPORT_UNSUPPORTED
+    assert isinstance(adapter, GeometryImporter)
+    result = adapter.import_geometry("d", tmp_path / "x.step", "STEP")
+    assert not result.ok and result.error.code == ErrorCode.IMPORT_FAILED
+    assert result.error.details["reason"] == "unsupported_format"
+
+
+def test_mock_import_geometry_is_history_free_and_checks_the_header(tmp_path):
+    from cad_adapters.base import AdapterConfig, DocumentRef
+    from cad_adapters.mock.adapter import MockAdapter
+
+    mock = MockAdapter(import_formats=["STEP"])
+    mock.connect(AdapterConfig(workspace_root=str(tmp_path)))
+    good = tmp_path / "g.step"
+    good.write_bytes(b"ISO-10303-21;\nHEADER;")
+    bad = tmp_path / "b.step"
+    bad.write_bytes(b"junk")
+    assert mock.import_geometry("one", bad, "STEP").error.code == ErrorCode.IMPORT_FAILED
+    assert "one" not in mock.documents
+    ok = mock.import_geometry("one", good, "STEP")
+    assert ok.ok and ok.data["feature_history"] == "none"
+    inspected = mock.inspect_document(DocumentRef(name="one")).data
+    assert inspected["provenance"]["feature_history"] == "none" and inspected["features"] == []
+    assert mock.import_geometry("one", good, "STEP").error.code == ErrorCode.CONFLICT
+    assert mock.import_geometry("two", good, "IGES").error.details["reason"] == "unsupported_format"
 
 
 # ------------------------------------------------------------- routing

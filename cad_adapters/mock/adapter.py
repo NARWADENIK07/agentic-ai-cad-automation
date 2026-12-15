@@ -31,7 +31,7 @@ from cad_adapters.base.models import (
     OperationRequest,
     Support,
 )
-from cad_engine.executor.primitives import MODELING_OPERATIONS, PRIMITIVE_OPERATIONS
+from cad_engine.executor.primitives import MODELING_OPERATIONS, PRIMITIVE_OPERATIONS, _header_ok
 from cad_engine.schemas.features import normalize_params
 from cad_engine.validators.operation_validator import validate_operation
 from common.errors import CADError, ErrorCode
@@ -60,6 +60,7 @@ class MockAdapter:
         operations: dict[str, Support] | None = None,
         cad_version: str = "mock-1.0",
         export_formats: list[str] | None = None,
+        import_formats: list[str] | None = None,
         adapter_id: str = ADAPTER_ID,
         simulated: bool = True,
     ) -> None:
@@ -75,6 +76,7 @@ class MockAdapter:
             "save_document": "unsupported",
         }
         self._export_formats = export_formats if export_formats is not None else ["MOCK"]
+        self._import_formats = import_formats if import_formats is not None else []
         self._connected = False
         self._injections: dict[str, _Injection] = {}
         self._results: dict[str, ResultEnvelope[dict[str, Any]]] = {}
@@ -172,7 +174,7 @@ class MockAdapter:
                 for op, level in self._operations.items()
                 if level in ("limited", "unsupported")
             },
-            formats={"export": list(self._export_formats), "import": []},
+            formats={"export": list(self._export_formats), "import": list(self._import_formats)},
         )
         return ResultEnvelope.ok_result(report, diagnostics=self._diag())
 
@@ -186,6 +188,44 @@ class MockAdapter:
             return ResultEnvelope.fail(ErrorCode.CONFLICT, "Document already exists; it is never overwritten.", diagnostics=self._diag())
         self.documents[name] = {"operations": ["imported"], "file": Path(file).as_posix()}
         return ResultEnvelope.ok_result({"document": name}, diagnostics=self._diag())
+
+    def import_geometry(self, name: str, file: Path, source_format: str) -> ResultEnvelope[dict[str, Any]]:
+        """History-free document from a STEP or IGES file (F22). Only formats in ``import_formats`` work.
+
+        The mock reads no geometry: it checks the header, registers ``name`` and answers with an
+        inspection that says ``feature_history: none`` and ``recognized.status: not_run``.
+        """
+        if not self._connected:
+            return self._not_connected()
+        fmt = source_format.upper()
+        if fmt not in self._import_formats:
+            return ResultEnvelope.fail(
+                ErrorCode.IMPORT_FAILED, f"Import of {source_format} is not supported by this adapter.",
+                details={"reason": "unsupported_format", "supported": list(self._import_formats)}, diagnostics=self._diag(),
+            )
+        path = Path(file)
+        if not path.is_file() or path.stat().st_size == 0 or not _header_ok(fmt, path):
+            return ResultEnvelope.fail(
+                ErrorCode.IMPORT_FAILED, f"The file is not a valid {fmt} file.",
+                details={"reason": "empty" if path.is_file() and path.stat().st_size == 0 else "unreadable", "format": fmt},
+                diagnostics=self._diag(),
+            )
+        if name in self.documents:
+            return ResultEnvelope.fail(ErrorCode.CONFLICT, "Document already exists; it is never overwritten.", diagnostics=self._diag())
+        self.documents[name] = {"operations": ["imported_geometry"], "file": path.as_posix()}
+        self.inspections.setdefault(name, {
+            "body": {"id": "ImportedShape", "tip": None, "solid_count": 1, "volume_mm3": 0.0, "bounding_box_mm": None, "holes": []},
+            "features": [],
+            "provenance": {"feature_history": "none", "imported": True, "source_format": fmt, "source_sha256": ""},
+            "recognized": {"status": "not_run", "method": "geometry_v0", "features": [], "faces_total": 0,
+                           "unrecognized": {"face_count": 0, "by_surface": {}, "reasons": []},
+                           "note": "The mock adapter reads no geometry."},
+        })
+        return ResultEnvelope.ok_result(
+            {"operation": "import_geometry", "document": name, "feature_history": "none", "source_format": fmt,
+             "validation": self._validation()},
+            diagnostics=self._diag(),
+        )
 
     def execute_operation(self, operation: OperationRequest) -> ResultEnvelope[dict[str, Any]]:
         if not self._connected:

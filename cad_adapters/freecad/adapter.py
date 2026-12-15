@@ -59,8 +59,9 @@ def build_capabilities(probe_data: dict[str, Any]) -> CapabilityReport:
     reasons["save_document"] = "Every operation saves its own new document; revisions are promoted through the revision store."
     operations["export_document"] = "limited"
     reasons["export_document"] = (
-        "FCStd (a verified copy) and STEP (written and re-read by FreeCAD, volume compared) are exported; "
-        "IGES and a full round-trip comparison arrive with F22."
+        "FCStd (a verified copy), STEP, IGES and STL are exported; each file is re-read and its bounding box, "
+        "volume and solid count compared. STEP and IGES carry boundary geometry, not feature history; STL is a "
+        "mesh (approximate volume). Assemblies, colors and PMI are not exported."
     )
 
     return CapabilityReport(
@@ -73,8 +74,12 @@ def build_capabilities(probe_data: dict[str, Any]) -> CapabilityReport:
             "assembly": bool(modules.get("assembly")),
             "drawing": bool(modules.get("techdraw")),
             "preview_mesh": bool(part),  # F17: export_document(target_format="GLB"), a derived display mesh
+            "feature_recognition": bool(part),  # F22: recognized (not original) holes and extrusions on imported geometry
         },
-        formats={"export": ["FCStd", "STEP"] if part else ["FCStd"], "import": []},
+        formats={
+            "export": ["FCStd", "STEP", "IGES", "STL"] if part else ["FCStd"],
+            "import": ["FCStd", "STEP", "IGES"] if part else ["FCStd"],
+        },
         reasons=reasons,
     )
 
@@ -185,6 +190,20 @@ class FreeCADAdapter:
         shutil.copyfile(file, target)
         return ResultEnvelope.ok_result({"document": name, "size_bytes": target.stat().st_size}, diagnostics=self._diag(start))
 
+    def import_geometry(self, name: str, file: Path, source_format: str) -> ResultEnvelope[dict[str, Any]]:
+        """Read a STEP or IGES file into the history-free document ``name`` (F22). Never overwrites."""
+        start = time.perf_counter()
+        if self._capabilities is None or self._executor is None:
+            return self._not_connected(start)
+        fmt = source_format.upper()
+        if fmt not in self._capabilities.formats["import"] or fmt == "FCSTD":
+            return ResultEnvelope.fail(
+                ErrorCode.IMPORT_FAILED, f"Import of {source_format} is not supported by this adapter.",
+                details={"reason": "unsupported_format", "supported": self._capabilities.formats["import"]},
+                diagnostics=self._diag(start),
+            )
+        return self._executor.import_geometry(file, name, fmt)
+
     def execute_operation(self, operation: OperationRequest) -> ResultEnvelope[dict[str, Any]]:
         start = time.perf_counter()
         if self._capabilities is None or self._executor is None:
@@ -223,13 +242,14 @@ class FreeCADAdapter:
                     details={"supported": self._capabilities.formats["export"]}, diagnostics=self._diag(start),
                 )
             return self._executor.export_preview(request.document.name, request.document.name)
-        if request.target_format.lower() == "step":
-            if "STEP" not in self._capabilities.formats["export"]:
+        if request.target_format.upper() in ("STEP", "IGES", "STL"):
+            fmt = request.target_format.upper()
+            if fmt not in self._capabilities.formats["export"]:
                 return ResultEnvelope.fail(
-                    ErrorCode.EXPORT_UNSUPPORTED, "STEP export needs the FreeCAD Part module.",
+                    ErrorCode.EXPORT_UNSUPPORTED, f"{fmt} export needs the FreeCAD Part module.",
                     details={"supported": self._capabilities.formats["export"]}, diagnostics=self._diag(start),
                 )
-            return self._executor.export_step(request.document.name, request.document.name)
+            return self._executor.export_geometry(request.document.name, request.document.name, fmt)
         if request.target_format.lower() != "fcstd":
             return ResultEnvelope.fail(
                 ErrorCode.EXPORT_UNSUPPORTED,

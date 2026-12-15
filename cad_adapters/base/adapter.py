@@ -52,3 +52,17 @@ class DocumentImporter(Protocol):
     """
 
     def import_document(self, name: str, file: Path) -> ResultEnvelope[dict[str, Any]]: ...
+
+
+@runtime_checkable
+class GeometryImporter(Protocol):
+    """Optional capability (F22, ADR D-033): read a STEP or IGES file into a history-free document.
+
+    ``import_geometry`` creates the document ``name`` (never overwrites; an existing name is
+    ``CONFLICT``) from the geometry in ``file``. The result has no feature history: inspecting
+    it reports ``provenance.feature_history == "none"``. Failures are ``IMPORT_FAILED`` with
+    ``details.reason`` and leave no document behind. Adapters that cannot do this (the bridge)
+    do not implement it.
+    """
+
+    def import_geometry(self, name: str, file: Path, source_format: str) -> ResultEnvelope[dict[str, Any]]: ...
