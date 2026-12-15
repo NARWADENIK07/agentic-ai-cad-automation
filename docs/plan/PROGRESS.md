@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: F22 STEP/IGES import and export, honest conversion (IN_PROGRESS, branch `feature/F22-step-conversion`)
-- Previous: F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
+- Feature: none in progress (F22 closed 2026-12-15, tag `F22-done`)
+- Previous: F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
 
 ## Ledger
 
@@ -35,7 +35,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F19 | [Local CAD bridge](features/F19_local-bridge.md) | 4 Interface | F14, F13 | detailed | DONE | 2026-12-15 | see tag `F19-done` | Python 744 passed + 1 skipped (101 new in `tests/bridge`, real loopback server and client, hostile-bridge and port tests), FreeCAD 75 passed + 1 skipped (1 new: flagship through the bridge with real FreeCAD, STEP hash equal on both sides); Vitest 54 passed; Playwright 83 passed; `tsc` clean; ruff clean; openapi and `api-schema.ts` regenerated; migration 0005 on SQLite only; Windows and PostgreSQL not run |
 | F20 | [Desktop shell (Milestone M4)](features/F20_desktop-shell.md) **(M4)** | 4 Interface | F19, F18 | detailed | DONE | 2026-12-15 | see tag `F20-done` | Python 796 passed + 1 skipped (52 new in `tests/desktop`), FreeCAD 76 passed + 1 skipped (1 new: flagship in the desktop shell on real FreeCAD); Vitest 59 passed (5 new); Playwright 87 passed (4 new parity references); parity 0.3 to 0.6 % pixels differ (limit 3 %); `tsc` strict clean; ruff clean; openapi current; Windows, non-offscreen display, WebGL viewer in the shell and PostgreSQL not run |
 | F21 | [Parameter change and impact analysis](features/F21_change-impact.md) | 5 Engineering intelligence | F04, F11, F13 | detailed | DONE | 2026-12-15 | see tag `F21-done` | Python 961 passed + 2 skipped (not integration, not ollama; includes 84 FreeCAD, 8 new: dry run 4, API apply 4), 3 deselected; the run had 1 flaky failure that passed 5/5 alone (logged); PostgreSQL 16 migration 0006 integration passed; Vitest 71 passed (12 new); Playwright 91 passed (4 new, 6 of 6 full runs green); `tsc` strict clean; ruff clean; openapi current; Ollama, Windows and bridge changes not run |
-| F22 | [STEP/IGES import and export, honest conversion](features/F22_step-conversion.md) | 5 Engineering intelligence | F07 | detailed | IN_PROGRESS | | | |
+| F22 | [STEP/IGES import and export, honest conversion](features/F22_step-conversion.md) | 5 Engineering intelligence | F07 | detailed | DONE | 2026-12-15 | see tag `F22-done` | Python 1040 passed + 2 skipped (not integration, not ollama; includes FreeCAD: 12 export/import, 11 recognition, 7 API); new unit 27, API 15 + 7; Vitest 79 passed (8 new); Playwright 95 passed (4 new; 3 document-page baselines regenerated on purpose); `tsc` strict clean; ruff clean; openapi and capability matrix current; PostgreSQL, Ollama, Windows and bridge not run |
 | F23 | [Assembly intelligence](features/F23_assemblies.md) | 5 Engineering intelligence | F07, F10 | outline | NOT_STARTED | | | |
 | F24 | [CAD-to-drawing](features/F24_cad-to-drawing.md) | 5 Engineering intelligence | F07 | outline | NOT_STARTED | | | |
 | F25 | [Drawing-to-CAD with confirmation](features/F25_drawing-to-cad.md) | 5 Engineering intelligence | F24, F10 | outline | NOT_STARTED | | | |
@@ -50,11 +50,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-F22 in progress. Branch `feature/F22-step-conversion`. Spec (detailed, with recognition guards) is in the feature file.
-Done: step 1 runtime + executor (`export_geometry`, `import_geometry`, `_header_ok`); recognition v0 (`_recognize_features` in `cad_engine/runtime/freecad_runtime.py`, guards: confidence only from measured residual, stepped bores / partial cylinders / tapered / stepped / top-filleted are not holes or extrusions, plain block is an ambiguous extrusion = low); step 2 C15 (`inspect_document` on a history-free doc returns `provenance` and `recognized`; native docs get `provenance.feature_history: "full"`).
-Tests: `tests/adapters/test_conversion_freecad.py` (12), `test_recognition_freecad.py` (13), `tests/unit/test_conversion_headers.py` (5), `test_recognition_confidence.py` (11).
-Step 3 done: `GeometryImporter` protocol, FreeCAD `import_geometry` and `export_document` STEP/IGES/STL, `formats.import`, `features.feature_recognition`, Mock `import_geometry` (`import_formats=`), capability matrix regenerated; old unit tests updated. Step 4 done: `engineering/conversion/` (`limits.py` wording, `roundtrip.py` verdict recomputed by the app, `provenance.py`), `tests/unit/test_conversion.py` (13). Step 5 done: `backend/app/services/conversion.py` (`ConversionService`), routes `POST .../import?format=step|stp|iges|igs`, `POST .../export` (STEP/IGES/STL; verdict recomputed by the app), `GET .../exports/{id}/download`; inspect view carries `provenance` (stored in the revision's validation report; no schema change; `unknown` for revisions without it); `ApiRuntime.tolerances`; openapi + api-schema.ts regenerated; tests `tests/api/test_conversion.py` (14), `test_conversion_freecad.py` (6). API error envelope hides `details` by design (tests check messages). Step 6 done (agent: `prepare_change` stops with CAPABILITY_UNSUPPORTED `history_free` when `resolve` says `feature_history: none`; report adds the limitation line; tests in `test_change_flow.py`, `test_execution_report_provenance.py`). Step 7 done (UI: `apps/web/src/features/conversion/` model, `ConversionPanel`, import dialog accepts .step/.stp/.iges/.igs, document page panel; Vitest 79 (+8), Playwright 95 (+4 `e2e/conversion.spec.ts`; 3 document-page baselines regenerated on purpose)). NEXT: 8 docs (ADR D-033, CONTRACTS 1.9, CODEMAP, handoff, finish). (old: 5 API, 6 agent wording, 7 UI, 8 docs/ADR D-033/CONTRACTS 1.9/CODEMAP.
-Gotchas: a FreeCAD script file named `build.py` is silently not run (use another name); run scripts with `stdin=DEVNULL`; IGES re-reads as a face compound (0 solids) so a closed shell is turned into a solid; vertical corner-rounded plates ARE extrusions, top-edge-filleted ones are not; a tilted hole is reported with its true axis and `axis_aligned: false` (not downgraded: the fit is exact).
+_None. F22 is closed._
 
 ## Environment facts
 
@@ -73,6 +69,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 
 | Date | Contract | Change | ADR | Features affected |
 |---|---|---|---|---|
+| 2026-12-15 | C7, C8, C11, C13, C15 | `GeometryImporter`; STEP/IGES/STL formats and `feature_recognition`; import `format` and export download routes; runtime ops `export_geometry`, `import_geometry`; `provenance` and `recognized` in inspections. Contracts version 1.9. No shape broken. | D-033 | F22 |
 | 2026-12-15 | C18 (new), C7 | Impact report, change-request status machine, `/changes` routes, `change_request_id` on revisions, agent change plan; optional `DocumentImporter` note on C7. Contracts version 1.8. No shape broken. | D-032 | F21 |
 | 2026-12-15 | C17 (new) | Desktop channel allowlist: `openFileDialog`, `revealInFolder`, `bridgeStatus`, origin and argument rules, `desktop:file-chosen` event, gateway behavior. Contracts version 1.7. No shape broken. | D-031 | F20 |
 | 2026-12-15 | C16 (new), C11, C2 | Bridge protocol (frames, commands, grants, pairing, file transfer), bridge routes, `bridge` adapter id; C2 usage notes. Contracts version 1.6. No shape broken. | D-030 | F19 |
@@ -283,6 +280,13 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F21 | Assemblies, drawings, existing exports and cross-document references are always `not_analyzed` (analyzers register through `register()`) | medium | F23, F24 |
 | F21 | Ollama golden-pass-rate and Windows were not run (F21 does not touch the LLM path; no Windows machine) | low | first Windows session |
 | F13 | Flaky (third and fourth timing flakes in job/approval/event/cancel tests, seen in F21): `tests/api/test_jobs.py::test_the_websocket_streams_events_and_a_reconnect_gets_only_the_missed_ones` failed once in a full run (`not integration and not ollama`), passed 5/5 alone right after. Failure output was not inspected. **Four flakes now (`test_flow.py::test_reject_ends_without_execution`, `test_jobs.py::test_cancelling_a_job_that_waits_for_approval...`, this one, and `test_jobs.py::test_cancel_kills_the_cad_process_and_saves_no_revision` seen once at the end of F21, passing alone 3/3 and in 3 of 3 later combined runs) in job, approval, event and cancel tests: recommend investigating the shared root cause, most likely a wait or settle pattern in the test harness (`settle` in `tests/api/api_support.py`, polling at 0.02 s while a worker thread runs), as its own piece of work, not inside any feature.** | medium | own chore, before F27 |
+
+| F22 | Recognition v0 is a guess: no blind-hole bottoms other than flat, no countersink or counterbore, patterns, fillets or pockets; skipped above 2000 faces. Guard thresholds (0.01 and 0.1 mm, 0.5 degrees) were chosen on synthetic solids, not tuned on real imported parts | medium | tune on real STEP files from users |
+| F22 | IGES import works only when the faces close one watertight shell; surface-only IGES is `IMPORT_FAILED`. Multi-solid STEP is kept as one shape with a warning; assemblies, colors, layers and PMI are not read | medium | F23 |
+| F22 | Scratch documents `imp_*` and `exp_*` stay in the adapter workspace, and converted exports under `<workspace>/conversions` are never purged | low | F31 or a workspace cleanup chore |
+| F22 | Provenance of stored revisions lives inside `validation_report` JSON (no column); older revisions report `unknown`. Export of a stored document runs synchronously inside the request, like F21 | low | when a column or job is needed |
+| F22 | The UI's short format texts duplicate the server's `CONVERSION_LIMITS` (a test checks their wording only); import and export through a bridge are not supported; no agent intent for import or export | low | when needed |
+| F22 | Recognition guards were checked on FreeCAD 1.1.4 on Linux only; Windows, PostgreSQL and Ollama not run | low | first Windows session |
 
 Full list with context: `docs/plan/AUDIT.md` §5.
 

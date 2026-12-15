@@ -51,7 +51,7 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 
 | What | Command or path |
 |---|---|
-| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (877 passed, 1 skipped at F21; add `and not ollama` when a model server is running) |
+| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (see PROGRESS for the F22 count; 877 passed, 1 skipped at F21; add `and not ollama` when a model server is running) |
 | FreeCAD tests | `python -m pytest -m freecad` (84 passed, 1 skipped) |
 | All tests | `python -m pytest` (819 passed, 2 skipped; plus 3 deselected ollama/integration) |
 | Live Ollama test | `python -m pytest -m ollama` (skips when no server) |
@@ -240,6 +240,12 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `agent_core/changes.py`, `graph/nodes/changes.py`, `graph/workflow.py`, `execution/report.py` | F21: `ChangeGateway` protocol, `build_change_plan`; nodes `prepare_change`, `change_approval`, `apply_change`, wired only when `AgentDeps.changes` is set (`build_request_graph` sets it); `modify_parameter` intent resolves the parameter with `find_parameter`, approval always required; report key `change` | `ChangeGateway`, `build_change_plan` | F21 | `tests/agent/test_change_flow.py` (13) |
 | `apps/web/src/features/changes/` | F21: `model.ts` (pure: `changeLine`, `geometryRows`, `holeRows`, `featureRows`, `downstreamRows`, `warningLines`, `STATUS_LABEL`), `ImpactReport.tsx` (`ImpactReportView`), `changes.css`. Used by `PlanCard` (change plans show it instead of the operation list; Edit sends `new_value`), `ValidationCard` (applied line) and `DocumentPage` (`ChangeDialog` from the "Impact report" button on revisions with `change_request_id`) | `ImpactReportView` | F21 | `changes.test.tsx` (12), `e2e/changes.spec.ts` (4) |
 | `tests/e2e/web_backend.py` | (changed) F21: imported documents carry a scripted plate inspection; the model script answers "In document plate set ..." as a `modify_parameter` request | | F21 | `e2e/changes.spec.ts` |
+| `cad_engine/runtime/freecad_runtime.py`, `cad_engine/executor/primitives.py` | F22: runtime ops `export_geometry` (STEP, IGES, STL: header check, re-read, bbox, volume and solid-count compare, file deleted on failure; `export_step` is its STEP form) and `import_geometry` (Body-less `ImportedShape`, `doc.Meta` history none, IGES faces closed into a solid only when watertight); recognition v0 `_recognize_features` (holes: full 360 degree walls merged when coaxial; stepped bores, partial cylinders and cone-touched walls guarded; extrusions: two planar ends plus lateral faces parallel to one axis; confidence only from `_confidence(fit_residual_mm)`); `inspect_document` returns `provenance` and, for history-free documents, `recognized`. Executor: `export_geometry()`, `import_geometry(file, name, fmt)`, `_header_ok()`, `MAX_IMPORT_BYTES` 50 MiB. **Gotchas:** a FreeCAD script file named `build.py` is silently not run; start FreeCAD with `stdin=DEVNULL` | `PrimitiveExecutor.export_geometry`, `.import_geometry` | F22 | `tests/adapters/test_geometry_conversion_freecad.py` (12), `test_recognition_freecad.py` (11), `tests/unit/test_conversion_headers.py` (5), `test_recognition_confidence.py` (11) |
+| `cad_adapters/base/adapter.py`, `freecad/adapter.py`, `mock/adapter.py` | F22: optional `GeometryImporter.import_geometry(name, file, source_format)`; FreeCAD exports STEP/IGES/STL and imports STEP/IGES when Part probes true (`formats.import` also lists FCStd); capability `features.feature_recognition`; Mock takes `import_formats=[...]` and checks the header | `GeometryImporter` | F22 | `tests/unit/test_adapters.py`, `docs/CAPABILITY_MATRIX.md` regenerated |
+| `engineering/conversion/` | F22 pure package. `limits.py` (`CONVERSION_LIMITS`, `HISTORY_FREE_LIMITATION`, `limits_for`, `normalize_format`: the one place for conversion wording), `roundtrip.py` (`compare_round_trip`, `report_from_runtime`: the app recomputes the verdict), `provenance.py` (`is_history_free`, `limitation_lines`, `recognized_lines`) | `report_from_runtime`, `limits_for` | F22 | `tests/unit/test_conversion_helpers.py` (11) |
+| `backend/app/services/conversion.py`, `api/v1/documents.py`, `core/runtime.py` | F22: `ConversionService.import_geometry` (scratch import, inspection must say history none, native copy saved as revision 1 with `provenance` and `recognized` inside the report), `.export` (stage the revision, load it, export, recompute the round trip, keep file and JSON under `<workspace>/conversions/<project>/<doc>/art_<id>`), `.export_file`; `ApiRuntime.tolerances`; routes in the table below | `ConversionService` | F22 | `tests/api/test_conversion.py` (15), `tests/api/test_conversion_freecad.py` (7, freecad), `conversion_support.py` (`ConversionMock`) |
+| `backend/app/services/changes.py`, `agent_core/graph/nodes/changes.py`, `agent_core/execution/report.py` | F22: `resolve` returns `feature_history`; `prepare_change` stops with `CAPABILITY_UNSUPPORTED` / `history_free` for geometry-only documents; the report adds the history-free limitation and keeps `provenance` and `recognized` in `inspection` | | F22 | `tests/agent/test_change_flow.py` (+1), `tests/unit/test_execution_report_provenance.py` (2) |
+| `apps/web/src/features/conversion/` | F22: `model.ts` (pure: `importFormatOf`, `isGeometryOnly`, `recognizedRows`, `roundTripLine`, `EXPORT_CHOICES`, `GEOMETRY_ONLY_NOTE`), `ConversionPanel.tsx` (geometry-only label, "Recognized, not original", export buttons with limits, round-trip line, download). Used by `DocumentPage`; the import dialog in `Projects.tsx` accepts .step .stp .iges .igs. The short format texts mirror the server's `CONVERSION_LIMITS`; a Vitest test keeps them honest | `ConversionPanel` | F22 | `conversion.test.tsx` (8), `e2e/conversion.spec.ts` (4) |
 
 ## API v1 routes (F12, F14), prefix `/api/v1`. All except the public ones need `Authorization: Bearer`
 
@@ -264,6 +270,7 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `GET /organization`, `POST /organization/members`, `PATCH /organization/members/{user_id}` | F18: members and roles (admin and owner change) |
 | `GET /diagnostics/environment` | F18: doctor checks, admin and owner only |
 | `POST/GET /projects/{pid}/changes`, `GET .../{id}`, `POST .../{id}/approve` (`report_hash`), `POST .../{id}/reject` | F21: change requests and impact reports (C18) |
+| `POST .../documents/{name}/import?format=step\|iges`, `POST .../{name}/export` (`STEP\|IGES\|STL`), `GET .../{name}/exports/{id}/download` | F22: geometry-only import, conversion export with round-trip report and limits |
 | `POST /bridge/pairings`, `POST /bridge/pair` (public, rate limited), `GET /bridge/devices`, `DELETE /bridge/devices/{id}`, `GET /bridge/sessions`, `WS /bridge/connect` | F19: local CAD bridge (C16); the caller's own devices only |
 
 ## Agent graph (F09 + F10)
@@ -340,3 +347,16 @@ Table `job_events` (`job_id`, `sequence` from 1 without gaps, `type`, `payload`,
 {"sequence": 30, "type": "failed", "payload": {"error": {"code": "EXECUTION_TIMEOUT", "message": "…", "retryable": true, "details": {}}}}
 {"sequence": 30, "type": "cancelled", "payload": {"reason": "cancelled_by_user"}}
 ```
+
+## Conversion limits (F22, ADR D-033)
+
+The wording below is the one in `engineering/conversion/limits.py`; the API returns it with every import and export and the UI shows it.
+
+| Format | Direction | Keeps | Loses |
+|---|---|---|---|
+| STEP | import, export | exact boundary geometry, units (mm) | feature history, sketches, constraints, parameters, names; colors, layers and PMI are not exported |
+| IGES | import, export | boundary surfaces; the solid is closed again on re-read only when the faces form one watertight shell | feature history, sketches, parameters, names; a guaranteed solid |
+| STL | export only | an approximate triangle mesh (volume within 0.5 % checked) | exact curved surfaces, feature history, units, editability |
+| FCStd | import, export (copy) | everything, including feature history | nothing |
+
+An imported STEP or IGES is a **geometry-only document** (`provenance.feature_history: "none"`): no Body, no parameters, `modify_parameter` is refused with `history_free`. Recognition v0 only labels guesses: holes (full cylindrical walls) and simple extrusions, always `recognized_not_original`, `high` only at a fit residual of 0.01 mm or less; stepped bores, slots, countersinks, tapers, steps and free-form surfaces are not recognized and are counted as `unrecognized`.

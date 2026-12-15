@@ -71,4 +71,25 @@ Written by `/finish-feature`, read by later features. Facts only: paths, names, 
 - Supported formats per adapter
 - Recognition rules and their limits
 
-_Not yet written._
+**Supported formats per adapter** (from the capability report, never hard-coded):
+- FreeCAD (Part module present): export `FCStd STEP IGES STL` (+ `GLB` preview), import `FCStd STEP IGES`. Without Part: `FCStd` only.
+- Mock: whatever `export_formats` and `import_formats` the test passes (header-checked, no geometry).
+- Bridge: no `GeometryImporter` and no `DocumentImporter`; STEP export through a bridge works only for documents already on the device (unchanged).
+
+**Where it lives:** runtime `export_geometry`, `import_geometry`, `_recognize_features` in `cad_engine/runtime/freecad_runtime.py`; executor `export_geometry()`, `import_geometry()`; `GeometryImporter` in `cad_adapters/base/adapter.py`; wording and verdicts in `engineering/conversion/`; API in `backend/app/services/conversion.py` and `api/v1/documents.py`; UI in `apps/web/src/features/conversion/`. Decisions: ADR D-033. Limits table: CODEMAP "Conversion limits".
+
+**Recognition rules and their limits**
+- Confidence comes only from `fit_residual_mm` (`high` <= 0.01 mm, `low` <= 0.1 mm, otherwise not recognized). Residuals are measured: sampled distance from the axis, radius spread and axis offset for holes; vertex distance from the two end planes for extrusions. An analytic cylinder fits to about 1e-9, so `low` arises from merged near-coaxial walls (radius step up to 0.1 mm), a coaxial cone touching the wall, tilted end faces, or an ambiguous extrusion axis.
+- Holes: concave, full 360 degree cylindrical walls; split walls are merged when coaxial (0.5 degrees, 0.1 mm) and touching along the axis; a flat disc closing the wall is a blind-hole bottom (explained); stepped or counterbored bores and partial cylinders are never holes.
+- Extrusion: exactly two opposite planar end faces and every other face planar or cylindrical and parallel to the axis within 0.5 degrees. A plain block is valid along three axes: reported once, `axis_ambiguous`, `low`, shortest axis. Vertical corner rounding stays an extrusion; end-face fillets, tapers, steps and cones do not.
+- Skipped above 2000 faces (`status: skipped`). Free-form (B-spline) solids recognize nothing. Tilted holes keep their measured axis, `axis_aligned: false`.
+- Not done: blind-hole bottoms other than flat, countersink and counterbore recognition, patterns, fillets, pockets, anything about order or intent.
+
+**Gotchas**
+- IGES re-reads as a face compound with no solid; the app closes a watertight shell or fails. IGES import of a surface-only model is `IMPORT_FAILED` (`no_solid`).
+- The API error envelope hides `details` (C11); the UI and tests read the message. `details.reason` is available to services and the agent only.
+- Provenance of stored revisions lives inside `validation_report` (no migration). Older revisions say `unknown`.
+- `ApiRuntime.tolerances` (default `Tolerances()`) drives the app-side verdict; the executor keeps its own.
+- Scratch documents `imp_*` and `exp_*` stay in the adapter workspace (same open issue as F10 and F21); converted export files stay under `<workspace>/conversions` with no purge.
+- Test file names must be unique across folders (`test_conversion*.py` collided once); FreeCAD scripts must not be named `build.py`.
+- The UI's short format texts mirror `CONVERSION_LIMITS`; change both together.
