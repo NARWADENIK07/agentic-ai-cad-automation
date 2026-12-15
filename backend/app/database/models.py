@@ -287,6 +287,7 @@ class ExecutionJob(Base):
     worker_id: Mapped[str | None] = mapped_column(String(64), default=None)
     started_at: Mapped[str | None] = mapped_column(String(40), default=None)
     finished_at: Mapped[str | None] = mapped_column(String(40), default=None)
+    not_before: Mapped[str | None] = mapped_column(String(40), default=None)  # F27: deferred start (UTC ISO-8601)
     __table_args__ = (UniqueConstraint("project_id", "idempotency_key"),)
 
 
@@ -426,3 +427,65 @@ class AgentRequest(Base):
     adapter_id: Mapped[str] = mapped_column(String(64))
     created_by: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+
+
+# ---- workflows and batches (F27, ADR D-038) -----------------------------------------------
+@_scoped
+class WorkflowRow(Base):
+    """One version of a saved workflow. ``id`` (``wf_``) names the workflow; every edit adds a row with ``version + 1``
+    and old rows stay. The current version is the highest one that is not soft deleted."""
+
+    __tablename__ = "workflows"
+    __table_args__ = (UniqueConstraint("project_id", "id", "version"),)
+    row_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    id: Mapped[str] = mapped_column(String(48), index=True)  # wf_
+    project_id: Mapped[str] = _project_fk()
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    name: Mapped[str] = mapped_column(String(80))
+    origin: Mapped[str] = mapped_column(String(16), default="created")  # created | from_request | imported
+    definition: Mapped[dict[str, Any]] = mapped_column(JSON)
+    content_hash: Mapped[str] = mapped_column(String(64))
+    source_request_id: Mapped[str | None] = mapped_column(String(48), default=None)
+    created_by: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+    deleted_at: Mapped[str | None] = mapped_column(String(40), default=None)
+
+
+@_scoped
+class BatchRun(Base):
+    __tablename__ = "batch_runs"
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)  # bat_
+    project_id: Mapped[str] = _project_fk()
+    workflow_id: Mapped[str] = mapped_column(String(48), index=True)
+    workflow_version: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(24), default="awaiting_confirmation")
+    stop_on_first_failure: Mapped[bool] = mapped_column(Boolean, default=False)
+    batch_hash: Mapped[str] = mapped_column(String(64))
+    adapter_id: Mapped[str] = mapped_column(String(64), default="")
+    job_id: Mapped[str | None] = mapped_column(String(48), default=None)
+    run_at: Mapped[str | None] = mapped_column(String(40), default=None)
+    created_by: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+    confirmed_by: Mapped[str | None] = mapped_column(String(64), default=None)
+    confirmed_at: Mapped[str | None] = mapped_column(String(40), default=None)
+    finished_at: Mapped[str | None] = mapped_column(String(40), default=None)
+
+
+@_scoped
+class BatchItem(Base):
+    __tablename__ = "batch_items"
+    __table_args__ = (UniqueConstraint("batch_id", "idx"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[str] = _project_fk()
+    batch_id: Mapped[str] = mapped_column(String(48), index=True)
+    idx: Mapped[int] = mapped_column(Integer)
+    values: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    plan: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    plan_hash: Mapped[str] = mapped_column(String(64), default="")
+    document_name: Mapped[str] = mapped_column(String(80), default="")
+    status: Mapped[str] = mapped_column(String(16), default="queued")
+    revision_id: Mapped[str | None] = mapped_column(String(48), default=None)
+    validation_status: Mapped[str | None] = mapped_column(String(8), default=None)
+    error: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
+    started_at: Mapped[str | None] = mapped_column(String(40), default=None)
+    finished_at: Mapped[str | None] = mapped_column(String(40), default=None)

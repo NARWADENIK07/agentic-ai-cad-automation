@@ -16,6 +16,7 @@ from backend.app.services.changes import ChangeService
 from backend.app.services.documents import DocumentService
 from backend.app.services.drawings import DrawingService
 from backend.app.services.knowledge import KnowledgeService
+from backend.app.services.workflows import WorkflowService
 from backend.app.services.jobs import JobService
 from backend.app.services.organization import OrganizationService
 from backend.app.services.pagination import DEFAULT_LIMIT, MAX_LIMIT
@@ -114,6 +115,10 @@ def knowledge_service(runtime: Runtime, actor: Actor) -> KnowledgeService:
     return KnowledgeService(runtime, actor)
 
 
+def workflows_service(runtime: Runtime, actor: Actor) -> WorkflowService:
+    return WorkflowService(runtime, actor)
+
+
 def jobs_service(runtime: Runtime, actor: Actor) -> JobService:
     return JobService(runtime, actor)
 
@@ -135,6 +140,7 @@ Organization = Annotated[OrganizationService, Depends(organization_service)]
 Jobs = Annotated[JobService, Depends(jobs_service)]
 Drawings = Annotated[DrawingService, Depends(drawings_service)]
 Knowledge = Annotated[KnowledgeService, Depends(knowledge_service)]
+Workflows = Annotated[WorkflowService, Depends(workflows_service)]
 Limit = Annotated[int, Query(ge=1, le=MAX_LIMIT, description="Page size.")]
 Cursor = Annotated[str | None, Query(description="`next_cursor` of the previous page.")]
 IdempotencyKey = Annotated[str | None, Header(alias="Idempotency-Key", description="Makes a repeated POST return the same resource.")]

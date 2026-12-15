@@ -8,7 +8,7 @@ from fastapi import APIRouter
 
 from backend.app.api.deps import Authenticated
 from backend.app.api.v1 import (
-    audit, auth, bridge, changes, documents, drawings, jobs, knowledge, organization, projects, requests, system, ws,
+    audit, auth, bridge, changes, documents, drawings, jobs, knowledge, organization, projects, requests, system, workflows, ws,
 )
 
 router = APIRouter(prefix="/api/v1")
@@ -17,5 +17,5 @@ router.include_router(auth.router)
 router.include_router(bridge.public)  # the pairing code is the credential; rate limited
 router.include_router(bridge.sockets)  # authenticates itself with its first frame
 router.include_router(ws.router)  # authenticates itself (a WebSocket cannot answer 401 before it is accepted)
-for module in (system, projects, documents, drawings, requests, jobs, audit, organization, bridge, changes, knowledge):
+for module in (system, projects, documents, drawings, requests, jobs, audit, organization, bridge, changes, knowledge, workflows):
     router.include_router(module.router, dependencies=Authenticated)

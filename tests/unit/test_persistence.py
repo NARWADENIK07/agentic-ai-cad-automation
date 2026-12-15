@@ -34,7 +34,7 @@ TABLES = {
     "users", "organizations", "memberships", "projects", "cad_documents", "cad_revisions", "cad_operations",
     "conversations", "messages", "execution_plans", "execution_jobs", "job_events", "validation_reports",
     "approvals", "audit_logs", "change_requests", "impact_reports", "idempotency_records", "agent_requests", "auth_sessions", "auth_events",
-    "bridge_pairings", "bridge_devices", "bridge_sessions", "knowledge_documents", "rule_packs",
+    "bridge_pairings", "bridge_devices", "bridge_sessions", "knowledge_documents", "rule_packs", "workflows", "batch_runs", "batch_items",
 }
 PASS = {"status": "pass", "checks": []}
 

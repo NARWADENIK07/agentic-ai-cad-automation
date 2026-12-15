@@ -37,9 +37,8 @@ def public_error(error: dict[str, Any] | None) -> dict[str, Any] | None:
     return {"code": error.get("code"), "message": error.get("message"), "retryable": bool(error.get("retryable", False))}
 
 
-def build_request_graph(runtime: ApiRuntime, scope: Scope, adapter_id: str, *, connect: bool) -> Any:
-    """The compiled graph. ``connect=False`` is for reading checkpoints only: the adapter is
-    created but never connected, so no CAD process is started (workers pass ``connect=True``)."""
+def build_execution_deps(runtime: ApiRuntime, scope: Scope, adapter_id: str, *, connect: bool) -> ExecutionDeps:
+    """Execution dependencies for one project and adapter. ``connect=False`` creates the adapter but never connects it."""
     if runtime.is_bridge(adapter_id):  # F19: the user's own computer; resolved per user, never cached or shared
         adapter = runtime.bridge_adapter(scope.actor, scope.project_id, adapter_id)
         if connect:
@@ -49,7 +48,7 @@ def build_request_graph(runtime: ApiRuntime, scope: Scope, adapter_id: str, *, c
                                details=opened.error.details)
     else:
         adapter = runtime.adapter(adapter_id) if connect else runtime.adapters.get(adapter_id)
-    execution = ExecutionDeps(
+    return ExecutionDeps(
         adapter=adapter,
         store=DbRevisionStore(runtime.session_factory, runtime.workspace / "store", scope.actor),
         audit=DbAuditSink(runtime.session_factory, scope),
@@ -58,6 +57,12 @@ def build_request_graph(runtime: ApiRuntime, scope: Scope, adapter_id: str, *, c
         # F26: only a run that can execute loads the packs. A pack that fails its integrity check fails the job loudly.
         rules=tuple(load_active_packs(runtime, scope)) if connect else (),
     )
+
+
+def build_request_graph(runtime: ApiRuntime, scope: Scope, adapter_id: str, *, connect: bool) -> Any:
+    """The compiled graph. ``connect=False`` is for reading checkpoints only: the adapter is
+    created but never connected, so no CAD process is started (workers pass ``connect=True``)."""
+    execution = build_execution_deps(runtime, scope, adapter_id, connect=connect)
     deps = AgentDeps(gateway=runtime.gateway_factory(), execution=execution,
                      changes=ServiceChangeGateway(runtime, scope.actor, scope.project_id),
                      knowledge=ServiceKnowledgeSource(runtime, scope.actor, scope.project_id))

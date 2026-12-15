@@ -109,3 +109,25 @@ class MemberAdd(_Body):
 
 class MemberRole(_Body):
     role: str = Field(max_length=32)
+
+
+class WorkflowCreate(_Body):
+    definition: dict | None = Field(default=None, description="A complete workflow definition (CONTRACTS C21).")
+    from_request_id: str | None = Field(default=None, max_length=48, description="A finished request whose plan becomes the workflow.")
+    name: str | None = Field(default=None, max_length=80)
+    description: str = Field(default="", max_length=500)
+    parameters: list[dict] = Field(default_factory=list, description="With `from_request_id`: the parameters to declare (id, label, kind, unit, default, min, max).")
+    replacements: list[dict] = Field(default_factory=list, description="With `from_request_id`: `{pointer, ref}` pairs naming where each parameter goes.")
+    original_values: dict[str, float] = Field(default_factory=dict, description="With `from_request_id`: the values the finished run used; the workflow must reproduce it.")
+
+
+class WorkflowUpdate(_Body):
+    definition: dict
+
+
+class WorkflowValues(_Body):
+    values: dict[str, float] = Field(default_factory=dict, description="Parameter id to number. A parameter without a default must be given.")
+    adapter_id: str | None = Field(default=None, max_length=64)
+    document_name: str | None = Field(default=None, max_length=80, description="Name of the new document; generated when omitted.")
+    version: int | None = Field(default=None, ge=1)
+
