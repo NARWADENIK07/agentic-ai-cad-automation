@@ -1,0 +1,3 @@
+# Dependency audit tool (F30). Kept apart from requirements-dev.txt so the application venv does not change.
+# Run: pip install -r requirements-security.txt && pip-audit -r requirements.txt --no-deps --disable-pip
+pip-audit==2.10.1
