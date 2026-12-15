@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import func, select
 
 from backend.app.database.models import (
-    Approval, AuditLog, CadDocument, CadOperation, CadRevision, ChangeRequest, Conversation, ExecutionJob,
+    AgentRequest, Approval, AuditLog, CadDocument, CadOperation, CadRevision, ChangeRequest, Conversation, ExecutionJob,
     ExecutionPlan, ImpactReport, JobEvent, Message, ValidationReport,
 )
 from backend.app.repositories.base import ScopedRepository, not_found
@@ -139,3 +139,10 @@ class ChangeRequestRepository(ScopedRepository[ChangeRequest]):
 
 class ImpactReportRepository(ScopedRepository[ImpactReport]):
     model = ImpactReport
+
+
+class AgentRequestRepository(ScopedRepository[AgentRequest]):
+    model = AgentRequest
+
+    def create(self, request_id: str, conversation_id: str, adapter_id: str) -> AgentRequest:
+        return self._add(id=request_id, conversation_id=conversation_id, adapter_id=adapter_id, created_by=self.scope.actor)

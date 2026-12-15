@@ -1,0 +1,3055 @@
+{
+  "components": {
+    "schemas": {
+      "AppendPadOperation": {
+        "additionalProperties": false,
+        "description": "Validated request to append a Pad to an existing FreeCAD document.",
+        "properties": {
+          "operation": {
+            "const": "append_pad",
+            "title": "Operation",
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/PadParameters"
+          }
+        },
+        "required": [
+          "operation",
+          "parameters"
+        ],
+        "title": "AppendPadOperation",
+        "type": "object"
+      },
+      "ApprovalBody": {
+        "additionalProperties": false,
+        "properties": {
+          "plan_hash": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Hash of the plan the user saw; a mismatch is refused.",
+            "title": "Plan Hash"
+          }
+        },
+        "title": "ApprovalBody",
+        "type": "object"
+      },
+      "BoxParameters": {
+        "additionalProperties": false,
+        "description": "Dimensions required to create a rectangular solid.",
+        "properties": {
+          "height": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "title": "Height",
+            "type": "number"
+          },
+          "length": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "title": "Length",
+            "type": "number"
+          },
+          "width": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "title": "Width",
+            "type": "number"
+          }
+        },
+        "required": [
+          "length",
+          "width",
+          "height"
+        ],
+        "title": "BoxParameters",
+        "type": "object"
+      },
+      "CircleGeometry": {
+        "additionalProperties": false,
+        "properties": {
+          "center_x": {
+            "maximum": 100000.0,
+            "minimum": -100000.0,
+            "title": "Center X",
+            "type": "number"
+          },
+          "center_y": {
+            "maximum": 100000.0,
+            "minimum": -100000.0,
+            "title": "Center Y",
+            "type": "number"
+          },
+          "radius": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "title": "Radius",
+            "type": "number"
+          },
+          "type": {
+            "const": "circle",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "center_x",
+          "center_y",
+          "radius"
+        ],
+        "title": "CircleGeometry",
+        "type": "object"
+      },
+      "ClarificationAnswers": {
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Answers keyed by the field name of each question. `null` cancels the request.",
+            "title": "Answers"
+          }
+        },
+        "required": [
+          "answers"
+        ],
+        "title": "ClarificationAnswers",
+        "type": "object"
+      },
+      "CoincidentConstraint": {
+        "additionalProperties": false,
+        "properties": {
+          "geometry_index_1": {
+            "maximum": 3999.0,
+            "minimum": 0.0,
+            "title": "Geometry Index 1",
+            "type": "integer"
+          },
+          "geometry_index_2": {
+            "maximum": 3999.0,
+            "minimum": 0.0,
+            "title": "Geometry Index 2",
+            "type": "integer"
+          },
+          "point_index_1": {
+            "enum": [
+              1,
+              2
+            ],
+            "title": "Point Index 1",
+            "type": "integer"
+          },
+          "point_index_2": {
+            "enum": [
+              1,
+              2
+            ],
+            "title": "Point Index 2",
+            "type": "integer"
+          },
+          "type": {
+            "const": "coincident",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "geometry_index_1",
+          "point_index_1",
+          "geometry_index_2",
+          "point_index_2"
+        ],
+        "title": "CoincidentConstraint",
+        "type": "object"
+      },
+      "ConeParameters": {
+        "additionalProperties": false,
+        "properties": {
+          "base_radius": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "title": "Base Radius",
+            "type": "number"
+          },
+          "height": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "title": "Height",
+            "type": "number"
+          }
+        },
+        "required": [
+          "base_radius",
+          "height"
+        ],
+        "title": "ConeParameters",
+        "type": "object"
+      },
+      "CreateBoxOperation": {
+        "additionalProperties": false,
+        "properties": {
+          "operation": {
+            "const": "create_box",
+            "title": "Operation",
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/BoxParameters"
+          }
+        },
+        "required": [
+          "operation",
+          "parameters"
+        ],
+        "title": "CreateBoxOperation",
+        "type": "object"
+      },
+      "CreateConeOperation": {
+        "additionalProperties": false,
+        "properties": {
+          "operation": {
+            "const": "create_cone",
+            "title": "Operation",
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/ConeParameters"
+          }
+        },
+        "required": [
+          "operation",
+          "parameters"
+        ],
+        "title": "CreateConeOperation",
+        "type": "object"
+      },
+      "CreateCylinderOperation": {
+        "additionalProperties": false,
+        "properties": {
+          "operation": {
+            "const": "create_cylinder",
+            "title": "Operation",
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/CylinderParameters"
+          }
+        },
+        "required": [
+          "operation",
+          "parameters"
+        ],
+        "title": "CreateCylinderOperation",
+        "type": "object"
+      },
+      "CreatePadOperation": {
+        "additionalProperties": false,
+        "description": "Validated request to create a parametric Pad in FreeCAD.",
+        "properties": {
+          "operation": {
+            "const": "create_pad",
+            "title": "Operation",
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/PadParameters"
+          }
+        },
+        "required": [
+          "operation",
+          "parameters"
+        ],
+        "title": "CreatePadOperation",
+        "type": "object"
+      },
+      "CreatePocketOperation": {
+        "additionalProperties": false,
+        "description": "Validated request to create a parametric Pocket in FreeCAD.",
+        "properties": {
+          "operation": {
+            "const": "create_pocket",
+            "title": "Operation",
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/PocketParameters"
+          }
+        },
+        "required": [
+          "operation",
+          "parameters"
+        ],
+        "title": "CreatePocketOperation",
+        "type": "object"
+      },
+      "CreateSketchOperation": {
+        "additionalProperties": false,
+        "properties": {
+          "operation": {
+            "const": "create_sketch",
+            "title": "Operation",
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/SketchParameters"
+          }
+        },
+        "required": [
+          "operation",
+          "parameters"
+        ],
+        "title": "CreateSketchOperation",
+        "type": "object"
+      },
+      "CreateSphereOperation": {
+        "additionalProperties": false,
+        "properties": {
+          "operation": {
+            "const": "create_sphere",
+            "title": "Operation",
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/SphereParameters"
+          }
+        },
+        "required": [
+          "operation",
+          "parameters"
+        ],
+        "title": "CreateSphereOperation",
+        "type": "object"
+      },
+      "CylinderParameters": {
+        "additionalProperties": false,
+        "properties": {
+          "height": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "title": "Height",
+            "type": "number"
+          },
+          "radius": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "title": "Radius",
+            "type": "number"
+          }
+        },
+        "required": [
+          "radius",
+          "height"
+        ],
+        "title": "CylinderParameters",
+        "type": "object"
+      },
+      "DistanceConstraint": {
+        "additionalProperties": false,
+        "properties": {
+          "geometry_index": {
+            "maximum": 3999.0,
+            "minimum": 0.0,
+            "title": "Geometry Index",
+            "type": "integer"
+          },
+          "type": {
+            "const": "distance",
+            "title": "Type",
+            "type": "string"
+          },
+          "value": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "type",
+          "geometry_index",
+          "value"
+        ],
+        "title": "DistanceConstraint",
+        "type": "object"
+      },
+      "DistanceXConstraint": {
+        "additionalProperties": false,
+        "properties": {
+          "geometry_index": {
+            "maximum": 3999.0,
+            "minimum": 0.0,
+            "title": "Geometry Index",
+            "type": "integer"
+          },
+          "point_index": {
+            "enum": [
+              1,
+              2
+            ],
+            "title": "Point Index",
+            "type": "integer"
+          },
+          "type": {
+            "const": "distance_x",
+            "title": "Type",
+            "type": "string"
+          },
+          "value": {
+            "maximum": 100000.0,
+            "minimum": -100000.0,
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "type",
+          "geometry_index",
+          "point_index",
+          "value"
+        ],
+        "title": "DistanceXConstraint",
+        "type": "object"
+      },
+      "DistanceYConstraint": {
+        "additionalProperties": false,
+        "properties": {
+          "geometry_index": {
+            "maximum": 3999.0,
+            "minimum": 0.0,
+            "title": "Geometry Index",
+            "type": "integer"
+          },
+          "point_index": {
+            "enum": [
+              1,
+              2
+            ],
+            "title": "Point Index",
+            "type": "integer"
+          },
+          "type": {
+            "const": "distance_y",
+            "title": "Type",
+            "type": "string"
+          },
+          "value": {
+            "maximum": 100000.0,
+            "minimum": -100000.0,
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "type",
+          "geometry_index",
+          "point_index",
+          "value"
+        ],
+        "title": "DistanceYConstraint",
+        "type": "object"
+      },
+      "EditBody": {
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Changed values keyed by field name; the plan is rebuilt.",
+            "minProperties": 1,
+            "title": "Answers",
+            "type": "object"
+          }
+        },
+        "required": [
+          "answers"
+        ],
+        "title": "EditBody",
+        "type": "object"
+      },
+      "ExportBody": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "default": "FCStd",
+            "enum": [
+              "FCStd",
+              "STEP",
+              "IGES"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "revision_id": {
+            "anyOf": [
+              {
+                "maxLength": 48,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
+          }
+        },
+        "title": "ExportBody",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HorizontalConstraint": {
+        "additionalProperties": false,
+        "properties": {
+          "geometry_index": {
+            "maximum": 3999.0,
+            "minimum": 0.0,
+            "title": "Geometry Index",
+            "type": "integer"
+          },
+          "type": {
+            "const": "horizontal",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "geometry_index"
+        ],
+        "title": "HorizontalConstraint",
+        "type": "object"
+      },
+      "JobCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 48,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          }
+        },
+        "title": "JobCreate",
+        "type": "object"
+      },
+      "LineGeometry": {
+        "additionalProperties": false,
+        "properties": {
+          "end_x": {
+            "maximum": 100000.0,
+            "minimum": -100000.0,
+            "title": "End X",
+            "type": "number"
+          },
+          "end_y": {
+            "maximum": 100000.0,
+            "minimum": -100000.0,
+            "title": "End Y",
+            "type": "number"
+          },
+          "start_x": {
+            "maximum": 100000.0,
+            "minimum": -100000.0,
+            "title": "Start X",
+            "type": "number"
+          },
+          "start_y": {
+            "maximum": 100000.0,
+            "minimum": -100000.0,
+            "title": "Start Y",
+            "type": "number"
+          },
+          "type": {
+            "const": "line",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "start_x",
+          "start_y",
+          "end_x",
+          "end_y"
+        ],
+        "title": "LineGeometry",
+        "type": "object"
+      },
+      "PadParameters": {
+        "additionalProperties": false,
+        "description": "Parameters required to extrude a rectangular sketch.",
+        "properties": {
+          "constraints": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "coincident": "#/components/schemas/CoincidentConstraint",
+                  "distance": "#/components/schemas/DistanceConstraint",
+                  "distance_x": "#/components/schemas/DistanceXConstraint",
+                  "distance_y": "#/components/schemas/DistanceYConstraint",
+                  "horizontal": "#/components/schemas/HorizontalConstraint",
+                  "vertical": "#/components/schemas/VerticalConstraint"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/HorizontalConstraint"
+                },
+                {
+                  "$ref": "#/components/schemas/VerticalConstraint"
+                },
+                {
+                  "$ref": "#/components/schemas/CoincidentConstraint"
+                },
+                {
+                  "$ref": "#/components/schemas/DistanceConstraint"
+                },
+                {
+                  "$ref": "#/components/schemas/DistanceXConstraint"
+                },
+                {
+                  "$ref": "#/components/schemas/DistanceYConstraint"
+                }
+              ]
+            },
+            "maxItems": 1000,
+            "title": "Constraints",
+            "type": "array"
+          },
+          "geometries": {
+            "items": {
+              "$ref": "#/components/schemas/RectangleGeometry"
+            },
+            "maxItems": 1,
+            "minItems": 1,
+            "title": "Geometries",
+            "type": "array"
+          },
+          "length": {
+            "description": "Pad extrusion length in millimetres",
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "title": "Length",
+            "type": "number"
+          },
+          "name": {
+            "default": "RectangularPad",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "plane": {
+            "default": "XY",
+            "enum": [
+              "XY",
+              "XZ",
+              "YZ"
+            ],
+            "title": "Plane",
+            "type": "string"
+          },
+          "reversed": {
+            "default": false,
+            "title": "Reversed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "geometries",
+          "length"
+        ],
+        "title": "PadParameters",
+        "type": "object"
+      },
+      "PocketParameters": {
+        "additionalProperties": false,
+        "description": "Parameters required to cut a rectangular pocket into a Pad.",
+        "properties": {
+          "base_height": {
+            "description": "Base rectangle height in millimetres",
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "title": "Base Height",
+            "type": "number"
+          },
+          "base_pad_length": {
+            "description": "Base Pad extrusion length in millimetres",
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "title": "Base Pad Length",
+            "type": "number"
+          },
+          "base_width": {
+            "description": "Base rectangle width in millimetres",
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "title": "Base Width",
+            "type": "number"
+          },
+          "name": {
+            "default": "RectangularPocket",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "pocket_depth": {
+            "description": "Pocket cutting depth in millimetres",
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "title": "Pocket Depth",
+            "type": "number"
+          },
+          "pocket_height": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "title": "Pocket Height",
+            "type": "number"
+          },
+          "pocket_width": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "title": "Pocket Width",
+            "type": "number"
+          },
+          "pocket_x": {
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Pocket X",
+            "type": "number"
+          },
+          "pocket_y": {
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Pocket Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "base_width",
+          "base_height",
+          "base_pad_length",
+          "pocket_x",
+          "pocket_y",
+          "pocket_width",
+          "pocket_height",
+          "pocket_depth"
+        ],
+        "title": "PocketParameters",
+        "type": "object"
+      },
+      "ProjectCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ProjectCreate",
+        "type": "object"
+      },
+      "RectangleGeometry": {
+        "additionalProperties": false,
+        "properties": {
+          "height": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "title": "Height",
+            "type": "number"
+          },
+          "type": {
+            "const": "rectangle",
+            "title": "Type",
+            "type": "string"
+          },
+          "width": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "title": "Width",
+            "type": "number"
+          },
+          "x": {
+            "maximum": 100000.0,
+            "minimum": -100000.0,
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "maximum": 100000.0,
+            "minimum": -100000.0,
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "type",
+          "x",
+          "y",
+          "width",
+          "height"
+        ],
+        "title": "RectangleGeometry",
+        "type": "object"
+      },
+      "RejectBody": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "title": "RejectBody",
+        "type": "object"
+      },
+      "RequestCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "adapter_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adapter Id"
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "maxLength": 48,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "text": {
+            "description": "The engineering request in plain language.",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "RequestCreate",
+        "type": "object"
+      },
+      "SketchParameters": {
+        "additionalProperties": false,
+        "properties": {
+          "constraints": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "coincident": "#/components/schemas/CoincidentConstraint",
+                  "distance": "#/components/schemas/DistanceConstraint",
+                  "distance_x": "#/components/schemas/DistanceXConstraint",
+                  "distance_y": "#/components/schemas/DistanceYConstraint",
+                  "horizontal": "#/components/schemas/HorizontalConstraint",
+                  "vertical": "#/components/schemas/VerticalConstraint"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/HorizontalConstraint"
+                },
+                {
+                  "$ref": "#/components/schemas/VerticalConstraint"
+                },
+                {
+                  "$ref": "#/components/schemas/CoincidentConstraint"
+                },
+                {
+                  "$ref": "#/components/schemas/DistanceConstraint"
+                },
+                {
+                  "$ref": "#/components/schemas/DistanceXConstraint"
+                },
+                {
+                  "$ref": "#/components/schemas/DistanceYConstraint"
+                }
+              ]
+            },
+            "maxItems": 1000,
+            "title": "Constraints",
+            "type": "array"
+          },
+          "geometries": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/LineGeometry"
+                },
+                {
+                  "$ref": "#/components/schemas/CircleGeometry"
+                },
+                {
+                  "$ref": "#/components/schemas/RectangleGeometry"
+                }
+              ]
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Geometries",
+            "type": "array"
+          },
+          "name": {
+            "default": "MySketch",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "plane": {
+            "default": "XY",
+            "enum": [
+              "XY",
+              "XZ",
+              "YZ"
+            ],
+            "title": "Plane",
+            "type": "string"
+          }
+        },
+        "required": [
+          "geometries"
+        ],
+        "title": "SketchParameters",
+        "type": "object"
+      },
+      "SphereParameters": {
+        "additionalProperties": false,
+        "properties": {
+          "radius": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "title": "Radius",
+            "type": "number"
+          }
+        },
+        "required": [
+          "radius"
+        ],
+        "title": "SphereParameters",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "VerticalConstraint": {
+        "additionalProperties": false,
+        "properties": {
+          "geometry_index": {
+            "maximum": 3999.0,
+            "minimum": 0.0,
+            "title": "Geometry Index",
+            "type": "integer"
+          },
+          "type": {
+            "const": "vertical",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "geometry_index"
+        ],
+        "title": "VerticalConstraint",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "API for CAD automation using FreeCAD.",
+    "title": "Agentic AI CAD Automation API",
+    "version": "0.2.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/adapters": {
+      "get": {
+        "description": "Registered CAD adapters. Capabilities are detected on demand, see the next route.",
+        "operationId": "list_adapters_api_v1_adapters_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Adapters Api V1 Adapters Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Adapters",
+        "tags": [
+          "Adapters"
+        ]
+      }
+    },
+    "/api/v1/adapters/{adapter_id}/capabilities": {
+      "get": {
+        "description": "The adapter's C8 capability report, probed at runtime (connects the adapter on first use).",
+        "operationId": "adapter_capabilities_api_v1_adapters__adapter_id__capabilities_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "adapter_id",
+            "required": true,
+            "schema": {
+              "title": "Adapter Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Adapter Capabilities Api V1 Adapters  Adapter Id  Capabilities Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Adapter Capabilities",
+        "tags": [
+          "Adapters"
+        ]
+      }
+    },
+    "/api/v1/diagnostics": {
+      "get": {
+        "description": "Readiness: database reachable, adapters registered. No paths, no secrets.",
+        "operationId": "diagnostics_api_v1_diagnostics_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Diagnostics Api V1 Diagnostics Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Diagnostics",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "description": "Liveness: the API process answers.",
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Health Api V1 Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/v1/projects": {
+      "get": {
+        "description": "Projects of the current actor, paginated.",
+        "operationId": "list_projects_api_v1_projects_get",
+        "parameters": [
+          {
+            "description": "Page size.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size.",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the previous page.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page.",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Projects Api V1 Projects Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Projects",
+        "tags": [
+          "Projects"
+        ]
+      },
+      "post": {
+        "operationId": "create_project_api_v1_projects_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Project Api V1 Projects Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Project",
+        "tags": [
+          "Projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}": {
+      "get": {
+        "operationId": "get_project_api_v1_projects__project_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Project Api V1 Projects  Project Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Project",
+        "tags": [
+          "Projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/documents": {
+      "get": {
+        "operationId": "list_documents_api_v1_projects__project_id__documents_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size.",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the previous page.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page.",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Documents Api V1 Projects  Project Id  Documents Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Documents",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/documents/{name}": {
+      "get": {
+        "operationId": "get_document_api_v1_projects__project_id__documents__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Document Api V1 Projects  Project Id  Documents  Name  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Document",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/documents/{name}/export": {
+      "post": {
+        "description": "Describe an export of a stored revision. Only `FCStd` (a copy of the revision) exists today.",
+        "operationId": "export_document_api_v1_projects__project_id__documents__name__export_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Export Document Api V1 Projects  Project Id  Documents  Name  Export Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Document",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/documents/{name}/import": {
+      "post": {
+        "description": "Import a FreeCAD document as revision 1. The body is the raw `.FCStd` file\n(`Content-Type: application/octet-stream`); size and content are checked, and the\nstorage key is generated by the server.",
+        "operationId": "import_document_api_v1_projects__project_id__documents__name__import_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "adapter_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adapter Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Import Document Api V1 Projects  Project Id  Documents  Name  Import Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Document",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/documents/{name}/inspect": {
+      "get": {
+        "description": "Stored facts of a revision (default: the head) with its checksum re-verified.",
+        "operationId": "inspect_document_api_v1_projects__project_id__documents__name__inspect_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 48,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Inspect Document Api V1 Projects  Project Id  Documents  Name  Inspect Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Inspect Document",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/documents/{name}/revisions": {
+      "get": {
+        "operationId": "list_revisions_api_v1_projects__project_id__documents__name__revisions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size.",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the previous page.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page.",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Revisions Api V1 Projects  Project Id  Documents  Name  Revisions Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Revisions",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/documents/{name}/revisions/{revision_id}/download": {
+      "get": {
+        "description": "Authorized download of one revision file (checksum verified first).",
+        "operationId": "download_revision_api_v1_projects__project_id__documents__name__revisions__revision_id__download_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Revision",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/jobs": {
+      "get": {
+        "operationId": "list_jobs_api_v1_projects__project_id__jobs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size.",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the previous page.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page.",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Jobs Api V1 Projects  Project Id  Jobs Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Jobs",
+        "tags": [
+          "Jobs"
+        ]
+      },
+      "post": {
+        "description": "Record a job (status `queued`). F13 will execute it.",
+        "operationId": "create_job_api_v1_projects__project_id__jobs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Makes a repeated POST return the same resource.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Makes a repeated POST return the same resource.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Job Api V1 Projects  Project Id  Jobs Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Job",
+        "tags": [
+          "Jobs"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/jobs/{job_id}": {
+      "get": {
+        "operationId": "get_job_api_v1_projects__project_id__jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Job Api V1 Projects  Project Id  Jobs  Job Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Job",
+        "tags": [
+          "Jobs"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/jobs/{job_id}/events": {
+      "get": {
+        "description": "C10 events in `sequence` order.",
+        "operationId": "job_events_api_v1_projects__project_id__jobs__job_id__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Job Events Api V1 Projects  Project Id  Jobs  Job Id  Events Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Job Events",
+        "tags": [
+          "Jobs"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/requests": {
+      "get": {
+        "operationId": "list_requests_api_v1_projects__project_id__requests_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size.",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the previous page.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page.",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Requests Api V1 Projects  Project Id  Requests Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Requests",
+        "tags": [
+          "Agent requests"
+        ]
+      },
+      "post": {
+        "description": "Submit a request. It runs until it finishes or needs input (see `awaiting`).\nWith `Idempotency-Key`, a repeat returns the first response (status 200, header `Idempotent-Replay: true`).",
+        "operationId": "create_request_api_v1_projects__project_id__requests_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Makes a repeated POST return the same resource.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Makes a repeated POST return the same resource.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Request Api V1 Projects  Project Id  Requests Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Request",
+        "tags": [
+          "Agent requests"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/requests/{request_id}": {
+      "get": {
+        "description": "State of a request: status, requirements, pending questions or approval, report.",
+        "operationId": "get_request_api_v1_projects__project_id__requests__request_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Request Api V1 Projects  Project Id  Requests  Request Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Request",
+        "tags": [
+          "Agent requests"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/requests/{request_id}/approve": {
+      "post": {
+        "description": "Approve the pending plan and run it. Nothing executes before this call.",
+        "operationId": "approve_api_v1_projects__project_id__requests__request_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ApprovalBody"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Approve Api V1 Projects  Project Id  Requests  Request Id  Approve Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve",
+        "tags": [
+          "Agent requests"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/requests/{request_id}/artifacts": {
+      "get": {
+        "operationId": "list_artifacts_api_v1_projects__project_id__requests__request_id__artifacts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Artifacts Api V1 Projects  Project Id  Requests  Request Id  Artifacts Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Artifacts",
+        "tags": [
+          "Agent requests"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/requests/{request_id}/artifacts/{artifact_id}/download": {
+      "get": {
+        "description": "Authorized download: the request must belong to the project; the file is checked inside the workspace and by checksum.",
+        "operationId": "download_artifact_api_v1_projects__project_id__requests__request_id__artifacts__artifact_id__download_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "artifact_id",
+            "required": true,
+            "schema": {
+              "title": "Artifact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Artifact",
+        "tags": [
+          "Agent requests"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/requests/{request_id}/clarifications": {
+      "post": {
+        "description": "Answer the pending questions (keys = question `field`). `answers: null` cancels the request.",
+        "operationId": "answer_clarifications_api_v1_projects__project_id__requests__request_id__clarifications_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClarificationAnswers"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Answer Clarifications Api V1 Projects  Project Id  Requests  Request Id  Clarifications Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer Clarifications",
+        "tags": [
+          "Agent requests"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/requests/{request_id}/edit": {
+      "post": {
+        "description": "Change values; the agent re-checks them and builds a new plan for approval.",
+        "operationId": "edit_api_v1_projects__project_id__requests__request_id__edit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Edit Api V1 Projects  Project Id  Requests  Request Id  Edit Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit",
+        "tags": [
+          "Agent requests"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/requests/{request_id}/plan": {
+      "get": {
+        "description": "The plan, its hash and the policy decision. Approve against this hash.",
+        "operationId": "get_plan_api_v1_projects__project_id__requests__request_id__plan_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Plan Api V1 Projects  Project Id  Requests  Request Id  Plan Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Plan",
+        "tags": [
+          "Agent requests"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/requests/{request_id}/reject": {
+      "post": {
+        "operationId": "reject_api_v1_projects__project_id__requests__request_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RejectBody"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Reject Api V1 Projects  Project Id  Requests  Request Id  Reject Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject",
+        "tags": [
+          "Agent requests"
+        ]
+      }
+    },
+    "/document-actions": {
+      "get": {
+        "description": "Return all supported document actions.",
+        "operationId": "get_document_actions_document_actions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Document Actions",
+        "tags": [
+          "Document Actions"
+        ]
+      }
+    },
+    "/documents": {
+      "get": {
+        "description": "Return the generated CAD documents.",
+        "operationId": "get_documents_documents_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Documents Documents Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Documents",
+        "tags": [
+          "Document Actions"
+        ]
+      }
+    },
+    "/documents/inspect": {
+      "get": {
+        "description": "Inspect an existing FreeCAD document.",
+        "operationId": "inspect_document_documents_inspect_get",
+        "parameters": [
+          {
+            "description": "Absolute path to an existing FreeCAD .FCStd document.",
+            "in": "query",
+            "name": "document_path",
+            "required": true,
+            "schema": {
+              "description": "Absolute path to an existing FreeCAD .FCStd document.",
+              "title": "Document Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Inspect Document Documents Inspect Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Inspect Document",
+        "tags": [
+          "Document Actions"
+        ]
+      }
+    },
+    "/documents/pad": {
+      "post": {
+        "description": "Append a Pad feature to an existing FreeCAD document.",
+        "operationId": "append_pad_documents_pad_post",
+        "parameters": [
+          {
+            "description": "Absolute path to an existing FreeCAD .FCStd document.",
+            "in": "query",
+            "name": "document_path",
+            "required": true,
+            "schema": {
+              "description": "Absolute path to an existing FreeCAD .FCStd document.",
+              "title": "Document Path",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppendPadOperation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Append Pad Documents Pad Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Append Pad",
+        "tags": [
+          "Document Actions"
+        ]
+      }
+    },
+    "/documents/pocket": {
+      "post": {
+        "description": "Append a Pocket feature to an existing FreeCAD document.",
+        "operationId": "append_pocket_documents_pocket_post",
+        "parameters": [
+          {
+            "description": "Absolute path to an existing FreeCAD .FCStd document.",
+            "in": "query",
+            "name": "document_path",
+            "required": true,
+            "schema": {
+              "description": "Absolute path to an existing FreeCAD .FCStd document.",
+              "title": "Document Path",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePocketOperation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Append Pocket Documents Pocket Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Append Pocket",
+        "tags": [
+          "Document Actions"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "description": "Check whether the API is running.",
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health Check",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/models": {
+      "post": {
+        "description": "Validate and create a new CAD model.",
+        "operationId": "create_model_models_post",
+        "parameters": [
+          {
+            "description": "Optional output filename, for example my_box.FCStd",
+            "in": "query",
+            "name": "output_name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional output filename, for example my_box.FCStd",
+              "title": "Output Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "create_box": "#/components/schemas/CreateBoxOperation",
+                    "create_cone": "#/components/schemas/CreateConeOperation",
+                    "create_cylinder": "#/components/schemas/CreateCylinderOperation",
+                    "create_pad": "#/components/schemas/CreatePadOperation",
+                    "create_pocket": "#/components/schemas/CreatePocketOperation",
+                    "create_sketch": "#/components/schemas/CreateSketchOperation",
+                    "create_sphere": "#/components/schemas/CreateSphereOperation"
+                  },
+                  "propertyName": "operation"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateBoxOperation"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CreateCylinderOperation"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CreateSphereOperation"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CreateConeOperation"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CreateSketchOperation"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CreatePadOperation"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CreatePocketOperation"
+                  }
+                ],
+                "title": "Operation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Model Models Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Model",
+        "tags": [
+          "CAD Operations"
+        ]
+      }
+    },
+    "/operations": {
+      "get": {
+        "description": "Return all supported CAD creation operations.",
+        "operationId": "get_operations_operations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Operations",
+        "tags": [
+          "CAD Operations"
+        ]
+      }
+    }
+  }
+}

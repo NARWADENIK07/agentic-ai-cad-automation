@@ -258,3 +258,41 @@ class ImpactReport(Base):  # filled by F21
     change_request_id: Mapped[str] = mapped_column(ForeignKey("change_requests.id"), index=True)
     report: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+
+
+# ---- API (F12, ADR D-023) ---------------------------------------------------------------
+@_scoped
+class IdempotencyRecord(Base):
+    """One ``Idempotency-Key`` use: which request it was, and which resource it created.
+
+    ``fingerprint`` is a hash of method, route and body. The same key with a different
+    fingerprint is a ``CONFLICT``; the same key and fingerprint returns ``response``.
+    """
+
+    __tablename__ = "idempotency_records"
+    __table_args__ = (UniqueConstraint("project_id", "scope", "key"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[str] = _project_fk()
+    scope: Mapped[str] = mapped_column(String(32))  # request | job
+    key: Mapped[str] = mapped_column(String(128))
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    resource_id: Mapped[str] = mapped_column(String(48))
+    response: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+
+
+@_scoped
+class AgentRequest(Base):
+    """One agent request: binds a request id (also the checkpoint thread id) to a project.
+
+    Created by ``POST .../requests``. The state of the run lives in the checkpoint; this row
+    is what authorizes access to it and remembers which adapter the run was started with.
+    """
+
+    __tablename__ = "agent_requests"
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)  # req_
+    project_id: Mapped[str] = _project_fk()
+    conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id"), index=True)
+    adapter_id: Mapped[str] = mapped_column(String(64))
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)

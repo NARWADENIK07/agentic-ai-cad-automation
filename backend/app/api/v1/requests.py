@@ -1,0 +1,77 @@
+"""Agent requests: create, state, clarifications, plan, approve, reject, artifacts (F12)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, Response
+from fastapi.responses import FileResponse
+
+from backend.app.api.deps import DEFAULT_PAGE, AgentRequests, Cursor, IdempotencyKey, Limit
+from backend.app.api.v1.schemas import ApprovalBody, ClarificationAnswers, EditBody, RejectBody, RequestCreate
+
+router = APIRouter(prefix="/projects/{project_id}/requests", tags=["Agent requests"])
+
+
+@router.post("", status_code=201)
+def create_request(project_id: str, body: RequestCreate, requests: AgentRequests, response: Response,
+                   idempotency_key: IdempotencyKey = None) -> dict[str, Any]:
+    """Submit a request. It runs until it finishes or needs input (see `awaiting`).
+    With `Idempotency-Key`, a repeat returns the first response (status 200, header `Idempotent-Replay: true`)."""
+    view, replayed = requests.create(project_id, body.text, body.adapter_id, body.conversation_id, idempotency_key)
+    if replayed:
+        response.status_code = 200
+        response.headers["Idempotent-Replay"] = "true"
+    return view
+
+
+@router.get("")
+def list_requests(project_id: str, requests: AgentRequests, limit: Limit = DEFAULT_PAGE, cursor: Cursor = None) -> dict[str, Any]:
+    return requests.list(project_id, limit, cursor).model_dump()
+
+
+@router.get("/{request_id}")
+def get_request(project_id: str, request_id: str, requests: AgentRequests) -> dict[str, Any]:
+    """State of a request: status, requirements, pending questions or approval, report."""
+    return requests.get(project_id, request_id)
+
+
+@router.post("/{request_id}/clarifications")
+def answer_clarifications(project_id: str, request_id: str, body: ClarificationAnswers, requests: AgentRequests) -> dict[str, Any]:
+    """Answer the pending questions (keys = question `field`). `answers: null` cancels the request."""
+    return requests.clarify(project_id, request_id, body.answers)
+
+
+@router.get("/{request_id}/plan")
+def get_plan(project_id: str, request_id: str, requests: AgentRequests) -> dict[str, Any]:
+    """The plan, its hash and the policy decision. Approve against this hash."""
+    return requests.plan(project_id, request_id)
+
+
+@router.post("/{request_id}/approve")
+def approve(project_id: str, request_id: str, requests: AgentRequests, body: ApprovalBody | None = None) -> dict[str, Any]:
+    """Approve the pending plan and run it. Nothing executes before this call."""
+    return requests.decide(project_id, request_id, "approve", plan_hash=body.plan_hash if body else None)
+
+
+@router.post("/{request_id}/reject")
+def reject(project_id: str, request_id: str, requests: AgentRequests, body: RejectBody | None = None) -> dict[str, Any]:
+    return requests.decide(project_id, request_id, "reject")
+
+
+@router.post("/{request_id}/edit")
+def edit(project_id: str, request_id: str, body: EditBody, requests: AgentRequests) -> dict[str, Any]:
+    """Change values; the agent re-checks them and builds a new plan for approval."""
+    return requests.decide(project_id, request_id, "edit", answers=body.answers)
+
+
+@router.get("/{request_id}/artifacts")
+def list_artifacts(project_id: str, request_id: str, requests: AgentRequests) -> dict[str, Any]:
+    return requests.artifacts(project_id, request_id)
+
+
+@router.get("/{request_id}/artifacts/{artifact_id}/download")
+def download_artifact(project_id: str, request_id: str, artifact_id: str, requests: AgentRequests) -> FileResponse:
+    """Authorized download: the request must belong to the project; the file is checked inside the workspace and by checksum."""
+    path, info = requests.artifact_file(project_id, request_id, artifact_id)
+    return FileResponse(path, media_type="application/octet-stream", filename=f"{artifact_id}.{(info['format'] or 'bin').lower()}")

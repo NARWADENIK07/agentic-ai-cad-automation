@@ -32,7 +32,7 @@ from agent_core.graph import resume_approval, resume_request, start_request  # n
 TABLES = {
     "users", "organizations", "memberships", "projects", "cad_documents", "cad_revisions", "cad_operations",
     "conversations", "messages", "execution_plans", "execution_jobs", "job_events", "validation_reports",
-    "approvals", "audit_logs", "change_requests", "impact_reports",
+    "approvals", "audit_logs", "change_requests", "impact_reports", "idempotency_records", "agent_requests",
 }
 PASS = {"status": "pass", "checks": []}
 

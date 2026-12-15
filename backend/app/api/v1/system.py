@@ -1,0 +1,43 @@
+"""Health, diagnostics and adapters (F12)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter
+
+from backend.app.api.deps import Runtime
+from backend.app.core.runtime import BUILTIN_ADAPTERS
+from common.errors import CADError
+
+router = APIRouter()
+
+
+@router.get("/health", tags=["System"])
+def health() -> dict[str, str]:
+    """Liveness: the API process answers."""
+    return {"status": "ok", "service": "agentic-ai-cad-automation", "api_version": "v1"}
+
+
+@router.get("/diagnostics", tags=["System"])
+def diagnostics(runtime: Runtime) -> dict[str, Any]:
+    """Readiness: database reachable, adapters registered. No paths, no secrets."""
+    runtime.ping_database()
+    return {"status": "ok", "database": "ok", "adapters": runtime.adapters.discover(),
+            "default_adapter": runtime.default_adapter, "max_upload_bytes": runtime.max_upload_bytes}
+
+
+@router.get("/adapters", tags=["Adapters"])
+def list_adapters(runtime: Runtime) -> dict[str, Any]:
+    """Registered CAD adapters. Capabilities are detected on demand, see the next route."""
+    return {"items": [{"id": i, "default": i == runtime.default_adapter, "known": i in BUILTIN_ADAPTERS}
+                      for i in runtime.adapters.discover()], "next_cursor": None}
+
+
+@router.get("/adapters/{adapter_id}/capabilities", tags=["Adapters"])
+def adapter_capabilities(adapter_id: str, runtime: Runtime) -> dict[str, Any]:
+    """The adapter's C8 capability report, probed at runtime (connects the adapter on first use)."""
+    result = runtime.adapter(adapter_id).get_capabilities()
+    if not result.ok or result.data is None:
+        raise CADError(result.error.code, result.error.message, retryable=result.error.retryable)  # type: ignore[union-attr]
+    return result.data.model_dump(mode="json")

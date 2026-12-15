@@ -1,6 +1,6 @@
 # CONTRACTS — shared interfaces
 
-**Version:** 1.0 (frozen at the end of F10, ADR D-021). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
+**Version:** 1.1 (frozen at 1.0 at the end of F10, ADR D-021; 1.1 adds C11 implementation notes, ADR D-023). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
 **Change rule:** edit only with an ADR in `DECISIONS.md`, a version bump here, updated tests, and a line in PROGRESS.md → Contract changes log. Where an older document uses a different name, this file wins. F00 may map existing code names onto these; existing code names win for operations that already exist, and the mapping is recorded under C5.
 
 ---
@@ -145,6 +145,8 @@ F10 (D-021) implements the lifecycle in `agent_core/graph/`: `needs_clarificatio
 ## C11 API conventions
 
 Base `/api/v1`. JSON only. Errors: `{"error": {"code", "message", "correlation_id", "retryable"}}`. Pagination: `?limit=&cursor=` → `{"items": [], "next_cursor": null}`. `Idempotency-Key` header on job and request creation. All resources are project-scoped and authorized server-side.
+
+Implemented in F12 (ADR D-023), `backend/app/api/` and `backend/app/services/`: the envelope has exactly those four keys (no `details`) and applies to `/api/v1` only; legacy routes keep `{"detail": ...}`. `limit` is 1-200 (default 50); the cursor is the last returned key. `Idempotency-Key` is 1-128 characters of `A-Za-z0-9._:-`, scoped per project; a replay answers 200 with `Idempotent-Replay: true`, the same key with another body is `CONFLICT`. The correlation id is taken from `X-Correlation-ID` when it matches `[A-Za-z0-9._-]{8,64}`, else generated, and is always returned in the same header. Route list: CODEMAP, schema: `docs/openapi.json`.
 
 ## C12 Risk and approval policy
 

@@ -51,15 +51,17 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 
 | What | Command or path |
 |---|---|
-| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (529 passed, 1 skipped; add `and not ollama` when a model server is running) |
+| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (572 passed, 1 skipped; add `and not ollama` when a model server is running) |
 | FreeCAD tests | `python -m pytest -m freecad` (71 passed, 1 skipped) |
-| All tests | `python -m pytest` (600 passed, 2 skipped; plus 2 ollama) |
+| All tests | `python -m pytest` (643 passed, 2 skipped; plus 2 ollama) |
 | Live Ollama test | `python -m pytest -m ollama` (skips when no server) |
 | Lint | `python -m ruff check .` (rules `E4,E7,E9,F` in `pyproject.toml`) |
 | Health check | `python scripts/doctor.py` (`--json` for machine output) |
 | Health check via CLI | `python -m backend.app.main doctor` (older CLI, same environment checks) |
 | FreeCAD smoke test | `python scripts/smoke_test.py` |
-| API app (FastAPI) | `backend/app/api.py` → `app` (run: `uvicorn backend.app.api:app`) |
+| API app (FastAPI) | `backend/app/api/` → `app` (run: `uvicorn backend.app.api:app`; env `CADSTUDIO_DATABASE_URL`, `CADSTUDIO_API_WORKSPACE`; docs at `/docs`) |
+| OpenAPI file | `python scripts/export_openapi.py` (`--check` exits 1 if `docs/openapi.json` is stale) |
+| API tests | `python -m pytest tests/api` (43, MockAdapter, no external service) |
 | Agent CLI | `python -m agent_core.cli --adapter freecad\|mock --workspace output/agent --project proj_demo` (usage in README and `agent_core/cli.py`) |
 | Run migrations (SQLite default or `CADSTUDIO_DATABASE_URL`) | `python -m backend.app.database.migrate [url]`; new migration: `alembic -x url=<url> revision --autogenerate -m msg` (a test fails if models and migrations differ) |
 | Tests on PostgreSQL | `docker compose --profile postgres up -d`, `CADSTUDIO_TEST_POSTGRES_URL=postgresql+psycopg://cadstudio:cadstudio@localhost:5432/cadstudio python -m pytest -m integration` |
@@ -81,7 +83,7 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `cad_engine/validators/operation_validator.py` | Discriminated-union validation of creation payloads | `CADOperation`, `validate_operation()` | existing | `test_operation_schema.py` |
 | `cad_engine/operations/create_{box,cylinder,sphere,cone,sketch,pad,pocket}.py` | One creation operation per module, each running its macro | `create_box()` … `create_pocket()` | existing | matching `test_create_*.py` (FreeCAD) |
 | `cad_engine/macros/*.FCMacro` | FreeCAD macros run in FreeCAD's own process | executed by the operations above | existing | via FreeCAD tests |
-| `backend/app/api.py` | FastAPI application | `app`; routes `/health`, `/operations`, `/document-actions`, `/documents`, `/models`, `/documents/inspect`, `/documents/pad`, `/documents/pocket` | existing | `test_api.py` |
+| `backend/app/api/legacy.py` | (moved from `backend/app/api.py`, F12) Old routes as an `APIRouter`, unchanged: `/health`, `/operations`, `/document-actions`, `/documents`, `/models`, `/documents/inspect`, `/documents/pad`, `/documents/pocket`; keep `{"detail"}` errors | `router`, `cad_service` | existing | `test_api.py` (24) |
 | `backend/app/main.py` | Command-line entry point (`doctor` subcommand) | `main()` | existing | manual |
 | `backend/app/core/environment_check.py` | Environment probes shared by executor, doctor and CLI | `PROJECT_ROOT`, `OUTPUT_DIR`, `find_freecad_cmd()`, `check_*()` | existing | indirect |
 | `scripts/doctor.py` | Health check: Python, git, FreeCAD path and version, output dir, packages, optional services | `build_report()`, `main()` | F00 | `tests/unit/test_doctor.py` |
@@ -154,8 +156,32 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `backend/app/repositories/runs.py` | Scoped repositories: conversations, messages, plans, approvals, operations, validation reports, documents, revisions, jobs, job events (`append` keeps `sequence`), audit logs (append-only), change requests, impact reports | `PlanRepository` ... | F11 | same |
 | `backend/app/repositories/audit_sink.py` | `DbAuditSink(session_factory, scope)`: audit row plus projection into plan/approval/operation/validation tables, one transaction | `DbAuditSink` | F11 | same, `test_flagship_freecad.py` |
 | `backend/app/repositories/revision_store.py` | `DbRevisionStore(session_factory, workspace_root, actor)`: same interface as `FilesystemRevisionStore`; file first, rows second, cleanup on failure | `DbRevisionStore` | F11 | same |
+| `backend/app/api/app.py`, `__init__.py` | App factory: correlation middleware, error handlers, legacy + v1 routers. `create_app(runtime=None)` (instance or factory; default reads the environment on first use, nothing at import) | `create_app()`, `app` | F12 | `tests/api/` |
+| `backend/app/api/errors.py`, `middleware.py`, `deps.py` | C11 envelope handlers (`/api/v1` only); pure-ASGI correlation id; dependencies `get_current_actor` (local actor `usr_local`, F14 replaces it), `get_runtime`, service providers, `Limit`/`Cursor`/`IdempotencyKey` | `install_error_handlers()`, `CorrelationIdMiddleware` | F12 | `test_conventions.py` (17) |
+| `backend/app/api/v1/` | Routers, no DB access (a test parses imports): `system.py`, `projects.py`, `documents.py`, `requests.py`, `jobs.py`, `schemas.py` (bodies). Routes below | `router` | F12 | `tests/api/` |
+| `backend/app/core/runtime.py` | `ApiRuntime` (session factory, workspace, adapter registry, gateway factory, SQLite checkpointer, `adapter(id)` connects lazily), `runtime_from_environment()`, `ensure_local_actor()`, `LOCAL_ACTOR` | same | F12 | `tests/api/api_support.py` |
+| `backend/app/services/` | Authorization and use cases: `projects.py` (`ProjectService.scope`), `documents.py`, `agent_requests.py` (runs the graph per call; `scrub()` removes path keys), `jobs.py` (stub), `uploads.py` (limit while streaming, `.FCStd` zip check), `idempotency.py` (`run_once`), `pagination.py` (`Page`, `paginate`) | `*Service` | F12 | `tests/api/` |
+| `backend/app/database/models.py`, `repositories/runs.py`, `migrations/versions/0002_*` | (changed) tables `idempotency_records`, `agent_requests`; `AgentRequestRepository` | — | F12 | `test_persistence.py` |
+| `scripts/export_openapi.py`, `docs/openapi.json` | Generates the schema (consumed by F15) | `render()`, `main()` | F12 | `tests/api/test_openapi.py` (3) |
 | `docker-compose.yml` | Optional `postgres` profile (local dev only) | `docker compose --profile postgres up -d` | F11 | `-m integration` |
 | `tests/unit/test_common_*.py` | Tests for every `common/` module (196 non-FreeCAD tests in total at F01 end) | — | F01 | — |
+
+## API v1 routes (F12), prefix `/api/v1`
+
+| Method and path | Purpose |
+|---|---|
+| `GET /health`, `GET /diagnostics` | liveness; database and adapters |
+| `GET /adapters`, `GET /adapters/{id}/capabilities` | registered adapters; C8 report (connects on first use) |
+| `GET/POST /projects`, `GET /projects/{pid}` | list (paginated), create, read |
+| `GET /projects/{pid}/documents`, `GET .../{name}` | list, read |
+| `POST .../documents/{name}/import` | raw `.FCStd` body -> revision 1 |
+| `GET .../{name}/inspect[?revision_id=]`, `GET .../{name}/revisions` | stored facts, checksum verified; revision list |
+| `GET .../{name}/revisions/{rev}/download`, `POST .../{name}/export` | authorized download; `FCStd` only |
+| `POST/GET /projects/{pid}/requests`, `GET .../{rid}` | create (`Idempotency-Key`), list, state (`awaiting`: clarification, approval or null) |
+| `POST .../{rid}/clarifications`, `GET .../{rid}/plan` | answers (`null` cancels); plan, hash, policy |
+| `POST .../{rid}/approve`, `/reject`, `/edit` | decisions; approve may carry `plan_hash` (mismatch -> `APPROVAL_REQUIRED`) |
+| `GET .../{rid}/artifacts`, `GET .../{rid}/artifacts/{aid}/download` | artifact list; authorized download |
+| `POST/GET /projects/{pid}/jobs`, `GET .../{job}`, `.../{job}/events` | stub: `queued` + C10 event (`Idempotency-Key`) |
 
 ## Agent graph (F09 + F10)
 
@@ -202,7 +228,8 @@ State fields (`AgentState`): `request_id` (also the checkpoint thread id) `user_
 | `tests/unit/` | `test_persistence.py` (17 + 1 `integration`), `test_doctor.py`, `test_contract_c5_names.py`, `test_common_{errors,results,units,ids,logging,config,isolation}.py`, `test_revisions_store.py` (26), `test_cad_ir.py` (31), `test_adapters.py` (23), `test_llm_gateway.py` (29), `test_llm_ollama_live.py` (1, `ollama`) | `unit`, one `freecad` |
 | `tests/adapters/` | `test_primitives_freecad.py` (8), `test_modeling_freecad.py` (12), `test_features_freecad.py` (15), `test_revisions_freecad.py` (1), `test_cad_ir_freecad.py` (1), `test_conformance_freecad.py` (13), `test_freecad_adapter_probe.py` (3), `test_conformance_mock.py` (13, no FreeCAD, unmarked) real FreeCAD runs (except the mock file), workspace under `output/test_workspaces/` | `freecad` |
 | `tests/agent/` | `test_golden.py`, `test_clarification.py`, `test_golden_ollama.py` (`ollama`), `agent_test_support.py`, `golden/requests.yaml`; F10: `test_execution.py` (18, mock), `test_cli.py` (6), `exec_support.py`, `test_flagship_freecad.py` (2, `freecad`) | `unit`, one `ollama`, 2 `freecad` |
-| `tests/api/`, `tests/e2e/` | not created yet | — |
+| `tests/api/` | F12: `test_flow.py` (10), `test_conventions.py` (17), `test_documents.py` (13 + parametrized), `test_openapi.py` (3), `api_support.py`, `conftest.py`; 43 tests total | `unit` |
+| `tests/e2e/` | not created yet | — |
 
 Existing flat tests are to be moved into the CLAUDE.md folders when their feature touches them (AUDIT.md §5 issue 4).
 

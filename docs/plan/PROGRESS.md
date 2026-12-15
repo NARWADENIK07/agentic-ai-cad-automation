@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress (F11 closed on 2026-12-15)
-- Next up: F12 — Backend API v1
+- Feature: none in progress (F12 closed on 2026-12-15)
+- Next up: F13 — Background jobs and live events
 
 ## Ledger
 
@@ -25,7 +25,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F09 | [Agent graph part 1: intent, requirements, clarification](features/F09_agent-requirements.md) | 2 Agent | F06, F08 | detailed | DONE | 2026-12-15 | see tag `F09-done` | 529 passed, 2 skipped with FreeCAD (462 passed + 1 skipped non-FreeCAD; 67 passed + 1 skipped FreeCAD); ruff clean; 52 new (23 golden, 9 flow, 20 unit) + 1 ollama test; Ollama golden pass rate not measured |
 | F10 | [Agent graph part 2: plan, approve, execute, validate, report (Milestone M1)](features/F10_agent-execution.md) **(M1)** | 2 Agent | F05, F07, F09 | detailed | DONE | 2026-12-15 | see tag `F10-done` | 582 passed, 2 skipped with FreeCAD (512 passed + 1 skipped non-FreeCAD; 70 passed + 1 skipped FreeCAD); ruff clean; 53 new (25 planning/policy/recovery/measure unit, 18 execution with MockAdapter, 6 CLI, 2 FreeCAD flagship + box, 1 FreeCAD STEP export, 1 STEP capability unit); no Ollama run; flagship passes on MockAdapter and FreeCAD (M1) |
 | F11 | [Persistence, repositories and audit log](features/F11_persistence.md) | 3 Platform | F10 | detailed | DONE | 2026-12-15 | see tag `F11-done` | 600 passed, 2 skipped with FreeCAD (529 passed + 1 skipped non-FreeCAD, ollama excluded; 71 passed + 1 skipped FreeCAD); ruff clean; 18 new (17 unit, 1 PostgreSQL integration, passed against postgres:16) + 1 FreeCAD DB flagship; agent suite also passes on the DB sinks (56) |
-| F12 | [Backend API v1](features/F12_api-v1.md) | 3 Platform | F11 | detailed | NOT_STARTED | | | |
+| F12 | [Backend API v1](features/F12_api-v1.md) | 3 Platform | F11 | detailed | DONE | 2026-12-15 | see tag `F12-done` | 643 passed, 2 skipped with FreeCAD (572 passed + 1 skipped non-FreeCAD, ollama and integration excluded; 71 passed + 1 skipped FreeCAD); ruff clean; 43 new in `tests/api` (flow with MockAdapter, envelope over 26 routes, idempotency, traversal, oversized upload); legacy 24 pass; PostgreSQL not run |
 | F13 | [Background jobs and live events](features/F13_jobs-events.md) | 3 Platform | F12 | detailed | NOT_STARTED | | | |
 | F14 | [Authentication and authorization (Milestone M2)](features/F14_auth.md) **(M2)** | 3 Platform | F13 | detailed | NOT_STARTED | | | |
 | F15 | [Web app shell and Claude-style design system](features/F15_web-shell.md) | 4 Interface | F14 | detailed | NOT_STARTED | | | |
@@ -68,6 +68,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 
 | Date | Contract | Change | ADR | Features affected |
 |---|---|---|---|---|
+| 2026-12-15 | C11 | Implementation notes only (envelope keys, pagination limits, idempotency, correlation id). Contracts version 1.1. No shape change. | D-023 | F12 |
 | 2026-12-15 | none | F11 uses C4 and C9 as written; table definitions recorded in CODEMAP (ADR D-022) | D-022 | F11 |
 | 2026-12-15 | all | **Frozen at 1.0.** Additions only: `APPROVAL_REQUIRED`/`VALIDATION_FAILED` usage (C2), lifecycle implemented (C9), STEP in the FreeCAD capability report (C8), runtime op `export_step` (C13), plan-expectation check ids and status `unmeasured` (C14). No shape broken. | D-021 | F10 |
 | 2026-12-15 | none | F09 uses C3, C6, C9 as written; no contract change (ADR D-020 records agent decisions) | D-020 | F09 |
@@ -175,6 +176,14 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F11 | `audit_logs` are append-only by repository convention, not tamper-evident (no hash chain, no DB trigger) | low | F30 |
 | F11 | Staging folders and scratch documents are still not garbage-collected (F05/F10 notes) | low | F13 jobs |
 | F11 | The CLI still uses the filesystem store and file audit sink; no flag selects the database yet | low | F12 |
+
+| F12 | Requests run synchronously inside the HTTP call; a long run blocks a worker thread | medium | F13 |
+| F12 | Concurrent first calls with one `Idempotency-Key` can create two resources | low | F13 (unique reservation before create) |
+| F12 | Document `inspect` returns stored facts, not a live CAD re-inspection; export is `FCStd` only | low | F22 / F23 |
+| F12 | Oversized upload is 422 `INVALID_PARAMETERS` (no 413-style code in C2); `HTTP_STATUS` review item from F01 not changed | low | ADR if F15 needs it |
+| F12 | Migration 0002 verified on SQLite only | low | next PostgreSQL run (`-m integration`) |
+| F12 | No API test drives the FreeCAD adapter end to end; no rate limiting; actor is fixed `usr_local` | medium | F14 (actor), F30 (limits) |
+| F12 | Adapter/model are connected lazily and shared in-process; a failed FreeCAD connect is retried each call | low | F13 |
 
 Full list with context: `docs/plan/AUDIT.md` §5.
 

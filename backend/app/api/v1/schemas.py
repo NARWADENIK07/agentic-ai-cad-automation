@@ -1,0 +1,48 @@
+"""Request bodies for ``/api/v1`` (F12). Responses are plain JSON built by the services."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class _Body(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ProjectCreate(_Body):
+    name: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=2000)
+
+
+class RequestCreate(_Body):
+    text: str = Field(min_length=1, max_length=20000, description="The engineering request in plain language.")
+    adapter_id: str | None = Field(default=None, max_length=64)
+    conversation_id: str | None = Field(default=None, max_length=48)
+
+
+class ClarificationAnswers(_Body):
+    answers: dict[str, str] | None = Field(
+        description="Answers keyed by the field name of each question. `null` cancels the request.")
+
+
+class ApprovalBody(_Body):
+    plan_hash: str | None = Field(default=None, max_length=64, description="Hash of the plan the user saw; a mismatch is refused.")
+
+
+class EditBody(_Body):
+    answers: dict[str, str] = Field(min_length=1, description="Changed values keyed by field name; the plan is rebuilt.")
+
+
+class RejectBody(_Body):
+    reason: str = Field(default="", max_length=2000)
+
+
+class ExportBody(_Body):
+    format: Literal["FCStd", "STEP", "IGES"] = "FCStd"
+    revision_id: str | None = Field(default=None, max_length=48)
+
+
+class JobCreate(_Body):
+    request_id: str | None = Field(default=None, max_length=48)
