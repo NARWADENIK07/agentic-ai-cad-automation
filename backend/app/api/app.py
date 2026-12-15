@@ -14,6 +14,7 @@ from fastapi import FastAPI
 from backend.app.api import legacy
 from backend.app.api.errors import install_error_handlers
 from backend.app.api.middleware import CorrelationIdMiddleware
+from backend.app.api.static_web import install_web, web_dist_from_environment
 from backend.app.api.v1 import router as v1_router
 from backend.app.core.runtime import ApiRuntime, runtime_from_environment
 from common.version import app_version
@@ -56,4 +57,7 @@ def create_app(runtime: ApiRuntime | Callable[[], ApiRuntime] | None = None) -> 
     install_error_handlers(app)
     app.include_router(legacy.router)
     app.include_router(v1_router)
+    web_dist = web_dist_from_environment()
+    if web_dist is not None:  # F31: optional, added last so no API route is shadowed
+        install_web(app, web_dist)
     return app

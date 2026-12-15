@@ -1,19 +1,63 @@
-# Optional services. Nothing here is needed for development: SQLite is the default (ADR D-004, D-022).
-# PostgreSQL profile:   docker compose --profile postgres up -d
-#   export CADSTUDIO_DATABASE_URL=postgresql+psycopg://cadstudio:cadstudio@localhost:5432/cadstudio
-#   python -m backend.app.database.migrate
-# The password below is a throwaway for a local development container only.
+# CAD Studio stack (F31). One service is always on; the others are optional profiles.
+#
+#   cp .env.example .env          # then set CADSTUDIO_AUTH_SECRET (Compose refuses to start without it)
+#   docker compose up -d --build  # API + web app on http://127.0.0.1:8000
+#
+# Optional profiles:
+#   docker compose --profile postgres up -d   # PostgreSQL 16; set POSTGRES_PASSWORD and CADSTUDIO_DATABASE_URL in .env
+#   docker compose --profile ollama up -d     # local model server; then pull a model (see configs/model_providers.compose.yaml)
+#
+# There is no separate worker: background jobs run inside the api process (F13). No Redis, no Celery.
+# Data (database, documents, revisions) lives on the named volume `cadstudio_data`; back it up before upgrading.
 services:
+  api:
+    build: .
+    image: cadstudio-api:${CADSTUDIO_IMAGE_TAG:-local}
+    restart: unless-stopped
+    ports:
+      - "${CADSTUDIO_BIND:-127.0.0.1}:${CADSTUDIO_PORT:-8000}:8000"
+    environment:
+      CADSTUDIO_AUTH_SECRET: "${CADSTUDIO_AUTH_SECRET:?Set CADSTUDIO_AUTH_SECRET in .env (see .env.example)}"
+      CADSTUDIO_AUTH_MODE: "${CADSTUDIO_AUTH_MODE:-required}"
+      CADSTUDIO_REGISTRATION: "${CADSTUDIO_REGISTRATION:-open}"
+      CADSTUDIO_LOG_LEVEL: "${CADSTUDIO_LOG_LEVEL:-INFO}"
+      CADSTUDIO_DATABASE_URL: "${CADSTUDIO_DATABASE_URL:-sqlite:////data/cadstudio.sqlite3}"
+      CADSTUDIO_LLM_PROVIDER: "${CADSTUDIO_LLM_PROVIDER:-}"
+      CADSTUDIO_KNOWLEDGE_EMBEDDER: "${CADSTUDIO_KNOWLEDGE_EMBEDDER:-}"
+      CADSTUDIO_KNOWLEDGE_MODEL: "${CADSTUDIO_KNOWLEDGE_MODEL:-}"
+      ONSHAPE_ACCESS_KEY: "${ONSHAPE_ACCESS_KEY:-}"
+      ONSHAPE_SECRET_KEY: "${ONSHAPE_SECRET_KEY:-}"
+      ONSHAPE_BASE_URL: "${ONSHAPE_BASE_URL:-}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+    volumes:
+      - cadstudio_data:/data
+      - ./configs/model_providers.compose.yaml:/app/configs/model_providers.yaml:ro
+
   postgres:
     image: postgres:16
     profiles: ["postgres"]
+    restart: unless-stopped
     environment:
       POSTGRES_USER: cadstudio
-      POSTGRES_PASSWORD: cadstudio
+      # Empty by default on purpose: the container refuses to start without a password, so choose one in .env.
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-}"
       POSTGRES_DB: cadstudio
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       - cadstudio_pg:/var/lib/postgresql/data
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - cadstudio_ollama:/root/.ollama
+
 volumes:
+  cadstudio_data:
   cadstudio_pg:
+  cadstudio_ollama:

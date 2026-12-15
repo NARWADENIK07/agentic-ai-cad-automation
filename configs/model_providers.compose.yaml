@@ -1,0 +1,30 @@
+# LLM providers when the stack runs under docker-compose.yml (F31). Same as model_providers.yaml except that the
+# local model server is the `ollama` service (profile `ollama`) instead of localhost.
+# Pull a model first:  docker compose --profile ollama exec ollama ollama pull llama3.1:8b
+default_provider: ollama
+
+privacy:
+  allow_external_data_transfer: false
+  log_content: false
+
+retry:
+  max_attempts: 3
+  backoff_seconds: 0.5
+  max_backoff_seconds: 8.0
+
+timeout_seconds: 60.0
+
+providers:
+  ollama:
+    kind: ollama
+    base_url: http://ollama:11434
+    model: llama3.1:8b
+    context_size: 8192
+  anthropic:
+    kind: anthropic
+    model: claude-sonnet-5-5
+    api_key_env: ANTHROPIC_API_KEY
+  openai:
+    kind: openai
+    model: gpt-4.1
+    api_key_env: OPENAI_API_KEY
