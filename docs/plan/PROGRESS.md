@@ -52,7 +52,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-F30 started 2026-12-16. Spec rewritten (detailed) and approved. Branch stack: `feature/F28-onshape-adapter` (not merged to main) -> `feature/F29-solidworks-adapter` (skip commit only, closed) -> `feature/F30-security-hardening`. Build order is section 3 of the F30 file; done so far: nothing built yet.
+F30 started 2026-12-16. Spec rewritten (detailed) and approved. Branch stack: `feature/F28-onshape-adapter` (not merged to main) -> `feature/F29-solidworks-adapter` (skip commit only, closed) -> `feature/F30-security-hardening`. Build order is section 3 of the F30 file; done so far: step 2 and 3 started: `docs/plan/security/THREAT_MODEL.md` (surfaces, process-launch table P1-P8, path table H1-H8, findings F30-01..04 open, unfixed). Next: finish path rows H5-H8 and P8 (bridge executor), then RELEASE_GATE.md, then tests/security, then fixes.
 
 ## Environment facts
 
