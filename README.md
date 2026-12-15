@@ -375,6 +375,16 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
+Optional: project knowledge (F26) needs extra packages and a local embedding model. Without them the app runs and the knowledge routes answer a clear error:
+
+```bash
+pip install -r requirements-knowledge.txt   # chromadb, python-docx, pypdf
+ollama pull nomic-embed-text                # default embedder, local only
+# offline alternative, lexical only: CADSTUDIO_KNOWLEDGE_EMBEDDER=hashing
+```
+
+See `docs/rule_packs.md` for the rule pack format.
+
 ### 4. Configure FreeCAD
 
 Install FreeCAD and make sure the FreeCAD command-line executable is available.

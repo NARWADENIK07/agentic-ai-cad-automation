@@ -133,20 +133,25 @@ Unit and API tests run with no external service: `HashingEmbedder` or `FakeEmbed
 
 ## 8. Definition of done
 
-- [ ] Chroma, python-docx and pypdf are optional extras in `requirements-knowledge.txt` with install notes; the unit suite passes with them hidden
-- [ ] Embedding choice measured and recorded (ADR D-037, `docs/plan/reports/F26_retrieval.md`); BGE-M3 stated as not measured
-- [ ] Retrieval is scoped to authorized projects at the service, the retriever and the index; the isolation tests pass
-- [ ] Every answer and hint carries a citation; no retrieved text reaches a prompt or a requirement value
-- [ ] Rule results are labeled configured checks, with rule id and measured value; no built-in pack carries engineering numbers
-- [ ] Upload limits, magic-byte checks and isolated parsing proven by tests
-- [ ] Contracts 1.13 and ADR D-037 written; CODEMAP, PROGRESS and DECISIONS updated; `openapi.json` and `api-schema.ts` current
-- [ ] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, existing tests do not regress, lint clean, errors use the CONTRACTS envelope, no secrets in logs, state files updated, committed)
+- [x] Chroma, python-docx and pypdf are optional extras in `requirements-knowledge.txt` with install notes; the unit suite passes with them hidden (1169 passed, 23 skipped with the optional packages hidden)
+- [x] Embedding choice measured and recorded (ADR D-037, `docs/plan/reports/F26_retrieval.md`); BGE-M3 stated as not measured (`docs/plan/reports/F26_retrieval.md`, D-037)
+- [x] Retrieval is scoped to authorized projects at the service, the retriever and the index; the isolation tests pass (`tests/unit/test_knowledge_engine.py`, `tests/api/test_knowledge_service.py`, `test_knowledge_api.py`)
+- [x] Every answer and hint carries a citation; no retrieved text reaches a prompt or a requirement value (`tests/agent/test_knowledge_flow.py`, `tests/api/test_knowledge_agent_api.py`)
+- [x] Rule results are labeled configured checks, with rule id and measured value; no built-in pack carries engineering numbers (`tests/unit/test_rule_packs.py`)
+- [x] Upload limits, magic-byte checks and isolated parsing proven by tests
+- [x] Contracts 1.13 and ADR D-037 written; CODEMAP, PROGRESS and DECISIONS updated; `openapi.json` and `api-schema.ts` current
+- [x] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, existing tests do not regress, lint clean, errors use the CONTRACTS envelope, no secrets in logs, state files updated, committed)
+
 
 ## 9. Handoff
 
-Written by `/finish-feature`, read by later features. Facts only: paths, names, numbers, gotchas. Record:
+Facts for later features (written 2026-12-15):
 
-- Ingestion pipeline and storage layout
-- Rule pack format
-
-_Not yet written._
+- **Pipeline:** `knowledge_engine.pipeline.ingest(scope, document_id, name, data, embedder, store)` is all-or-nothing: `detect_kind` (magic bytes) -> `load_document` (PDF and DOCX in a `python -I` child, 30 s, 500 pages, 2,000,000 characters) -> `chunk_document` (target 800, max 1200, overlap 100, max 500 chunks, `chunk_id = sha256(doc_sha + ordinal)[:16]`) -> embed in batches of 32 -> `store.add`. Limits: 20 MiB per file, 200 documents per project.
+- **Storage:** files `<workspace>/knowledge/<project>/<art_id>.<ext>` plus `<art_id>.chunks.json`; index `<workspace>/knowledge/_index` (Chroma if importable, else in-memory); packs `<workspace>/rule_packs/<project>/<art_id>.yaml`. Tables `knowledge_documents`, `rule_packs` (migration 0007, project-scoped). The database decides which documents exist; the index is a cache rebuilt from `.chunks.json` when missing or when the embedder id changed. Deleting a document removes its row (soft), index entries and files; rule pack files are only deactivated. No retention policy.
+- **Embedders:** default `ollama:nomic-embed-text` (env `CADSTUDIO_KNOWLEDGE_EMBEDDER=ollama|hashing`, `CADSTUDIO_KNOWLEDGE_MODEL`); loopback only. Hashing id is `hashing-1024-v2` (lexical). Each embedder has `hint_floor`: nomic 0.6, hashing 0.2, other models 0.0. Tests of the API and agent use hashing or a fake embedder explicitly; a test that builds `ApiRuntime` without setting the env gets the Ollama default.
+- **Retrieval:** `Retriever.search(scope, query, documents, k, floor)`; four isolation layers (collection per project and embedder, `project_id` filter, `allowed_document_ids`, post-filter against active rows). Passages are display data; never put them into a prompt, requirement or parse.
+- **Hints:** `agent_core.knowledge_hints.add_hints` runs in `clarify` before the interrupt; fixed per-field queries `HINT_QUERIES`; failure gives `hints: []`. **Future UI must not present hints as confident**: the score is a similarity, and in the gold set wrong passages for paraphrase questions scored 0.63 to 0.66.
+- **Rule packs:** format in `docs/rule_packs.md`, contract in CONTRACTS C20. Evaluated inside `validate_model` when `ExecutionDeps.rules` is non-empty (loaded by `agent_graph` only when `connect=True`). Check ids `rule_<pack>_<rule>[_<k>]`; `warn` -> saved revision with `validation_status: warn`; `fail` -> `VALIDATION_FAILED`, no revision; a tampered pack -> `INTERNAL_ERROR` `reason=integrity`. Edge distance only for `create_mounting_plate` (`context.outline == "rectangular"`).
+- **Gotchas:** `MockAdapter` writes no native file, so a graph test cannot expect a revision (use a file-writing adapter). `yaml.safe_dump` emits aliases for a reused dict, which the loader refuses. `measurements_from` now also keeps `bbox_min_mm`, `bbox_max_mm`, `hole_axes`.
+- **Numbers:** gold set 12 passages, 10 answerable questions: hashing top 1 5/10, top 3 8/10; nomic top 1 8/10, top 3 8/10; paraphrase 1/3 for both. BGE-M3 not measured.
