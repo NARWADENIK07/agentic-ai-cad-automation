@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import Depends, Header, Query, Request
+from fastapi import Depends, Header, Query
+from starlette.requests import HTTPConnection
 
 from backend.app.core.runtime import LOCAL_ACTOR, ApiRuntime
 from backend.app.services.agent_requests import AgentRequestService
@@ -14,7 +15,7 @@ from backend.app.services.pagination import DEFAULT_LIMIT, MAX_LIMIT
 from backend.app.services.projects import ProjectService
 
 
-def get_runtime(request: Request) -> ApiRuntime:
+def get_runtime(request: HTTPConnection) -> ApiRuntime:
     return request.app.state.get_runtime()
 
 

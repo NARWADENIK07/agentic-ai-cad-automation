@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from api_support import V1, Api
+from api_support import FLAGSHIP, V1, Api, flagship_script
 
 from common.errors import ErrorCode
 
@@ -39,7 +39,7 @@ def routes(project: str) -> list[tuple[str, str, dict | None, int]]:
         ("POST", f"{p}/requests/{BAD}/reject", {}, 404),
         ("POST", f"{p}/requests/{BAD}/edit", {"answers": {}}, 422),
         ("GET", f"{p}/requests/{BAD}/artifacts/art_x/download", None, 404),
-        ("POST", f"{p}/jobs", {"request_id": BAD}, 404),
+        ("POST", f"{p}/jobs", {"text": "x", "adapter_id": "nope"}, 404),
         ("GET", f"{p}/jobs/{JOB}", None, 404),
         ("GET", f"{p}/jobs/{JOB}/events", None, 404),
     ]
@@ -91,7 +91,7 @@ def test_correlation_id_is_echoed_or_generated(api: Api):
 def test_idempotency_key_returns_the_same_request(api: Api):
     project = api.project()
     first = api.submit(project, **{"Idempotency-Key": "k-1"})
-    assert first.status_code == 201
+    assert first.status_code == 202
     second = api.submit(project, script=False, **{"Idempotency-Key": "k-1"})  # no script left: a rerun would fail
     assert second.status_code == 200 and second.headers["idempotent-replay"] == "true"
     assert second.json()["id"] == first.json()["id"]
@@ -117,11 +117,13 @@ def test_idempotency_keys_are_per_project_and_without_key_requests_differ(api: A
 
 def test_job_creation_is_idempotent_and_the_key_is_checked(api: Api):
     project = api.project()
-    first = api.client.post(f"{V1}/projects/{project}/jobs", json={}, headers={"Idempotency-Key": "j1"})
-    second = api.client.post(f"{V1}/projects/{project}/jobs", json={}, headers={"Idempotency-Key": "j1"})
-    assert first.status_code == 201 and second.status_code == 200 and first.json()["id"] == second.json()["id"]
+    body = {"text": FLAGSHIP}
+    api.provider.queue(*flagship_script())
+    first = api.client.post(f"{V1}/projects/{project}/jobs", json=body, headers={"Idempotency-Key": "j1"})
+    second = api.client.post(f"{V1}/projects/{project}/jobs", json=body, headers={"Idempotency-Key": "j1"})
+    assert first.status_code == 202 and second.status_code == 200 and first.json()["id"] == second.json()["id"]
     assert len(api.client.get(f"{V1}/projects/{project}/jobs").json()["items"]) == 1
-    bad = api.client.post(f"{V1}/projects/{project}/jobs", json={}, headers={"Idempotency-Key": "no spaces allowed"})
+    bad = api.client.post(f"{V1}/projects/{project}/jobs", json=body, headers={"Idempotency-Key": "no spaces allowed"})
     assert bad.status_code == 422 and bad.json()["error"]["code"] == "INVALID_PARAMETERS"
 
 

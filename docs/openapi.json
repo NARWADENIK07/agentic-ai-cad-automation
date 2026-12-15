@@ -551,8 +551,21 @@
       },
       "JobCreate": {
         "additionalProperties": false,
+        "description": "A job is an agent request run in the background; this creates both (same body as a request).",
         "properties": {
-          "request_id": {
+          "adapter_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adapter Id"
+          },
+          "conversation_id": {
             "anyOf": [
               {
                 "maxLength": 48,
@@ -562,9 +575,31 @@
                 "type": "null"
               }
             ],
-            "title": "Request Id"
+            "title": "Conversation Id"
+          },
+          "text": {
+            "description": "The engineering request in plain language.",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Time limit for each run segment of the job (1 s to 24 h).",
+            "title": "Timeout Seconds"
           }
         },
+        "required": [
+          "text"
+        ],
         "title": "JobCreate",
         "type": "object"
       },
@@ -887,6 +922,18 @@
             "minLength": 1,
             "title": "Text",
             "type": "string"
+          },
+          "timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Time limit for each run segment of the job (1 s to 24 h).",
+            "title": "Timeout Seconds"
           }
         },
         "required": [
@@ -1893,7 +1940,7 @@
         ]
       },
       "post": {
-        "description": "Record a job (status `queued`). F13 will execute it.",
+        "description": "Create an agent request and queue its job. Same idempotency scope as `POST /requests`.",
         "operationId": "create_job_api_v1_projects__project_id__jobs_post",
         "parameters": [
           {
@@ -1935,7 +1982,7 @@
           "required": true
         },
         "responses": {
-          "201": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
@@ -2017,9 +2064,63 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/jobs/{job_id}/cancel": {
+      "post": {
+        "description": "Stop the job. A running CAD process is killed; the source revision is never changed by a cancelled run.\nThe job becomes `cancelled` (immediately if it was queued or paused, when the worker stops otherwise).",
+        "operationId": "cancel_job_api_v1_projects__project_id__jobs__job_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Cancel Job Api V1 Projects  Project Id  Jobs  Job Id  Cancel Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Job",
+        "tags": [
+          "Jobs"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/jobs/{job_id}/events": {
       "get": {
-        "description": "C10 events in `sequence` order.",
+        "description": "C10 events in `sequence` order, after the given sequence number.",
         "operationId": "job_events_api_v1_projects__project_id__jobs__job_id__events_get",
         "parameters": [
           {
@@ -2038,6 +2139,19 @@
             "schema": {
               "title": "Job Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "Only events with a higher `sequence` (the last one you saw).",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Only events with a higher `sequence` (the last one you saw).",
+              "minimum": 0,
+              "title": "After",
+              "type": "integer"
             }
           }
         ],
@@ -2147,7 +2261,7 @@
         ]
       },
       "post": {
-        "description": "Submit a request. It runs until it finishes or needs input (see `awaiting`).\nWith `Idempotency-Key`, a repeat returns the first response (status 200, header `Idempotent-Replay: true`).",
+        "description": "Submit a request. It is queued as a job (`job_id`) and runs in the background; follow it with\n`GET /jobs/{job_id}/events` or the WebSocket `/ws/jobs/{job_id}`, read the outcome with `GET /requests/{id}`.\nWith `Idempotency-Key`, a repeat returns the first response (status 200, header `Idempotent-Replay: true`).",
         "operationId": "create_request_api_v1_projects__project_id__requests_post",
         "parameters": [
           {
@@ -2189,7 +2303,7 @@
           "required": true
         },
         "responses": {
-          "201": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
@@ -2274,7 +2388,7 @@
     },
     "/api/v1/projects/{project_id}/requests/{request_id}/approve": {
       "post": {
-        "description": "Approve the pending plan and run it. Nothing executes before this call.",
+        "description": "Approve the pending plan; the job is queued and runs it. Nothing executes before this call.",
         "operationId": "approve_api_v1_projects__project_id__requests__request_id__approve_post",
         "parameters": [
           {
@@ -2314,7 +2428,7 @@
           }
         },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
@@ -2490,7 +2604,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
@@ -2554,7 +2668,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
@@ -2678,7 +2792,7 @@
           }
         },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {

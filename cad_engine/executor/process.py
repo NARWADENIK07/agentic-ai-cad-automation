@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from common.cancellation import current_token
 from common.logging import get_logger
 
 logger = get_logger(__name__)
@@ -31,6 +32,7 @@ class LaunchResult:
     stderr: str
     timed_out: bool
     duration_seconds: float
+    cancelled: bool = False
 
 
 class ProcessLauncher(Protocol):
@@ -101,6 +103,10 @@ class SubprocessLauncher:
         cwd: Path,
         timeout_seconds: float,
     ) -> LaunchResult:
+        token = current_token()
+        if token is not None and (early := token.stop_reason()) is not None:  # stopped before it began
+            return LaunchResult(None, "", "", timed_out=early == "timeout", duration_seconds=0.0,
+                                cancelled=early == "cancelled")
         popen_kwargs: dict[str, object] = {}
         if sys.platform == "win32":
             popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
@@ -120,21 +126,31 @@ class SubprocessLauncher:
             shell=False,
             **popen_kwargs,
         )
-        timed_out = False
-        try:
-            stdout, stderr = proc.communicate(timeout=timeout_seconds)
-        except subprocess.TimeoutExpired:
-            timed_out = True
-            if not kill_process_tree(proc):
-                logger.error("could not kill FreeCAD process %s", proc.pid)
+        timed_out = cancelled = False
+        deadline = start + timeout_seconds
+        while True:
+            reason = token.stop_reason() if token else None
+            if reason is not None or time.perf_counter() >= deadline:
+                # a job timeout counts as a timeout; an explicit cancel is reported separately
+                cancelled = reason == "cancelled"
+                timed_out = not cancelled
+                if not kill_process_tree(proc):
+                    logger.error("could not kill FreeCAD process %s", proc.pid)
+                try:
+                    stdout, stderr = proc.communicate(timeout=10)
+                except subprocess.TimeoutExpired:
+                    stdout, stderr = "", ""
+                break
             try:
-                stdout, stderr = proc.communicate(timeout=10)
+                stdout, stderr = proc.communicate(timeout=min(0.1, max(0.01, deadline - time.perf_counter())))
+                break
             except subprocess.TimeoutExpired:
-                stdout, stderr = "", ""
+                continue
         return LaunchResult(
-            returncode=None if timed_out else proc.returncode,
+            returncode=None if (timed_out or cancelled) else proc.returncode,
             stdout=sanitize_output(stdout),
             stderr=sanitize_output(stderr),
             timed_out=timed_out,
             duration_seconds=round(time.perf_counter() - start, 3),
+            cancelled=cancelled,
         )

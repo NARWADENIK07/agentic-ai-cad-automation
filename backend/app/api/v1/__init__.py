@@ -2,8 +2,8 @@
 
 from fastapi import APIRouter
 
-from backend.app.api.v1 import documents, jobs, projects, requests, system
+from backend.app.api.v1 import documents, jobs, projects, requests, system, ws
 
 router = APIRouter(prefix="/api/v1")
-for module in (system, projects, documents, requests, jobs):
+for module in (system, projects, documents, requests, jobs, ws):
     router.include_router(module.router)

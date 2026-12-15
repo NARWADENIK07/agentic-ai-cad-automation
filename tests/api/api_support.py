@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import time
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -47,18 +48,19 @@ def fcstd_bytes(extra: bytes = b"") -> bytes:
 
 
 class Api:
-    def __init__(self, tmp_path: Path, max_upload_bytes: int = 64 * 1024) -> None:
+    def __init__(self, tmp_path: Path, max_upload_bytes: int = 64 * 1024, adapter: Any = None, **runtime: Any) -> None:
         url = f"sqlite:///{(tmp_path / 'api.sqlite3').as_posix()}"
         upgrade(url)
         factory = make_session_factory(make_engine(url))
         ensure_local_actor(factory)
         self.provider = FakeProvider([])
-        self.adapter = MockAdapter()
+        self.adapter = adapter or MockAdapter()
         registry = AdapterRegistry()
         registry.register_instance(self.adapter)
         self.runtime = ApiRuntime(
             session_factory=factory, workspace=tmp_path / "ws", adapters=registry,
-            gateway_factory=lambda: LLMGateway(self.provider), default_adapter="mock", max_upload_bytes=max_upload_bytes)
+            gateway_factory=lambda: LLMGateway(self.provider), max_upload_bytes=max_upload_bytes,
+            **{"default_adapter": "mock", "event_poll_seconds": 0.02, **runtime})
         self.client = TestClient(create_app(self.runtime), raise_server_exceptions=False)
 
     def project(self, name: str = "Plates") -> str:
@@ -71,9 +73,30 @@ class Api:
             self.provider.queue(*flagship_script())
         return self.client.post(f"{V1}/projects/{project}/requests", json={"text": text}, headers=headers)
 
+    def settle(self, project: str, request_id: str, timeout: float = 15.0) -> dict[str, Any]:
+        """Wait until the job of the request is paused or finished; return the request view."""
+        deadline = time.monotonic() + timeout
+        while True:
+            view = self.client.get(f"{V1}/projects/{project}/requests/{request_id}").json()
+            if view.get("job_status") not in ("queued", "started"):
+                return view
+            assert time.monotonic() < deadline, f"job did not settle: {view}"
+            time.sleep(0.02)
+
+    def post_settled(self, project: str, request_id: str, action: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+        """POST an action (``approve``, ``clarifications``...), expect 202, wait, return the request view."""
+        response = self.client.post(f"{V1}/projects/{project}/requests/{request_id}/{action}", json=body if body is not None else {})
+        assert response.status_code == 202, response.text
+        return self.settle(project, request_id)
+
+    def submit_settled(self, project: str, **kwargs: Any) -> dict[str, Any]:
+        response = self.submit(project, **kwargs)
+        assert response.status_code == 202, response.text
+        return self.settle(project, response.json()["id"])
+
     def to_approval(self, project: str) -> dict[str, Any]:
-        first = self.submit(project).json()
+        first = self.submit_settled(project)
         assert first["awaiting"] == "clarification", first
-        second = self.client.post(f"{V1}/projects/{project}/requests/{first['id']}/clarifications", json={"answers": ANSWERS})
-        assert second.status_code == 200, second.text
-        return second.json()
+        second = self.post_settled(project, first["id"], "clarifications", {"answers": ANSWERS})
+        assert second["awaiting"] == "approval", second
+        return second

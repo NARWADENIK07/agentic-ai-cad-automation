@@ -4,28 +4,27 @@ from __future__ import annotations
 
 import json
 
-from api_support import V1, Api
+from api_support import FLAGSHIP, V1, Api, flagship_script
 
 
 def test_create_project_submit_clarify_plan_approve_result(api: Api):
     project = api.project()
-    first = api.submit(project)
-    assert first.status_code == 201
-    view = first.json()
+    accepted = api.submit(project)
+    assert accepted.status_code == 202 and accepted.json()["job_id"].startswith("job_")
+    view = api.settle(project, accepted.json()["id"])
     assert view["awaiting"] == "clarification" and view["status"] == "needs_clarification"
     assert {q["field"] for q in view["questions"]} >= {"hole_edge_offset"}
     rid = view["id"]
 
-    pending = api.client.post(f"{V1}/projects/{project}/requests/{rid}/clarifications", json={"answers": {
+    pending = api.post_settled(project, rid, "clarifications", {"answers": {
         "hole_edge_offset": "10 mm", "hole_reference": "corner"}})
-    assert pending.status_code == 200 and pending.json()["awaiting"] == "approval"
+    assert pending["awaiting"] == "approval" and pending["job_status"] == "approval_required"
 
     plan = api.client.get(f"{V1}/projects/{project}/requests/{rid}/plan").json()
     assert plan["plan_hash"] and plan["plan"]["steps"] and plan["status"] == "awaiting_approval"
 
-    done = api.client.post(f"{V1}/projects/{project}/requests/{rid}/approve", json={"plan_hash": plan["plan_hash"]})
-    assert done.status_code == 200, done.text
-    body = done.json()
+    body = api.post_settled(project, rid, "approve", {"plan_hash": plan["plan_hash"]})
+    assert body["job_status"] == "completed"
     assert body["status"] == "completed" and body["awaiting"] is None
     assert body["report"]["outcome"].startswith("Completed")
     assert any(v["status"] in ("pass", "warn") for v in body["report"]["validated"])
@@ -39,7 +38,7 @@ def test_create_project_submit_clarify_plan_approve_result(api: Api):
 def test_responses_carry_no_server_paths(api: Api, tmp_path):
     project = api.project()
     state = api.to_approval(project)
-    done = api.client.post(f"{V1}/projects/{project}/requests/{state['id']}/approve", json={}).json()
+    done = api.post_settled(project, state["id"], "approve")
     text = json.dumps([state, done])
     assert str(tmp_path) not in text and "/home/" not in text and '"path"' not in text and '"file"' not in text
 
@@ -56,8 +55,8 @@ def test_a_stale_plan_hash_is_refused_and_nothing_runs(api: Api):
 def test_reject_ends_without_execution(api: Api):
     project = api.project()
     state = api.to_approval(project)
-    done = api.client.post(f"{V1}/projects/{project}/requests/{state['id']}/reject", json={"reason": "no"}).json()
-    assert done["status"] == "rejected" and api.adapter.recorded == []
+    done = api.post_settled(project, state["id"], "reject", {"reason": "no"})
+    assert done["status"] == "rejected" and done["job_status"] == "completed" and api.adapter.recorded == []
 
 
 def test_decisions_need_a_pending_question_or_approval(api: Api):
@@ -69,9 +68,9 @@ def test_decisions_need_a_pending_question_or_approval(api: Api):
 
 def test_clarification_can_be_cancelled(api: Api):
     project = api.project()
-    first = api.submit(project).json()
-    done = api.client.post(f"{V1}/projects/{project}/requests/{first['id']}/clarifications", json={"answers": None}).json()
-    assert done["status"] == "cancelled"
+    first = api.submit_settled(project)
+    done = api.post_settled(project, first["id"], "clarifications", {"answers": None})
+    assert done["status"] == "cancelled" and done["job_status"] == "cancelled"
 
 
 def test_a_request_is_invisible_in_another_project(api: Api):
@@ -102,12 +101,12 @@ def test_system_routes_and_adapters(api: Api):
     assert unknown.status_code == 404 and unknown.json()["error"]["code"] == "ADAPTER_NOT_FOUND"
 
 
-def test_jobs_are_stubbed_as_queued_with_a_c10_event(api: Api):
+def test_a_job_is_invisible_in_another_project(api: Api):
     project = api.project()
-    job = api.client.post(f"{V1}/projects/{project}/jobs", json={}).json()
-    assert job["status"] == "queued" and job["id"].startswith("job_")
-    events = api.client.get(f"{V1}/projects/{project}/jobs/{job['id']}/events").json()["items"]
-    assert [(e["sequence"], e["type"]) for e in events] == [(1, "queued")]
+    api.provider.queue(*flagship_script())
+    job = api.client.post(f"{V1}/projects/{project}/jobs", json={"text": FLAGSHIP}).json()
+    assert job["id"].startswith("job_") and job["kind"] == "agent_request"
     assert api.client.get(f"{V1}/projects/{project}/jobs").json()["items"][0]["id"] == job["id"]
     other = api.project("other")
     assert api.client.get(f"{V1}/projects/{other}/jobs/{job['id']}").status_code == 404
+    api.settle(project, job["request_id"])

@@ -20,6 +20,7 @@ class RequestCreate(_Body):
     text: str = Field(min_length=1, max_length=20000, description="The engineering request in plain language.")
     adapter_id: str | None = Field(default=None, max_length=64)
     conversation_id: str | None = Field(default=None, max_length=48)
+    timeout_seconds: float | None = Field(default=None, description="Time limit for each run segment of the job (1 s to 24 h).")
 
 
 class ClarificationAnswers(_Body):
@@ -44,5 +45,5 @@ class ExportBody(_Body):
     revision_id: str | None = Field(default=None, max_length=48)
 
 
-class JobCreate(_Body):
-    request_id: str | None = Field(default=None, max_length=48)
+class JobCreate(RequestCreate):
+    """A job is an agent request run in the background; this creates both (same body as a request)."""

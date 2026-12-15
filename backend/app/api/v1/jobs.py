@@ -1,25 +1,32 @@
-"""Jobs (F12). Stubbed state until F13: a job is recorded as `queued` and nothing runs it yet."""
+"""Jobs (F13): a job is one agent request running in the background.
+
+Live events: WebSocket `/api/v1/ws/jobs/{job_id}?after=<sequence>` (see `ws.py`) or poll
+`GET .../events?after=<sequence>`.
+"""
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Query, Response
 
-from backend.app.api.deps import DEFAULT_PAGE, Cursor, IdempotencyKey, Jobs, Limit
+from backend.app.api.deps import DEFAULT_PAGE, AgentRequests, Cursor, IdempotencyKey, Jobs, Limit
 from backend.app.api.v1.schemas import JobCreate
 
 router = APIRouter(prefix="/projects/{project_id}/jobs", tags=["Jobs"])
+After = Annotated[int, Query(ge=0, description="Only events with a higher `sequence` (the last one you saw).")]
 
 
-@router.post("", status_code=201)
-def create_job(project_id: str, body: JobCreate, jobs: Jobs, response: Response, idempotency_key: IdempotencyKey = None) -> dict[str, Any]:
-    """Record a job (status `queued`). F13 will execute it."""
-    view, replayed = jobs.create(project_id, body.request_id, idempotency_key)
+@router.post("", status_code=202)
+def create_job(project_id: str, body: JobCreate, requests: AgentRequests, jobs: Jobs, response: Response,
+               idempotency_key: IdempotencyKey = None) -> dict[str, Any]:
+    """Create an agent request and queue its job. Same idempotency scope as `POST /requests`."""
+    view, replayed = requests.create(project_id, body.text, body.adapter_id, body.conversation_id, idempotency_key,
+                                     body.timeout_seconds)
     if replayed:
         response.status_code = 200
         response.headers["Idempotent-Replay"] = "true"
-    return view
+    return jobs.get(project_id, view["job_id"])
 
 
 @router.get("")
@@ -33,6 +40,14 @@ def get_job(project_id: str, job_id: str, jobs: Jobs) -> dict[str, Any]:
 
 
 @router.get("/{job_id}/events")
-def job_events(project_id: str, job_id: str, jobs: Jobs) -> dict[str, Any]:
-    """C10 events in `sequence` order."""
-    return {"items": jobs.events(project_id, job_id), "next_cursor": None}
+def job_events(project_id: str, job_id: str, jobs: Jobs, after: After = 0) -> dict[str, Any]:
+    """C10 events in `sequence` order, after the given sequence number."""
+    items = jobs.events(project_id, job_id, after)
+    return {"items": items, "next_cursor": None}
+
+
+@router.post("/{job_id}/cancel")
+def cancel_job(project_id: str, job_id: str, jobs: Jobs) -> dict[str, Any]:
+    """Stop the job. A running CAD process is killed; the source revision is never changed by a cancelled run.
+    The job becomes `cancelled` (immediately if it was queued or paused, when the worker stops otherwise)."""
+    return jobs.cancel(project_id, job_id)

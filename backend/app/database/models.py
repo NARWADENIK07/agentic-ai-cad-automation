@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.database.base import Base, utc_now
@@ -202,6 +202,17 @@ class ExecutionJob(Base):
     created_by: Mapped[str] = mapped_column(String(64), default="")
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
     updated_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+    # F13: what the worker runs next (``{"action": "start" | "clarify" | "decide" | "cancel", ...}``),
+    # the final outcome, the public error, limits and bookkeeping.
+    kind: Mapped[str] = mapped_column(String(32), default="agent_request")
+    command: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    result: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
+    error: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
+    timeout_seconds: Mapped[float | None] = mapped_column(Float, default=None)
+    cancel_requested: Mapped[bool] = mapped_column(Boolean, default=False)
+    worker_id: Mapped[str | None] = mapped_column(String(64), default=None)
+    started_at: Mapped[str | None] = mapped_column(String(40), default=None)
+    finished_at: Mapped[str | None] = mapped_column(String(40), default=None)
     __table_args__ = (UniqueConstraint("project_id", "idempotency_key"),)
 
 

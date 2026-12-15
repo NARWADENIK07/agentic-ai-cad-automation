@@ -1,0 +1,51 @@
+"""Cooperative cancellation and deadlines for one unit of background work (F13).
+
+A ``CancelToken`` is installed for the current thread with ``use_token``. Long waits (the CAD
+process launcher) poll ``current_token()`` and stop early; the agent graph checks it between
+nodes. Pure Python: no CAD, web or database imports.
+"""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Literal
+
+StopReason = Literal["cancelled", "timeout"]
+
+
+class CancelToken:
+    """Set by ``cancel()`` or by passing its deadline (monotonic clock, seconds)."""
+
+    def __init__(self, timeout_seconds: float | None = None) -> None:
+        self._deadline = None if timeout_seconds is None else time.monotonic() + timeout_seconds
+        self._cancelled = False
+
+    def cancel(self) -> None:
+        self._cancelled = True
+
+    def stop_reason(self) -> StopReason | None:
+        """``cancelled`` wins over ``timeout``; ``None`` while the work may continue."""
+        if self._cancelled:
+            return "cancelled"
+        if self._deadline is not None and time.monotonic() >= self._deadline:
+            return "timeout"
+        return None
+
+
+_current: ContextVar[CancelToken | None] = ContextVar("cadstudio_cancel_token", default=None)
+
+
+def current_token() -> CancelToken | None:
+    return _current.get()
+
+
+@contextmanager
+def use_token(token: CancelToken) -> Iterator[CancelToken]:
+    marker = _current.set(token)
+    try:
+        yield token
+    finally:
+        _current.reset(marker)

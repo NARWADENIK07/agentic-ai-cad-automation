@@ -1,0 +1,47 @@
+"""Shared helpers for building the agent graph for one project (F12, moved here in F13)
+and for turning its results into public values. The graph is built per use with the
+project's scope, so its revision store and audit sink write to this project only.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from agent_core.execution import ExecutionDeps
+from agent_core.graph import AgentDeps, build_graph
+from backend.app.core.runtime import ApiRuntime
+from backend.app.repositories.audit_sink import DbAuditSink
+from backend.app.repositories.base import Scope
+from backend.app.repositories.revision_store import DbRevisionStore
+
+PRIVATE_KEYS = {"path", "file", "storage_key", "directory", "working_path"}
+
+
+def scrub(value: Any) -> Any:
+    """Drop filesystem-ish keys at any depth. Responses never carry server paths."""
+    if isinstance(value, dict):
+        return {k: scrub(v) for k, v in value.items() if k not in PRIVATE_KEYS}
+    if isinstance(value, list):
+        return [scrub(v) for v in value]
+    return value
+
+
+def public_error(error: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not error:
+        return None
+    return {"code": error.get("code"), "message": error.get("message"), "retryable": bool(error.get("retryable", False))}
+
+
+def build_request_graph(runtime: ApiRuntime, scope: Scope, adapter_id: str, *, connect: bool) -> Any:
+    """The compiled graph. ``connect=False`` is for reading checkpoints only: the adapter is
+    created but never connected, so no CAD process is started (workers pass ``connect=True``)."""
+    adapter = runtime.adapter(adapter_id) if connect else runtime.adapters.get(adapter_id)
+    execution = ExecutionDeps(
+        adapter=adapter,
+        store=DbRevisionStore(runtime.session_factory, runtime.workspace / "store", scope.actor),
+        audit=DbAuditSink(runtime.session_factory, scope),
+        artifacts_dir=runtime.workspace / "artifacts",
+        actor=scope.actor,
+    )
+    deps = AgentDeps(gateway=runtime.gateway_factory(), execution=execution)
+    return build_graph(deps, runtime.checkpointer())

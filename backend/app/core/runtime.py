@@ -7,6 +7,7 @@ factory; the default factory builds one from the environment on the first reques
 * workspace: ``CADSTUDIO_API_WORKSPACE`` or ``output/api``
 * adapters: ``freecad`` and ``mock`` (connected lazily, on first use)
 * model: ``llm_gateway.build_gateway()`` (configs/model_providers.yaml), built per request
+* jobs: one in-process queue (F13), created on first use; ``close()`` stops it
 
 ``LOCAL_ACTOR`` is the one actor until F14 brings authentication.
 """
@@ -56,6 +57,10 @@ class ApiRuntime:
     max_unpacked_bytes: int = MAX_UNPACKED_BYTES
     _connected: dict[str, CADAdapter] = field(default_factory=dict)
     _lock: threading.Lock = field(default_factory=threading.Lock)
+    job_workers: int = 2
+    job_timeout_seconds: float = 900.0
+    event_poll_seconds: float = 0.2
+    queue: Any = None  # a ``JobQueue``; created on first use unless a test sets one
     _checkpointer: Any = None
 
     def __post_init__(self) -> None:
@@ -78,6 +83,25 @@ class ApiRuntime:
             if self._checkpointer is None:
                 self._checkpointer = sqlite_checkpointer(self.checkpoint_path)
             return self._checkpointer
+
+    def job_queue(self) -> Any:
+        """The job queue (``backend.app.jobs.JobQueue``). The first call creates the in-process
+        queue and recovers jobs a previous process left behind."""
+        with self._lock:
+            if self.queue is None:
+                from backend.app.jobs import InProcessJobQueue  # local: jobs imports this module
+
+                self.queue = InProcessJobQueue(self, max_workers=self.job_workers,
+                                               default_timeout_seconds=self.job_timeout_seconds)
+                self.queue.recover()
+            return self.queue
+
+    def close(self) -> None:
+        """Stop the queue (running segments finish; queued ones stay ``queued`` for the next start)."""
+        with self._lock:
+            queue, self.queue = self.queue, None
+        if queue is not None:
+            queue.shutdown(wait=True)
 
     def adapter(self, adapter_id: str) -> CADAdapter:
         """The adapter, connected on first use. ``CADError`` if it is unknown or cannot connect."""

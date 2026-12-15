@@ -1,6 +1,6 @@
 # CONTRACTS — shared interfaces
 
-**Version:** 1.1 (frozen at 1.0 at the end of F10, ADR D-021; 1.1 adds C11 implementation notes, ADR D-023). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
+**Version:** 1.2 (frozen at 1.0 at the end of F10, ADR D-021; 1.1 adds C11 implementation notes, ADR D-023; 1.2 adds C10 implementation notes, ADR D-024). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
 **Change rule:** edit only with an ADR in `DECISIONS.md`, a version bump here, updated tests, and a line in PROGRESS.md → Contract changes log. Where an older document uses a different name, this file wins. F00 may map existing code names onto these; existing code names win for operations that already exist, and the mapping is recorded under C5.
 
 ---
@@ -141,6 +141,8 @@ F10 (D-021) implements the lifecycle in `agent_core/graph/`: `needs_clarificatio
 ## C10 Job events
 
 `queued · started · progress · approval_required · validation_started · completed · failed · cancelled`, each with `job_id`, monotonically increasing `sequence`, UTC `timestamp` and a small `payload`.
+
+Implemented in F13 (ADR D-024), `backend/app/jobs/`: job statuses are `queued started approval_required needs_clarification completed failed cancelled` (`needs_clarification` has no event; it is a `progress` event with `payload.phase="clarification_required"`). Sequence starts at 1 and has no gaps. `queued` and `started` are written once; a resumed run writes `progress {phase: "resumed"}`; `progress` payload is `{node, status}`; `approval_required` carries `plan_hash`; `validation_started` follows a successful execute step; `completed` carries `request_status`, `validation_status`, `revision_id`, `artifact_count` (or `outcome: "rejected"`); `failed` carries the public `error`; `cancelled` carries `reason`. Stream: WebSocket `/api/v1/ws/jobs/{job_id}?after=<sequence>` or `GET /projects/{pid}/jobs/{job_id}/events?after=<sequence>`.
 
 ## C11 API conventions
 

@@ -1,0 +1,139 @@
+"""Runs one job segment in a worker thread (F13, ADR D-024).
+
+A job is one agent request. Each segment is one command: ``start``, ``clarify``, ``decide`` or
+``cancel``. The runner streams the graph node by node: every node becomes a ``progress`` event,
+and between nodes it checks the cancel token (cancel flag or deadline). A CAD process that is
+running when the token trips is killed by the process launcher (``common.cancellation``).
+Whatever happens, the job leaves ``started``: it pauses, completes, fails or is cancelled.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from agent_core.graph import AgentResult, read_result, resume_approval, resume_request, start_request
+from backend.app.core.runtime import ApiRuntime
+from backend.app.jobs.states import EventType, JobStatus
+from backend.app.jobs.store import JobStore
+from backend.app.repositories.base import Scope
+from backend.app.services.agent_graph import build_request_graph, public_error, scrub
+from common.cancellation import CancelToken, StopReason, use_token
+from common.errors import CADError, ErrorCode, is_retryable_by_default
+
+log = logging.getLogger("backend.jobs")
+
+
+class _Stopped(Exception):
+    def __init__(self, reason: StopReason) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+def _error(code: ErrorCode, message: str, **details: Any) -> dict[str, Any]:
+    return {"code": code.value, "message": message, "retryable": is_retryable_by_default(code), "details": details}
+
+
+class JobRunner:
+    def __init__(self, runtime: ApiRuntime, store: JobStore, worker_id: str) -> None:
+        self.runtime, self.store, self.worker_id = runtime, store, worker_id
+
+    def run(self, job_id: str, token: CancelToken) -> None:
+        job = self.store.claim(job_id, self.worker_id)
+        if job is None:  # cancelled while queued, or taken by another worker
+            return
+        command = dict(job.command or {})
+        if job.cancel_requested and command.get("action") != "cancel":
+            token.cancel()
+        try:
+            with use_token(token):
+                result = self._drive(job, command, token)
+        except _Stopped as stop:
+            self._stopped(job_id, stop.reason, job.timeout_seconds)
+            return
+        except CADError as exc:
+            self._fail(job_id, _error(exc.code, exc.message, **(exc.details or {})))
+            return
+        except Exception as exc:  # noqa: BLE001 - a worker must never leave the job in `started`
+            log.exception("job %s crashed", job_id)
+            self._fail(job_id, _error(ErrorCode.INTERNAL_ERROR, "The job stopped because of an internal error.",
+                                      reason="worker_exception", exception=type(exc).__name__))
+            return
+        self._settle(job_id, command, result)
+
+    # ---- the graph ------------------------------------------------------------------
+    def _drive(self, job: Any, command: dict[str, Any], token: CancelToken) -> AgentResult:
+        scope = Scope(job.created_by, job.project_id)
+        action = command.get("action")
+        adapter_id = command.get("adapter_id") or self.runtime.default_adapter
+        rid = job.request_id
+        if action == "cancel":  # answer the pending question so the checkpoint ends cleanly; no CAD
+            graph = build_request_graph(self.runtime, scope, adapter_id, connect=False)
+            current = read_result(graph, rid)
+            if current.approval is not None:
+                return resume_approval(graph, rid, "reject")
+            if current.questions:
+                return resume_request(graph, rid, None)
+            return current
+        graph = build_request_graph(self.runtime, scope, adapter_id, connect=True)
+        observer = self._observer(job.id, token)
+        if action == "start":
+            return start_request(graph, user_request=command["text"], user_id=job.created_by, project_id=job.project_id,
+                                 conversation_id=command["conversation_id"], request_id=rid, observer=observer)
+        if action == "clarify":
+            return resume_request(graph, rid, command.get("answers"), observer)
+        if action == "decide":
+            return resume_approval(graph, rid, command["decision"], command.get("answers"), observer)
+        raise CADError(ErrorCode.INTERNAL_ERROR, "The job has no valid command.", details={"reason": "bad_command"})
+
+    def _observer(self, job_id: str, token: CancelToken):  # noqa: ANN202
+        def observe(node: str, update: dict[str, Any]) -> None:
+            reason = token.stop_reason()
+            if reason is None and self.store.get(job_id).cancel_requested:
+                token.cancel()
+                reason = "cancelled"
+            if reason is not None:
+                raise _Stopped(reason)
+            self.store.add_event(job_id, EventType.PROGRESS, {"node": node, "status": update.get("status")})
+            if node == "execute" and not update.get("step_error"):
+                self.store.add_event(job_id, EventType.VALIDATION_STARTED, {})
+
+        return observe
+
+    # ---- outcomes -------------------------------------------------------------------
+    def _settle(self, job_id: str, command: dict[str, Any], result: AgentResult) -> None:
+        store = self.store
+        if command.get("action") == "cancel":
+            store.transition(job_id, JobStatus.CANCELLED, EventType.CANCELLED, {"reason": "cancelled_by_user"},
+                             result={"request_status": result.status})
+        elif result.approval is not None:
+            store.transition(job_id, JobStatus.APPROVAL_REQUIRED, EventType.APPROVAL_REQUIRED,
+                             {"plan_hash": result.approval.get("plan_hash")})
+        elif result.questions:
+            store.transition(job_id, JobStatus.NEEDS_CLARIFICATION, EventType.PROGRESS,
+                             {"phase": "clarification_required", "fields": [q.get("field") for q in result.questions]})
+        elif result.status == "completed":
+            validation = (result.revision or {}).get("validation_status")
+            summary = {"request_status": "completed", "validation_status": validation,
+                       "revision_id": (result.revision or {}).get("revision_id"), "artifact_count": len(result.artifacts)}
+            store.transition(job_id, JobStatus.COMPLETED, EventType.COMPLETED, scrub(summary), result=scrub(summary))
+        elif result.status in ("rejected",):
+            store.transition(job_id, JobStatus.COMPLETED, EventType.COMPLETED, {"outcome": "rejected"},
+                             result={"request_status": "rejected"})
+        elif result.status == "cancelled":
+            store.transition(job_id, JobStatus.CANCELLED, EventType.CANCELLED, {"reason": "cancelled_by_user"},
+                             result={"request_status": "cancelled"})
+        else:
+            error = public_error(result.error) or _error(ErrorCode.INTERNAL_ERROR, "The request did not finish.",
+                                                         reason="unexpected_status", status=result.status)
+            self._fail(job_id, error, result={"request_status": result.status})
+
+    def _stopped(self, job_id: str, reason: StopReason, timeout: float | None) -> None:
+        if reason == "cancelled":
+            self.store.transition(job_id, JobStatus.CANCELLED, EventType.CANCELLED, {"reason": "cancelled_by_user"})
+        else:
+            self._fail(job_id, _error(ErrorCode.EXECUTION_TIMEOUT, "The job exceeded its time limit and was stopped.",
+                                      timeout_seconds=timeout))
+
+    def _fail(self, job_id: str, error: dict[str, Any], **fields: Any) -> None:
+        self.store.transition(job_id, JobStatus.FAILED, EventType.FAILED, {"error": error}, error=error, **fields)

@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress (F12 closed on 2026-12-15)
-- Next up: F13 — Background jobs and live events
+- Feature: none in progress (F13 closed on 2026-12-15)
+- Next up: F14 — Authentication and authorization
 
 ## Ledger
 
@@ -26,7 +26,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F10 | [Agent graph part 2: plan, approve, execute, validate, report (Milestone M1)](features/F10_agent-execution.md) **(M1)** | 2 Agent | F05, F07, F09 | detailed | DONE | 2026-12-15 | see tag `F10-done` | 582 passed, 2 skipped with FreeCAD (512 passed + 1 skipped non-FreeCAD; 70 passed + 1 skipped FreeCAD); ruff clean; 53 new (25 planning/policy/recovery/measure unit, 18 execution with MockAdapter, 6 CLI, 2 FreeCAD flagship + box, 1 FreeCAD STEP export, 1 STEP capability unit); no Ollama run; flagship passes on MockAdapter and FreeCAD (M1) |
 | F11 | [Persistence, repositories and audit log](features/F11_persistence.md) | 3 Platform | F10 | detailed | DONE | 2026-12-15 | see tag `F11-done` | 600 passed, 2 skipped with FreeCAD (529 passed + 1 skipped non-FreeCAD, ollama excluded; 71 passed + 1 skipped FreeCAD); ruff clean; 18 new (17 unit, 1 PostgreSQL integration, passed against postgres:16) + 1 FreeCAD DB flagship; agent suite also passes on the DB sinks (56) |
 | F12 | [Backend API v1](features/F12_api-v1.md) | 3 Platform | F11 | detailed | DONE | 2026-12-15 | see tag `F12-done` | 643 passed, 2 skipped with FreeCAD (572 passed + 1 skipped non-FreeCAD, ollama and integration excluded; 71 passed + 1 skipped FreeCAD); ruff clean; 43 new in `tests/api` (flow with MockAdapter, envelope over 26 routes, idempotency, traversal, oversized upload); legacy 24 pass; PostgreSQL not run |
-| F13 | [Background jobs and live events](features/F13_jobs-events.md) | 3 Platform | F12 | detailed | NOT_STARTED | | | |
+| F13 | [Background jobs and live events](features/F13_jobs-events.md) | 3 Platform | F12 | detailed | DONE | 2026-12-15 | see tag `F13-done` | 663 passed, 2 skipped with FreeCAD (591 passed + 1 skipped non-FreeCAD, ollama and integration excluded; 72 passed + 1 skipped FreeCAD); ruff clean; 19 new (14 jobs API, 4 cancellation unit, 1 FreeCAD job flow) and 5 F12 tests updated for 202; migration 0003 on SQLite only; Ollama and PostgreSQL not run |
 | F14 | [Authentication and authorization (Milestone M2)](features/F14_auth.md) **(M2)** | 3 Platform | F13 | detailed | NOT_STARTED | | | |
 | F15 | [Web app shell and Claude-style design system](features/F15_web-shell.md) | 4 Interface | F14 | detailed | NOT_STARTED | | | |
 | F16 | [Chat workspace: clarification, plan approval, tool steps](features/F16_chat-workspace.md) | 4 Interface | F15, F13 | detailed | NOT_STARTED | | | |
@@ -68,6 +68,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 
 | Date | Contract | Change | ADR | Features affected |
 |---|---|---|---|---|
+| 2026-12-15 | C10 | Implementation notes only (statuses, payloads, stream URL). Contracts version 1.2. No shape change. | D-024 | F13 |
 | 2026-12-15 | C11 | Implementation notes only (envelope keys, pagination limits, idempotency, correlation id). Contracts version 1.1. No shape change. | D-023 | F12 |
 | 2026-12-15 | none | F11 uses C4 and C9 as written; table definitions recorded in CODEMAP (ADR D-022) | D-022 | F11 |
 | 2026-12-15 | all | **Frozen at 1.0.** Additions only: `APPROVAL_REQUIRED`/`VALIDATION_FAILED` usage (C2), lifecycle implemented (C9), STEP in the FreeCAD capability report (C8), runtime op `export_step` (C13), plan-expectation check ids and status `unmeasured` (C14). No shape broken. | D-021 | F10 |
@@ -174,16 +175,25 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F11 | Job, change-request and impact-report tables have only generic repositories; no job state machine | low | F13, F21 |
 | F11 | Retention fields (`retain_until`, `projects.retention_days`) exist but nothing purges or sets them | low | F30 |
 | F11 | `audit_logs` are append-only by repository convention, not tamper-evident (no hash chain, no DB trigger) | low | F30 |
-| F11 | Staging folders and scratch documents are still not garbage-collected (F05/F10 notes) | low | F13 jobs |
+| F11 | Staging folders and scratch documents are still not garbage-collected (F05/F10 notes); F13 did not add a cleanup job | low | F30 or F27 |
 | F11 | The CLI still uses the filesystem store and file audit sink; no flag selects the database yet | low | F12 |
 
-| F12 | Requests run synchronously inside the HTTP call; a long run blocks a worker thread | medium | F13 |
+| F12 | ~~Requests run synchronously inside the HTTP call~~ fixed in F13 (jobs, HTTP 202) | — | done |
 | F12 | Concurrent first calls with one `Idempotency-Key` can create two resources | low | F13 (unique reservation before create) |
 | F12 | Document `inspect` returns stored facts, not a live CAD re-inspection; export is `FCStd` only | low | F22 / F23 |
 | F12 | Oversized upload is 422 `INVALID_PARAMETERS` (no 413-style code in C2); `HTTP_STATUS` review item from F01 not changed | low | ADR if F15 needs it |
 | F12 | Migration 0002 verified on SQLite only | low | next PostgreSQL run (`-m integration`) |
 | F12 | No API test drives the FreeCAD adapter end to end; no rate limiting; actor is fixed `usr_local` | medium | F14 (actor), F30 (limits) |
-| F12 | Adapter/model are connected lazily and shared in-process; a failed FreeCAD connect is retried each call | low | F13 |
+| F12 | Adapter/model are connected lazily and shared in-process; a failed FreeCAD connect is retried each call (now inside the worker, so the job fails with `SESSION_UNAVAILABLE`) | low | F19 |
+
+| F13 | The queue is in-process: a restart fails a *running* job (`worker_lost`) and the user must resubmit; paused jobs survive. No separate worker process | medium | revisit with F19 (bridge) / F27 (batches) |
+| F13 | Cancel inside one long CAD call kills the process, but between graph nodes the check is cooperative: a cancel during `execute` of a multi-step plan stops at the next launch/node | low | none |
+| F13 | WebSocket polls the database every 0.2 s per open stream; no in-memory fan-out | low | F16 if many viewers |
+| F13 | WebSocket/job actor is the fixed local actor; no token on the socket | medium | F14 |
+| F13 | Event rows are never purged (`retain_until` unused); `progress` emits one row per graph node | low | F30 |
+| F13 | `POST /jobs` is only a second door to `POST /requests`; no job kind other than `agent_request` yet | low | F21, F27 |
+| F13 | Job-level timeout is per segment, not per whole request; default 900 s | low | as needed |
+| F13 | Cancel test with MockAdapter proves "no revision row added"; the FreeCAD job test covers completion only, not a cancelled real FreeCAD run | low | next FreeCAD session |
 
 Full list with context: `docs/plan/AUDIT.md` §5.
 

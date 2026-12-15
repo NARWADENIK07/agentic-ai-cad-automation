@@ -62,4 +62,8 @@ Written by `/finish-feature`, read by later features. Facts only: paths, names, 
 - Event payload examples
 - Queue interface for later swap
 
-_Not yet written._
+- **Start API and worker together:** `uvicorn backend.app.api:app`. The worker is a thread pool inside the API process (`ApiRuntime.job_queue()` creates `InProcessJobQueue` on first use and recovers leftovers). Env: `CADSTUDIO_DATABASE_URL`, `CADSTUDIO_API_WORKSPACE`. Tuning: `ApiRuntime.job_workers` (2), `job_timeout_seconds` (900), `event_poll_seconds` (0.2).
+- **Flow for a client:** `POST /projects/{pid}/requests` -> 202 `{id, job_id, stream_url}`; open `WS /api/v1/ws/jobs/{job_id}?after=0`; on `approval_required` show the plan from `GET .../requests/{id}/plan`, then `POST .../approve` (202); events continue on the same socket; on `completed` read `GET .../requests/{id}`. Reconnect with `?after=<last sequence>`. Clarification pauses show as `progress` with `payload.phase == "clarification_required"`; answer with `POST .../clarifications`. `POST /jobs/{id}/cancel` stops any state.
+- **Event payload examples:** CODEMAP -> "Job events (F13, C10)".
+- **Queue interface for a later swap:** `backend/app/jobs/queue.py` `JobQueue` (`submit(job_id)`, `cancel(job_id)`, `recover()`, `shutdown(wait)`); all state is in `JobStore` / `execution_jobs`, a replacement never touches it. Worker side: `JobRunner.run(job_id, CancelToken)`.
+- **Gotchas:** F12 tests and any client now get 202 and must wait (`tests/api/api_support.py` `settle`). `GET /requests/{id}` builds the graph without connecting an adapter, so reads start no CAD process. The cancel token is a context variable: code that runs CAD in another thread must copy the context. Tests that start workers must call `runtime.close()` (the `api` fixture does). The Snap FreeCAD cannot read `/tmp`; the FreeCAD job test uses `output/test_workspaces/`.

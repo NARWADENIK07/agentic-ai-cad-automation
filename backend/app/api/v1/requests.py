@@ -13,12 +13,14 @@ from backend.app.api.v1.schemas import ApprovalBody, ClarificationAnswers, EditB
 router = APIRouter(prefix="/projects/{project_id}/requests", tags=["Agent requests"])
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=202)
 def create_request(project_id: str, body: RequestCreate, requests: AgentRequests, response: Response,
                    idempotency_key: IdempotencyKey = None) -> dict[str, Any]:
-    """Submit a request. It runs until it finishes or needs input (see `awaiting`).
+    """Submit a request. It is queued as a job (`job_id`) and runs in the background; follow it with
+    `GET /jobs/{job_id}/events` or the WebSocket `/ws/jobs/{job_id}`, read the outcome with `GET /requests/{id}`.
     With `Idempotency-Key`, a repeat returns the first response (status 200, header `Idempotent-Replay: true`)."""
-    view, replayed = requests.create(project_id, body.text, body.adapter_id, body.conversation_id, idempotency_key)
+    view, replayed = requests.create(project_id, body.text, body.adapter_id, body.conversation_id, idempotency_key,
+                                     body.timeout_seconds)
     if replayed:
         response.status_code = 200
         response.headers["Idempotent-Replay"] = "true"
@@ -36,7 +38,7 @@ def get_request(project_id: str, request_id: str, requests: AgentRequests) -> di
     return requests.get(project_id, request_id)
 
 
-@router.post("/{request_id}/clarifications")
+@router.post("/{request_id}/clarifications", status_code=202)
 def answer_clarifications(project_id: str, request_id: str, body: ClarificationAnswers, requests: AgentRequests) -> dict[str, Any]:
     """Answer the pending questions (keys = question `field`). `answers: null` cancels the request."""
     return requests.clarify(project_id, request_id, body.answers)
@@ -48,18 +50,18 @@ def get_plan(project_id: str, request_id: str, requests: AgentRequests) -> dict[
     return requests.plan(project_id, request_id)
 
 
-@router.post("/{request_id}/approve")
+@router.post("/{request_id}/approve", status_code=202)
 def approve(project_id: str, request_id: str, requests: AgentRequests, body: ApprovalBody | None = None) -> dict[str, Any]:
-    """Approve the pending plan and run it. Nothing executes before this call."""
+    """Approve the pending plan; the job is queued and runs it. Nothing executes before this call."""
     return requests.decide(project_id, request_id, "approve", plan_hash=body.plan_hash if body else None)
 
 
-@router.post("/{request_id}/reject")
+@router.post("/{request_id}/reject", status_code=202)
 def reject(project_id: str, request_id: str, requests: AgentRequests, body: RejectBody | None = None) -> dict[str, Any]:
     return requests.decide(project_id, request_id, "reject")
 
 
-@router.post("/{request_id}/edit")
+@router.post("/{request_id}/edit", status_code=202)
 def edit(project_id: str, request_id: str, body: EditBody, requests: AgentRequests) -> dict[str, Any]:
     """Change values; the agent re-checks them and builds a new plan for approval."""
     return requests.decide(project_id, request_id, "edit", answers=body.answers)

@@ -51,9 +51,9 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 
 | What | Command or path |
 |---|---|
-| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (572 passed, 1 skipped; add `and not ollama` when a model server is running) |
-| FreeCAD tests | `python -m pytest -m freecad` (71 passed, 1 skipped) |
-| All tests | `python -m pytest` (643 passed, 2 skipped; plus 2 ollama) |
+| Unit tests (no FreeCAD needed) | `python -m pytest -m "not freecad and not integration"` (591 passed, 1 skipped; add `and not ollama` when a model server is running) |
+| FreeCAD tests | `python -m pytest -m freecad` (72 passed, 1 skipped) |
+| All tests | `python -m pytest` (663 passed, 2 skipped; plus 2 ollama) |
 | Live Ollama test | `python -m pytest -m ollama` (skips when no server) |
 | Lint | `python -m ruff check .` (rules `E4,E7,E9,F` in `pyproject.toml`) |
 | Health check | `python scripts/doctor.py` (`--json` for machine output) |
@@ -61,7 +61,8 @@ Packages not yet created show which feature creates them. Don't pre-create empty
 | FreeCAD smoke test | `python scripts/smoke_test.py` |
 | API app (FastAPI) | `backend/app/api/` → `app` (run: `uvicorn backend.app.api:app`; env `CADSTUDIO_DATABASE_URL`, `CADSTUDIO_API_WORKSPACE`; docs at `/docs`) |
 | OpenAPI file | `python scripts/export_openapi.py` (`--check` exits 1 if `docs/openapi.json` is stale) |
-| API tests | `python -m pytest tests/api` (43, MockAdapter, no external service) |
+| API tests | `python -m pytest tests/api` (57 + 1 `freecad`, MockAdapter, no external service) |
+| Start API and worker together | `uvicorn backend.app.api:app`: the in-process job queue starts on first use (and recovers jobs of a previous run); stopping the server stops it. No separate worker command (ADR D-024) |
 | Agent CLI | `python -m agent_core.cli --adapter freecad\|mock --workspace output/agent --project proj_demo` (usage in README and `agent_core/cli.py`) |
 | Run migrations (SQLite default or `CADSTUDIO_DATABASE_URL`) | `python -m backend.app.database.migrate [url]`; new migration: `alembic -x url=<url> revision --autogenerate -m msg` (a test fails if models and migrations differ) |
 | Tests on PostgreSQL | `docker compose --profile postgres up -d`, `CADSTUDIO_TEST_POSTGRES_URL=postgresql+psycopg://cadstudio:cadstudio@localhost:5432/cadstudio python -m pytest -m integration` |
@@ -164,6 +165,20 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `backend/app/database/models.py`, `repositories/runs.py`, `migrations/versions/0002_*` | (changed) tables `idempotency_records`, `agent_requests`; `AgentRequestRepository` | — | F12 | `test_persistence.py` |
 | `scripts/export_openapi.py`, `docs/openapi.json` | Generates the schema (consumed by F15) | `render()`, `main()` | F12 | `tests/api/test_openapi.py` (3) |
 | `docker-compose.yml` | Optional `postgres` profile (local dev only) | `docker compose --profile postgres up -d` | F11 | `-m integration` |
+| `common/cancellation.py` | `CancelToken(timeout_seconds)` (`cancel()`, `stop_reason()` -> `cancelled`/`timeout`/None), `use_token()` context, `current_token()`. Pure Python | `CancelToken`, `use_token`, `current_token` | F13 | `tests/unit/test_cancellation.py` (4) |
+| `cad_engine/executor/process.py`, `primitives.py` | (changed) `SubprocessLauncher` polls the current token every 0.1 s, kills the process tree, refuses to start when already stopped; `LaunchResult.cancelled`; executor maps it to `EXECUTION_FAILED` (`details.reason=cancelled`) | — | F13 | same |
+| `agent_core/graph/workflow.py` | (changed) `start_request`/`resume_request`/`resume_approval` take `observer(node, update)`; with one the run is streamed node by node and an exception from the observer stops it | `NodeObserver` | F13 | `tests/api/test_jobs.py` |
+| `backend/app/jobs/states.py` | `JobStatus`, `EventType` (C10), `TRANSITIONS`, `TERMINAL`, `WAITING`, `check_transition()` | same | F13 | `test_jobs.py` |
+| `backend/app/jobs/store.py` | `JobStore(session_factory)`: `create`, `claim` (queued -> started, one winner), `transition` (compare-and-set + event in one transaction), `resume`, `flag_cancel`, `add_event`, `events_after`, `active_ids` | `JobStore` | F13 | same |
+| `backend/app/jobs/runner.py` | `JobRunner.run(job_id, token)`: one segment (`start`/`clarify`/`decide`/`cancel` command), node-by-node progress events, cancel/timeout checks, settles to a pause or a terminal state, catches every exception | `JobRunner` | F13 | same |
+| `backend/app/jobs/queue.py` | `JobQueue` protocol (`submit`, `cancel`, `recover`, `shutdown`) and `InProcessJobQueue(runtime, max_workers=2)`. **To swap the queue:** implement the protocol, set `ApiRuntime.queue` | `JobQueue`, `InProcessJobQueue` | F13 | same |
+| `backend/app/services/agent_graph.py` | `build_request_graph(runtime, scope, adapter_id, connect=)`, `scrub()`, `public_error()` (moved from `agent_requests.py`) | same | F13 | `tests/api/` |
+| `backend/app/services/jobs.py` | `JobService`: `enqueue`, `resume`, `for_request`, `list`, `get`, `events(after=)`, `cancel`, `authorize`, `stream_state`; `job_view()` | `JobService` | F13 | `test_jobs.py` |
+| `backend/app/services/agent_requests.py`, `api/v1/requests.py` | (changed) create and decisions only record a command and queue the job (HTTP 202); reads never connect an adapter; views carry `job_id`, `job_status` | — | F13 | `test_flow.py`, `test_conventions.py` |
+| `backend/app/api/v1/jobs.py`, `api/v1/ws.py` | `POST /jobs` (creates request + job), `GET`, `events?after=`, `POST /jobs/{id}/cancel`; WebSocket `/api/v1/ws/jobs/{job_id}?after=` | `router` | F13 | `test_jobs.py` |
+| `backend/app/core/runtime.py` | (changed) `job_queue()` (lazy, recovers on creation), `close()`, fields `job_workers`, `job_timeout_seconds`, `event_poll_seconds`, `queue`; `create_app` closes the queue on shutdown | — | F13 | same |
+| `backend/app/database/models.py`, `migrations/versions/0003_job_columns.py` | (changed) `execution_jobs` gains `kind command result error timeout_seconds cancel_requested worker_id started_at finished_at` | — | F13 | `test_persistence.py` |
+| `tests/api/jobs_support.py` | `SlowAdapter` (CAD step is a real killable child process; `crash` raises), `pid_alive()` | — | F13 | `test_jobs.py` |
 | `tests/unit/test_common_*.py` | Tests for every `common/` module (196 non-FreeCAD tests in total at F01 end) | — | F01 | — |
 
 ## API v1 routes (F12), prefix `/api/v1`
@@ -177,11 +192,12 @@ Full per-file table with public API, tests and status: `docs/plan/AUDIT.md` §3.
 | `POST .../documents/{name}/import` | raw `.FCStd` body -> revision 1 |
 | `GET .../{name}/inspect[?revision_id=]`, `GET .../{name}/revisions` | stored facts, checksum verified; revision list |
 | `GET .../{name}/revisions/{rev}/download`, `POST .../{name}/export` | authorized download; `FCStd` only |
-| `POST/GET /projects/{pid}/requests`, `GET .../{rid}` | create (`Idempotency-Key`), list, state (`awaiting`: clarification, approval or null) |
-| `POST .../{rid}/clarifications`, `GET .../{rid}/plan` | answers (`null` cancels); plan, hash, policy |
+| `POST/GET /projects/{pid}/requests`, `GET .../{rid}` | create (`Idempotency-Key`, 202 + `job_id`), list, state (`awaiting`: clarification, approval or null; `job_status`) |
+| `POST .../{rid}/clarifications`, `GET .../{rid}/plan` | answers (`null` cancels; 202); plan, hash, policy |
 | `POST .../{rid}/approve`, `/reject`, `/edit` | decisions; approve may carry `plan_hash` (mismatch -> `APPROVAL_REQUIRED`) |
 | `GET .../{rid}/artifacts`, `GET .../{rid}/artifacts/{aid}/download` | artifact list; authorized download |
-| `POST/GET /projects/{pid}/jobs`, `GET .../{job}`, `.../{job}/events` | stub: `queued` + C10 event (`Idempotency-Key`) |
+| `POST/GET /projects/{pid}/jobs`, `GET .../{job}`, `.../{job}/events?after=`, `POST .../{job}/cancel` | F13: `POST` creates a request and its job (same body as `POST /requests`, `Idempotency-Key`, 202); C10 events; cancel |
+| `WS /ws/jobs/{job_id}?after=` | live C10 events; closes after a terminal event |
 
 ## Agent graph (F09 + F10)
 
@@ -228,7 +244,7 @@ State fields (`AgentState`): `request_id` (also the checkpoint thread id) `user_
 | `tests/unit/` | `test_persistence.py` (17 + 1 `integration`), `test_doctor.py`, `test_contract_c5_names.py`, `test_common_{errors,results,units,ids,logging,config,isolation}.py`, `test_revisions_store.py` (26), `test_cad_ir.py` (31), `test_adapters.py` (23), `test_llm_gateway.py` (29), `test_llm_ollama_live.py` (1, `ollama`) | `unit`, one `freecad` |
 | `tests/adapters/` | `test_primitives_freecad.py` (8), `test_modeling_freecad.py` (12), `test_features_freecad.py` (15), `test_revisions_freecad.py` (1), `test_cad_ir_freecad.py` (1), `test_conformance_freecad.py` (13), `test_freecad_adapter_probe.py` (3), `test_conformance_mock.py` (13, no FreeCAD, unmarked) real FreeCAD runs (except the mock file), workspace under `output/test_workspaces/` | `freecad` |
 | `tests/agent/` | `test_golden.py`, `test_clarification.py`, `test_golden_ollama.py` (`ollama`), `agent_test_support.py`, `golden/requests.yaml`; F10: `test_execution.py` (18, mock), `test_cli.py` (6), `exec_support.py`, `test_flagship_freecad.py` (2, `freecad`) | `unit`, one `ollama`, 2 `freecad` |
-| `tests/api/` | F12: `test_flow.py` (10), `test_conventions.py` (17), `test_documents.py` (13 + parametrized), `test_openapi.py` (3), `api_support.py`, `conftest.py`; 43 tests total | `unit` |
+| `tests/api/` | F12: `test_flow.py` (10), `test_conventions.py` (17), `test_documents.py` (13 + parametrized), `test_openapi.py` (3), `api_support.py` (`settle`, `post_settled`), `conftest.py`; F13: `test_jobs.py` (14), `test_jobs_freecad.py` (1, `freecad`), `jobs_support.py`; 58 tests total | `unit`, one `freecad` |
 | `tests/e2e/` | not created yet | — |
 
 Existing flat tests are to be moved into the CLAUDE.md folders when their feature touches them (AUDIT.md §5 issue 4).
@@ -239,3 +255,20 @@ Existing flat tests are to be moved into the CLAUDE.md folders when their featur
 |---|---|
 | `output/` (git-ignored) | written by FreeCAD tests and the smoke test; `output/logs/` gets one JSON per executor run |
 | `tests/conftest.py` | every test (marker handling) |
+
+## Job events (F13, C10)
+
+Table `job_events` (`job_id`, `sequence` from 1 without gaps, `type`, `payload`, `timestamp`), streamed as JSON objects `{"job_id", "sequence", "type", "timestamp", "payload"}`. Job statuses: `queued started approval_required needs_clarification completed failed cancelled` (state machine: `backend/app/jobs/states.py`, ADR D-024).
+
+```json
+{"job_id": "job_…", "sequence": 1, "type": "queued", "timestamp": "2026-12-15T10:00:00+00:00", "payload": {"action": "start"}}
+{"sequence": 2, "type": "started", "payload": {"worker": "w_1a2b3c4d"}}
+{"sequence": 3, "type": "progress", "payload": {"node": "classify_intent", "status": "classified"}}
+{"sequence": 9, "type": "progress", "payload": {"phase": "clarification_required", "fields": ["hole_edge_offset"]}}
+{"sequence": 20, "type": "approval_required", "payload": {"plan_hash": "…"}}
+{"sequence": 21, "type": "progress", "payload": {"phase": "resumed", "worker": "w_1a2b3c4d"}}
+{"sequence": 26, "type": "validation_started", "payload": {}}
+{"sequence": 30, "type": "completed", "payload": {"request_status": "completed", "validation_status": "pass", "revision_id": "rev_…", "artifact_count": 2}}
+{"sequence": 30, "type": "failed", "payload": {"error": {"code": "EXECUTION_TIMEOUT", "message": "…", "retryable": true, "details": {}}}}
+{"sequence": 30, "type": "cancelled", "payload": {"reason": "cancelled_by_user"}}
+```

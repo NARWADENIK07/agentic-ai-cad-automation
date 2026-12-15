@@ -26,6 +26,7 @@ process, as long as it opens the same checkpoint database and ``thread_id``.
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
 
@@ -183,6 +184,22 @@ def _config(thread_id: str) -> dict[str, Any]:
     return {"configurable": {"thread_id": thread_id}}
 
 
+NodeObserver = Callable[[str, dict[str, Any]], None]
+
+
+def _run(graph: Any, graph_input: Any, thread_id: str, observer: NodeObserver | None) -> None:
+    """Run the graph until it ends or pauses. With an ``observer`` the run is streamed node by
+    node: ``observer(node_name, state_update)`` is called after each node, and an exception it
+    raises stops the run there (the checkpoint keeps the state of the last finished node)."""
+    if observer is None:
+        graph.invoke(graph_input, _config(thread_id))
+        return
+    for chunk in graph.stream(graph_input, _config(thread_id), stream_mode="updates"):
+        for node, update in chunk.items():
+            if node != "__interrupt__":
+                observer(node, update if isinstance(update, dict) else {})
+
+
 def read_result(graph: Any, thread_id: str) -> AgentResult:
     """Build an ``AgentResult`` from the checkpoint of ``thread_id``."""
     snap = graph.get_state(_config(thread_id))
@@ -221,6 +238,7 @@ def start_request(
     conversation_id: str,
     attachments: list[dict[str, str]] | None = None,
     request_id: str | None = None,
+    observer: NodeObserver | None = None,
 ) -> AgentResult:
     """Run a new request until it completes, fails or asks for clarification.
 
@@ -245,19 +263,25 @@ def start_request(
         "error": None,
         "audit_context": {},
     }
-    graph.invoke(initial, _config(rid))
+    _run(graph, initial, rid, observer)
     return read_result(graph, rid)
 
 
-def resume_request(graph: Any, request_id: str, answers: dict[str, str] | None) -> AgentResult:
+def resume_request(
+    graph: Any, request_id: str, answers: dict[str, str] | None, observer: NodeObserver | None = None
+) -> AgentResult:
     """Answer the pending questions of ``request_id`` (``None`` cancels the request)."""
     reply: dict[str, Any] = {"cancel": True} if answers is None else {"answers": answers}
-    graph.invoke(Command(resume=reply), _config(request_id))
+    _run(graph, Command(resume=reply), request_id, observer)
     return read_result(graph, request_id)
 
 
 def resume_approval(
-    graph: Any, request_id: str, decision: str, answers: dict[str, str] | None = None
+    graph: Any,
+    request_id: str,
+    decision: str,
+    answers: dict[str, str] | None = None,
+    observer: NodeObserver | None = None,
 ) -> AgentResult:
     """Answer the pending approval: ``approve``, ``reject`` or ``edit`` (with ``answers``).
 
@@ -266,5 +290,5 @@ def resume_approval(
     reply: dict[str, Any] = {"decision": decision}
     if answers is not None:
         reply["answers"] = answers
-    graph.invoke(Command(resume=reply), _config(request_id))
+    _run(graph, Command(resume=reply), request_id, observer)
     return read_result(graph, request_id)

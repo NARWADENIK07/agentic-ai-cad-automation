@@ -391,6 +391,13 @@ class PrimitiveExecutor:
         writes_document: bool = True,
     ) -> ResultEnvelope[dict[str, Any]]:
         tail = {"stderr_tail": result.stderr[-1000:], "exit_code": result.returncode}
+        if result.cancelled:
+            return ResultEnvelope.fail(
+                ErrorCode.EXECUTION_FAILED,
+                "The operation was cancelled and FreeCAD was stopped.",
+                details={**tail, "reason": "cancelled"},
+                diagnostics=diagnostics,
+            )
         if result.timed_out:
             return ResultEnvelope.fail(
                 ErrorCode.EXECUTION_TIMEOUT,
