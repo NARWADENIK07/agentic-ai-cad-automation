@@ -16,7 +16,16 @@ from apps.desktop import settings as store
 from apps.desktop.gateway import GatewayServer
 from apps.desktop.settings import DesktopSettings
 
-DEFAULT_DIST = Path(__file__).resolve().parents[1] / "web" / "dist"
+
+def _default_dist() -> Path:
+    """The built web app: next to the code in a checkout, inside the bundle folder in a PyInstaller build (F31)."""
+    bundle = getattr(sys, "_MEIPASS", None)
+    if getattr(sys, "frozen", False) and bundle:
+        return Path(bundle) / "apps" / "web" / "dist"
+    return Path(__file__).resolve().parents[1] / "web" / "dist"
+
+
+DEFAULT_DIST = _default_dist()
 
 
 class Shell:

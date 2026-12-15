@@ -6,7 +6,15 @@ The project is being developed incrementally, starting with a reliable CAD execu
 
 <p align="center">
 
-**Project Status: Phase 1 — CAD Execution Engine**
+**Project Status: beta `0.1.0-beta.1` (milestone M7)**
+
+Start here: [Quick start](docs/user/QUICK_START.md) · [User guide](docs/user/USER_GUIDE.md) ·
+[Troubleshooting](docs/user/TROUBLESHOOTING.md) · [Known limitations](docs/user/KNOWN_LIMITATIONS.md) ·
+[Examples](examples/README.md) · [Changelog](CHANGELOG.md) · [Release checklist](docs/release/RELEASE_CHECKLIST.md)
+
+> The sections below describe the project's first phase (the CAD execution engine) and are kept for history. The product
+> today is a web app and desktop shell over an API, with an agent that plans, asks for approval, runs FreeCAD and validates
+> the result independently. The docs linked above are current.
 
 </p>
 
