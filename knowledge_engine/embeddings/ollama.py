@@ -37,6 +37,9 @@ class OllamaEmbedder:
         self._doc_prefix = document_prefix if document_prefix is not None else ("search_document: " if nomic else "")
         self._query_prefix = query_prefix if query_prefix is not None else ("search_query: " if nomic else "")
         self.dimension: int | None = None
+        # Similarity below which a clarification hint is not shown. 0.6 comes from the gold-set sweep for nomic-embed-text
+        # (docs/plan/reports/F26_retrieval.md); other models are not measured, so they show every passage.
+        self.hint_floor = 0.6 if nomic else 0.0
 
     def _embed(self, texts: list[str], prefix: str) -> list[list[float]]:
         out: list[list[float]] = []

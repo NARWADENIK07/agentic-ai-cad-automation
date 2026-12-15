@@ -171,7 +171,7 @@ def test_a_missing_or_stale_index_is_rebuilt_from_the_stored_chunks(knowledge_ap
     assert s.search(project, "hole edge diameters")["hits"][0]["citation"]["document_id"] == doc["id"]
     api.runtime.knowledge_embedder = HashingEmbedder(256)  # another embedder: reindexed, row updated
     api.runtime.knowledge_store = InMemoryVectorStore()
-    assert s.search(project, "hole edge diameters")["hits"] and s.get(project, doc["id"])["embedder_id"] == "hashing-256-v1"
+    assert s.search(project, "hole edge diameters")["hits"] and s.get(project, doc["id"])["embedder_id"] == "hashing-256-v2"
     (api.runtime.workspace / "knowledge" / project / f"{doc['id']}.chunks.json").unlink()
     api.runtime.knowledge_store = InMemoryVectorStore()
     api.runtime._knowledge_ready.clear()

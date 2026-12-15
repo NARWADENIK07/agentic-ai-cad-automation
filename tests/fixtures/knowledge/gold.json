@@ -1,0 +1,18 @@
+{
+  "note": "Synthetic gold set written before any embedder was measured. Queries are not tuned to any result.",
+  "queries": [
+    {"id": "q01", "kind": "plain", "query": "how far should a hole be from the edge of the plate", "expected_phrase": "does not tear"},
+    {"id": "q02", "kind": "plain", "query": "what to do about burrs after drilling", "expected_phrase": "deburring tool"},
+    {"id": "q03", "kind": "plain", "query": "how do we measure plate thickness", "expected_phrase": "calipers"},
+    {"id": "q04", "kind": "plain", "query": "where do we engrave the part number", "expected_phrase": "vibrating engraver"},
+    {"id": "q05", "kind": "plain", "query": "how is aluminium sheet stored", "expected_phrase": "wooden racks"},
+    {"id": "q06", "kind": "plain", "query": "which coolant for drilling aluminium", "expected_phrase": "welding to the drill bit"},
+    {"id": "q07", "kind": "plain", "query": "how long does anodizing take", "expected_phrase": "return on Friday"},
+    {"id": "q08", "kind": "paraphrase", "query": "keeping stainless away from contamination", "expected_phrase": "carbon steel tools"},
+    {"id": "q09", "kind": "paraphrase", "query": "how to stop paint from clogging screw holes", "expected_phrase": "rubber stopper"},
+    {"id": "q10", "kind": "paraphrase", "query": "what happens to leftover pieces of metal", "expected_phrase": "yellow bin"},
+    {"id": "n01", "kind": "negative", "query": "recipe for sourdough bread", "expected_phrase": null},
+    {"id": "n02", "kind": "negative", "query": "who won the football match last night", "expected_phrase": null},
+    {"id": "n03", "kind": "negative", "query": "how to change a car tire", "expected_phrase": null}
+  ]
+}

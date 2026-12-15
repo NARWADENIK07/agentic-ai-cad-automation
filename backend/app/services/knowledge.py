@@ -241,7 +241,7 @@ class KnowledgeService:
         embedder, store = self.runtime.knowledge_backend()
         self._ensure_indexed(scope, rows)
         facts = {r.id: DocumentFacts(document_id=r.id, name=r.name, sha256=r.sha256) for r in rows}
-        hits = Retriever(embedder, store).search(scope, query, facts, k=k)
+        hits = Retriever(embedder, store).search(scope, query, facts, k=k, floor=float(getattr(embedder, "hint_floor", 0.0)))
         if hits:
             self._audit(scope, "knowledge.hinted", hits=len(hits), documents=len(rows))
         return [h.model_dump(mode="json") for h in hits]

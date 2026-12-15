@@ -110,8 +110,8 @@ class ApiRuntime:
     def knowledge_backend(self) -> tuple[Any, Any]:
         """``(embedder, store)`` for project knowledge (F26), built on first use.
 
-        Embedder: ``CADSTUDIO_KNOWLEDGE_EMBEDDER`` = ``hashing`` (default, lexical, no dependency) or ``ollama`` (model
-        ``CADSTUDIO_KNOWLEDGE_MODEL``, default ``nomic-embed-text``, local server only). Store: Chroma under
+        Embedder: ``CADSTUDIO_KNOWLEDGE_EMBEDDER`` = ``ollama`` (default; model ``CADSTUDIO_KNOWLEDGE_MODEL``, default
+        ``nomic-embed-text``, local server only, ADR D-037) or ``hashing`` (lexical, no dependency, offline). Store: Chroma under
         ``<workspace>/knowledge/_index`` when ``chromadb`` imports, else an in-memory store that the service re-fills from
         the stored chunks.
         """
@@ -119,7 +119,7 @@ class ApiRuntime:
             if self.knowledge_embedder is None:
                 from knowledge_engine.embeddings import HashingEmbedder, OllamaEmbedder
 
-                kind = os.environ.get("CADSTUDIO_KNOWLEDGE_EMBEDDER", "hashing").strip().lower()
+                kind = os.environ.get("CADSTUDIO_KNOWLEDGE_EMBEDDER", "ollama").strip().lower()
                 if kind == "ollama":
                     self.knowledge_embedder = OllamaEmbedder(model=os.environ.get("CADSTUDIO_KNOWLEDGE_MODEL", "nomic-embed-text"))
                 elif kind == "hashing":
