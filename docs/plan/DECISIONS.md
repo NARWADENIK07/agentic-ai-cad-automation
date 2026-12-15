@@ -365,3 +365,21 @@ Threats and tests:
 - Gateway as an open proxy or file server: only `/api/**` to one fixed upstream, static paths resolved inside `dist` -> `test_gateway.py` (traversal, 404 for missing assets, no address in errors, no tokens or bodies in logs).
 Consequences: CONTRACTS 1.7 adds C17. New dependency `PySide6==6.12.1` (pinned with its parts in `requirements.txt`). `apps/web` gains the `desktop:file-chosen` listener on the import dialog. Fix found by running the real flagship in the shell: validation checks from a real CAD run can have text or true/false values; `formatCheckValue` crashed on them (blank page); now handled. Not built: installer, auto-update, code signing (F31); pairing screen; Windows run.
 
+## D-032 Parameter change: dry run on a staged copy, hash-protected impact report, approval before any revision
+Status: Accepted · Date: 2026-12-15 · Feature: F21
+Context: `modify_parameter` existed only as a runtime operation; the agent stopped at `CAPABILITY_UNSUPPORTED` for it (F10). A change to an existing document must show its effect before anything is saved (CLAUDE.md rules 3, 6, 7).
+Decision:
+- A change is measured by a **dry run**: the head revision is copied into the adapter workspace (`DocumentImporter`, optional protocol, C7 note), the change is run on that copy, both documents are inspected, and an impact report is built. The source document and the base revision are never touched. Approval carries `report_hash`; apply re-runs on a fresh stage and promotes only if the result equals the reviewed report (`reports_agree`). A head that moved makes the request `stale`.
+- **A deleted hole is a warning (`HOLE_LOST`), not a failure.** Moving a hole off the plate is a legitimate result of an edit the user may want to see; blocking it would hide it. The user sees it in the report.
+- **Not analyzed is stated, never empty.** Five downstream kinds are always listed; assemblies, drawings, exports and cross-document references report `not_analyzed` with a reason until F23/F24/later features register analyzers.
+- **Deviation from the F21 spec, decided with the user:** (1) approval needs reviewer and above (`change.decide`), matching plan approval; engineers create (`change.create`). The spec said engineer and above for approval. The self-approval gap is logged for F30. (2) The dry run and apply run **inside** the HTTP request, not as a job: measured about 0.7 s and 1 s on a 14 KB plate on Linux; each CAD call is capped at 30 s (`ApiRuntime.change_call_timeout_seconds`, `common.cancellation.use_call_timeout`). Whether large models need the job system is logged as open (F27+). The spec's `impact_analyzed` job event was therefore not added.
+- The agent's approval step is the only gate: the `modify_parameter` plan is `risk: modify`, approval is always required, and the agent job actor is the request creator.
+- `IdPrefix.IMPORT` was renamed `IdPrefix.IMPACT = "imp_"`; the prefix string and C4 are unchanged.
+Threats and tests:
+- Approving a report other than the one reviewed: hash check -> `test_changes.py` (hash mismatch, missing hash).
+- Applying onto a head that moved: `stale`/`CONFLICT` -> `test_changes.py`.
+- Apply giving a different result than the dry run: `reports_agree` -> `test_change_intelligence.py`, `test_changes.py`.
+- Overwriting the user's document: base file hash unchanged after a dry run -> `tests/adapters/test_change_impact_freecad.py`.
+- A hung CAD process holding the request: per-call cap -> `test_executor_protocol.py`, `test_changes_freecad.py`.
+- Model text selecting what to change: the parameter is resolved by `find_parameter` from the inspection; 0 or more than 1 match asks a question -> `test_change_flow.py`.
+Consequences: CONTRACTS 1.8 adds C18 and the `DocumentImporter` note on C7. Migration 0006. New routes (`/changes`). `Rev` views gain `change_request_id`. Verified on SQLite and PostgreSQL 16 (columns, no model/migration drift, downgrade). Not built: assembly, drawing, export and cross-document analyzers; bridge changes; multi-parameter changes; adding or deleting features.

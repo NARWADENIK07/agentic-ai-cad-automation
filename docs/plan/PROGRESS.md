@@ -4,8 +4,8 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: F21 — Parameter change and impact analysis (IN_PROGRESS, branch `feature/F21-change-impact`)
-- Previous: F20 closed on 2026-12-15 (Milestone M4 reached)
+- Feature: none in progress (F21 closed 2026-12-15, tag `F21-done`)
+- Previous: F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
 
 ## Ledger
 
@@ -34,7 +34,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F18 | [Project, document, revision, job and settings screens (Milestone M3)](features/F18_project-screens.md) **(M3)** | 4 Interface | F17 | detailed | DONE | 2026-12-15 | see tag `F18-done` | Vitest 54 passed; Playwright 83 passed (7 behaviour flows on the real API incl. viewer role, 19 screen axe and baseline checks, 1024 and 390 px layouts; 10 + 17 new baselines); Python 642 passed + 1 skipped (16 new, `test_project_screens_api.py`), FreeCAD 74 passed + 1 skipped; `tsc` strict clean; ruff clean; openapi current; Windows, non-Chromium browsers, PostgreSQL and a FreeCAD-backed browser run not covered |
 | F19 | [Local CAD bridge](features/F19_local-bridge.md) | 4 Interface | F14, F13 | detailed | DONE | 2026-12-15 | see tag `F19-done` | Python 744 passed + 1 skipped (101 new in `tests/bridge`, real loopback server and client, hostile-bridge and port tests), FreeCAD 75 passed + 1 skipped (1 new: flagship through the bridge with real FreeCAD, STEP hash equal on both sides); Vitest 54 passed; Playwright 83 passed; `tsc` clean; ruff clean; openapi and `api-schema.ts` regenerated; migration 0005 on SQLite only; Windows and PostgreSQL not run |
 | F20 | [Desktop shell (Milestone M4)](features/F20_desktop-shell.md) **(M4)** | 4 Interface | F19, F18 | detailed | DONE | 2026-12-15 | see tag `F20-done` | Python 796 passed + 1 skipped (52 new in `tests/desktop`), FreeCAD 76 passed + 1 skipped (1 new: flagship in the desktop shell on real FreeCAD); Vitest 59 passed (5 new); Playwright 87 passed (4 new parity references); parity 0.3 to 0.6 % pixels differ (limit 3 %); `tsc` strict clean; ruff clean; openapi current; Windows, non-offscreen display, WebGL viewer in the shell and PostgreSQL not run |
-| F21 | [Parameter change and impact analysis](features/F21_change-impact.md) | 5 Engineering intelligence | F04, F11, F13 | detailed | IN_PROGRESS | | | |
+| F21 | [Parameter change and impact analysis](features/F21_change-impact.md) | 5 Engineering intelligence | F04, F11, F13 | detailed | DONE | 2026-12-15 | see tag `F21-done` | Python 961 passed + 2 skipped (not integration, not ollama; includes 84 FreeCAD, 8 new: dry run 4, API apply 4), 3 deselected; the run had 1 flaky failure that passed 5/5 alone (logged); PostgreSQL 16 migration 0006 integration passed; Vitest 71 passed (12 new); Playwright 91 passed (4 new, 6 of 6 full runs green); `tsc` strict clean; ruff clean; openapi current; Ollama, Windows and bridge changes not run |
 | F22 | [STEP/IGES import and export, honest conversion](features/F22_step-conversion.md) | 5 Engineering intelligence | F07 | outline | NOT_STARTED | | | |
 | F23 | [Assembly intelligence](features/F23_assemblies.md) | 5 Engineering intelligence | F07, F10 | outline | NOT_STARTED | | | |
 | F24 | [CAD-to-drawing](features/F24_cad-to-drawing.md) | 5 Engineering intelligence | F07 | outline | NOT_STARTED | | | |
@@ -50,23 +50,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-**F21 (started 2026-12-15, branch `feature/F21-change-impact`)**
-
-Commits so far (newest last): `d34b1cb` flaky-test note; `53c65b1` detailed spec; `39b295b` pure package; `bf829dd`/`f12b9fc` progress notes; `a84485a` dry run + `import_document`; `ade2882` migration 0006 + `IdPrefix.IMPACT`; `c07b268` `ChangeService` + routes + roles; `78ce767` self-approval issue; `3a1e773` 30 s per-call timeout + FreeCAD API tests + sync-vs-job issue; then the agent intent commit (see `git log`).
-
-Done (spec section 3 items 1 to 6, 8 partly):
-- Pure `engineering/change_intelligence/` (models, graph incl. `find_parameter`/`addressable_parameters`, compare incl. `reports_agree`, analyzers registry, states, `dry_run.py`).
-- Optional `DocumentImporter` adapter protocol (`import_document`), FreeCAD + Mock implement it; bridge does not.
-- Migration 0006 (verified on SQLite and on PostgreSQL 16: columns present, no drift, full downgrade). Models: `change_requests` (+`base_revision_id result_revision_id decided_by decided_at error`), `impact_reports` (+`report_hash`), `cad_revisions.change_request_id`.
-- `backend/app/services/changes.py` `ChangeService` (create, list, get, resolve, approve = decide + apply, reject), `change_gateway.py` (`ServiceChangeGateway`), routes `api/v1/changes.py`, actions `change.read|create|decide` (reviewer and above decide, engineer and above create).
-- 30 s per-call CAD cap: `common.cancellation.use_call_timeout`, `PrimitiveExecutor._effective_timeout`, `ApiRuntime.change_call_timeout_seconds`.
-- Agent: `agent_core/changes.py` (`ChangeGateway`, `build_change_plan`), nodes `prepare_change`, `change_approval`, `apply_change` (only when `AgentDeps.changes` is set; `build_request_graph` sets it), report gains `change`. Approval always required; auto-run never skips it.
-- Tests: unit 47 (`test_change_intelligence.py`), agent 13 (`test_change_flow.py`), API 19 (`test_changes.py`), FreeCAD API 4 (`test_changes_freecad.py`), FreeCAD adapter 4 (`test_change_impact_freecad.py`), executor cap 2. Full run: 961 passed, 2 skipped (integration, ollama excluded); ruff clean; openapi and `api-schema.ts` current.
-
-Still to do before F21 can close:
-1. UI: plan card renders the impact report (before/after table, affected features, not-analyzed list, failure banner); document page shows the linked change on a revision. Vitest + one Playwright flow (light and dark baselines). Types: `api-schema.ts` has the routes; `result_revision` and `plan.change` are untyped dicts.
-2. Docs: CONTRACTS C18 (report schema, states, routes, `DocumentImporter` note on C7, `change_request_id` on revisions, `imp_` = impact report), ADR D-032, CODEMAP rows, spec handoff section (schema + how to add a downstream analyzer), PROGRESS ledger row and Open issues (below).
-3. Open issues to log at finish: agent approve runs `ChangeService` as the request creator, not the approver (same as plan approval's actor); scratch documents `<tag>_base/_chg/r` stay in the adapter workspace (F10 issue); the change dry run is synchronous (logged); two timing flakes seen in API tests (`settle` race F13, and `test_cancelling_a_job_that_waits_for_approval...` once in a combined run, passes 14/14 alone); a hole deleted by a change is a warning, not a failure.
+_None. F21 is closed._
 
 ## Environment facts
 
@@ -85,6 +69,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 
 | Date | Contract | Change | ADR | Features affected |
 |---|---|---|---|---|
+| 2026-12-15 | C18 (new), C7 | Impact report, change-request status machine, `/changes` routes, `change_request_id` on revisions, agent change plan; optional `DocumentImporter` note on C7. Contracts version 1.8. No shape broken. | D-032 | F21 |
 | 2026-12-15 | C17 (new) | Desktop channel allowlist: `openFileDialog`, `revealInFolder`, `bridgeStatus`, origin and argument rules, `desktop:file-chosen` event, gateway behavior. Contracts version 1.7. No shape broken. | D-031 | F20 |
 | 2026-12-15 | C16 (new), C11, C2 | Bridge protocol (frames, commands, grants, pairing, file transfer), bridge routes, `bridge` adapter id; C2 usage notes. Contracts version 1.6. No shape broken. | D-030 | F19 |
 | 2026-12-15 | C11 | Project-screen routes and actions (diff, rollback, audit, organization, environment diagnostics, `role` in views). Contracts version 1.5. No shape broken. | D-029 | F18 |
@@ -181,7 +166,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F09 | Fractions ("1 1/2 in") are not read as numbers; the value is asked again | low | as needed |
 | F09 | Clarification answers are keyed by field name; the UI must send those keys | low | F16 |
 
-| F10 | Only create_mounting_plate, create_box, create_cylinder can be executed; `modify_parameter` and `inspect_document` intents stop with `CAPABILITY_UNSUPPORTED`. Modifying an existing document through F05 staging is not wired | medium | F21 / next agent feature |
+| F10 | ~~Only create_mounting_plate, create_box, create_cylinder can be executed; `modify_parameter` and `inspect_document` intents stop with `CAPABILITY_UNSUPPORTED`. Modifying an existing document through F05 staging is not wired~~ Resolved in F21 for `modify_parameter` (change requests); `inspect_document` intent still unsupported. | medium | F21 / next agent feature |
 | F10 | Edge-offset layouts support exactly 4 corner holes; other counts need explicit positions | low | as needed |
 | F10 | FreeCAD box/cylinder documents cannot be re-inspected (F07); validation uses the operation's own report and says so | low | F22 or inspect for primitives |
 | F10 | STEP export is verified by re-reading it in FreeCAD (volume), not by a full geometric round-trip; no IGES or import | low | F22 |
@@ -228,8 +213,8 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F16 | No token streaming from the backend: assistant text is revealed on the client; live feedback is the tool-step row | low | when the gateway streams (F08 note) |
 | F16 | A reloaded conversation rebuilds from request views: finished steps show the plan's operations, not the original node timeline; an answered clarification card is not shown again | low | F18 if history needs events |
 | F16 | Working project is "the first project" (or "My designs", created on first send); no project switcher | medium | F18 |
-| F16 | Edit sends changed parameter ids as answers; only parameters whose id equals a requirement field work end to end (true for the plate plan) | low | F21 |
-| F16 | Plan card for a plan that modifies an existing document shows `expected_outputs` as "What will change", not a real before/after (modify intents cannot execute yet, F10) | medium | F21 |
+| F16 | ~~Edit sends changed parameter ids as answers; only parameters whose id equals a requirement field work end to end (true for the plate plan)~~ Resolved in F21 for change plans (Edit sends `new_value`); plate plan unchanged. | low | F21 |
+| F16 | ~~Plan card for a plan that modifies an existing document shows `expected_outputs` as "What will change", not a real before/after (modify intents cannot execute yet, F10)~~ Resolved in F21 (impact report with a real before/after). | medium | F21 |
 | F16 | Attach menu items are disabled ("not available yet"); no file or drawing intake | low | F22 / F25 |
 | F16 | `GET /requests` loads the conversation title and text per row (N+1 queries, limit 500) | low | F30 |
 | F16 | Stop is proven by a mocked stream in the browser and by F13 server tests; no browser run cancels a real FreeCAD job | low | first FreeCAD UI session |
@@ -287,6 +272,13 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F21 | Change-request dry run and apply run synchronously inside `POST /changes` and `.../approve` (3 FreeCAD calls; about 0.7 s dry run, about 1 s apply, measured on Linux with a 14 KB plate). Each CAD call is capped at 30 s (`change_call_timeout_seconds`), worst case about 90 s. Not tested on large or complex models or on Windows. Whether it needs the job system (new job kind, progress events) is open | medium | F27+ (batches) or when a large model is slow |
 | F13 | Flaky: `tests/api/test_flow.py::test_reject_ends_without_execution` failed once in a full run (view showed `awaiting: None` while the job was already `needs_clarification`); passes alone 5/5 and on the F20 commit 3/3. Suspected race in `settle` in `tests/api/api_support.py`. Parked, not fixed | low | when it recurs |
 | F13 | Flaky (second timing flake in job/approval tests, seen in F21): `tests/api/test_jobs.py::test_cancelling_a_job_that_waits_for_approval_rejects_the_plan` failed once in a combined `tests/api` + `tests/agent` run, then passed 14/14 three times alone. Both flakes wait on a job or request view reaching a state (`settle`, event polling at 0.02 s) while a worker thread runs, so a shared cause is plausible (view read before the job's last write, or worker/test thread ordering). Not investigated; parked | low | investigate both together if either recurs |
+| F21 | Agent approve: `ServiceChangeGateway` runs `ChangeService` as the request creator (`job.created_by`), not the person who approved the plan in the UI; the audit row names the creator | low | F30 |
+| F21 | Scratch documents `chg_*_base`, `_chg`, `_r` stay in the adapter workspace after a dry run or apply (same as the F10 staging-copy issue) | low | F31 or a workspace cleanup chore |
+| F21 | Decision, not a bug: a hole that a change removes from the result is a `HOLE_LOST` warning, not a failure (D-032). Revisit if reviewers want a hard stop | low | review with F23 |
+| F21 | Only one length parameter per request; angles and counts are rejected; no add or delete of features; no change on a bridge device (no `DocumentImporter`) | medium | later feature |
+| F21 | Assemblies, drawings, existing exports and cross-document references are always `not_analyzed` (analyzers register through `register()`) | medium | F23, F24 |
+| F21 | Ollama golden-pass-rate and Windows were not run (F21 does not touch the LLM path; no Windows machine) | low | first Windows session |
+| F13 | Flaky (third and fourth timing flakes in job/approval/event/cancel tests, seen in F21): `tests/api/test_jobs.py::test_the_websocket_streams_events_and_a_reconnect_gets_only_the_missed_ones` failed once in a full run (`not integration and not ollama`), passed 5/5 alone right after. Failure output was not inspected. **Four flakes now (`test_flow.py::test_reject_ends_without_execution`, `test_jobs.py::test_cancelling_a_job_that_waits_for_approval...`, this one, and `test_jobs.py::test_cancel_kills_the_cad_process_and_saves_no_revision` seen once at the end of F21, passing alone 3/3 and in 3 of 3 later combined runs) in job, approval, event and cancel tests: recommend investigating the shared root cause, most likely a wait or settle pattern in the test harness (`settle` in `tests/api/api_support.py`, polling at 0.02 s while a worker thread runs), as its own piece of work, not inside any feature.** | medium | own chore, before F27 |
 
 Full list with context: `docs/plan/AUDIT.md` §5.
 

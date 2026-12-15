@@ -1,6 +1,6 @@
 # CONTRACTS — shared interfaces
 
-**Version:** 1.7 (frozen at 1.0 at the end of F10, ADR D-021; 1.1 adds C11 implementation notes, ADR D-023; 1.2 adds C10 implementation notes, ADR D-024; 1.3 adds C2/C11 authentication notes, ADR D-025; 1.4 adds the preview artifact: C8, C11, C13 notes, ADR D-028; 1.5 adds the project-screen routes and actions: C11 notes, ADR D-029; 1.6 adds C16 bridge protocol, ADR D-030; 1.7 adds C17 desktop channel allowlist, ADR D-031). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
+**Version:** 1.8 (frozen at 1.0 at the end of F10, ADR D-021; 1.1 adds C11 implementation notes, ADR D-023; 1.2 adds C10 implementation notes, ADR D-024; 1.3 adds C2/C11 authentication notes, ADR D-025; 1.4 adds the preview artifact: C8, C11, C13 notes, ADR D-028; 1.5 adds the project-screen routes and actions: C11 notes, ADR D-029; 1.6 adds C16 bridge protocol, ADR D-030; 1.7 adds C17 desktop channel allowlist, ADR D-031; 1.8 adds C18 impact report and change requests, plus an optional `DocumentImporter` note on C7, ADR D-032). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
 **Change rule:** edit only with an ADR in `DECISIONS.md`, a version bump here, updated tests, and a line in PROGRESS.md → Contract changes log. Where an older document uses a different name, this file wins. F00 may map existing code names onto these; existing code names win for operations that already exist, and the mapping is recorded under C5.
 
 ---
@@ -114,6 +114,8 @@ Typed Pydantic request/response models for each method; every method returns a C
 `connect(config)` · `disconnect()` · `health_check()` · `get_capabilities()` · `inspect_document(document_ref)` · `execute_operation(operation)` · `validate_document(document_ref)` · `export_document(document_ref, target_format)`
 
 Adapters never contain agent logic. Agent code never imports adapters' vendor libraries.
+
+**Optional capability (F21, ADR D-032):** `DocumentImporter.import_document(name, file) -> ResultEnvelope[dict]` copies an existing native file into the adapter's workspace under `name` so it can be inspected and modified. It is a separate protocol in `cad_adapters/base`, not part of `CADAdapter`. `FreeCADAdapter` and `MockAdapter` implement it; the bridge adapter does not and answers `CAPABILITY_UNSUPPORTED`. Callers check with `isinstance(adapter, DocumentImporter)`.
 
 Implemented in F07 (ADR D-018): `cad_adapters/base/` (`CADAdapter` protocol, `AdapterConfig`, `DocumentRef`, `OperationRequest`, `ExportRequest`, `AdapterRegistry`, `select_adapter`), `cad_adapters/freecad/`, `cad_adapters/mock/`. Methods take typed models: `execute_operation(OperationRequest)`, `export_document(ExportRequest)`, `inspect_document(DocumentRef)`. Before `connect`, every method except `connect`/`disconnect` fails with `SESSION_UNAVAILABLE`.
 
@@ -261,3 +263,43 @@ The PySide6 desktop shell hosts the built web app from a loopback gateway (`http
 - The view loads only the gateway origin; other `http(s)` links open in the system browser; `file:`, `javascript:`, `data:` and other schemes are refused. The gateway forwards `/api/**` (HTTP and WebSocket) to the configured server and answers an unreachable server with a C11 envelope, HTTP 502, `SESSION_UNAVAILABLE`.
 - Qt's own `deleteLater` is reachable on the exposed object (QWebChannel adds it); it can only delete the channel object.
 
+## C18 Impact report and change requests (F21)
+
+A **change request** changes one length parameter of one feature of an existing document. The system measures the change on a staged copy of the head revision (a **dry run**), stores an **impact report**, and applies the change only after a human approves that exact report. Implementation: `engineering/change_intelligence/` (pure), `backend/app/services/changes.py`, `backend/app/api/v1/changes.py`.
+
+**Impact report** (`report_version: 1`; lengths mm, volumes mm3; JSON of `ImpactReport`, extra keys are refused):
+
+| Key | Meaning |
+|---|---|
+| `report_version`, `change_request_id` (`chg_`), `document`, `base_revision_id` | what was measured, and against which revision |
+| `change` | `{feature_id, parameter, old_mm, new_mm}`; `old_mm` is `null` when unknown |
+| `outcome` | `ok` or `failed`; a failed report has `error` (`{code, message, ...}` with a C2 code) and can never be approved |
+| `affected_features[]` | `{id, type, relation: edited\|downstream, state_before, state_after, changed, flags[]}`. Flags: `failed`, `state_changed`, `missing_after`, `not_evaluated` (no result to compare) |
+| `geometry` | `{bounding_box_mm: {before, after, changed}, volume_mm3: {before, after, delta}, holes[]: {before, after, flags[]}}`; hole flags `resized`, `moved`, `lost`, `new`; `null` when the dry run failed before a result |
+| `validation` | C14 report of the result (`{status, checks[]}`) or `null` |
+| `warnings[]` | `{code, message}`. `HOLE_LOST`: a hole of the base document is no longer in the result (a warning, not a failure) |
+| `downstream[]` | always one item for each of `features`, `assemblies`, `drawings`, `exports`, `references_in_other_documents`: `{kind, status: analyzed\|not_analyzed, reason, items[]}`. A kind that has no analyzer, or whose analyzer raised, is `not_analyzed` with a reason; it is never an empty `analyzed` |
+| `report_hash` | `sha256:` + hex of the canonical JSON of the report without `report_hash` itself |
+
+The report states measurements only. It never says a design is safe, compliant or manufacturable (C14 rule).
+
+**Status machine** (`change_requests.status`): `draft -> analyzed | failed`; `analyzed -> approved | rejected | stale | analyzed` (re-analysis); `approved -> applied | stale | failed`; `stale -> analyzed | rejected`. `applied`, `rejected`, `failed` are final. Any other move is `INVALID_OPERATION`.
+
+**Routes** (prefix `/api/v1/projects/{pid}`, C11 envelope, all authenticated):
+
+| Route | Action | Notes |
+|---|---|---|
+| `POST /changes` | `change.create` (engineer and above) | body `{document, feature_id, parameter, new_value}` (`new_value` a length quantity); runs the dry run inside the request (each CAD call capped at 30 s); `Idempotency-Key`; 201, or 200 when the key was seen |
+| `GET /changes`, `GET /changes/{id}` | `change.read` (viewer and above) | the view holds the status, ids, `decided_by`, `decided_at`, `error`, latest `report`, `report_hash`, `approvable`, and `result_revision` once applied |
+| `POST /changes/{id}/approve` | `change.decide` (reviewer and above) | body `{report_hash}`. Missing or different hash: `APPROVAL_REQUIRED`. Head moved since analysis: `CONFLICT`, status `stale`. Re-runs the change on a fresh stage; the new result must equal the reviewed report (`reports_agree`, tolerances C3) else `CONFLICT` and nothing is saved. Validates (C14), then promotes a new revision |
+| `POST /changes/{id}/reject` | `change.decide` | body `{reason}` optional |
+
+Failed dry runs cannot be approved (`INVALID_OPERATION`). A document without an inspection that lists the named parameter is `INVALID_PARAMETERS` with the candidates in `details`. Documents that do not exist: `DOCUMENT_NOT_FOUND`. An adapter that cannot import a document: `CAPABILITY_UNSUPPORTED`. A CAD call over the cap: retryable `EXECUTION_TIMEOUT`.
+
+**Revisions:** a revision created by an applied change has `kind: promote` and `cad_revisions.change_request_id` set (revision views carry `change_request_id`, `null` otherwise). The base revision is never modified. Audit kinds: `change.created`, `change.approved`, `change.rejected`, `change.applied`, `change.failed`.
+
+**Identifiers:** `chg_` change request; `imp_` impact report row (`IdPrefix.IMPACT`; C4's prefix list is unchanged).
+
+**Agent:** the `modify_parameter` intent builds a plan whose dict has the `ExecutionPlan` shape plus `change: {change_id, report_hash, report}` and risk `modify`; approval is always required and auto-run never skips it (C12). `edit` on such a plan takes one answer, `new_value`. The final report (C14 side) gains `change: {change_id, status, document, change, affected_features, volume_delta_mm3, warnings, not_analyzed}`.
+
+**How to add a downstream analyzer** (F23 assemblies, F24 drawings): see `engineering/change_intelligence/analyzers.py`; `register(kind, analyzer)` with `analyzer(ctx) -> DownstreamItem`. No other file changes.
