@@ -109,8 +109,8 @@ Test markers: use `freecad` for tests that need FreeCAD, `integration` for servi
 
 ## 7. Definition of done
 
-- [ ] Milestone M5 recorded in PROGRESS.md with a short demo script (save the flagship as a workflow, run it with new dimensions, run a 5-item batch with one bad item, export the macro)
-- [ ] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
+- [x] Milestone M5 recorded in PROGRESS.md with a short demo script (save the flagship as a workflow, run it with new dimensions, run a 5-item batch with one bad item, export the macro)
+- [x] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
 
 ## 8. Handoff
 
@@ -119,4 +119,13 @@ Written by `/finish-feature`, read by later features. Facts only: paths, names, 
 - Workflow schema and example
 - Batch result format
 
-_Not yet written._
+Facts (written 2026-12-15):
+
+- **Workflow schema** (`automation_engine/workflows/models.py`, CONTRACTS C21): `WorkflowDefinition{schema_version "1", name, description, parameters[{id,label,kind,unit,default,min,max}], steps[{operation, params}], expectations, limitations, original_values, source}`. Only the 10 registry operations `create_box create_cylinder create_sphere create_cone create_sketch add_pad add_pocket add_hole create_fillet create_chamfer`. A number is a literal, `{"param": id[, "scale": n]}` or `{"terms": [{"param","scale"}...1-4], "offset": n}` (value = sum of scale x param + offset). Limits: 60 steps, 40 parameters, 256 KiB. Example: `apps/web/e2e/fixtures/plate.workflow.json` (the flagship plate: 5 parameters, 3 steps) and `tests/unit/workflow_support.py`.
+- **Flow:** `instantiate(defn, values, request_id, document_name)` gives an ordinary `ExecutionPlan` (risk low, intent "workflow", plan field is `steps`, not `operations`). A run is a job of kind `workflow_run`; `POST .../workflows/{id}/runs` returns `{job_id,...}` (not `id`), pauses `approval_required` with `result.approval{plan, plan_hash}`, approve with the plan hash. Stages are the agent's own node functions (`make_execute`, `make_inspect`, `make_validate_model`, `make_artifacts`, `make_report`). No auto-retry. `from_plan` needs explicit `Replacement(pointer, ref)` entries because equal numbers (10 mm thickness and 10 mm offset) cannot be matched by value.
+- **Batch result format** (`GET .../batches/{id}`): `{id, status, risk "high", batch_hash, stop_on_first_failure, run_at, job_id, created_by, confirmed_by, confirmed_at, item_count, counts{queued,running,completed,failed,cancelled,skipped}, items[{index, values, document, plan_hash, status, revision_id, validation_status, error{code,message,retryable}|null, started_at, finished_at}]}`. Status `awaiting_confirmation -> queued -> running -> completed | completed_with_errors | failed | cancelled`. `failed` means no item completed. Confirm body `{batch_hash, confirm_item_count}`; wrong hash `APPROVAL_REQUIRED` (409), wrong count `INVALID_PARAMETERS` (422). The batch job's result is `{batch_id, batch_status, counts, total}`; progress events `{phase:"batch_item", index, total, status, document}`. Up to 200 items, sequential, documents `<prefix>_001...`.
+- **Roles:** `workflow.read` viewer+, `workflow.write` and `workflow.run` engineer+, `batch.confirm` reviewer, admin, owner (not engineer). An admin or owner may confirm their own batch; audit row `batch_confirmed` has `self_confirmed`.
+- **Deferred start:** `run_at` (ISO with zone, at most 30 days ahead) sets `ExecutionJob.not_before`; `InProcessJobQueue` holds it with a timer thread (`schedule_tick_seconds`, default 5 s). One process only.
+- **Restart:** a lost `batch_run` job fails; `reconcile_lost` marks the running item `failed` (worker stopped), queued items `skipped`, finished items stay.
+- **Gotchas:** public error bodies carry no `details`, so a bad batch item cannot be named over HTTP (the web UI checks bounds per item before sending). `UNKNOWN_OPERATION` answers HTTP 404. The e2e `GeometryStubAdapter` always measures a 120 x 80 x 10 block, so any other dimensions fail validation there (used as the failing item); real geometry is proven on FreeCAD. A hole tangent to the plate edge (diameter 20 at offset 10) is accepted by the schema and fails real validation with `GEOMETRY_VALIDATION_FAILED`. Snap FreeCAD writes macro output under `~/snap/freecad/<rev>/` and leaves a `.pyc` in `~/__pycache__`; the macro prints `Saved <path>` and `RESULT {json}`. Real FreeCAD processes have the argument `cad_engine/runtime/freecad_runtime.py` (used to prove none are left after a cancel).
+- **Numbers:** a batch item on real FreeCAD takes about 1.3 s; a 3-item run 5 s.
