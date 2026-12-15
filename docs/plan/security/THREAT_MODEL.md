@@ -1,6 +1,6 @@
 # Threat model (F30)
 
-Status: **started 2026-12-16, review in progress.** Written from the code as read in this session. A row says `reviewed` only when a person or I read the code named in it; `not yet reviewed` means exactly that. Nothing here is a pass until `RELEASE_GATE.md` cites a test run.
+Status: **2026-12-16, review of process launches and path sites complete; findings open and unfixed.** Written from the code as read in this session. A row says `reviewed` only when a person or I read the code named in it; `not yet reviewed` means exactly that. Nothing here is a pass until `RELEASE_GATE.md` cites a test run.
 
 ## Assets
 
@@ -43,7 +43,7 @@ Searched with `grep -rnE "subprocess\.|Popen|os\.system|create_subprocess|eval\(
 | P5 | `scripts/doctor.py:95` | FreeCAD path from settings or `PATH`, fixed probe code | no | yes | output parsed line by line | inherited | n/a | reviewed (developer tool, not reachable from the API except through `GET /diagnostics/environment`, which runs the probe; F18 issue about cost) |
 | P6 | `scripts/check_growth.py:51,78` | fixed `git` arguments | no | none | n/a | inherited | n/a | reviewed, developer hook, accepted |
 | P7 | `apps/desktop/main.py` | no process launch (`app.exec()` is the Qt event loop) | n/a | n/a | n/a | n/a | n/a | reviewed, not a launch |
-| P8 | `cad_bridge/` (bridge executor) | not yet reviewed beyond `tests/bridge/test_network.py:283`, which scans for `exec(`, `eval(`, `os.system`, `shell=True`, `__import__(` | | | | | | **not yet reviewed** |
+| P8 | `cad_bridge/executor.py` | no process of its own: it calls the F07 adapter (FreeCAD, so P1 applies, with the bridge machine's environment). `tests/bridge/test_network.py:283` scans bridge source for `exec(`, `eval(`, `os.system`, `shell=True`, `__import__(` | n/a | via P1 | via P1 | via P1 | `close()` closes adapters | reviewed. Inherits F30-01; its own gap is F30-05 (paths below) |
 
 ## Review table: path reads and writes
 
@@ -55,10 +55,10 @@ Guards found so far: `storage/revisions/paths.py::ensure_inside` (resolves links
 | H2 | `storage/revisions` | revision ids and document names | `ensure_inside` | reviewed by name only; fuzz test planned |
 | H3 | `conversion.py` downloads | metadata file name from a stored record | relative check plus sha256 | reviewed |
 | H4 | `cad_engine/document_manager/manager.py:92,180,351` (legacy) | `document_path` from a request | `expanduser().resolve()` and **no root check** | **F30-04**: local mode only, but a loopback caller can name any readable `.FCStd` path; decide: confine to the output folder or register |
-| H5 | `backend/app/api/v1/documents.py`, `drawings.py`, `knowledge.py`, `workflows.py` upload names | request path and headers | **not yet reviewed** | pending |
-| H6 | `bridge_cache/<session>/` writes in `backend/app/bridge/` | session id from the server | **not yet reviewed** (D-030 says the hub writes and a remote `file` key is dropped) | pending |
-| H7 | `automation_engine` macro export and batch table files | workflow and batch names | **not yet reviewed** | pending |
-| H8 | `engineering`, drawing intake files `<workspace>/drawings/<project_id>/` | project id from the route | **not yet reviewed** | pending |
+| H5 | upload writers: `services/uploads.py` (FCStd), `services/drawings.py`, `services/knowledge.py`, `services/conversion.py` | the file name is never used as a path. Names are generated (`upl_<uuid>.FCStd`, `art_<uuid>`); ids from the URL pass `parse_id`; document names pass `check_name` (`[A-Za-z0-9][A-Za-z0-9_-]{0,79}`); project ids come from the membership lookup | `parse_id`, `check_name`, `ensure_inside(workspace, ...)`; size limit while streaming (`save_stream`, `read_body`); zip entries and declared unpacked size checked in `check_fcstd` | reviewed. Residual: the unpacked size is the size the zip header declares (a lying header is not caught here; FreeCAD would be the one to read it). Workflows and batches are stored in the database, not as uploaded files (no write site found) |
+| H6 | `bridge_cache/<session>/<uuid>_<name>` in `backend/app/bridge/hub.py:325-328` | session id made by the server; `name` from the bridge frame | `FILE_NAME_RE` (`^[A-Za-z0-9_-]{1,80}\.[A-Za-z0-9]{1,8}$`) and a size cap before the file opens; the sha256 is verified at the end (D-030) | reviewed |
+| H7 | `cad_bridge/executor.py:102` `workspace / project_id` | `project_id` from the server's signed grant (`Field(max_length=64)`, no pattern) | HMAC proves the grant came from the paired server; **no format check on `project_id`** | **F30-05** (low): a value like `..` would make the bridge adapter's workspace the parent folder. Needs a compromised or malicious server; fix is one pattern check |
+| H8 | drawing and knowledge files under `<workspace>/drawings|knowledge/<project_id>/` | `project_id` taken from the authenticated scope, `drawing_id` through `parse_id` | `ensure_inside(workspace, ...)` | reviewed. Macro export and workflow files: no file write found in `automation_engine` or `backend/app` beyond the sites above (grep of `write_bytes`, `write_text`, `open(` in `backend/app`, `knowledge_engine`, `automation_engine`, `engineering`) |
 
 ## Findings so far (not fixed yet)
 
@@ -68,6 +68,7 @@ Guards found so far: `storage/revisions/paths.py::ensure_inside` (resolves links
 | F30-02 | low | `communicate()` buffers all output in memory until the process ends or times out; a runaway child can fill memory before the timeout | read with a byte cap and kill past it; or redirect to a capped file |
 | F30-03 | low | legacy `run_macro` inherits the environment and keeps unbounded output in its report | same allowlist and a cap, or register as legacy-only |
 | F30-04 | low (local mode only) | legacy document manager accepts any path | confine or register |
+| F30-05 | low | bridge executor builds `workspace / project_id` from a grant field with no format check | require the `proj_` id format (reuse `parse_id`) and fail the command otherwise |
 
 ## Not covered (see the register when it exists)
 
