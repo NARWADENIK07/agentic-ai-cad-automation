@@ -4,10 +4,10 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress. F27 closed on 2026-12-15 (Milestone M5 reached).
-- Next up: F28 Onshape adapter (Spec depth `outline`: `/start-feature` rewrites it and waits for a go-ahead). F30 also depends on F27 and F20, both done.
+- Feature: none in progress. F28 closed on 2026-12-16.
+- Next up: F29 SOLIDWORKS adapter prototype (Spec depth `outline`: `/start-feature` rewrites it and waits for a go-ahead; depends on F28, done). F30 also depends on F27 and F20, both done. F31 needs the approved `ruff format` chore first (Open issues).
 - **Gate before F27: cleared 2026-12-15** by the timing chore on branch `chore/flaky-api-timing` (see the row at the end of Open issues for the cause and the evidence). F27 may start.
-- Previous: F26 closed on 2026-12-15; F25 closed on 2026-12-15; F24 closed on 2026-12-15; F23 closed on 2026-12-15; F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
+- Previous: F27 closed on 2026-12-15 (Milestone M5 reached); F26 closed on 2026-12-15; F25 closed on 2026-12-15; F24 closed on 2026-12-15; F23 closed on 2026-12-15; F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
 
 ## Ledger
 
@@ -43,7 +43,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F25 | [Drawing-to-CAD with confirmation](features/F25_drawing-to-cad.md) | 5 Engineering intelligence | F24, F10 | detailed | DONE | 2026-12-15 | see tag `F25-done` | Python 1104 passed + 1 skipped (not freecad, not integration, not ollama; 1073 passed + 18 skipped with the six optional packages hidden), FreeCAD 140 passed + 1 skipped; new: 103 across `tests/unit/test_drawing_*` (29 grammar, 17 roles, 20 service, 4 OCR, 5 accuracy, 6 gate), `tests/agent/test_drawing_flow.py` 10, `tests/api/test_drawings_api.py` 12, +3 in `test_cli.py`; ruff clean; openapi and `api-schema.ts` current; **accuracy baseline (1 synthetic drawing, 15 values): PDF text 15 clean / 0 silent wrong; OCR 200 dpi 7 clean + 4 recoverable + 2 conflicts + 4 missing / 0 silent wrong; scan needs the sheet unit then 7 + 4 + 2 + 4 / 0 silent wrong** (`docs/plan/reports/F25_accuracy.md`); web card, Windows, a real vision model, PostgreSQL, Ollama and bridge not run |
 | F26 | [Engineering knowledge (RAG) and rule packs](features/F26_knowledge-rag.md) | 5 Engineering intelligence | F11, F10 | detailed | DONE | 2026-12-15 | see tag `F26-done` | Python 1342 passed + 5 skipped in one full run (`not integration and not ollama`, includes FreeCAD); 1202 passed + 4 skipped unmarked (`not freecad and not integration and not ollama`); 1169 passed + 23 skipped with chromadb, docx, pypdf, numpy, cv2, onnxruntime, rapidocr and PIL hidden; PostgreSQL integration 1 passed (migration 0007 on postgres:16); `ollama` live gold set 1 passed; new: 102 across `tests/unit/test_knowledge_engine.py` 32 (2 skip without docx or chromadb), `test_rule_packs.py` 28, `test_knowledge_gold.py` 6, `test_knowledge_ollama_live.py` 1, `tests/api/test_knowledge_service.py` 13, `test_knowledge_api.py` 7, `test_knowledge_agent_api.py` 6, `tests/agent/test_knowledge_flow.py` 9; ruff clean; `tsc --noEmit` clean; openapi and `api-schema.ts` current; **gold set (12 passages, 10 answerable questions): hashing top 1 5/10, top 3 8/10; nomic-embed-text top 1 8/10, top 3 8/10; paraphrase 1/3 for both** (`docs/plan/reports/F26_retrieval.md`); one flaky failure in the first full run (see Open issues); web UI, Windows, BGE-M3 not run |
 | F27 | [Automation studio and background batches (Milestone M5)](features/F27_automation-studio.md) **(M5)** | 5 Engineering intelligence | F13, F10 | detailed | DONE | 2026-12-15 | see tag `F27-done` | Python 1460 passed + 5 skipped in one full run (`not integration and not ollama`, includes FreeCAD); PostgreSQL integration 1 passed (migration 0008 on postgres:16); `tests/api` 5 full runs without a flake (232 passed in each of the last two); Vitest 89 passed; Playwright 99 passed (axe light and dark); `tsc --noEmit` clean; ruff clean; new: 68 unit (`test_workflows` 42, `test_macro_export` 15, `test_batches` 11), 45 API (`test_workflows_api` 16, `test_workflow_runs` 15, `test_batches_api` 14), 3 FreeCAD (`test_workflows_freecad`, `test_batches_freecad` 2), Vitest 10, Playwright 4 |
-| F28 | [Onshape adapter](features/F28_onshape-adapter.md) | 6 Multi-CAD | F07, F10 | outline | NOT_STARTED | | | |
+| F28 | [Onshape adapter](features/F28_onshape-adapter.md) | 6 Multi-CAD | F07, F10 | detailed | DONE | 2026-12-16 | see tag `F28-done` | Python 1502 passed + 5 skipped in one full run (`not integration and not ollama and not onshape`, includes FreeCAD; baseline was 1460, so +42 and nothing lost); new: 13 conformance (`test_conformance_onshape`, no skips) and 29 adapter tests against a **synthetic** server, 5 in `test_edit_guards`; ruff clean; capability matrix current. **Not run: any live Onshape call** (`-m onshape` test written, no account). Operations narrower than the outline: only `add_pad` is native; holes, fillets, chamfers, sphere, cone unsupported (not in the public docs); parity report in fixture mode only |
 | F29 | [SOLIDWORKS adapter prototype (Milestone M6)](features/F29_solidworks-adapter.md) **(M6)** | 6 Multi-CAD | F07, F28 | outline | NOT_STARTED | | | |
 | F30 | [Security review and hardening](features/F30_security-hardening.md) | 7 Release | F27, F20 | outline | NOT_STARTED | | | |
 | F31 | [Packaging, documentation and beta (Milestone M7)](features/F31_beta-release.md) **(M7)** | 7 Release | F30 | outline | NOT_STARTED | | | |
@@ -52,7 +52,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-None. F27 is done; the last feature closed here was F27 on 2026-12-15.
+None. F28 is done; the last feature closed here was F28 on 2026-12-16.
 
 ## Environment facts
 
@@ -345,6 +345,11 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F27 | `ruff format --check` reports 370 files that would be reformatted (342 before F27, so it grows with every feature); `ruff check` is clean. **Approved plan (2026-12-15):** a chore before F31, one isolated commit that only runs `ruff format .` (no logic changes), then add `ruff format --check .` as a permanent gate in the default commands and the Definition of done | medium | chore before F31 |
 | Chore | Unexplained: a stray space appeared at the start of line 1 of `backend/app/services/agent_requests.py` during the chore (not from my edit; it broke 8 of the stress logs with `IndentationError`). I removed it. Same family as the F20 "repo incident"; cause unknown | low | watch; `git fsck` |
 
+| F28 | Nothing was run against real Onshape. Unverified request details: rectangle line entities, `Top` and `Right` plane ids, `REMOVE` extrude, sketch coordinates in meters, mass-properties units, the element-list reply, the STEP export body, the `ERROR` feature status. Fixtures are hand-written (`tests/adapters/onshape_fake.py`), so a pass proves adapter logic only | high | first session with an Onshape account: `python -m pytest -m onshape`, then `python scripts/onshape_parity.py` |
+| F28 | Onshape cannot add holes, fillets or chamfers (no request in the public docs), so the flagship plate stops at `add_hole`; no bounding box endpoint is documented (`unmeasured`); changing a document replays its steps into a new Onshape document (2,500 calls a year on free accounts); Onshape documents made by runs are never deleted | medium | when the docs or a live account show the requests |
+| F28 | `GET /adapters` shows `onshape` as `available` when credentials exist, but nothing checks they work (`connect` sends no request) | low | first live session |
+| Chore | **CONTRACTS.md corruption (2026-12-15/16).** Commit `d735b92` (F27) inflated `docs/plan/CONTRACTS.md` from 56 KB to 43 MB (one 765-character line inserted between every character: the signature of `str.replace("", x)`); found at the start of F28 and restored from `a94970c` in `d262e57`, keeping the one real edit, the C21 Substitution bullet. That bullet was then checked against `automation_engine/workflows/refs.py`, `check.py`, `build.py`, `models.py` and corrected to match (rounding to 9 decimals, unique ids, quantity keeps its unit). No other file showed the pattern (scan of all commits since 2026-12-14). Cause of the empty pattern not proven; probably not the same as the F20 zero-byte objects or the stray space. **Guards added:** `scripts/safe_replace.py` (refuses empty or non-unique old text and big growth) and `scripts/check_growth.py` (pre-commit hook in `.githooks/`, installed with `core.hooksPath`; limit 5,000 lines or 1 MiB growth per file, generated and binary files exempt; override `CADSTUDIO_ALLOW_GROWTH=<path>`). A fresh clone must run `python scripts/check_growth.py --install`. Small wrong edits are not caught by either | medium | watch; run `git fsck` and the growth check if anything odd appears |
+
 Full list with context: `docs/plan/AUDIT.md` §5.
 
 ## Milestones
@@ -356,7 +361,7 @@ Full list with context: `docs/plan/AUDIT.md` §5.
 | M3 Web product | reached | 2026-12-15 (`apps/web/e2e/screens.spec.ts`: dashboard, projects, revisions with diff and rollback, jobs with cancel, audit, settings and viewer role against the real API; flagship chat from F16) |
 | M4 Hybrid | reached | 2026-12-15 (`tests/desktop/test_flagship_desktop.py`: web UI in the shell on real FreeCAD through the same API and database as the browser; bridge end to end from F19 `tests/bridge/test_bridge_freecad.py`; shell + bridge together on one machine not run) |
 | M5 Engineering intelligence | reached | 2026-12-15 (see the M5 demo script below; FreeCAD proofs `tests/api/test_workflows_freecad.py`, `tests/api/test_batches_freecad.py`; web `apps/web/e2e/automation.spec.ts`) |
-| M6 Multi-CAD | not reached | |
+| M6 Multi-CAD | not reached (F29 remains) | |
 | M7 Beta | not reached | |
 
 ### M5 demo script (F27)

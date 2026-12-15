@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT))
 
 from cad_adapters.base import AdapterConfig, CapabilityReport  # noqa: E402
 from cad_adapters.freecad import FreeCADAdapter  # noqa: E402
+from cad_adapters.onshape import build_capabilities as onshape_capabilities  # noqa: E402
 
 TARGET = ROOT / "docs" / "CAPABILITY_MATRIX.md"
 SYMBOL = {"native": "native", "translated": "translated", "limited": "limited", "unsupported": "—"}
@@ -47,6 +48,16 @@ def render(reports: list[CapabilityReport], failures: dict[str, str]) -> str:
             if notes:
                 lines += ["", "| Operation | Level | Why |", "|---|---|---|"]
                 lines += [f"| `{op}` | {r.operations.get(op, 'unsupported')} | {why} |" for op, why in notes.items()]
+    if any(r.adapter_id == "onshape" for r in reports):
+        lines += [
+            "", "## Parity: FreeCAD and Onshape (F28)", "",
+            "Full report: `docs/plan/reports/F28_parity.md` (`python scripts/onshape_parity.py`). Facts:", "",
+            "* The Onshape column is built from the public API docs and was **not verified on a live account**; its request JSON for rectangles, `Top`/`Right` planes and `REMOVE` extrudes is unverified (see `cad_adapters/onshape/mapping.py`).",
+            "* The flagship plate (sketch, pad, four holes) stops at `add_hole` on Onshape with `CAPABILITY_UNSUPPORTED`; nothing is substituted.",
+            "* Bounding box is not measured on Onshape (`unmeasured`, never a pass). Volume is read from mass properties (SI units assumed).",
+            "* Onshape exports STEP only and imports nothing; assemblies and drawings are out of scope.",
+            "* A change to an Onshape document replays its steps into a new Onshape document (no copy endpoint is documented), which spends API calls from the annual quota.",
+        ]
     for adapter_id, why in sorted(failures.items()):
         lines += ["", f"## {adapter_id}", "", f"Not detected: {why}"]
     return "\n".join(lines) + "\n"
@@ -62,6 +73,8 @@ def collect() -> tuple[list[CapabilityReport], dict[str, str]]:
             failures["freecad"] = connected.error.message
         else:
             reports.append(adapter.get_capabilities().data)
+    # Onshape is a cloud service: its report is static and sent without a request (no account needed).
+    reports.append(onshape_capabilities())
     return reports, failures
 
 

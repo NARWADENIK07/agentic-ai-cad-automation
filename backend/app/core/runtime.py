@@ -54,7 +54,8 @@ MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 MAX_UNPACKED_BYTES = 500 * 1024 * 1024
 
 # adapter id -> (module, class); imported lazily, by name.
-BUILTIN_ADAPTERS = {"freecad": ("cad_adapters.freecad", "FreeCADAdapter"), "mock": ("cad_adapters.mock", "MockAdapter")}
+BUILTIN_ADAPTERS = {"freecad": ("cad_adapters.freecad", "FreeCADAdapter"), "mock": ("cad_adapters.mock", "MockAdapter"),
+                    "onshape": ("cad_adapters.onshape", "OnshapeAdapter")}
 
 
 @dataclass

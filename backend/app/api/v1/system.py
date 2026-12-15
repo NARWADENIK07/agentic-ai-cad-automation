@@ -10,6 +10,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from backend.app.api.deps import Actor, Organization, Runtime
 from backend.app.core.runtime import BUILTIN_ADAPTERS
+from cad_adapters.onshape.client import credentials_from_environment
 from common.errors import CADError
 
 router = APIRouter()
@@ -44,8 +45,9 @@ def diagnostics(runtime: Runtime) -> dict[str, Any]:
 def list_adapters(runtime: Runtime, actor: Actor) -> dict[str, Any]:
     """Registered CAD adapters, plus `bridge` (F19): the CAD on your own computer, `available` while one of your bridges is online.
     Capabilities are detected on demand, see the next route."""
-    items = [{"id": i, "default": i == runtime.default_adapter, "known": i in BUILTIN_ADAPTERS}
-             for i in runtime.adapters.discover()]
+    items = [{"id": i, "default": i == runtime.default_adapter, "known": i in BUILTIN_ADAPTERS,
+              **({"available": credentials_from_environment() is not None} if i == "onshape" else {})}
+             for i in runtime.adapters.discover()]  # F28: onshape is available only with credentials in the environment
     items.append({"id": "bridge", "default": False, "known": False, "available": bool(runtime.bridge().online_devices(actor))})
     return {"items": items, "next_cursor": None}
 

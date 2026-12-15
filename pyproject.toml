@@ -19,5 +19,6 @@ markers = [
     "freecad: needs a working FreeCAD command-line executable (skipped when absent)",
     "integration: needs an external service such as PostgreSQL",
     "ollama: needs a running Ollama model server",
+    "onshape: needs a live Onshape account (ONSHAPE_ACCESS_KEY and ONSHAPE_SECRET_KEY); never run by default",
     "slow: takes more than a few seconds",
 ]
