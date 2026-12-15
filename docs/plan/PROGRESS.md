@@ -6,6 +6,7 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 - Feature: F26 Engineering knowledge (RAG) and rule packs, IN_PROGRESS, branch `feature/F26-knowledge-rag` (spec approved 2026-12-15; step 1 spike next)
 - Next up: F26 Engineering knowledge (RAG) and rule packs (Spec depth `outline`: `/start-feature` rewrites it as a detailed spec and waits for a go-ahead)
+- **Gate before F27 (user decision, 2026-12-15):** a short dedicated chore session on the job/approval/event/cancel timing flakes (see the F13 flaky rows in Open issues; start with `settle` in `tests/api/api_support.py` and the 0.02 s event polling). Not inside F26. F27 must not start until it is done or the user says otherwise.
 - Previous: F25 closed on 2026-12-15; F24 closed on 2026-12-15; F23 closed on 2026-12-15; F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
 
 ## Ledger
