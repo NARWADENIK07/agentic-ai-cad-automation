@@ -557,6 +557,7 @@ def test_two_fixed_joints_on_one_component_are_flagged_not_just_counted():
         for c in failed
         if c["id"].startswith("joint_satisfied")
     )
+    assert any(c["id"].startswith("joint_faces_") for c in failed)
     # a repeated identical joint holds, but the count says over-constrained
     again = run(
         m,

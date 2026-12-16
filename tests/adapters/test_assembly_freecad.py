@@ -136,6 +136,15 @@ def component(model, cid):
     return next(c for c in model["components"] if c["id"] == cid)
 
 
+def face_statuses(report):
+    """Status of every ``joint_faces_<id>`` check in a validation report (F32)."""
+    return {
+        c["id"]: c["status"]
+        for c in report["checks"]
+        if c["id"].startswith("joint_faces_")
+    }
+
+
 def test_two_part_assembly_with_a_fixed_joint(bench):
     bench.box("pa", 20, 20, 10)
     bench.box("pb", 10, 10, 10)
@@ -158,6 +167,7 @@ def test_two_part_assembly_with_a_fixed_joint(bench):
     assert dof["total"] == 0 and dof["status"] == "fully_constrained"
     assert model["solver"] == {"code": 0, "ok": True}
     assert model["validation"]["status"] == "pass"
+    assert face_statuses(model["validation"]) == {"joint_faces_j1": "pass"}
     joint = model["joints"][0]
     assert joint["satisfied"] and joint["gap_mm"] == pytest.approx(0, abs=0.01)
 
@@ -181,6 +191,7 @@ def test_revolute_joint_leaves_one_degree_of_freedom(bench):
         [5, 5, 10], abs=0.01
     )
     assert model["validation"]["status"] == "pass"
+    assert face_statuses(model["validation"]) == {"joint_faces_j1": "pass"}
 
 
 def test_slider_joint_leaves_one_degree_of_freedom(bench):
@@ -188,6 +199,7 @@ def test_slider_joint_leaves_one_degree_of_freedom(bench):
     model = bench.inspect(doc)
     assert model["degrees_of_freedom"]["total"] == 1
     assert model["joints"][0]["type"] == "slider"
+    assert face_statuses(model["validation"]) == {"joint_faces_j1": "pass"}
 
 
 def test_a_conflicting_second_joint_is_reported_not_hidden(bench):
@@ -222,6 +234,8 @@ def test_a_conflicting_second_joint_is_reported_not_hidden(bench):
     failed = unsatisfied[0]
     assert "not satisfied" in failed["message"] and "conflict" in failed["message"]
     assert failed["measured"] > 1.0  # the connectors stayed apart
+    # measured from the faces too, not only from the stored connector frames
+    assert "fail" in face_statuses(result.error.details["validation"]).values()
 
 
 def test_a_redundant_second_joint_shows_as_over_constrained(bench):
