@@ -250,8 +250,8 @@ def run(keep: bool = False) -> Outcome:
                     timeout=600,
                 )
                 text = done.stdout + done.stderr
-                if old and name != "bracket":
-                    # FreeCAD older than 1.1: the adapter must refuse these operations (ADR D-040), not return wrong results.
+                if old and name == "drawing_roundtrip":
+                    # FreeCAD older than 1.1: the adapter must refuse drawings (ADR D-042); assemblies work from 1.0 (D-044).
                     out.add(
                         f"example {name} is refused cleanly on FreeCAD {version} (CAPABILITY_UNSUPPORTED)",
                         done.returncode != 0 and "CAPABILITY_UNSUPPORTED" in text,

@@ -1,4 +1,4 @@
-"""FreeCAD older than 1.1 gets no assembly or drawing operations (F31, ADR D-042)."""
+"""Version gates: drawings need FreeCAD 1.1 (F31, ADR D-042), assemblies need 1.0 (F32, ADR D-044)."""
 
 from __future__ import annotations
 
@@ -33,25 +33,35 @@ def test_parse_version(text, want) -> None:
     assert parse_version(text) == want
 
 
-@pytest.mark.parametrize("version", ["1.0.0", "1.0.2", "0.21.2"])
-def test_old_freecad_reports_assembly_and_drawing_unsupported_with_a_reason(
-    version: str,
-) -> None:
+UNTOUCHED = (
+    "create_box",
+    "create_sketch",
+    "add_pad",
+    "add_hole",
+    "create_fillet",
+    "inspect_document",
+)
+
+
+@pytest.mark.parametrize("version", ["1.0.0", "1.0.2"])
+def test_freecad_1_0_keeps_assemblies_but_not_drawings(version: str) -> None:
     caps = build_capabilities({"freecad_version": version, "modules": FULL})
-    for name in (*ASSEMBLY_OPERATIONS, *DRAWING_OPERATIONS):
+    for name in DRAWING_OPERATIONS:
         assert caps.operations[name] == "unsupported", name
         assert version in caps.reasons[name] and "1.1" in caps.reasons[name]
+    for name in (*ASSEMBLY_OPERATIONS, *UNTOUCHED):
+        assert caps.operations[name] == "native", name
+    assert caps.features["assembly"] is True and caps.features["drawing"] is False
+
+
+def test_freecad_older_than_1_0_reports_assembly_and_drawing_unsupported() -> None:
+    caps = build_capabilities({"freecad_version": "0.21.2", "modules": FULL})
+    for name in (*ASSEMBLY_OPERATIONS, *DRAWING_OPERATIONS):
+        assert caps.operations[name] == "unsupported", name
+        assert "0.21.2" in caps.reasons[name]
     assert caps.features["assembly"] is False and caps.features["drawing"] is False
     assert caps.features["assembly_joints"] == []
-    # everything else is untouched: the plate, the bracket and the sketch operations passed on 1.0.0
-    for name in (
-        "create_box",
-        "create_sketch",
-        "add_pad",
-        "add_hole",
-        "create_fillet",
-        "inspect_document",
-    ):
+    for name in UNTOUCHED:
         assert caps.operations[name] == "native", name
 
 

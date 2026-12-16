@@ -2095,12 +2095,28 @@ def _select_face(link, selector, linear_tol):
     return "Face%d" % (hits[0] + 1)
 
 
+def _joint_reference(App, asm, link, face):
+    """The reference FreeCAD solves. 1.1 wants it rooted at the link; 1.0 only at the assembly (F32)."""
+    if list(App.Version()[:2]) == ["1", "0"]:
+        sub = "%s.%s" % (link.Name, face)
+        return [asm, [sub, sub]]
+    return [link, [face, face]]
+
+
+def _reference_link(ref):
+    """The component link a stored joint reference points at, in either form."""
+    obj = ref[0]
+    if obj.TypeId == "Assembly::AssemblyObject":
+        return obj.Document.getObject(ref[1][0].split(".")[0])
+    return obj
+
+
 def _joint_measure(joint):
     """Connector gap (mm) and axis dot product of one joint in the current pose."""
     import FreeCAD
 
-    a = joint.Reference1[0].Placement * joint.Placement1
-    b = joint.Reference2[0].Placement * joint.Placement2
+    a = _reference_link(joint.Reference1).Placement * joint.Placement1
+    b = _reference_link(joint.Reference2).Placement * joint.Placement2
     z = FreeCAD.Vector(0, 0, 1)
     return (a.Base - b.Base).Length, a.Rotation.multVec(z).dot(b.Rotation.multVec(z))
 
@@ -2262,8 +2278,8 @@ def _joint_report(asm, ctx):
         jc = _joint_checks(j.Name, jtype, gap, dot, tol)
         # What was asked for, not what was stored: the component ids and face selectors.
         ids = (
-            sel.pop("component_a", None) or j.Reference1[0].Name,
-            sel.pop("component_b", None) or j.Reference2[0].Name,
+            sel.pop("component_a", None) or _reference_link(j.Reference1).Name,
+            sel.pop("component_b", None) or _reference_link(j.Reference2).Name,
         )
         fa = _face_in_world(asm, ids[0], sel.get("a"), tol)
         fb = _face_in_world(asm, ids[1], sel.get("b"), tol)
@@ -2437,7 +2453,10 @@ def _op_place_component(App, doc, params, ctx):
     link = _component(asm, cid)
     grounded = _grounded_names(asm)
     jointed = [
-        j for j in _joints(asm) if cid in (j.Reference1[0].Name, j.Reference2[0].Name)
+        j
+        for j in _joints(asm)
+        if cid
+        in (_reference_link(j.Reference1).Name, _reference_link(j.Reference2).Name)
     ]
     if jointed and cid not in grounded:
         raise _Failure(
@@ -2509,8 +2528,8 @@ def _op_add_joint(App, doc, params, ctx):
             "component_b": params["component_b"],
         }
     )
-    joint.Reference1 = [link_a, [face_a, face_a]]
-    joint.Reference2 = [link_b, [face_b, face_b]]
+    joint.Reference1 = _joint_reference(App, asm, link_a, face_a)
+    joint.Reference2 = _joint_reference(App, asm, link_b, face_b)
     refs_ok = _reference_ok(joint.Reference1) and _reference_ok(joint.Reference2)
     if not refs_ok:  # never keep a joint that FreeCAD would silently ignore
         raise _Failure(

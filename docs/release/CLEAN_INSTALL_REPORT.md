@@ -8,7 +8,7 @@ This is a Linux container test. **Not run:** Windows, macOS, a machine without D
 ## Facts
 
 - FreeCAD package in the image: `FreeCAD package version: 1.0.0+dfsg-8+deb13u3`
-- Image id and size (bytes): `sha256:752c6b7b1966420c67695d0f16b3b480c115041e29ca2d0a3a53973327f6eb06 2835365905`
+- Image id and size (bytes): `sha256:24283d5efc72845c44b7458133dc341b3d823a23fb2aa00ad5a8f4006dbedac2 2835365861`
 - VERSION: `0.1.0-beta.1`
 - Docker: `Docker version 29.10.2, build 57d3ebd`
 - FreeCAD reported by the running container: `1.0.0`
@@ -27,25 +27,25 @@ This is a Linux container test. **Not run:** Windows, macOS, a machine without D
 | flagship plate runs through the API in the container (examples/mounting_plate) | pass |
 | /diagnostics reports the VERSION file | pass |
 | example bracket passes on the image's FreeCAD 1.0.0 | pass |
-| example two_part_assembly is refused cleanly on FreeCAD 1.0.0 (CAPABILITY_UNSUPPORTED) | pass |
+| example two_part_assembly passes on the image's FreeCAD 1.0.0 | pass |
 | example drawing_roundtrip is refused cleanly on FreeCAD 1.0.0 (CAPABILITY_UNSUPPORTED) | pass |
 
 ## Commands
 
 ```text
-docker compose -p cadci8ee294 config
-docker compose -p cadci8ee294 --env-file /tmp/tmpwsv_fhnw/ci.env up -d --build
-docker compose -p cadci8ee294 --env-file /tmp/tmpwsv_fhnw/ci.env exec -T api id -u
-docker inspect cadci8ee294-api-1 --format {{json .Mounts}}
-docker compose -p cadci8ee294 --env-file /tmp/tmpwsv_fhnw/ci.env exec -T api cat /etc/freecad-package-version
+docker compose -p cadci02b1d5 config
+docker compose -p cadci02b1d5 --env-file /tmp/tmp58ctvui2/ci.env up -d --build
+docker compose -p cadci02b1d5 --env-file /tmp/tmp58ctvui2/ci.env exec -T api id -u
+docker inspect cadci02b1d5-api-1 --format {{json .Mounts}}
+docker compose -p cadci02b1d5 --env-file /tmp/tmp58ctvui2/ci.env exec -T api cat /etc/freecad-package-version
 docker image inspect cadstudio-api:ci --format {{.Id}} {{.Size}}
 docker --version
-/home/dark-nik/Desktop/agentic-ai-cad-automation/.venv/bin/python examples/mounting_plate/run.py --base-url http://127.0.0.1:57747
-/home/dark-nik/Desktop/agentic-ai-cad-automation/.venv/bin/python -c import httpx,sys;c=httpx.Client(base_url=sys.argv[1]);b={'email':'example@cadstudio.invalid','password':'example-password-change-me'};t=c.post('/api/v1/auth/login',json=b).json()['access_token'];print(c.get('/api/v1/diagnostics',headers={'Authorization':'Bearer '+t}).json()['version']) http://127.0.0.1:57747
-docker compose -p cadci8ee294 --env-file /tmp/tmpwsv_fhnw/ci.env exec -T api python -c from scripts.doctor import check_freecad; print(check_freecad().get('version', ''))
-docker compose -p cadci8ee294 --env-file /tmp/tmpwsv_fhnw/ci.env exec -T api python examples/bracket/run.py --workspace /data/workspace/examples_bracket
-docker compose -p cadci8ee294 --env-file /tmp/tmpwsv_fhnw/ci.env exec -T api python examples/two_part_assembly/run.py --workspace /data/workspace/examples_two_part_assembly
-docker compose -p cadci8ee294 --env-file /tmp/tmpwsv_fhnw/ci.env exec -T api python examples/drawing_roundtrip/run.py --workspace /data/workspace/examples_drawing_roundtrip
-docker compose -p cadci8ee294 --env-file /tmp/tmpwsv_fhnw/ci.env down -v --remove-orphans
+/home/dark-nik/Desktop/agentic-ai-cad-automation/.venv/bin/python examples/mounting_plate/run.py --base-url http://127.0.0.1:33083
+/home/dark-nik/Desktop/agentic-ai-cad-automation/.venv/bin/python -c import httpx,sys;c=httpx.Client(base_url=sys.argv[1]);b={'email':'example@cadstudio.invalid','password':'example-password-change-me'};t=c.post('/api/v1/auth/login',json=b).json()['access_token'];print(c.get('/api/v1/diagnostics',headers={'Authorization':'Bearer '+t}).json()['version']) http://127.0.0.1:33083
+docker compose -p cadci02b1d5 --env-file /tmp/tmp58ctvui2/ci.env exec -T api python -c from scripts.doctor import check_freecad; print(check_freecad().get('version', ''))
+docker compose -p cadci02b1d5 --env-file /tmp/tmp58ctvui2/ci.env exec -T api python examples/bracket/run.py --workspace /data/workspace/examples_bracket
+docker compose -p cadci02b1d5 --env-file /tmp/tmp58ctvui2/ci.env exec -T api python examples/two_part_assembly/run.py --workspace /data/workspace/examples_two_part_assembly
+docker compose -p cadci02b1d5 --env-file /tmp/tmp58ctvui2/ci.env exec -T api python examples/drawing_roundtrip/run.py --workspace /data/workspace/examples_drawing_roundtrip
+docker compose -p cadci02b1d5 --env-file /tmp/tmp58ctvui2/ci.env down -v --remove-orphans
 docker image rm -f cadstudio-api:ci
 ```

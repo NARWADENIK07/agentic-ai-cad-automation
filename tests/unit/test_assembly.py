@@ -796,3 +796,27 @@ def test_runtime_and_app_hold_the_same_face_rule():
             assert rt._joint_face_check(
                 "j", kind, SEAT, Z_UP, centre, Z_DOWN, 0.01
             ) == face_check("j", kind, SEAT, Z_UP, centre, Z_DOWN, 0.01)
+
+
+class _Obj:
+    def __init__(self, name, type_id="App::Link", objects=None):
+        self.Name, self.TypeId = name, type_id
+        self.Document = type("Doc", (), {"getObject": lambda _, n: objects[n]})()
+
+
+@pytest.mark.parametrize(
+    ("version", "rooted"),
+    [(["1", "0", "0"], True), (["1", "1", "4"], False), (["x"], False)],
+)
+def test_the_joint_reference_form_follows_the_freecad_version(version, rooted):
+    link = _Obj("block_b")
+    asm = _Obj("Assembly", "Assembly::AssemblyObject", {"block_b": link})
+    app = type("App", (), {"Version": staticmethod(lambda: version)})
+
+    ref = rt._joint_reference(app, asm, link, "Face5")
+
+    if rooted:
+        assert ref == [asm, ["block_b.Face5", "block_b.Face5"]]
+    else:
+        assert ref == [link, ["Face5", "Face5"]]
+    assert rt._reference_link(ref) is link
