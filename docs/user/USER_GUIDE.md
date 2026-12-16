@@ -39,13 +39,13 @@ features are not supported.
 Export a revision as STEP, IGES, STL or FreeCAD. Import STEP or IGES: the result is geometry only; holes and extrusions are
 recognised as guesses and labelled as such. Assemblies, colours and PMI are not exported.
 
-## Assemblies and drawings (API and adapter; FreeCAD 1.1 or newer)
+## Assemblies and drawings (API and adapter)
 
 Two-part assemblies with fixed, revolute and slider joints on planar faces, degrees of freedom computed from the joints, and
 an interference check. Drawings: ISO sheet, front and top views, overall and hole dimensions, SVG and PDF export. Reading a
 drawing back (PDF with a text layer, or an image with OCR) always asks you to confirm values and to state the sheet unit once.
-No web screens yet; see `examples/two_part_assembly` and `examples/drawing_roundtrip`. On FreeCAD older than 1.1 these
-operations are refused.
+No web screens yet; see `examples/two_part_assembly` and `examples/drawing_roundtrip`. Assemblies need FreeCAD 1.0 or newer
+and drawings 1.1 or newer; older versions are refused.
 
 ## Knowledge and rule packs (API only)
 

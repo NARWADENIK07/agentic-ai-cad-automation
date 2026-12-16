@@ -79,13 +79,19 @@ C14: one new assembly check id `joint_faces_<joint_id>` (additive, ADR D-044 or 
 
 ## 7. Definition of done
 
-- [ ] Spike result written into section 0
-- [ ] `add_joint` cannot return `pass` when the selected faces are apart, on 1.1.4 and on 1.0.0 (container run)
-- [ ] ADR for the C14 addition; CONTRACTS version bump; tests updated
-- [ ] xfail test passes or is kept with a written reason; gate updated accordingly
-- [ ] User docs, PROGRESS (F31 high row closed or re-scoped), CODEMAP updated
+- [x] Spike result written into section 0
+- [x] `add_joint` cannot return `pass` when the selected faces are apart, on 1.1.4 and on 1.0.0 (container run)
+- [x] ADR for the C14 addition; CONTRACTS version bump; tests updated
+- [x] xfail test passes or is kept with a written reason; gate updated accordingly
+- [x] User docs, PROGRESS (F31 high row closed or re-scoped), CODEMAP updated
 - [ ] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint and format clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
 
 ## 8. Handoff
 
-_Not yet written._
+Built 2026-12-16; step 2 dropped by user decision.
+
+- **What changed:** `joint_faces_<id>` (runtime `_joint_face_check`, `_face_in_world`; app `face_check`; mock); joint reference rooted at the assembly on 1.0 (`_joint_reference`, `_reference_link`); gate split (assemblies 1.0, drawings 1.1); C14 and contracts 1.15; ADR D-044.
+- **Red first:** the unit tests failed on the missing `face_check`. In the 1.0.0 image with the gate bypassed and the old reference form, `add_joint` was refused with only `joint_faces_j1` failing (fixed and revolute 12.247 mm, slider 7.071 mm sideways) while the old stored-frame checks passed.
+- **Mutation checks:** app rule, runtime rule, runtime wiring, mock wiring and the 1.0 reference form each broken in turn; all caught. Beware stale `.pyc` when mutating a file twice within a second (`PYTHONDONTWRITEBYTECODE=1`).
+- **On 1.0.0:** 15 of 15 `test_assembly_freecad.py` tests passed in the image (run by hand with pytest installed into a container; not part of any automated run). The automated proof is `tests/e2e/test_assembly_old_freecad.py` (three joint types) and the clean-install script.
+- **Open:** rotation about the face normal is not checked; other 1.0.x and 1.1.x builds not run; drawings on 1.0.0 not investigated; a container build is not part of the `python` CI job.

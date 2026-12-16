@@ -40,7 +40,7 @@ Do not tick an item from memory.
 | 15 | `python scripts/clean_install_test.py` | `PASS` on every line; `docs/release/CLEAN_INSTALL_REPORT.md` rewritten (commit it) |
 | 16 | `python -m pytest tests/e2e/test_examples.py -q` | all pass with FreeCAD 1.1 or newer |
 | 17 | `python -m pytest tests/e2e/test_clean_install.py -m integration -q` | pass (needs Docker) |
-| 18 | read the FreeCAD version in the clean-install report | state it in the notes; if it is below 1.1 say that assemblies and drawings are refused |
+| 18 | read the FreeCAD version in the clean-install report | state it in the notes; if it is below 1.1 say that drawings are refused (assemblies too below 1.0) |
 
 ## 5. Tag and publish
 
@@ -54,7 +54,7 @@ Do not tick an item from memory.
 
 Windows and macOS; the desktop package on a real display; a real language model on real prompts; live Onshape; SOLIDWORKS
 (no adapter); PostgreSQL beyond migrations; CI coverage of FreeCAD, web and optional-package tests; an external penetration test; FreeCAD versions
-other than 1.1.4 (all features) and 1.0.0 (plate, bracket; assemblies and drawings refused).
+other than 1.1.4 (all features) and 1.0.0 (plate, bracket, assemblies; drawings refused).
 
 ## Support and diagnostics
 

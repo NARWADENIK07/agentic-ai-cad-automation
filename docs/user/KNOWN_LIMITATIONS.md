@@ -16,9 +16,12 @@ What does not work yet or has not been checked, in plain words. The security reg
 
 ## Behaves differently from what you might expect
 
-- **FreeCAD version.** Tested on 1.1.4. The container image has Debian's 1.0.0, where assemblies and drawings gave wrong results
-  and are therefore **refused** (`CAPABILITY_UNSUPPORTED`). Other operations (plates, brackets, holes, fillets, import and
-  export) passed on 1.0.0 in the examples.
+- **FreeCAD version.** Tested on 1.1.4. The container image has Debian's 1.0.0: assemblies work there (checked with fixed,
+  revolute and slider joints on box parts, and the assembly test suite), drawings gave wrong results and are **refused**
+  (`CAPABILITY_UNSUPPORTED`). Plates, brackets, holes, fillets, import and export passed on 1.0.0 in the examples. Other
+  1.0.x and 1.1.x builds were not run.
+- **Joint validation** checks that the two selected faces meet and face each other. It does not check the rotation about
+  the face normal.
 - **Slider joints** keep one free axis along the face normal and do not hold a part on a face; place parts explicitly.
 - **Degrees of freedom** are computed from joint types, not reported by FreeCAD.
 - **Drawings:** fixed layout, no tolerances or GD&T, position dimensions exist in the drawing file only as text. Drawing

@@ -33,8 +33,8 @@ python3 -c "import secrets; print(secrets.token_urlsafe(48))"   # paste as CADST
 docker compose up -d --build
 ```
 
-Open <http://127.0.0.1:8000> and register the first account. The image ships FreeCAD 1.0.0, so **assemblies and drawings
-are refused** there.
+Open <http://127.0.0.1:8000> and register the first account. The image ships FreeCAD 1.0.0, so **drawings are refused**
+there.
 
 ### From source
 
@@ -72,7 +72,7 @@ and the [examples](examples/README.md) run without a model. Full steps: [Quick s
 
 - Sketches, pad, pocket, holes, fillets, chamfers, primitives, and changing a parameter.
 - Independent validation and saved revisions; export to FCStd, STEP, IGES and STL; import from FCStd, STEP and IGES.
-- Assemblies (fixed, revolute and slider joints) and 2D drawings, **on FreeCAD 1.1 or newer only**. They are reachable
+- Assemblies (fixed, revolute and slider joints) (FreeCAD 1.0 or newer) and 2D drawings (**1.1 or newer only**). Both are reachable
   through the CAD adapter, not from chat, the API or the web app.
 
 **Application**
@@ -103,8 +103,7 @@ The big ones:
 - **No external penetration test.**
 - **CI covers only part of this.** It passes, but runs no FreeCAD, model, Onshape, web (Vitest, Playwright) or desktop
   screenshot tests, and drawing-intake and knowledge tests that need optional packages are skipped there.
-- On FreeCAD 1.0.x, assembly validation could pass an unsolved assembly, so those operations are blocked. The underlying
-  fix is not built yet ([F32](docs/plan/features/F32_assembly-validation.md)).
+- Joint validation checks that the selected faces meet, not the part's rotation about the face normal.
 
 Full list: [user-facing limitations](docs/user/KNOWN_LIMITATIONS.md) ·
 [security register](docs/plan/security/KNOWN_LIMITATIONS.md).

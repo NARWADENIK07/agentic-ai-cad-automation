@@ -567,3 +567,5 @@ Decision:
 - Spec step 2 (own connector frames) is **dropped** (user decision 2026-12-16): the spike showed correct frames and still no solve on 1.0.0.
 - Limit: the rotation about the face normal is not checked.
 Consequences: CONTRACTS 1.15, additive. An assembly that older code called valid can now be reported failed.
+- **Reference form (found by the spike):** no single form works on both versions. 1.1.4 solves `[link, [Face, Face]]`; 1.0.0 solves only `[assembly, ["<link>.Face", ...]]`. The runtime picks by version, 1.0 only.
+- **Gate (amends D-042):** assemblies need FreeCAD 1.0, drawings 1.1. Evidence for 1.0: the 15 real-FreeCAD assembly tests, the two-block example and three joint types passed on Debian's `1.0.0+dfsg-8+deb13u3`.

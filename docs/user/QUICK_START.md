@@ -32,8 +32,9 @@ docker compose exec api python scripts/doctor.py
 then `docker compose exec ollama ollama pull llama3.1:8b`. Without a model the chat answers "model unavailable"; workflows,
 imports and the examples below do not need one.
 
-**Assemblies and drawings need FreeCAD 1.1 or newer.** The image carries Debian's FreeCAD 1.0.0, so on the Compose image
-those operations are refused (`CAPABILITY_UNSUPPORTED`, with the reason). Use the from-source path with FreeCAD 1.1 for them.
+**Drawings need FreeCAD 1.1 or newer.** The image carries Debian's FreeCAD 1.0.0, so on the Compose image drawing
+operations are refused (`CAPABILITY_UNSUPPORTED`, with the reason). Use the from-source path with FreeCAD 1.1 for them.
+Assemblies work on the image.
 
 ## 2. Desktop app
 

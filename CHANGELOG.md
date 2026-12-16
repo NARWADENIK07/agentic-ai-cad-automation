@@ -3,6 +3,15 @@
 All notable changes to CAD Studio. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: see
 `docs/release/VERSIONING.md`. The contract version (`docs/plan/CONTRACTS.md`) is stated per release and is separate.
 
+## [Unreleased]
+
+Contracts version 1.15.
+
+### Fixed
+- An assembly whose joint was not solved could pass validation (seen on FreeCAD 1.0.0). Every joint is now also checked
+  against the two selected faces (`joint_faces_<joint_id>`).
+- Assemblies are solved on FreeCAD 1.0.x, so they are no longer refused there. Drawings still need 1.1.
+
 ## [0.1.0-beta.1] - 2026-12-16
 
 First beta. Contracts version 1.14.

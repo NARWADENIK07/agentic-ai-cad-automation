@@ -38,7 +38,7 @@ tokens, or your documents unless asked. Logs redact known secret shapes, not eve
 | `CLARIFICATION_REQUIRED` (422) | A dimension is missing. Answer the question; the system will not guess. |
 | `PLAN_INVALID` / `CAD_IR_INVALID` (422) | The plan is inconsistent; edit it or ask again with the missing facts. |
 | `APPROVAL_REQUIRED` (409) | Approve the plan first. A changed plan needs a new approval. |
-| `CAPABILITY_UNSUPPORTED` (422) | This CAD adapter cannot do the operation. Read the reason: for assemblies and drawings it usually says FreeCAD is older than 1.1. |
+| `CAPABILITY_UNSUPPORTED` (422) | This CAD adapter cannot do the operation. Read the reason: it usually says FreeCAD is too old (assemblies need 1.0, drawings 1.1). |
 | `CAD_NOT_INSTALLED` (503) | FreeCAD was not found: set `FREECAD_CMD`, then `doctor`. |
 | `CAD_VERSION_UNSUPPORTED` (503) | Install a supported FreeCAD. |
 | `SESSION_UNAVAILABLE` (503) | The CAD session could not start; check `doctor` and the logs. |
@@ -62,4 +62,4 @@ tokens, or your documents unless asked. Logs redact known secret shapes, not eve
 - **Port in use:** set `CADSTUDIO_PORT` in `.env`.
 - **Upgrade:** back up the `cadstudio_data` volume, then `docker compose up -d --build`. Migrations run at start and only go forward.
 - **Chat says the model is unavailable:** see `LLM_UNAVAILABLE`. Workflows and examples work without a model.
-- **A drawing or assembly is refused:** FreeCAD older than 1.1 (`CAPABILITY_UNSUPPORTED`). Use FreeCAD 1.1 or newer.
+- **A drawing or assembly is refused** (`CAPABILITY_UNSUPPORTED`): drawings need FreeCAD 1.1 or newer, assemblies 1.0.
