@@ -101,8 +101,8 @@ The big ones:
 - **No run with a real language model on real prompts.** Tests use scripted answers; extraction quality is unmeasured.
 - **No live Onshape account** has been used.
 - **No external penetration test.**
-- **CI is not green yet.** Its first run (commit `99818f1`): dependency audit and clean install passed, the Python test
-  job failed.
+- **CI covers only part of this.** It passes, but runs no FreeCAD, model, Onshape, web (Vitest, Playwright) or desktop
+  screenshot tests, and drawing-intake and knowledge tests that need optional packages are skipped there.
 - On FreeCAD 1.0.x, assembly validation could pass an unsolved assembly, so those operations are blocked. The underlying
   fix is not built yet ([F32](docs/plan/features/F32_assembly-validation.md)).
 

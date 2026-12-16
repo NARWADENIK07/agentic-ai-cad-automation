@@ -1,4 +1,4 @@
-# Security gate (F30). First run 2026-12-16: dependency-audit and clean-install passed, python failed.
+# Security gate (F30). Passing since 2026-12-16; needs Qt system libraries for the desktop tests.
 name: security
 on:
   push:

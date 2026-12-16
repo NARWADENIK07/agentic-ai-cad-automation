@@ -53,7 +53,7 @@ Do not tick an item from memory.
 ## Known not run (copy into every beta release until closed)
 
 Windows and macOS; the desktop package on a real display; a real language model on real prompts; live Onshape; SOLIDWORKS
-(no adapter); PostgreSQL beyond migrations; a green CI run (first run: `python` job failed); an external penetration test; FreeCAD versions
+(no adapter); PostgreSQL beyond migrations; CI coverage of FreeCAD, web and optional-package tests; an external penetration test; FreeCAD versions
 other than 1.1.4 (all features) and 1.0.0 (plate, bracket; assemblies and drawings refused).
 
 ## Support and diagnostics
