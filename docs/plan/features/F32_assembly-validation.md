@@ -21,6 +21,20 @@
 
 **Not diagnosed.** Whether any reference form makes 1.0.0 compute frames; whether other 1.0.x builds behave the same (only Debian's `1.0.0+dfsg-8+deb13u3` was run); whether 1.1.0 to 1.1.3 differ from 1.1.4.
 
+**Spike result (2026-12-16, step 1).** Two `Part::Box` blocks, a fixed joint, three reference forms, run in the image (1.0.0) and on the host (1.1.4). `ref` is what is assigned to `Joint.Reference1/2`; "frames" are `findPlacement`'s result.
+
+| `ref` | 1.0.0 frames | 1.0.0 B after solve | 1.1.4 frames | 1.1.4 B after solve |
+|---|---|---|---|---|
+| `[link, [Face, Face]]` (current) | identity | (0,0,0) wrong | face | (5,5,10) right |
+| `[link, ["<link>.Face", ...]]` | face | (0,0,0) wrong | face | (5,5,10) right |
+| `[assembly, ["<link>.Face", ...]]` | face | **(5,5,10) right** | face | (0,0,0) wrong |
+
+- 1.0.0's `UtilsAssembly.getObject` needs `<object>.<element>` sub-names looked up in `ref[0].Document`; a bare `Face6` returns no object, hence identity.
+- **No form works on both versions.** The solver needs the assembly-rooted form on 1.0.0 and the link-rooted form on 1.1.4. Every failing row returned solver code 0.
+- **Step 2 (own frames) does not fix 1.0.0**: the second row has correct frames and the block still does not move.
+- Rows 2 (1.0.0) and 3 (1.1.4) are correct frames with an unsolved pose: the current stored-frame check *would* report a gap there; the face-geometry check of step 3 must too.
+- Not tried: revolute and slider, the reopen-and-re-solve path of `inspect_assembly`, other 1.0.x or 1.1.x builds. With the assembly-rooted form `Reference1[0]` is the assembly, so code reading `Reference1[0].Name` / `.Placement` (`_joint_measure`, `_joint_report`, `_op_place_component`) must take the link from the sub-name.
+
 **Current containment.** The FreeCAD adapter reports assembly and drawing operations as `unsupported` below 1.1 (`MIN_ASSEMBLY_DRAWING_VERSION`, ADR D-042). That hides the defect on a known-bad version; it does not make validation trustworthy on any other version. The reproduction is `tests/e2e/test_assembly_old_freecad.py` (marker `integration`, `xfail(strict=True)`, needs Docker).
 
 ## 1. Goal

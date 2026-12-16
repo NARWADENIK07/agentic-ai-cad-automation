@@ -4,7 +4,7 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress. F31 closed on 2026-12-16 (Milestone M7 reached with caveats; tag `v0.1.0-beta.1`). F30 closed on 2026-12-16. F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
+- Feature: **F32 Assembly validation, IN_PROGRESS** (started 2026-12-16, branch `feature/F32-assembly-validation`). F31 closed on 2026-12-16 (Milestone M7 reached with caveats; tag `v0.1.0-beta.1`). F30 closed on 2026-12-16. F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
 - Next up: **F32 Assembly validation** (spec `detailed`, diagnosis done; depends on F23 and F31, both DONE). Also open: a Windows session, a live Onshape account, a real-model run.
 - **Gate before F27: cleared 2026-12-15** by the timing chore on branch `chore/flaky-api-timing` (see the row at the end of Open issues for the cause and the evidence). F27 may start.
 - Previous: F27 closed on 2026-12-15 (Milestone M5 reached); F26 closed on 2026-12-15; F25 closed on 2026-12-15; F24 closed on 2026-12-15; F23 closed on 2026-12-15; F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
@@ -47,13 +47,13 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F29 | [SOLIDWORKS adapter prototype (Milestone M6)](features/F29_solidworks-adapter.md) **(M6)** | 6 Multi-CAD | F07, F28 | outline | SKIPPED | 2026-12-16 | none | no code written. Reason: the feature file requires a licensed SOLIDWORKS install and says to skip without one; this machine is Linux (no Windows, no Wine, no SOLIDWORKS variables) |
 | F30 | [Security review and hardening](features/F30_security-hardening.md) | 7 Release | F27, F20 | detailed | DONE | 2026-12-16 | see tag `F30-done` | Python 1882 passed + 5 skipped in one full run (`not integration and not ollama and not onshape`, includes FreeCAD; baseline 1502, +380, nothing lost); 374 new in `tests/security` (each shown red against the unfixed behavior, or caught by a deliberate break where no bug existed); ruff clean; `pip-audit`: 4 chromadb advisories with no fix, registered (L-01); `npm audit` 0. 9 defects fixed (F30-01..09), no authorization bug found. **Not run:** Windows, PostgreSQL, Ollama, live Onshape, a real model against hostile text, the CI workflow (first run later the same day: `python` job failed, see Open issues), an external penetration test, Vitest and Playwright (no web change) |
 | F31 | [Packaging, documentation and beta (Milestone M7)](features/F31_beta-release.md) **(M7)** | 7 Release | F30 | detailed | DONE | 2026-12-16 | see tags `F31-done` and `v0.1.0-beta.1` | Python 1945 passed + 6 skipped in one full run (`not integration and not ollama and not onshape`, includes FreeCAD; baseline 1882 + 5; collected ids vs `F30-done`: 0 removed, 64 added); new: 11 `test_web_static`, 15 `test_freecad_version_gate`, 9 `test_release_files`, 10 `test_release_policy` (1 skips), 8 `test_version`, 9 `tests/e2e/test_examples.py`, 1 flow test; clean install script **PASS 12 of 12** (`docs/release/CLEAN_INSTALL_REPORT.md`, FreeCAD 1.0.0 in the image); ruff check and format clean; `pip-audit` clean (5 registered chromadb rows ignored), `npm audit` 0. **Not run:** Windows, macOS, a clean machine for the desktop package, a real model, live Onshape, Vitest and Playwright (no web change). The CI workflow first ran after the close: `clean-install` and `dependency-audit` passed, `python` failed |
-| F32 | [Assembly validation that cannot pass an unsolved assembly](features/F32_assembly-validation.md) | 7 Release | F23, F31 | detailed | NOT_STARTED | | | |
+| F32 | [Assembly validation that cannot pass an unsolved assembly](features/F32_assembly-validation.md) | 7 Release | F23, F31 | detailed | IN_PROGRESS | | | |
 
 ## Work in progress
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-None. F30 is done; the last feature closed here was F30 on 2026-12-16.
+F32: started. Next: spec step 1, the time-boxed spike on FreeCAD 1.0.0 in the image.
 
 ## Environment facts
 
