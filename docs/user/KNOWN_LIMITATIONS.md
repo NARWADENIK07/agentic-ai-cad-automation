@@ -9,7 +9,8 @@ What does not work yet or has not been checked, in plain words. The security reg
 - **A real language model against real prompts.** Tests use scripted model answers. The quality of extraction and planning with
   a real model is unmeasured, and a real model might follow instructions quoted in an upload (L-06).
 - **Live Onshape.** The adapter was tested against a synthetic server. **SOLIDWORKS:** no adapter.
-- **The CI workflow** was written but never run on a runner. **No external penetration test.**
+- **CI is not green.** Its first run (2026-12-16) passed the dependency audit and the clean install; the Python test job failed,
+  and the cause is not yet known. **No external penetration test.**
 - **PostgreSQL** beyond migrations; **Ollama** beyond one embedding test.
 
 ## Behaves differently from what you might expect

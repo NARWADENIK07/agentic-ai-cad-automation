@@ -26,5 +26,6 @@ First beta. Contracts version 1.14.
 - SOLIDWORKS adapter (F29) was skipped: no licensed machine.
 - No live Onshape call has been run.
 - Windows has not been run.
-- The CI workflow has never been executed on a runner.
+- The CI workflow had not been executed at release. (First run afterwards, 2026-12-16: dependency audit and clean install
+  passed, the Python test job failed.)
 - No external penetration test.

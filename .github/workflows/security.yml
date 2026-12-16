@@ -1,4 +1,4 @@
-# Security gate (F30). Written on a machine with no CI runner: this file was parsed (yaml.safe_load) but never executed.
+# Security gate (F30). First run 2026-12-16: dependency-audit and clean-install passed, python failed.
 name: security
 on:
   push:
@@ -43,7 +43,7 @@ jobs:
           npm audit --audit-level=high
   clean-install:
     # F31: builds the image, starts the Compose stack, runs the flagship plate and the examples. Needs Docker (present on
-    # GitHub's ubuntu runners). Written and parsed, never run on a runner.
+    # GitHub's ubuntu runners). First passed on a runner 2026-12-16.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
