@@ -117,6 +117,7 @@ def _joint_rows(
         gap = sum((x - y) ** 2 for x, y in zip(pa, pb, strict=True)) ** 0.5
         dot = sum(x * y for x, y in zip(na, nb, strict=True))
         jc = verify_mod.joint_checks(j["id"], j["type"], gap, dot, LINEAR_TOL)
+        jc.append(verify_mod.face_check(j["id"], j["type"], pa, na, pb, nb, LINEAR_TOL))
         checks.extend(jc)
         rows.append(
             {

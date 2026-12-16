@@ -558,3 +558,12 @@ Measured on Linux (Python 3.14.4, PySide6 6.12.1, offscreen display with `--no-s
 **Not measured:** Windows and macOS builds (the command is the same, `--add-data` uses `os.pathsep`; untested), a real display, the 3D viewer in the packaged shell (offscreen has no WebGL, as in F20), a start on a machine without the system libraries Qt WebEngine needs (the packaged build was run on the development machine, not on a clean one), signing, an installer, auto-update.
 The packaged shell is **only the window**: it needs a running CAD Studio server (`--server`), as in F20. It carries no FreeCAD and no API. So "the flagship runs from the packaged build" is true for the Compose image (server and web app, `scripts/clean_install_test.py`), not for the desktop folder; this was stated plainly rather than faked. Packaging the server into the desktop folder is a later feature.
 Consequences: no contract change. `build/` is git-ignored.
+
+## D-044 F32: joints are validated against the faces that were asked for
+Status: Accepted · Date: 2026-12-16 · Feature: F32
+Context: on FreeCAD 1.0.0 `add_joint` stored identity connector frames, the solver had nothing to do, and the joint check read those same frames, so an unsolved assembly passed (F32 section 0).
+Decision:
+- New C14 check `joint_faces_<joint_id>` next to `joint_satisfied_<id>`; both must pass. It measures the two selected faces (centre and outward normal through each component's placement). The component ids and selectors of the request are stored on the joint (`CadSelectors`); `Placement1/2` are not read. Missing data fails closed. The rule is in `engineering/assembly_engine/verify.py`, copied in the runtime, kept equal by a test.
+- Spec step 2 (own connector frames) is **dropped** (user decision 2026-12-16): the spike showed correct frames and still no solve on 1.0.0.
+- Limit: the rotation about the face normal is not checked.
+Consequences: CONTRACTS 1.15, additive. An assembly that older code called valid can now be reported failed.

@@ -32,6 +32,7 @@ from engineering.assembly_engine import (
     assess_interference,
     compute_dof,
     is_interference,
+    face_check,
     joint_checks,
     solver_check,
 )
@@ -739,3 +740,59 @@ def test_assembly_operations_never_enter_the_body_operation_list():
 
     assert not set(ASSEMBLY_OPERATIONS) & set(MODELING_OPERATIONS)
     assert set(ASSEMBLY_OPERATIONS) <= set(SUPPORTED_OPERATIONS)
+
+
+# ---- F32: joints are checked against the faces that were asked for --------------------------
+
+Z_UP, Z_DOWN = (0.0, 0.0, 1.0), (0.0, 0.0, -1.0)
+SEAT = (10.0, 10.0, 10.0)
+
+
+def faces(kind, centre_b, normal_b=Z_DOWN, centre_a=SEAT, normal_a=Z_UP):
+    return face_check("j1", kind, centre_a, normal_a, centre_b, normal_b)
+
+
+@pytest.mark.parametrize("kind", ["fixed", "revolute", "slider"])
+def test_mated_faces_pass(kind):
+    check = faces(kind, SEAT)
+    assert check["id"] == "joint_faces_j1" and check["status"] == "pass"
+
+
+@pytest.mark.parametrize("kind", ["fixed", "revolute", "slider"])
+def test_an_unmoved_block_fails_whatever_the_stored_frames_say(kind):
+    # The 1.0.0 defect: block B's bottom face is still at (5, 5, 0), inside block A.
+    check = faces(kind, (5.0, 5.0, 0.0))
+    assert check["status"] == "fail" and "j1" in check["message"]
+
+
+def test_only_a_slider_may_be_apart_along_the_normal():
+    apart = (10.0, 10.0, 17.0)
+    assert faces("slider", apart)["status"] == "pass"
+    assert faces("fixed", apart)["status"] == "fail"
+    assert faces("revolute", apart)["measured"] == 7.0
+
+
+@pytest.mark.parametrize("normal_b", [Z_UP, (1.0, 0.0, 0.0)])
+def test_faces_that_do_not_point_at_each_other_fail(normal_b):
+    assert faces("fixed", SEAT, normal_b=normal_b)["status"] == "fail"
+
+
+def test_the_gap_tolerance_edge():
+    assert faces("fixed", (10.0, 10.0, 10.009))["status"] == "pass"
+    assert faces("fixed", (10.0, 10.0, 10.011))["status"] == "fail"
+
+
+@pytest.mark.parametrize(
+    "centre_b", [None, (float("nan"), 0.0, 0.0), (float("inf"), 0, 0)]
+)
+def test_a_face_that_cannot_be_measured_fails_closed(centre_b):
+    check = faces("fixed", centre_b)
+    assert check["status"] == "fail" and check["measured"] is None
+
+
+def test_runtime_and_app_hold_the_same_face_rule():
+    for kind in ("fixed", "revolute", "slider"):
+        for centre in (SEAT, (5.0, 5.0, 0.0), (10.0, 10.0, 17.0), None):
+            assert rt._joint_face_check(
+                "j", kind, SEAT, Z_UP, centre, Z_DOWN, 0.01
+            ) == face_check("j", kind, SEAT, Z_UP, centre, Z_DOWN, 0.01)

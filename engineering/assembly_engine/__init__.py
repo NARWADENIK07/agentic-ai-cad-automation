@@ -15,7 +15,7 @@ from engineering.assembly_engine.interference import (
     is_interference,
 )
 from engineering.assembly_engine.risk import assembly_plan_risk
-from engineering.assembly_engine.verify import joint_checks, solver_check
+from engineering.assembly_engine.verify import face_check, joint_checks, solver_check
 
 __all__ = [
     "INTERFERENCE_LABEL",
@@ -25,6 +25,7 @@ __all__ = [
     "assess_interference",
     "compute_dof",
     "is_interference",
+    "face_check",
     "joint_checks",
     "solver_check",
 ]

@@ -2152,6 +2152,53 @@ def _joint_checks(joint_id, joint_type, gap, axis_dot, tol):
     return out
 
 
+def _joint_face_check(
+    joint_id, joint_type, centre_a, normal_a, centre_b, normal_b, tol
+):
+    # Same rule as engineering/assembly_engine/verify.face_check (a unit test keeps them equal).
+    import math
+
+    check_id = "joint_faces_%s" % joint_id
+    values = [centre_a, normal_a, centre_b, normal_b]
+    if any(v is None or not all(math.isfinite(x) for x in v) for v in values):
+        msg = "Joint %r: its faces could not be measured." % joint_id
+        return _check(check_id, "joint", 0.0, None, tol, "mm", False, msg)
+    delta = [b - a for a, b in zip(centre_a, centre_b)]
+    if joint_type == "slider":
+        along = sum(d * n for d, n in zip(delta, normal_a))
+        delta = [d - along * n for d, n in zip(delta, normal_a)]
+    gap = math.sqrt(sum(d * d for d in delta))
+    facing = abs(sum(a * b for a, b in zip(normal_a, normal_b)) + 1.0) <= 1e-6
+    msg = ""
+    if not facing:
+        msg = (
+            "Joint %r: the selected faces do not face each other after solving."
+            % joint_id
+        )
+    elif gap > tol:
+        msg = "Joint %r: the selected faces are %.3f mm apart after solving." % (
+            joint_id,
+            gap,
+        )
+    return _check(check_id, "joint", 0.0, round(gap, 6), tol, "mm", not msg, msg)
+
+
+def _face_in_world(asm, component_id, selector, tol):
+    """(centre, outward normal) of the selected face in the current pose; (None, None) if unmeasurable."""
+    try:
+        link = _component(asm, component_id)
+        name = _select_face(link, selector, tol)
+        face = link.getLinkedObject(True).Shape.Faces[int(name[len("Face") :]) - 1]
+        centre = face.CenterOfMass
+        normal = face.normalAt(*face.Surface.parameter(centre))
+        return (
+            tuple(link.Placement.multVec(centre)),
+            tuple(link.Placement.Rotation.multVec(normal)),
+        )
+    except Exception:  # noqa: BLE001 - an unmeasurable face is a failed check
+        return None, None
+
+
 def _solver_check(code):
     # Same rule as engineering/assembly_engine/verify.solver_check.
     if code == 0:
@@ -2211,14 +2258,23 @@ def _joint_report(asm, ctx):
             if hasattr(j, "CadSelectors") and j.CadSelectors
             else {}
         )
-        jc = _joint_checks(j.Name, jtype, gap, dot, ctx["linear_tol"])
+        tol = ctx["linear_tol"]
+        jc = _joint_checks(j.Name, jtype, gap, dot, tol)
+        # What was asked for, not what was stored: the component ids and face selectors.
+        ids = (
+            sel.pop("component_a", None) or j.Reference1[0].Name,
+            sel.pop("component_b", None) or j.Reference2[0].Name,
+        )
+        fa = _face_in_world(asm, ids[0], sel.get("a"), tol)
+        fb = _face_in_world(asm, ids[1], sel.get("b"), tol)
+        jc.append(_joint_face_check(j.Name, jtype, *fa, *fb, tol))
         checks.extend(jc)
         rows.append(
             {
                 "id": j.Name,
                 "type": jtype,
-                "component_a": j.Reference1[0].Name,
-                "component_b": j.Reference2[0].Name,
+                "component_a": ids[0],
+                "component_b": ids[1],
                 "selectors": sel,
                 "gap_mm": round(gap, 6),
                 "axis_dot": round(dot, 9),
@@ -2446,7 +2502,12 @@ def _op_add_joint(App, doc, params, ctx):
     JointObject.Joint(joint, JointObject.JointTypes.index(_JOINT_NAMES[params["type"]]))
     joint.addProperty("App::PropertyString", "CadSelectors", "CadStudio", "")
     joint.CadSelectors = json.dumps(
-        {"a": params["reference_a"], "b": params["reference_b"]}
+        {
+            "a": params["reference_a"],
+            "b": params["reference_b"],
+            "component_a": params["component_a"],
+            "component_b": params["component_b"],
+        }
     )
     joint.Reference1 = [link_a, [face_a, face_a]]
     joint.Reference2 = [link_b, [face_b, face_b]]
