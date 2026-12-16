@@ -84,7 +84,7 @@ C14: one new assembly check id `joint_faces_<joint_id>` (additive, ADR D-044 or 
 - [x] ADR for the C14 addition; CONTRACTS version bump; tests updated
 - [x] xfail test passes or is kept with a written reason; gate updated accordingly
 - [x] User docs, PROGRESS (F31 high row closed or re-scoped), CODEMAP updated
-- [ ] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint and format clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
+- [x] Common DoD in `CLAUDE.md` satisfied (tests run and seen passing, lint and format clean, errors use CONTRACTS envelope, no secrets in logs, state files updated, committed)
 
 ## 8. Handoff
 
