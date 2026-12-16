@@ -27,5 +27,5 @@ First beta. Contracts version 1.14.
 - No live Onshape call has been run.
 - Windows has not been run.
 - The CI workflow had not been executed at release. (First run afterwards, 2026-12-16: dependency audit and clean install
-  passed, the Python test job failed.)
+  passed, the Python test job failed for want of Qt system libraries; fixed the same day, CI passes.)
 - No external penetration test.

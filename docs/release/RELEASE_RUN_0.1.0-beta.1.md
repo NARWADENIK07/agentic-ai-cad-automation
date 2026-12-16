@@ -27,7 +27,7 @@ Run on 2026-12-16 on the F31 commit, Linux, Python 3.14.4, FreeCAD 1.1.4 (host, 
 ## Known not run (copied from the checklist)
 
 Update after this run (2026-12-16): the CI workflow has since run once on a runner; `dependency-audit` and `clean-install`
-passed and the `python` job failed.
+passed and the `python` job failed. It passed after a later fix (`6c42cbd`, after this release).
 
 Windows and macOS; the desktop package on a real display or on a machine without the Qt libraries; a real language model
 on real prompts; live Onshape; SOLIDWORKS (no adapter); PostgreSQL beyond migrations; the CI workflow on a runner; an
