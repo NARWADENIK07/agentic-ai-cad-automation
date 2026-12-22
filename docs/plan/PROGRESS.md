@@ -4,7 +4,7 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: **F33 IN_PROGRESS** (CAD-to-Drawing workspace, branch `feature/F33-drawing-workspace`, started 2026-12-22). See Work in progress. Precondition: chore CH-1L (Linux baseline with FreeCAD 1.1.x, BLUEPRINT §8.3) is recorded under Environment facts (2026-12-22). Windows is deferred, not blocked (Open issues).
+- Feature: **F33 IN_PROGRESS** (CAD-to-Drawing workspace, branch `feature/F33-drawing-workspace`). Sub-steps 2a to 2f committed; 2g next. See Work in progress. Precondition: chore CH-1L (Linux baseline with FreeCAD 1.1.x, BLUEPRINT §8.3) is recorded under Environment facts (2026-12-22). Windows is deferred, not blocked (Open issues).
 - F32 closed on 2026-12-16. F31 closed on 2026-12-16 (Milestone M7 reached with caveats; tag `v0.1.0-beta.1`). F30 closed on 2026-12-16. F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
 - Next up: F33 (precondition CH-1L met on 2026-12-22; v2 roadmap F33–F56 proposed, ADR D-045, awaiting approval of BLUEPRINT §4). F29 is SKIPPED. Open work is in Open issues: CI coverage, a Windows session, a live Onshape account, a real-model run.
 - **Gate before F27: cleared 2026-12-15** by the timing chore on branch `chore/flaky-api-timing` (see the row at the end of Open issues for the cause and the evidence). F27 may start.
@@ -80,13 +80,50 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 
 ### F33 (IN_PROGRESS, started 2026-12-22)
 
-- Branch `feature/F33-drawing-workspace` cut from `plan/v2-blueprint` at `85b1932`.
-- Step 1 spike run on Linux FreeCAD 1.1.4 (2026-12-22). Results in F33 section 0 "Spike results". S1 partial (no cut-face accessor; the runtime must measure the cut face). S2–S5, S7 pass. S6 partial (center marks not exercised). S8 not run. S9 to measure in Step 3. Reopen segfault recorded in Open issues.
-- **Approved 2026-12-22:** (a) section hatch check uses an independent expected area from `Part` and the drawn area read back from SVG; (b) every TechDraw object named `view_<id>`, guarded, outputs read back. Open S6 (center marks) and S9 (timing) are explicit Step 3 acceptance items (F33 spec, Step 3 items 8 and 9).
-- **Step 2 session 1 ends here (2a to 2c committed).** 2a `b97285b` model v2 and DrawingSpec v1; 2b `dfb1535` standards; 2c `a692b32` layout. Unit suite 1025 passed, 6 skipped; FreeCAD drawing tests 9 passed; ruff clean.
-- Deviations from the plan, for the owner: the projection symbol is not drawn (F33-SYMBOL); section and detail placement moves to 2d (F33-2D); `left` view needs a C15 decision (F33-LEFT).
-- Amendments approved 2026-12-22: `left` view (model only; C13 unchanged), projection text label (`projection_label`; graphic symbol still open), section and detail placement moved to 2d.
-- **Next session:** 2d to 2f (proposals with inspection fields listed first; title block; dimension plan), then `/checkpoint`. 2g in the third session. Owner-approved split: session 1 = 2a to 2c; session 2 = 2d to 2f; session 3 = 2g. ADR D-046 accepted (C15 v2, C22 DrawingSpec v1).
+- **Branch:** `feature/F33-drawing-workspace` (cut from `plan/v2-blueprint`). **Last code commit:** `aacf485` (2f). This checkpoint commit follows it.
+- **Phase:** Step 2 (drawing model v2, pure code in `engineering/drawing_engine/`). Sub-steps 2a to 2f are committed. 2g (renderers and verify) is not started.
+
+**Done (files, operations, tests), in commit order:**
+- `f5bd6bf` amendment: `left` view direction on the model (`models.py`); runtime C13 literal kept at F24 values (`cad_engine/schemas/drawing.py`, `RuntimeViewDirection`); `projection_label` for the title block text. Tests: `test_drawing_model_v2.py`, `test_drawing_standards.py`, `test_drawing_layout.py` (left views).
+- `35e605b` ADR D-046 (drawing data v2 on C15, DrawingSpec v1 as C22); CONTRACTS 1.16.
+- `b97285b` 2a: optional v2 fields on `ViewModel` and `DrawingModel`; `spec.py` (`DrawingSpec` v1, `ViewSpec`, `CutSpec`, `spec_hash`). Tests: `test_drawing_model_v2.py`, `test_drawing_spec.py`.
+- `dfb1535` 2b: `standards.py` (`arrangement`, `projection_allowed`, `hole_callout`). Tests: `test_drawing_standards.py`.
+- `a692b32` 2c: `layout.py` (`place_views`, `check_layout`, `LayoutError`, `view_extent`, constants moved here); `layout_views` is the F24 third-angle shim. `plan.py` re-exports the moved names. Tests: `test_drawing_layout.py`.
+- `816c0f6` 2d: `proposals.py` (`propose_views`, `is_through`, `body_extent`, `axis_index`, `HOLE_VIEW_BY_AXIS`). Tests: `test_drawing_proposals.py`.
+- `3cfad43` 2e: `titleblock.py` (`build_title_block`, `validate_notes`). Tests: `test_drawing_titleblock.py`.
+- `aacf485` 2f: `plan.py` gains `plan_feature_dimensions`, `DimensionPlan.warnings`, `PlannedDimension.count`, `depth` kind (planned only). Tests: `test_drawing_feature_plan.py`.
+- Docs: CODEMAP rows for `spec.py`, `standards.py`, `layout.py`, `proposals.py`, `titleblock.py` and the 2f planner; ADR D-046 amendment and addendum 2; CONTRACTS C15 and C22 notes; F33 spec Step 3 items 6 to 10.
+
+**Tests at `aacf485` (run in this session):**
+- `python -m pytest -q -m "not freecad and not integration" tests/unit tests/adapters tests/agent tests/api` : **1296 passed, 6 skipped, 133 deselected** (136 s).
+- `python -m pytest -q -m freecad tests/adapters/test_drawing_freecad.py` : **9 passed** (FreeCAD 1.1.4, Linux).
+- `python -m ruff check .` and `python -m ruff format --check .` : clean.
+- **Failing tests: none.** Skipped: 6 (optional packages, same as before F33).
+
+**Next steps, in order (start here):**
+1. Step 2g, renderers: `engineering/drawing_engine/svg.py` and `pdf.py`. Add: hidden edges dashed (ISO 128 type 02) from `ViewModel.hidden_edges`; 45-degree hatch whose spacing scales with view size; cutting-plane line with arrows and label; detail circle with label and scale note; center marks; notes block; generated title block drawn from `build_title_block`, with values escaped; projection text label. PDF stays vector and byte-equal for the same input (the only time is the drawing revision date). Tests: vector-only PDF (no image XObject), determinism, escaping, projection label present for both methods.
+2. Step 2g, verify: `engineering/drawing_engine/verify.py` gets the C14 ids `projection_arrangement`, `projection_symbol_present` (text label for now, F33-SYMBOL), `views_inside_sheet`, `views_no_overlap`, `titleblock_fields`, `pdf_vector_only`. Section hatch and `view_<id>_from_brep` are Step 3 (they need the runtime).
+3. **Owner approval needed before 2g's end:** the spec's ISO first-angle flip (K-2) is NOT part of 2g. It is a visible change and stays a separate, approved step (see Open issues F33-K2).
+4. Then `/checkpoint` and end the session. Step 3 (runtime and adapter) is the next session, after the owner answers the questions below.
+
+**Not done yet:** placement of section and detail views on the sheet (F33-2D). Proposals exist; `place_views` places orthographic and isometric views only.
+
+**Failing or skipped tests and suspected cause:** none failing. Known gap in tests: `test_drawing_freecad.py` covers F24 only; no F33 FreeCAD test exists yet (Step 3).
+
+**Decisions written to DECISIONS.md in this checkpoint:** D-046 addendum 2 (proposals never guess; through/blind derived; hole base view map; grouping as a new planner function; `depth` planned only; detail scale rule as written). Earlier: D-046 (drawing data v2 and DrawingSpec v1), D-046 amendment (`left`).
+
+**Open questions for the owner (do not guess; each blocks a named step):**
+1. F33-DETAIL-SCALE: keep the detail rule as written (10:1 for the Ø1.5 example) and correct spec test 4, or change the rule to match the test (5:1)? Blocks: Step 3 detail tests.
+2. F33-INSP-1 and F33-INSP-2: may `inspect_document` gain fields for counterbores, countersinks and pocket positions (a C15 change needing an ADR)? Blocks: counterbore and pocket sections (not in the first acceptance flagship).
+3. F33-SYMBOL: confirm the ISO 5456-2 (or IS/SP 46) graphic projection symbol orientation before it is drawn. Blocks: the graphic symbol only; the text label ships.
+4. F33-DEPTH-MODEL: approve an ADR amendment to let `DimensionModel` carry kind `depth` (with its axis rule) before Step 3. Blocks: depth dimensions on the sheet.
+
+**Commands to resume:**
+- Fast drawing tests: `python -m pytest -q tests/unit/test_drawing_*.py` (about 6 s; 208 passed at `aacf485`).
+- Full non-FreeCAD suite: `python -m pytest -q -m "not freecad and not integration" tests/unit tests/adapters tests/agent tests/api` (about 140 s; run in the background).
+- FreeCAD drawing tests: `python -m pytest -q -m freecad tests/adapters/test_drawing_freecad.py` (about 42 s).
+- Lint: `python -m ruff check .` and `python -m ruff format --check .`.
+- FreeCAD spike scripts (git-ignored): `output/spike_f33/`; FreeCAD binary `/snap/bin/freecad.cmd`.
 
 ## Environment facts
 
@@ -158,7 +195,12 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | F33-DATA | Existing F24-era drawing data must load in v2 (ADR D-046, point 2). Test: `tests/unit/test_drawing_model_v2.py`. If a stored shape cannot load, stop and tell the owner before changing it. | high | Each Step 2 commit keeps the test green |
 | F33-SYMBOL | ISO 5456-2 graphic projection symbol: orientation not confirmed offline (sources conflict). The title block carries the **text label** `FIRST ANGLE PROJECTION` / `THIRD ANGLE PROJECTION` (`projection_label`, tied to the arrangement by a test). The graphic symbol ships only after an owner check against the standard (ISO 5456-2 or IS/SP 46). | medium | Owner check of the graphic symbol before it is drawn (Step 2g or later) |
 | F33-LEFT | RESOLVED 2026-12-22 (ADR D-046 amendment): `left` added to the model's `ViewDirection`; the C13 runtime keeps the F24 literal until Step 3 maps it (F33 spec Step 3 item 10). | — | Closed |
-| F33-2D | Section and detail placement (beside the base view along the cut, near the anchor) is not in 2c. It is deferred to 2d with proposals, where the inputs (features and their positions) exist. | low | Session 2 (2d to 2f) |
+| F33-2D | Section and detail **proposals** are done in 2d (`proposals.py`). Their **placement on the sheet** (beside the base view along the cut; near the anchor) is not done: `place_views` does not place sections or details yet. | medium | Step 2g or Step 3, decided at that step's start |
+| F33-DETAIL-SCALE | Spec conflict: F33 spec test 4 expects a 5:1 detail for a Ø1.5 hole at 1:2, but the stated rule (smallest enlargement whose projected size reaches 5 mm) gives 10:1 (0.75 mm x 5 = 3.75 mm < 5 mm). Implemented as written (`proposals.py`, test `test_small_hole_gets_the_smallest_enlargement_that_reaches_5_mm`). Owner to choose: keep the rule and correct the spec test, or change the rule. | medium | Owner decision before Step 2g |
+| F33-INSP-1 | `inspect_document` (Body path) silently drops counterbores, countersinks and stepped bores (`_measure_holes` ignores them). 2d reports them as `needs_input` for any part with holes. Fix needs a C15 addition (ADR) or the F22 recognizer on the Body path. | medium | Owner decision; ADR before the inspection changes |
+| F33-INSP-2 | `inspect_document` does not return pocket position or profile. Pocket sections are `needs_input` (`pocket_position`). | medium | Owner decision; C15 addition with ADR |
+| F33-DEPTH-MODEL | `DimensionModel` does not accept kind `depth`, and its axis rule needs an axis for non-diameter kinds. Planned depth dimensions cannot reach the adapters until this changes. | medium | ADR amendment in F33 Step 3, before any adapter draws depth |
+| F33-WIRE | The 2d to 2f rules are pure functions. Nothing calls them yet: no runtime op draws grouped callouts, side holes, depth, the title block, notes, hidden lines, sections or details. The adapters and runtime do this in Step 3. | high | F33 Step 3 |
 | F00 | `CADExecutor.run_macro` returns no `log_file`; `create_box` error says `Check log: None` | low | F02 |
 | F00 | `ConeParameters` / `CreateConeOperation` lack `strict=True`, unlike other creation schemas | low | F01 or F02 |
 | F00 | Ruff runs only `E4,E7,E9,F`; import sorting, bugbear, pyupgrade and RUF022 (36 findings with defaults) deferred | low | separate chore |

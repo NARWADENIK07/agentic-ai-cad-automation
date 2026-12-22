@@ -609,3 +609,15 @@ Consequences: `CONTRACTS.md` version 1.16 (C15 drawing note, new C22). Tests: `t
 - **Older readers reject unknown enum values.** A reader built before this amendment (any F24-era code or a saved drawing read by it) rejects `left` with a validation error rather than drawing it. That is the intended safe failure. Nothing writes `left` into F24-era data.
 - **The C13 runtime protocol keeps the F24 literal** (`cad_engine/schemas/drawing.py`, `RuntimeViewDirection`): `left` is refused before any FreeCAD process starts. It joins the protocol only when the FreeCAD runtime maps it, which is the F33 Step 3 acceptance item "left mapped and read back" (F33 spec). That is a separate C13 change and does not need a new ADR.
 - Arrangement: the left-side view is on the side opposite the right-side view (`Arrangement.left_side`, `engineering/drawing_engine/standards.py`).
+
+### D-046 addendum 2 (2026-12-22): engine decisions for F33 steps 2d to 2f
+
+Status: Accepted (engine-internal; no contract change). Feature: F33.
+
+- **Proposals never guess.** Missing inspection facts (pocket position, counterbore/countersink detection on the Body path, a missing bounding box) become `needs_input` proposals naming the missing field (`engineering/drawing_engine/proposals.py`).
+- **Through or blind is derived**, from the hole span against the body extent along its axis (tolerance 0.01 mm). It is not a stored field.
+- **Hole base view:** the view that looks down the hole's axis: Z on top, Y on front, X on right (`HOLE_VIEW_BY_AXIS`). Position dimensions use that view's drawn axes.
+- **Grouping is a new planner function** (`plan_feature_dimensions`). `plan_dimensions` (F24) is unchanged, so F24 output does not change. The count lives on `PlannedDimension` (engine-internal), not on `DimensionModel`.
+- **`depth` is a planned kind only.** `DimensionKind` and `DimensionModel` are unchanged. Adapters must not be given `depth` until `DimensionModel` accepts it, which needs an ADR amendment (Open issues F33-DEPTH-MODEL).
+- **Detail scale rule as written:** the smallest of 2:1, 5:1, 10:1 whose enlarged projected size reaches 5 mm. The spec's test 4 expects 5:1 for a Ø1.5 hole at 1:2; the rule gives 10:1. The rule is implemented as written; the conflict is open (Open issues F33-DETAIL-SCALE).
+
