@@ -5,7 +5,7 @@
 | Phase | 8 Product surface |
 | Milestone | M8 Drawing and knowledge workspace |
 | Depends on | F24 (DONE), F18 (DONE), F13 (DONE) |
-| Precondition | Chore **CH-1 Windows baseline** recorded in `PROGRESS.md` → Environment facts (see `BLUEPRINT.md` §8) |
+| Precondition | Chore **CH-1L Linux baseline with FreeCAD 1.1.x** recorded in `PROGRESS.md` → Environment facts (`BLUEPRINT.md` §8.3). If PROGRESS has no verified Linux FreeCAD 1.1.x entry, **stop and ask** before building. |
 | Spec depth | detailed |
 | Branch | `feature/F33-drawing-workspace` |
 | Estimated size | L: 2 to 3 sessions. `/checkpoint` after step 4 and after step 7 |
@@ -67,7 +67,7 @@ An engineer opens a part in a project, chooses a standard, projection method and
 
 ### Step 1. Spike, time-boxed (half a session), reported before building
 
-Run on **both** the Linux FreeCAD 1.1.4 and the CH-1 Windows FreeCAD 1.1.x. Scripts go in `output/spike_f33/` (git-ignored). Record each answer in this file's section 0 under "Spike results" with the FreeCAD version and OS.
+Run on **both** the Linux FreeCAD 1.1.4 and the CH-1 Windows FreeCAD 1.1.x (deferred: Linux-only for now, see PROGRESS Open issues; Linux acceptance is mandatory). Scripts go in `output/spike_f33/` (git-ignored). Record each answer in this file's section 0 under "Spike results" with the FreeCAD version and OS.
 
 | # | Question | Pass means |
 |---|---|---|
@@ -219,7 +219,7 @@ Preview SVG served with the restrictive CSP and `nosniff`; title fields and note
 
 - Spike results recorded in section 0 for Linux and Windows.
 - Every test in section 6 passes. Existing tests do not regress (compare collected ids with `F32-done` or the latest tag).
-- The 14-step workflow is demonstrated on **real FreeCAD on Windows** (CH-1 machine), with the PDF opened and the dimension values read off it, and recorded in PROGRESS.
+- The 14-step workflow is demonstrated on **real FreeCAD on Windows** (CH-1 machine; deferred: Linux-only for now, see PROGRESS Open issues; Linux acceptance is mandatory), with the PDF opened and the dimension values read off it, and recorded in PROGRESS.
 - The PDF is vector only; no part of the drawing comes from a screenshot or a mesh.
 - `ruff check .`, `ruff format --check .`, `tsc --noEmit` clean; `openapi.json`, `api-schema.ts` and the capability matrix regenerated.
 - ADR, CONTRACTS (version bump, C22 new), CODEMAP, PROGRESS, user guide and known limitations updated. Committed and tagged `F33-done`.
@@ -234,7 +234,7 @@ Write in PROGRESS: spike results per OS, timing per OS, which views are `unsuppo
 |---|---|---|
 | Correctness | Every dimension re-measured within 0.01 mm (C3); no invented field | Three-way checks; title block test |
 | Genuineness | Views from TechDraw B-rep projection; vector PDF | `view_<id>_from_brep`, `pdf_vector_only` |
-| Performance | Flagship drawing at most 30 s on Linux and 60 s on the CH-1 Windows machine | Timed test; if over, record an Open issue pointing at F37 (batched runtime) |
+| Performance | Flagship drawing at most 30 s on Linux and 60 s on the CH-1 Windows machine (deferred: Linux-only for now, see PROGRESS Open issues) | Timed test; if over, record an Open issue pointing at F37 (batched runtime) |
 | Determinism | Same spec and source revision give byte-equal SVG and PDF | Unit test |
 | Safety | Source part never modified; failed checks promote nothing | Hash before and after; revision count unchanged on failure |
 | Accessibility | Wizard and editor fully keyboard operable; axe clean | Playwright |

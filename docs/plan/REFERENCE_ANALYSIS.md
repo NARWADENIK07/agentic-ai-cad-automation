@@ -118,7 +118,7 @@ These are product decisions, not gaps. Each keeps a rule already in `CLAUDE.md` 
 1. **Breadth of modelling**: arbitrary parts from text in commercial CAD. We need F37, F38, F36 and F39 before this is comparable.
 2. **Drawing richness**: GD&T, sections, details, templates, multi-part projects. F33 closes most of the gap except GD&T (F45, F47).
 3. **Live in-CAD experience** with selection context. F52, which depends on the modelling stack being trustworthy first.
-4. **Windows desktop distribution**. F51; our Windows path is entirely unverified today, which is why the CH-1 chore comes first.
+4. **Windows desktop distribution**. F51; our Windows path is entirely unverified today, which is why chore CH-1L (Linux baseline) came first and Windows is deferred.
 
 ## 7. Positioning statement (proposed)
 

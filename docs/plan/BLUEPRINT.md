@@ -20,13 +20,13 @@ This blueprint **extends** the existing plan; it does not replace it. `00_MASTER
 | Codebase foundation | **Yes** | 177 commits, contracts v1.15, 45 ADRs, lint and format clean | No |
 | Test suite | **Yes, with flakes** | My run: 1,703 passed, 27 skipped, 3 failed (1 timing flake, 2 sandbox-only IPv6) | No; stability chore recommended |
 | Drawing engine (F24) | **Yes to extend** | Views, dimensions, three-way checks, SVG/PDF writers | No |
-| Windows | **No** | Never run on Windows although it is the stated development machine | **Yes** → chore CH-1 |
+| Windows | **No** | Never run on Windows although it is the stated development machine. **Deferred and unverified**: no Windows machine is available now | Linux baseline done (CH-1L, 2026-12-22); Windows deferred |
 | Real language model | **No** | Golden pass rate never measured | No for F33; yes for F39 |
 | Specifications | **F33 detailed; F34–F56 outlines** | Outlines become detailed at `/start-feature` (existing workflow) | No |
 | Decisions | **Pending your approval** | Section 4 | Items 1–4 |
 | Licence | **No** | No `LICENSE` file | No for F33; yes before F51 |
 
-**Verdict:** ready to begin CAD-to-Drawing (F33) as soon as you approve section 4 items 1–4 and chore CH-1 has recorded Windows facts.
+**Verdict:** ready to begin CAD-to-Drawing (F33) as soon as you approve section 4 items 1–4 and chore CH-1L has recorded the Linux FreeCAD 1.1.x baseline (done 2026-12-22). Windows is deferred and unverified.
 
 ## 2. Document map (deliverables A–P)
 
@@ -77,7 +77,7 @@ This blueprint **extends** the existing plan; it does not replace it. `00_MASTER
 | # | Decision | Recommendation | Why |
 |---|---|---|---|
 | 1 | Adopt the v2 roadmap F33–F56 and milestones M8–M14 as an amendment to the master plan | **Approve** | Records the direction in files (ADR D-045) |
-| 2 | Run chore CH-1 (Windows baseline) before F33 | **Approve** | F33 depends on TechDraw behaviour that is unverified on Windows |
+| 2 | Run chore CH-1L (Linux baseline with FreeCAD 1.1.x) before F33 | **Approve** | Done 2026-12-22. F33 depends on TechDraw behaviour that is unverified on Windows (deferred) |
 | 3 | Keep F-numbering: CAD-to-Drawing is F33, not F01 | **Approve** | Avoids collisions with F01–F32 and broken links |
 | 4 | ISO drawings offer first-angle (preselected) and third-angle; ASME third-angle only; the projection is always stated on the sheet | **Approve** | Correctness for ISO readers |
 | 5 | F32 (assembly validation) is closed (`8587e4b`, tag `F32-done`). It was a prerequisite for F43, now satisfied | None (done) | Independent of F33 |
@@ -95,7 +95,7 @@ This blueprint **extends** the existing plan; it does not replace it. `00_MASTER
 
 | Milestone | Features | What is true when reached |
 |---|---|---|
-| (gate) | CH-1 Windows baseline; test-stability chore | Windows facts recorded; known flakes fixed or quarantined |
+| (gate) | CH-1L Linux baseline (done); Windows deferred; test-stability chore | Linux facts recorded; known flakes fixed or quarantined |
 | (done) | F32 Assembly validation, closed in `8587e4b` (tag `F32-done`) | Assemblies cannot pass unsolved |
 | **M8 Drawing and knowledge workspace** | F33 CAD-to-Drawing, F34 Drawing-to-CAD workspace, F35 Knowledge workspace | Users reach drawings, intake and knowledge from the web app, proven on Windows |
 | **M9 General modelling** | F36 LLM providers and eval, F37 Runtime v2, F38 Modelling vocabulary v2, F39 Text-to-CAD v2, F40 Modification v2 | Arbitrary prismatic and turned parts from text, measured on real models, invented-value rate 0 |
@@ -109,7 +109,7 @@ This blueprint **extends** the existing plan; it does not replace it. `00_MASTER
 
 ```mermaid
 flowchart LR
-  CH1[CH-1 Windows] --> F33
+  CH1[CH-1L Linux baseline, done] --> F33
   F24((F24)) --> F33[F33 Drawing workspace]
   F25((F25)) --> F34[F34 Intake workspace]
   F26((F26)) --> F35[F35 Knowledge]
@@ -153,7 +153,7 @@ flowchart LR
 
 ### 5.3 Why this order and not MecAgent's
 
-- **Verify before building on it.** CH-1 (Windows) and F36 (real models) produce facts that later features depend on; building first and measuring later would repeat the F09/F10 situation.
+- **Verify before building on it.** CH-1L (Linux, done) and F36 (real models) produce facts that later features depend on; building first and measuring later would repeat the F09/F10 situation.
 - **Surface before widen.** F33–F35 turn existing engines into product value at low risk and exercise the stack end to end on Windows.
 - **Foundation before vocabulary, vocabulary before intelligence.** F37 (runtime split and batching) makes F38's dozen new operations cheap and fast; F38 gives F39 something to plan with; F39 stores the design intent that F40, F41, F45, F48 need.
 - **Correctness before assemblies.** F32 made assembly validation trustworthy (closed, tag `F32-done`) before F43 exposes assemblies to users.
@@ -193,7 +193,7 @@ flowchart LR
 
 | ID | Feature | Size | Depends on |
 |---|---|---|---|
-| F33 | CAD-to-Drawing workspace (**detailed**) | L | F24, F18, F13 (+CH-1) |
+| F33 | CAD-to-Drawing workspace (**detailed**) | L | F24, F18, F13 (+CH-1L, done) |
 | F34 | Drawing-to-CAD workspace | M | F25, F18, F16 |
 | F35 | Knowledge workspace and cited answers | M | F26, F16, F18 |
 | F36 | LLM providers, budgets and evaluation | M–L | F08, F09, F10 |
@@ -244,9 +244,13 @@ Size: M = 1–2 sessions, L = 2, XL = 3 (XL features may split at `/start-featur
 3. **Evidence labels** in the PROGRESS Tests column (mock, real FreeCAD Linux/Windows, synthetic, live, real model).
 4. **Flaky tests are not passes** (TESTING_STRATEGY.md §6).
 
-### 8.3 Chore CH-1: Windows baseline (one session, before F33)
+### 8.3 Chore CH-1L (Linux baseline) replaces CH-1 as the F33 precondition
 
-Paste into Claude Code on the Windows machine, in the repository root:
+**CH-1L: Linux baseline with FreeCAD 1.1.x.** Recorded on 2026-12-22 under PROGRESS → Environment facts (CH-1L): FreeCAD 1.1.4 at `/snap/bin/freecad.cmd`, the FreeCAD-marked tests and the non-FreeCAD suite run and pass. F33 stops and asks if PROGRESS has no verified Linux FreeCAD 1.1.x entry.
+
+**Windows is deferred by the owner, not blocked.** No Windows machine is available. The steps below are the CH-1 Windows plan and stay unrun until a machine exists (PROGRESS → Open issues: "Windows never verified; deferred by owner, not blocked"). Do not claim Windows works anywhere.
+
+Deferred Windows steps. Paste into Claude Code on the Windows machine, in the repository root, when one is available:
 
 ```text
 Chore CH-1 (Windows baseline). Do not start a feature. Branch chore/CH-1-windows-baseline.
@@ -274,7 +278,7 @@ Chore CH-1 (Windows baseline). Do not start a feature. Branch chore/CH-1-windows
 
 1. Review this blueprint; answer section 4.
 2. Commit the blueprint (patch or branch `plan/v2-blueprint`) to `main`.
-3. Run chore CH-1 on Windows (§8.3). Optionally the test-stability chore.
+3. Windows is deferred; chore CH-1L (Linux) is done (§8.3). Optionally the test-stability chore.
 4. Start CAD-to-Drawing in Claude Code:
 
 ```text
@@ -288,7 +292,7 @@ Chore CH-1 (Windows baseline). Do not start a feature. Branch chore/CH-1-windows
 | Risk | Likelihood | Impact | Handling |
 |---|---|---|---|
 | TechDraw sections/details/hidden lines do not work headless on Windows | medium | Drawing features reduced on that OS | F33 stop rule: capability rows `unsupported`, feature still ships |
-| FreeCAD process start is slow on Windows | medium | Slow drawings and plans | Measure in CH-1; F37 batching |
+| FreeCAD process start is slow on Windows | medium | Slow drawings and plans | Measure on Linux (CH-1L); Windows deferred; F37 batching |
 | Local models too weak for feature-graph drafting | high | F39 needs cloud models | F36 measures first; decision 6 |
 | Feature reconstruction (F41) and drawing reading (F42) coverage is low on real files | high | Users see many "not explained" results | Honest coverage reports; scope to prismatic and turned parts |
 | Scope: 24 features is a large roadmap for one developer | high | Slow progress | Strict one-feature sessions; milestones deliver value independently; XL features may split |

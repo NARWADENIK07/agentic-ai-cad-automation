@@ -4,9 +4,9 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress. **Next: F33 (CAD-to-Drawing workspace, NOT_STARTED, detailed).** Precondition: chore CH-1 (Windows baseline, BLUEPRINT §8.3) must record the Windows facts in Environment facts first. Do not start F33 before CH-1.
+- Feature: none in progress. **Next: F33 (CAD-to-Drawing workspace, NOT_STARTED, detailed).** Precondition: chore CH-1L (Linux baseline with FreeCAD 1.1.x, BLUEPRINT §8.3) is recorded under Environment facts (2026-12-22). Windows is deferred, not blocked (Open issues).
 - F32 closed on 2026-12-16. F31 closed on 2026-12-16 (Milestone M7 reached with caveats; tag `v0.1.0-beta.1`). F30 closed on 2026-12-16. F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
-- Next up: F33 after chore CH-1 (v2 roadmap F33–F56 proposed, ADR D-045, awaiting approval of BLUEPRINT §4). F29 is SKIPPED. Open work is in Open issues: CI coverage, a Windows session, a live Onshape account, a real-model run.
+- Next up: F33 (precondition CH-1L met on 2026-12-22; v2 roadmap F33–F56 proposed, ADR D-045, awaiting approval of BLUEPRINT §4). F29 is SKIPPED. Open work is in Open issues: CI coverage, a Windows session, a live Onshape account, a real-model run.
 - **Gate before F27: cleared 2026-12-15** by the timing chore on branch `chore/flaky-api-timing` (see the row at the end of Open issues for the cause and the evidence). F27 may start.
 - Previous: F27 closed on 2026-12-15 (Milestone M5 reached); F26 closed on 2026-12-15; F25 closed on 2026-12-15; F24 closed on 2026-12-15; F23 closed on 2026-12-15; F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
 
@@ -93,6 +93,22 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 - Baseline test result: before F00 changes, 95 passed with FreeCAD; 14 failed and 81 passed with FreeCAD hidden. After F00: 111 passed with FreeCAD; 96 passed and 15 skipped with FreeCAD hidden (see `AUDIT.md` §1, §6).
 - Unit test command: `python -m pytest -m "not freecad and not integration"` (96 tests). FreeCAD tests: `python -m pytest -m freecad` (15). Lint: `python -m ruff check .`. Health check: `python scripts/doctor.py`.
 
+### CH-1L: Linux baseline with FreeCAD 1.1.x (2026-12-22)
+
+Run on the Linux development machine. Windows was not run and is not claimed.
+
+- FreeCAD: **1.1.4**, found by `scripts/doctor.py` as `/snap/bin/freecad.cmd` (Snap; the binary is `/snap/freecad/current/usr/bin/FreeCADCmd`). `FREECAD_CMD` is not set in the environment. Bundled Python is 3.12.3 (as recorded by F00).
+- Doctor: 18 required checks, 0 failures; 2 optional warnings (PostgreSQL and Redis not running, both optional). Ollama reachable.
+- App Python: 3.14.4 in `.venv`.
+- Unit suite `python -m pytest -m "not freecad and not integration"`: **1814 passed, 6 skipped, 155 deselected**, exit 0 (214.8 s). The 6 skip reasons were not captured.
+- FreeCAD suite `python -m pytest -m freecad`: **151 passed, 1 skipped, 1823 deselected**, exit 0 (252.0 s). The skip reason was not captured.
+- Failures: none. The line `Release of profile requested but WebEnginePage still not deleted` printed at exit is a Qt teardown message, not a test failure.
+- Skipped tests (7 in total, all reasons recorded by `pytest -rs`):
+  - Unit run: `tests/adapters/conformance.py:247` (capability: mock reports every executable operation supported); `tests/adapters/test_onshape_live.py:24` (needs Onshape credentials in the environment); `tests/unit/test_knowledge_engine.py:91` (`docx` not installed); `tests/unit/test_knowledge_engine.py:410` and `tests/unit/test_knowledge_gold.py:101` (`chromadb` not installed, optional extra, L-01); `tests/unit/test_release_policy.py:141` (empty parameter set: no docs command is marked runnable without FreeCAD, by design).
+  - FreeCAD run: `tests/adapters/conformance.py:247` (capability: freecad reports every executable operation supported; the unsupported-operation conformance check only runs when some operation is unsupported).
+- F24 flagship drawing test `tests/adapters/test_drawing_freecad.py::test_flagship_plate_drawing_dimensions_match_the_model` on FreeCAD 1.1.4, Linux: **PASSED**, 4.75 s call (6.05 s with setup). F33 builds on this path.
+- Not run in CH-1L (CH-1 steps 5 and 7): FreeCAD process-start timing, the F24 flagship duration, `npm ci` / `npm run build` and the browser run.
+
 ## Contract changes log
 
 | Date | Contract | Change | ADR | Features affected |
@@ -128,6 +144,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 
 | Found in | Issue | Severity | Planned fix |
 |---|---|---|---|
+| CH-1L | Windows never verified; deferred by owner, not blocked. The Windows steps in BLUEPRINT §8.3 are unrun, and F33, F34 and later specs still name the Windows machine in their real-acceptance lines. | medium | When a Windows machine is available; the spec wording is revisited at each feature's `/start-feature` |
 | F00 | `CADExecutor.run_macro` returns no `log_file`; `create_box` error says `Check log: None` | low | F02 |
 | F00 | `ConeParameters` / `CreateConeOperation` lack `strict=True`, unlike other creation schemas | low | F01 or F02 |
 | F00 | Ruff runs only `E4,E7,E9,F`; import sorting, bugbear, pyupgrade and RUF022 (36 findings with defaults) deferred | low | separate chore |

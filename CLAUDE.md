@@ -47,7 +47,7 @@ The feature file's DoD is satisfied with evidence · new tests pass · existing 
 
 ## Dev environment
 
-The developer machine is Windows with FreeCAD installed separately. F00 verifies this and records the facts in `PROGRESS.md` → Environment facts. Write project tooling in Python, not bash. Use `pathlib` and forward slashes in code.
+The developer machine is Windows with FreeCAD installed separately (Windows is unverified: no Windows machine is available now; the project currently runs on Linux with FreeCAD 1.1.4, see PROGRESS → Environment facts, CH-1L). F00 verifies this and records the facts in `PROGRESS.md` → Environment facts. Write project tooling in Python, not bash. Use `pathlib` and forward slashes in code.
 
 Default commands (F00 confirms or corrects them here):
 

@@ -68,9 +68,9 @@ Full default suite at every feature close; collected test ids compared with the 
 
 | Measure | Budget (initial) | Feature |
 |---|---|---|
-| Flagship plate end to end (after approval) | Linux ≤ 10 s; Windows measured in CH-1, then budget set | F37 |
+| Flagship plate end to end (after approval) | Linux ≤ 10 s; Windows deferred and unverified (CH-1 measurement not run), then budget set | F37 |
 | F33 flagship drawing build | Linux ≤ 30 s; Windows ≤ 60 s | F33, F37 |
-| FreeCAD process start | Recorded per OS | CH-1 |
+| FreeCAD process start | Recorded per OS | CH-1L (Linux); Windows deferred |
 | Job throughput (batch of 20 plates) | Recorded; regression above 20 % flagged | F37, F55 |
 | API p95 for read routes (SQLite, 10k revisions) | ≤ 200 ms | F55 |
 
@@ -82,7 +82,7 @@ The existing suite (injection fixtures, path fuzzing, upload abuse, process envi
 | Platform | Unit + API | FreeCAD | Web | Desktop | When |
 |---|---|---|---|---|---|
 | Linux (Ubuntu, Python 3.14) | CI | CI job with FreeCAD 1.1 AppImage (new) | CI Chromium (new: Vitest + Playwright job) | CI offscreen | every push |
-| Windows 11 (Python 3.13/3.14) | CI `windows-latest` job (new) | Local CH-1 machine; CI with portable FreeCAD if it proves reliable | Edge locally | Local, then CI build (F51) | every push (unit); every feature (FreeCAD) |
+| Windows 11 (Python 3.13/3.14) | CI `windows-latest` job (new) | Local Windows machine (deferred, unverified); CI with portable FreeCAD if it proves reliable | Edge locally | Local, then CI build (F51) | every push (unit); every feature (FreeCAD) |
 | macOS | Not targeted | — | Safari not targeted | — | — |
 | PostgreSQL 16 | CI service job (F55) | — | — | — | every push from F55 |
 
@@ -91,7 +91,7 @@ The existing suite (injection fixtures, path fuzzing, upload abuse, process envi
 | Environment | Database | CAD | Model | Purpose |
 |---|---|---|---|---|
 | Developer Linux | SQLite | FreeCAD 1.1.4 Snap | Fake; Ollama optional | Daily work |
-| Developer Windows (CH-1) | SQLite | FreeCAD 1.1.x | Fake; Ollama optional | Target platform evidence |
+| Developer Windows (deferred, unverified) | SQLite | FreeCAD 1.1.x | Fake; Ollama optional | Target platform evidence, not yet collected |
 | CI | SQLite, PostgreSQL service | AppImage FreeCAD in a separate job | Fake only | Every push |
 | Evaluation | SQLite | none or FreeCAD | Ollama models and cloud models with keys | Model reports (manual or nightly with secrets) |
 | Staging (team server) | PostgreSQL | Image FreeCAD | Configured | Before upgrades |

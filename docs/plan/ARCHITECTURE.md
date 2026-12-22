@@ -201,8 +201,8 @@ Evaluation criteria: compatibility (Windows, FreeCAD's Python), maintenance, lic
 
 | Fact | Value |
 |---|---|
-| App Python | 3.11+ required; tested on 3.14 (Linux). Windows: CH-1 records the version used. |
-| FreeCAD bundled Python | 3.12.3 in FreeCAD 1.1.4 (Linux Snap, PROGRESS). Windows 1.1.x bundled version: **CH-1 records it**. |
+| App Python | 3.11+ required; tested on 3.14 (Linux). Windows: deferred and unverified (no Windows machine now). |
+| FreeCAD bundled Python | 3.12.3 in FreeCAD 1.1.4 (Linux Snap, PROGRESS). Windows 1.1.x bundled version: **unverified; deferred**. |
 | Rule | Never import FreeCAD into the app venv (CLAUDE rule 8). The app writes `request.json`, starts `freecadcmd` with the runtime, reads `response.json` (C13). |
 | Consequence today | The runtime cannot import repository modules, so it grew into one 4,177-line file. |
 | v2 (F37) | `cad_runtime/` is a FreeCAD-side package that uses only FreeCAD and the standard library, placed on FreeCAD's `sys.path` by the launcher. A CI job runs `py_compile` on it with the oldest supported FreeCAD-bundled Python, so syntax newer than that interpreter fails CI. The Live add-on (F52) ships the same package inside FreeCAD's `Mod` folder. |
@@ -242,7 +242,7 @@ flowchart TB
 | Environment | Purpose | Database | CAD |
 |---|---|---|---|
 | Dev Linux | Existing development | SQLite | FreeCAD 1.1.4 Snap |
-| Dev Windows (CH-1) | Target platform | SQLite | FreeCAD 1.1.x installer |
+| Dev Windows (deferred, unverified) | Target platform | SQLite | FreeCAD 1.1.x installer |
 | CI | Every push | SQLite; PostgreSQL service job (F55) | None in the main job; FreeCAD AppImage job (new) |
 | Staging (team server) | Before upgrades | PostgreSQL | Image FreeCAD |
 | Production (team server) | Real use | PostgreSQL with backups | Image FreeCAD (1.1.x pinned, decision pending) |
