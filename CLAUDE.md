@@ -9,6 +9,7 @@ Conversation context is disposable. The user runs `/clear` or `/compact` after e
 | Need | File |
 |---|---|
 | The one plan | `docs/plan/00_MASTER_PLAN.md` |
+| v2 direction, decisions pending, next steps | `docs/plan/BLUEPRINT.md` |
 | What is done / in progress / next | `docs/plan/PROGRESS.md` |
 | Frozen interfaces (schemas, error codes, adapter API) | `docs/plan/CONTRACTS.md` |
 | Where things live in the code | `docs/plan/CODEMAP.md` |

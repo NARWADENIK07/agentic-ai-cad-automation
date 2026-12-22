@@ -2,6 +2,7 @@
 
 **Decided direction:** full scope · multi-CAD · hybrid desktop + web · goal: improve on existing AI-CAD copilots · startup-ready.
 **Foundation:** the existing `agentic-ai-cad-automation` repository (FreeCAD executor, registries, CAD service, document manager, FastAPI, tests). We evolve it. We do not restart it.
+**v2 direction (proposed 2026-12-17, ADR D-045):** a MecAgent-inspired extension, features F33–F56 and milestones M8–M14. Entry point: [`BLUEPRINT.md`](BLUEPRINT.md).
 
 ## 1. What we are building
 
@@ -38,13 +39,13 @@ Change any of these only through an ADR in `DECISIONS.md`.
 | Second / third CAD | Onshape (cloud API), then SolidWorks (Windows, licensed) |
 | Design representation | CAD-IR, versioned, adapter-neutral |
 | Agent | LangGraph state machine, typed state, bounded retries, approval gates |
-| LLM | Provider interface; Ollama first; cloud providers behind the same interface |
+| LLM | Provider interface; Ollama first; cloud providers behind the same interface. Proposed (D-045): real cloud providers with per-project consent and budgets in F36 |
 | Backend | FastAPI, Pydantic v2 contracts, `/api/v1` |
 | Data | SQLAlchemy + Alembic; SQLite for dev/tests, PostgreSQL for deployment |
-| Queue | Behind a `JobQueue` interface; Redis/Celery only when F13 shows the need |
-| Knowledge | ChromaDB + BGE-M3, introduced at F26 only |
+| Queue | Behind a `JobQueue` interface; in-process over the database (D-024). Proposed (D-045): PostgreSQL-backed worker processes for server deployments in F55; no Redis/Celery |
+| Knowledge | Chroma as an optional extra, Ollama `nomic-embed-text` default embedder or offline hashing (D-037; BGE-M3 was not adopted). pgvector to evaluate for servers (F55) |
 | Web UI | React + TypeScript, Claude-style design system (`DESIGN_SYSTEM.md`) |
-| Desktop | PySide6 shell hosting the same web UI (proposed, confirm at F20) |
+| Desktop | PySide6 shell hosting the same web UI (confirmed, D-031); Windows installer in F51 |
 | Tests | pytest with markers; Playwright for UI; deterministic CAD tests decide correctness |
 
 ## 4. Architecture rules
@@ -83,6 +84,13 @@ Sequence is fixed by dependencies. There are no calendar dates here: a feature t
 | M5 Engineering intelligence | F27 | Change impact, STEP, assemblies, drawings, knowledge, automations |
 | M6 Multi-CAD | F29 | Onshape works; SolidWorks prototype works if a licensed machine is available |
 | M7 Beta | F31 | Hardened, packaged, documented |
+| M8 Drawing and knowledge workspace | F35 | Drawings, drawing intake and knowledge are reachable from the web app and proven on Windows (proposed, D-045) |
+| M9 General modelling | F40 | Prismatic and turned parts from text, measured on real models, invented-value rate 0 (proposed) |
+| M10 Reverse engineering | F42 | STEP, drawings and sketches become parametric parts with equivalence proofs (proposed) |
+| M11 Assemblies and product data | F47 | Assemblies with materials, BOMs, exploded views and assembly drawings (proposed) |
+| M12 Change and automation | F50 | Revision comparison, change management v2, AI-authored automations (proposed) |
+| M13 Live agent and desktop | F52 | Windows installer and the live FreeCAD copilot (proposed) |
+| M14 Team and production | F56 | Collaboration, durable workers, backups and observability (proposed) |
 
 ### Feature index
 
@@ -121,6 +129,30 @@ Sequence is fixed by dependencies. There are no calendar dates here: a feature t
 | F30 | [Security review and hardening](features/F30_security-hardening.md) | 7 Release | F27, F20 | outline |
 | F31 | [Packaging, documentation and beta (Milestone M7)](features/F31_beta-release.md) **(M7)** | 7 Release | F30 | outline |
 | F32 | [Assembly validation that cannot pass an unsolved assembly](features/F32_assembly-validation.md) | 7 Release | F23, F31 | detailed |
+| F33 | [CAD-to-Drawing workspace](features/F33_drawing-workspace.md) | 8 Product surface | F24, F18, F13 | detailed |
+| F34 | [Drawing-to-CAD workspace](features/F34_drawing-intake-workspace.md) | 8 Product surface | F25, F18, F16 | outline |
+| F35 | [Engineering knowledge workspace and cited answers](features/F35_knowledge-workspace.md) | 8 Product surface | F26, F16, F18 | outline |
+| F36 | [LLM providers, budgets and evaluation harness](features/F36_llm-providers-evaluation.md) | 9 General modeling | F08, F09, F10 | outline |
+| F37 | [Runtime v2: modular FreeCAD runtime and batched execution](features/F37_runtime-v2.md) | 9 General modeling | F07, F13 | outline |
+| F38 | [Modeling vocabulary v2 and CAD-IR 0.3](features/F38_modeling-vocabulary-v2.md) | 9 General modeling | F37, F06, F04 | outline |
+| F39 | [Text-to-CAD v2: model-proposed feature graphs](features/F39_text-to-cad-v2.md) | 9 General modeling | F36, F38 | outline |
+| F40 | [Natural-language modification v2](features/F40_nl-modification-v2.md) | 9 General modeling | F39, F21 | outline |
+| F41 | [STEP-to-CAD v2: feature reconstruction](features/F41_step-reconstruction.md) | 10 Reverse engineering | F22, F38, F39 | outline |
+| F42 | [Drawing-to-CAD v2 and Sketch-to-CAD](features/F42_drawing-sketch-to-cad-v2.md) | 10 Reverse engineering | F34, F39, F36 | outline |
+| F43 | [Assembly workspace](features/F43_assembly-workspace.md) | 11 Assemblies and product data | F32, F23, F18 | outline |
+| F44 | [Materials and mass properties](features/F44_materials.md) | 11 Assemblies and product data | F07, F18 | outline |
+| F45 | [Parameters, equations and tolerances](features/F45_parameters-equations.md) | 11 Assemblies and product data | F38, F40 | outline |
+| F46 | [Bill of materials and exploded views](features/F46_bom-exploded-views.md) | 11 Assemblies and product data | F43, F44 | outline |
+| F47 | [Assembly modification and assembly drawings](features/F47_assembly-change-drawings.md) | 11 Assemblies and product data | F43, F46, F33, F45 | outline |
+| F48 | [Revision comparison v2](features/F48_revision-comparison-v2.md) | 12 Change and automation | F39, F33, F17 | outline |
+| F49 | [Engineering change management v2](features/F49_change-management-v2.md) | 12 Change and automation | F48, F43, F33, F21 | outline |
+| F50 | [AI-authored automations](features/F50_ai-automations.md) | 12 Change and automation | F27, F39 | outline |
+| F51 | [Desktop app v2: Windows installer and bundled local server](features/F51_desktop-v2.md) | 13 Live agent and desktop | F20, F31 | outline |
+| F52 | [Live CAD Agent for FreeCAD](features/F52_live-cad-agent.md) | 13 Live agent and desktop | F51, F19, F39, F40 | outline |
+| F53 | [Multi-CAD verification: live Onshape](features/F53_multicad-verification.md) | 13 Live agent and desktop | F28 | outline |
+| F54 | [Team collaboration](features/F54_team-collaboration.md) | 14 Team and production | F14, F18 | outline |
+| F55 | [Production platform: durable workers, storage and shared limits](features/F55_production-platform.md) | 14 Team and production | F13, F11 | outline |
+| F56 | [Observability, operations and hardening v2](features/F56_observability-hardening-v2.md) | 14 Team and production | F55, F30 | outline |
 
 ## 7. The flagship test
 
@@ -164,3 +196,4 @@ Regulatory compliance, certification, safety sign-off, guaranteed manufacturabil
 | Is PostgreSQL needed for the first single-user release? | No; SQLite until F11 says otherwise |
 | LLM hardware and latency targets | Measure in F09 with Ollama and record |
 | Commercial CAD licences for Onshape / SolidWorks | Needed before F28 / F29; F29 may be SKIPPED |
+| v2 open decisions (licence, cloud models, container FreeCAD, first user group, …) | See `BLUEPRINT.md` §4 and §9.3 |

@@ -4,8 +4,9 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress. F32 closed on 2026-12-16. F31 closed on 2026-12-16 (Milestone M7 reached with caveats; tag `v0.1.0-beta.1`). F30 closed on 2026-12-16. F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
-- Next up: **no feature is left in the plan** (F29 is SKIPPED). Open work is in Open issues: CI coverage, a Windows session, a live Onshape account, a real-model run.
+- Feature: none in progress. **Next: F33 (CAD-to-Drawing workspace, NOT_STARTED, detailed).** Precondition: chore CH-1 (Windows baseline, BLUEPRINT §8.3) must record the Windows facts in Environment facts first. Do not start F33 before CH-1.
+- F32 closed on 2026-12-16. F31 closed on 2026-12-16 (Milestone M7 reached with caveats; tag `v0.1.0-beta.1`). F30 closed on 2026-12-16. F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
+- Next up: F33 after chore CH-1 (v2 roadmap F33–F56 proposed, ADR D-045, awaiting approval of BLUEPRINT §4). F29 is SKIPPED. Open work is in Open issues: CI coverage, a Windows session, a live Onshape account, a real-model run.
 - **Gate before F27: cleared 2026-12-15** by the timing chore on branch `chore/flaky-api-timing` (see the row at the end of Open issues for the cause and the evidence). F27 may start.
 - Previous: F27 closed on 2026-12-15 (Milestone M5 reached); F26 closed on 2026-12-15; F25 closed on 2026-12-15; F24 closed on 2026-12-15; F23 closed on 2026-12-15; F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
 
@@ -48,6 +49,30 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F30 | [Security review and hardening](features/F30_security-hardening.md) | 7 Release | F27, F20 | detailed | DONE | 2026-12-16 | see tag `F30-done` | Python 1882 passed + 5 skipped in one full run (`not integration and not ollama and not onshape`, includes FreeCAD; baseline 1502, +380, nothing lost); 374 new in `tests/security` (each shown red against the unfixed behavior, or caught by a deliberate break where no bug existed); ruff clean; `pip-audit`: 4 chromadb advisories with no fix, registered (L-01); `npm audit` 0. 9 defects fixed (F30-01..09), no authorization bug found. **Not run:** Windows, PostgreSQL, Ollama, live Onshape, a real model against hostile text, the CI workflow (first ran later the same day; passing since `6c42cbd`), an external penetration test, Vitest and Playwright (no web change) |
 | F31 | [Packaging, documentation and beta (Milestone M7)](features/F31_beta-release.md) **(M7)** | 7 Release | F30 | detailed | DONE | 2026-12-16 | see tags `F31-done` and `v0.1.0-beta.1` | Python 1945 passed + 6 skipped in one full run (`not integration and not ollama and not onshape`, includes FreeCAD; baseline 1882 + 5; collected ids vs `F30-done`: 0 removed, 64 added); new: 11 `test_web_static`, 15 `test_freecad_version_gate`, 9 `test_release_files`, 10 `test_release_policy` (1 skips), 8 `test_version`, 9 `tests/e2e/test_examples.py`, 1 flow test; clean install script **PASS 12 of 12** (`docs/release/CLEAN_INSTALL_REPORT.md`, FreeCAD 1.0.0 in the image); ruff check and format clean; `pip-audit` clean (5 registered chromadb rows ignored), `npm audit` 0. **Not run:** Windows, macOS, a clean machine for the desktop package, a real model, live Onshape, Vitest and Playwright (no web change). The CI workflow first ran after the close: `clean-install` and `dependency-audit` passed, `python` failed until the Qt libraries were added (`6c42cbd`) |
 | F32 | [Assembly validation that cannot pass an unsolved assembly](features/F32_assembly-validation.md) | 7 Release | F23, F31 | detailed | DONE | 2026-12-16 | see tag `F32-done` | Python 1962 passed + 6 skipped in one full run (`not integration and not ollama and not onshape`, includes FreeCAD 1.1.4; baseline 1945); integration 2 passed (`test_assembly_old_freecad`, `test_clean_install`); 15 of 15 assembly tests in the 1.0.0 image (by hand); 5 mutations caught; ruff check and format clean. **Not run:** Windows, other 1.0.x or 1.1.x builds, PostgreSQL, Ollama, live Onshape, the CI workflow on this branch (not pushed) |
+| F33 | [CAD-to-Drawing workspace](features/F33_drawing-workspace.md) | 8 Product surface | F24, F18, F13 | detailed | NOT_STARTED | | | |
+| F34 | [Drawing-to-CAD workspace](features/F34_drawing-intake-workspace.md) | 8 Product surface | F25, F18, F16 | outline | NOT_STARTED | | | |
+| F35 | [Engineering knowledge workspace and cited answers](features/F35_knowledge-workspace.md) | 8 Product surface | F26, F16, F18 | outline | NOT_STARTED | | | |
+| F36 | [LLM providers, budgets and evaluation harness](features/F36_llm-providers-evaluation.md) | 9 General modeling | F08, F09, F10 | outline | NOT_STARTED | | | |
+| F37 | [Runtime v2: modular FreeCAD runtime and batched execution](features/F37_runtime-v2.md) | 9 General modeling | F07, F13 | outline | NOT_STARTED | | | |
+| F38 | [Modeling vocabulary v2 and CAD-IR 0.3](features/F38_modeling-vocabulary-v2.md) | 9 General modeling | F37, F06, F04 | outline | NOT_STARTED | | | |
+| F39 | [Text-to-CAD v2: model-proposed feature graphs](features/F39_text-to-cad-v2.md) | 9 General modeling | F36, F38 | outline | NOT_STARTED | | | |
+| F40 | [Natural-language modification v2](features/F40_nl-modification-v2.md) | 9 General modeling | F39, F21 | outline | NOT_STARTED | | | |
+| F41 | [STEP-to-CAD v2: feature reconstruction](features/F41_step-reconstruction.md) | 10 Reverse engineering | F22, F38, F39 | outline | NOT_STARTED | | | |
+| F42 | [Drawing-to-CAD v2 and Sketch-to-CAD](features/F42_drawing-sketch-to-cad-v2.md) | 10 Reverse engineering | F34, F39, F36 | outline | NOT_STARTED | | | |
+| F43 | [Assembly workspace](features/F43_assembly-workspace.md) | 11 Assemblies and product data | F32, F23, F18 | outline | NOT_STARTED | | | |
+| F44 | [Materials and mass properties](features/F44_materials.md) | 11 Assemblies and product data | F07, F18 | outline | NOT_STARTED | | | |
+| F45 | [Parameters, equations and tolerances](features/F45_parameters-equations.md) | 11 Assemblies and product data | F38, F40 | outline | NOT_STARTED | | | |
+| F46 | [Bill of materials and exploded views](features/F46_bom-exploded-views.md) | 11 Assemblies and product data | F43, F44 | outline | NOT_STARTED | | | |
+| F47 | [Assembly modification and assembly drawings](features/F47_assembly-change-drawings.md) | 11 Assemblies and product data | F43, F46, F33, F45 | outline | NOT_STARTED | | | |
+| F48 | [Revision comparison v2](features/F48_revision-comparison-v2.md) | 12 Change and automation | F39, F33, F17 | outline | NOT_STARTED | | | |
+| F49 | [Engineering change management v2](features/F49_change-management-v2.md) | 12 Change and automation | F48, F43, F33, F21 | outline | NOT_STARTED | | | |
+| F50 | [AI-authored automations](features/F50_ai-automations.md) | 12 Change and automation | F27, F39 | outline | NOT_STARTED | | | |
+| F51 | [Desktop app v2: Windows installer and bundled local server](features/F51_desktop-v2.md) | 13 Live agent and desktop | F20, F31 | outline | NOT_STARTED | | | |
+| F52 | [Live CAD Agent for FreeCAD](features/F52_live-cad-agent.md) | 13 Live agent and desktop | F51, F19, F39, F40 | outline | NOT_STARTED | | | |
+| F53 | [Multi-CAD verification: live Onshape](features/F53_multicad-verification.md) | 13 Live agent and desktop | F28 | outline | NOT_STARTED | | | |
+| F54 | [Team collaboration](features/F54_team-collaboration.md) | 14 Team and production | F14, F18 | outline | NOT_STARTED | | | |
+| F55 | [Production platform: durable workers, storage and shared limits](features/F55_production-platform.md) | 14 Team and production | F13, F11 | outline | NOT_STARTED | | | |
+| F56 | [Observability, operations and hardening v2](features/F56_observability-hardening-v2.md) | 14 Team and production | F55, F30 | outline | NOT_STARTED | | | |
 
 ## Work in progress
 
@@ -365,6 +390,9 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 | F31 | The user docs say "no marker-free `run` block exists": the docs commands test for those skips. Commands that need Docker or a server are `no-run` with a reason and are covered by the clean-install script only | low | none |
 | Chore | ~~CI is red~~ **Fixed 2026-12-16** (`6c42cbd`, [run](https://github.com/NARWADENIK07/agentic-ai-cad-automation/actions/runs/49743899752), all three jobs passed). Cause: PySide6 needs 19 system libraries the runner lacked, so pytest stopped at collection (`libGL.so.1`, exit 2) and ran no test. Reproduced and fixed in a clean `ubuntu:24.04` container first; the `python` job is pinned to `ubuntu-24.04` | — | done |
 | Chore | CI coverage is partial: no FreeCAD, `ollama`, `onshape`, Vitest or Playwright; 4 desktop parity tests skip (web app not built in the job); tests needing `pypdf`, `cv2`, `PIL`, `docx`, `chromadb` skip (not in `requirements-dev.txt`). `dependency-audit` and `clean-install` still use `ubuntu-latest` | medium | own chore |
+| Audit 2026-12-17 | Drawing layout is third-angle for `standard: ISO` and the sheet states no projection method or symbol (`engineering/drawing_engine/plan.py`); an ISO reader assumes first-angle | medium | F33 |
+| Audit 2026-12-17 | Flaky (sixth timing flake, bridge): `tests/bridge/test_hostile_bridge.py::test_a_file_over_the_limit_is_refused_before_any_byte_is_stored` failed 1 of 3 isolated runs on Python 3.13 (the `bridge_message_rejected` auth event can be written after the refusal reaches the client) | low | test-stability chore (BLUEPRINT §8.4) |
+| Audit 2026-12-17 | `tests/bridge/test_network.py` (2 tests) read `/proc/<pid>/net/tcp6` and fail where IPv6 is disabled; no skip on Windows | low | CH-1 (Windows) or test-stability chore |
 
 Full list with context: `docs/plan/AUDIT.md` §5.
 
