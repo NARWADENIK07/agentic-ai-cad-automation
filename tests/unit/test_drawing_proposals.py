@@ -1,0 +1,167 @@
+"""F33 Step 2d: view proposals (sections, details, hidden lines).
+
+Inspections are hand-written C15 dicts (the fields listed in proposals.py). Expected results are worked out
+by hand in each test: through or blind from the body extent, detail scale from 2:1, 5:1, 10:1 and the 5 mm
+rule, hidden-line default from the section rule.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from engineering.drawing_engine.proposals import propose_views
+
+BLOCK_BBOX = {
+    "min": [200.0, 0.0, 0.0],
+    "max": [240.0, 30.0, 20.0],
+    "size": [40.0, 30.0, 20.0],
+}
+PLATE_BBOX = {
+    "min": [0.0, 0.0, 0.0],
+    "max": [120.0, 80.0, 10.0],
+    "size": [120.0, 80.0, 10.0],
+}
+
+
+def _insp(bbox, holes=None, features=None):
+    return {
+        "body": {"bounding_box_mm": bbox, "holes": holes or []},
+        "features": features or [],
+    }
+
+
+# Block 40 x 30 x 20. Blind Ø6, centre (220, 15, 8), axis Z, depth 12: span z 8..20, body z 0..20 -> blind.
+BLIND_HOLE = {
+    "diameter_mm": 6.0,
+    "center_mm": [220.0, 15.0, 8.0],
+    "axis": [0.0, 0.0, 1.0],
+    "depth_mm": 12.0,
+}
+# Plate 120 x 80 x 10. Through Ø8 at (10, 10, 0), depth 10: span z 0..10 = body z 0..10 -> through.
+THROUGH_HOLE = {
+    "diameter_mm": 8.0,
+    "center_mm": [10.0, 10.0, 0.0],
+    "axis": [0.0, 0.0, 1.0],
+    "depth_mm": 10.0,
+}
+
+
+def test_blind_hole_gets_a_section_through_its_centre_with_the_reason() -> None:
+    result = propose_views(_insp(BLOCK_BBOX, [BLIND_HOLE]), sheet_scale=1.0)
+    sections = result.of("section", "proposed")
+    assert len(sections) == 1
+    assert sections[0].feature == "hole_0"
+    assert sections[0].base_view == "front"
+    assert sections[0].params["cut"] == {"axis": "y", "feature": "hole_0"}
+    assert sections[0].params["through_point_mm"] == [220.0, 15.0, 8.0]
+    assert "blind hole diameter 6 mm, depth 12 mm" in sections[0].reason
+
+
+def test_through_hole_gets_no_section() -> None:
+    result = propose_views(_insp(PLATE_BBOX, [THROUGH_HOLE]), sheet_scale=1.0)
+    assert result.of("section", "proposed") == []
+
+
+def test_counterbores_are_needs_input_when_holes_are_present() -> None:
+    # The Body path does not report counterbores or countersinks: never guessed, always named as missing.
+    result = propose_views(_insp(PLATE_BBOX, [THROUGH_HOLE]), sheet_scale=1.0)
+    needs = result.of("section", "needs_input")
+    assert len(needs) == 1
+    assert needs[0].missing == ["counterbore_or_countersink_detection"]
+
+
+def test_holes_without_a_bounding_box_are_needs_input_not_guessed() -> None:
+    result = propose_views(_insp(None, [BLIND_HOLE]), sheet_scale=1.0)
+    assert result.of("section", "proposed") == []
+    needs = result.of("section", "needs_input")
+    assert needs[0].missing == ["body.bounding_box_mm"]
+
+
+def test_pocket_with_a_depth_is_needs_input_for_its_position() -> None:
+    feature = {
+        "id": "pocket_1",
+        "name": "Pocket",
+        "type": "pocket",
+        "state": "valid",
+        "parameters": {"type": "Length", "length_mm": 5.0},
+    }
+    result = propose_views(_insp(PLATE_BBOX, features=[feature]), sheet_scale=1.0)
+    pocket = [p for p in result.of("section", "needs_input") if p.feature == "pocket_1"]
+    assert len(pocket) == 1
+    assert pocket[0].missing == ["pocket_position"]
+
+
+def test_through_all_pocket_gets_no_pocket_proposal() -> None:
+    feature = {
+        "id": "pocket_1",
+        "name": "Pocket",
+        "type": "pocket",
+        "state": "valid",
+        "parameters": {"type": "ThroughAll", "length_mm": 10.0},
+    }
+    result = propose_views(_insp(PLATE_BBOX, features=[feature]), sheet_scale=1.0)
+    assert [p for p in result.proposals if p.feature == "pocket_1"] == []
+
+
+@pytest.mark.parametrize(
+    ("diameter", "sheet_scale", "expected_scale", "expected_base"),
+    [
+        # Ø1.5 axis Z at 1:2: projected 0.75 mm. 2:1 -> 1.5, 5:1 -> 3.75, 10:1 -> 7.5 (first at least 5 mm).
+        (1.5, 0.5, 10.0, "top"),
+        # Ø1.5 at 1:1: projected 1.5 mm. 2:1 -> 3.0 (under 5), 5:1 -> 7.5 (first at least 5 mm).
+        (1.5, 1.0, 5.0, "top"),
+    ],
+)
+def test_small_hole_gets_the_smallest_enlargement_that_reaches_5_mm(
+    diameter: float, sheet_scale: float, expected_scale: float, expected_base: str
+) -> None:
+    hole = {**THROUGH_HOLE, "diameter_mm": diameter}
+    result = propose_views(_insp(PLATE_BBOX, [hole]), sheet_scale=sheet_scale)
+    details = result.of("detail", "proposed")
+    assert len(details) == 1
+    assert details[0].params == {"anchor": "hole_0", "scale": expected_scale}
+    assert details[0].base_view == expected_base
+
+
+def test_hole_of_8_mm_at_1_to_1_gets_no_detail() -> None:
+    result = propose_views(_insp(PLATE_BBOX, [THROUGH_HOLE]), sheet_scale=1.0)
+    assert result.of("detail") == []
+
+
+def test_non_axis_aligned_small_hole_is_detail_needs_input() -> None:
+    hole = {**THROUGH_HOLE, "diameter_mm": 1.5, "axis": [0.6, 0.0, 0.8]}
+    result = propose_views(_insp(PLATE_BBOX, [hole]), sheet_scale=0.5)
+    needs = result.of("detail", "needs_input")
+    assert len(needs) == 1
+    assert needs[0].missing == ["axis_aligned_base_view"]
+
+
+def test_hidden_lines_default_on_when_an_internal_feature_has_no_section() -> None:
+    feature = {
+        "id": "pocket_1",
+        "name": "P",
+        "type": "pocket",
+        "state": "valid",
+        "parameters": {"type": "Length", "length_mm": 5.0},
+    }
+    result = propose_views(_insp(PLATE_BBOX, features=[feature]), sheet_scale=1.0)
+    hidden = result.of("hidden_lines")[0]
+    assert hidden.params["default"] is True
+    assert hidden.reason.startswith("internal features are not covered")
+
+
+def test_hidden_lines_default_off_when_a_section_covers_the_feature() -> None:
+    result = propose_views(_insp(BLOCK_BBOX, [BLIND_HOLE]), sheet_scale=1.0)
+    hidden = result.of("hidden_lines")[0]
+    assert hidden.params["default"] is False
+    assert "shown by a section" in hidden.reason
+
+
+def test_plain_plate_has_hidden_lines_off() -> None:
+    result = propose_views(_insp(PLATE_BBOX, [THROUGH_HOLE]), sheet_scale=1.0)
+    assert result.of("hidden_lines")[0].params["default"] is False
+
+
+def test_sheet_scale_must_be_positive() -> None:
+    with pytest.raises(ValueError):
+        propose_views(_insp(PLATE_BBOX), sheet_scale=0.0)

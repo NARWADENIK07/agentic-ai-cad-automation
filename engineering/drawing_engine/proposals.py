@@ -1,0 +1,308 @@
+"""Rules that propose views (F33 2d): sections, details and the hidden-line default. Never added silently.
+
+Pure Python over a C15 inspection dict (``inspect_document`` data). Units: mm.
+
+**Inspection fields used** (checked against ``cad_engine/runtime/freecad_runtime.py``, 2026-12-22):
+
+* ``body.bounding_box_mm.min`` / ``.max`` (absent or null when the body holds no solid): the body extent.
+* ``body.holes[]``: ``diameter_mm``, ``center_mm`` (axis point at the lower end), ``axis`` (unit),
+  ``depth_mm``. Stepped bores, counterbores and countersinks are **not** returned (the runtime notes them
+  only for imported geometry, F22). They are reported here as ``needs_input``.
+* ``features[]`` with ``type == "pocket"``: ``parameters.type`` (``Length``, ``ThroughAll``, ...) and
+  ``parameters.length_mm``. The pocket **position and profile are not returned**: ``needs_input``.
+* ``features[]`` with ``type == "fillet"`` or ``"chamfer"``: ``parameters.radius_mm`` or ``size_mm``.
+
+**Not available, so every proposal that needs it is ``needs_input`` (never guessed):** pocket position,
+counterbore/countersink/step detection (Body path), the face each hole opens to.
+
+**Through or blind** is derived from measured values: a hole is through when its axial span equals the
+body's extent along its axis (within ``EXTENT_TOL_MM``). Nothing is invented: if the bounding box is
+missing, the hole's through state is ``needs_input``.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from engineering.drawing_engine.models import Standard
+
+_STRICT = ConfigDict(extra="forbid", allow_inf_nan=False)
+EXTENT_TOL_MM = 0.01
+SMALL_FEATURE_MM = (
+    2.0  # projected size under this at the sheet scale gets a detail view (spec 2.5)
+)
+DETAIL_MIN_MM = 5.0  # the enlarged projected size a detail must reach
+DETAIL_SCALES = (
+    2.0,
+    5.0,
+    10.0,
+)  # standard enlargements, ratios greater than 1 (2:1, 5:1, 10:1)
+
+ProposalKind = Literal["section", "detail", "hidden_lines"]
+ProposalStatus = Literal["proposed", "needs_input"]
+
+
+class Proposal(BaseModel):
+    """A view the app suggests. ``proposed`` is ready; ``needs_input`` names what is missing."""
+
+    model_config = _STRICT
+
+    kind: ProposalKind
+    status: ProposalStatus
+    reason: str
+    feature: str | None = None
+    base_view: str | None = None
+    params: dict[str, Any] = Field(default_factory=dict)
+    missing: list[str] = Field(default_factory=list)
+
+
+class ProposalSet(BaseModel):
+    """All proposals for one inspection, in the order the rules produce them."""
+
+    model_config = _STRICT
+
+    proposals: list[Proposal] = Field(default_factory=list)
+
+    def of(
+        self, kind: ProposalKind, status: ProposalStatus | None = None
+    ) -> list[Proposal]:
+        return [
+            p
+            for p in self.proposals
+            if p.kind == kind and (status is None or p.status == status)
+        ]
+
+
+def _vec(values: list[float]) -> tuple[float, float, float]:
+    return (float(values[0]), float(values[1]), float(values[2]))
+
+
+def _dot(a: tuple[float, float, float], b: tuple[float, float, float]) -> float:
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _axis_index(axis: tuple[float, float, float]) -> int | None:
+    """The principal axis (0 = X, 1 = Y, 2 = Z) if ``axis`` is axis-aligned, else ``None``."""
+    for i, comp in enumerate(axis):
+        if abs(abs(comp) - 1.0) <= 1e-6:
+            return i
+    return None
+
+
+def _body_extent(
+    inspection: dict[str, Any],
+) -> tuple[tuple[float, float, float], tuple[float, float, float]] | None:
+    box = inspection.get("body", {}).get("bounding_box_mm")
+    if not box:
+        return None
+    return _vec(box["min"]), _vec(box["max"])
+
+
+def _through(
+    hole: dict[str, Any],
+    extent: tuple[tuple[float, float, float], tuple[float, float, float]],
+) -> bool:
+    """True when the hole's axial span equals the body's extent along its axis."""
+    axis = _vec(hole["axis"])
+    lo_pt, hi_pt = extent
+    # Project the eight corners onto the axis to get the body's span along it.
+    corners = [
+        (x, y, z)
+        for x in (lo_pt[0], hi_pt[0])
+        for y in (lo_pt[1], hi_pt[1])
+        for z in (lo_pt[2], hi_pt[2])
+    ]
+    values = [_dot(c, axis) for c in corners]
+    body_lo, body_hi = min(values), max(values)
+    lo = _dot(_vec(hole["center_mm"]), axis)
+    hi = lo + float(hole["depth_mm"])
+    return abs(lo - body_lo) <= EXTENT_TOL_MM and abs(hi - body_hi) <= EXTENT_TOL_MM
+
+
+# Which plain view looks straight down a hole's axis, so the hole shows as a true circle.
+_VIEW_FOR_AXIS = {2: "top", 1: "front", 0: "right"}
+
+
+def _hole_id(index: int) -> str:
+    return f"hole_{index}"
+
+
+def propose_views(
+    inspection: dict[str, Any],
+    *,
+    sheet_scale: float,
+    standard: Standard = "ISO",
+) -> ProposalSet:
+    """Propose sections, details and the hidden-line default for one inspection (F33 2d).
+
+    ``sheet_scale`` is the ratio on the sheet (0.5 means 1:2). ``standard`` is recorded for the caller;
+    the rules do not depend on it. Raises ``ValueError`` for a non-positive scale.
+    """
+    if not sheet_scale > 0:
+        raise ValueError("sheet_scale must be greater than 0")
+    proposals: list[Proposal] = []
+    holes = list(inspection.get("body", {}).get("holes", []))
+    extent = _body_extent(inspection)
+    pockets = [
+        f
+        for f in inspection.get("features", [])
+        if f.get("type") == "pocket" and f.get("state") == "valid"
+    ]
+    blind_holes: list[int] = []
+    internal_features = False
+
+    # ---- Holes: through or blind, then a section for the first blind one.
+    if holes and extent is None:
+        proposals.append(
+            Proposal(
+                kind="section",
+                status="needs_input",
+                reason="holes are present but the body has no bounding box, so blind and through cannot be decided",
+                missing=["body.bounding_box_mm"],
+            )
+        )
+    for index, hole in enumerate(holes):
+        if extent is None:
+            break
+        if _through(hole, extent):
+            continue
+        blind_holes.append(index)
+        internal_features = True
+    if blind_holes:
+        first = blind_holes[0]
+        hole = holes[first]
+        axis_i = _axis_index(_vec(hole["axis"]))
+        others = [_hole_id(i) for i in blind_holes[1:]]
+        reason = (
+            f"blind hole diameter {hole['diameter_mm']:g} mm, depth {hole['depth_mm']:g} mm: no outer view "
+            "shows its bottom"
+        )
+        if others:
+            reason += f"; also blind: {', '.join(others)}"
+        proposals.append(
+            Proposal(
+                kind="section",
+                status="proposed",
+                reason=reason,
+                feature=_hole_id(first),
+                base_view="front",
+                params={
+                    "cut": {"axis": "y", "feature": _hole_id(first)},
+                    "hole_axis_index": axis_i,
+                    "through_point_mm": list(hole["center_mm"]),
+                },
+            )
+        )
+
+    # ---- Counterbores, countersinks and stepped bores are not reported by the Body path (any hole present).
+    if holes:
+        proposals.append(
+            Proposal(
+                kind="section",
+                status="needs_input",
+                reason=(
+                    "counterbores, countersinks and stepped bores are not reported for a Body; a section "
+                    "for them cannot be proposed. Confirm the holes or add the feature"
+                ),
+                missing=["counterbore_or_countersink_detection"],
+            )
+        )
+
+    # ---- Pockets: through-all needs no section; any other depth needs a position we do not have.
+    for pocket in pockets:
+        params = pocket.get("parameters", {})
+        if params.get("type") == "ThroughAll":
+            continue
+        internal_features = True
+        proposals.append(
+            Proposal(
+                kind="section",
+                status="needs_input",
+                reason=(
+                    f"pocket {pocket.get('name') or pocket.get('id')} ({params.get('type', 'unknown')}, "
+                    f"{params.get('length_mm')} mm) may hide its floor; its position is not in the inspection"
+                ),
+                feature=pocket.get("id"),
+                missing=["pocket_position"],
+            )
+        )
+
+    # ---- Details: a hole whose diameter at the sheet scale is under 2 mm.
+    for index, hole in enumerate(holes):
+        projected = float(hole["diameter_mm"]) * sheet_scale
+        if projected >= SMALL_FEATURE_MM:
+            continue
+        diameter = float(hole["diameter_mm"])
+        # The smallest standard enlargement whose enlarged projected size reaches DETAIL_MIN_MM.
+        scale = next(
+            (s for s in DETAIL_SCALES if sheet_scale * s * diameter >= DETAIL_MIN_MM),
+            None,
+        )
+        axis_i = _axis_index(_vec(hole["axis"]))
+        base = _VIEW_FOR_AXIS.get(axis_i) if axis_i is not None else None
+        if scale is None or base is None:
+            proposals.append(
+                Proposal(
+                    kind="detail",
+                    status="needs_input",
+                    reason=(
+                        f"{_hole_id(index)} is {projected:.2f} mm at this sheet scale; no standard enlargement "
+                        f"reaches {DETAIL_MIN_MM:g} mm, or its axis is not axis-aligned"
+                    ),
+                    feature=_hole_id(index),
+                    missing=[
+                        "detail_scale" if scale is None else "axis_aligned_base_view"
+                    ],
+                )
+            )
+            continue
+        proposals.append(
+            Proposal(
+                kind="detail",
+                status="proposed",
+                reason=(
+                    f"{_hole_id(index)} is {projected:.2f} mm at this sheet scale (under {SMALL_FEATURE_MM:g} mm); "
+                    f"enlarged {scale:g}:1 it reaches {sheet_scale * scale * diameter:.2f} mm"
+                ),
+                feature=_hole_id(index),
+                base_view=base,
+                params={"anchor": _hole_id(index), "scale": scale},
+            )
+        )
+
+    # ---- Hidden lines: on by default for a part with an internal feature, off when a section covers it.
+    section_proposed = any(
+        p.kind == "section" and p.status == "proposed" for p in proposals
+    )
+    if internal_features:
+        hidden_default = not section_proposed
+        reason = (
+            "internal features are shown by a section; hidden lines off by default (ISO practice)"
+            if section_proposed
+            else "internal features are not covered by a section; hidden lines on by default"
+        )
+    else:
+        hidden_default = False
+        reason = "no internal features found; hidden lines off by default"
+    proposals.append(
+        Proposal(
+            kind="hidden_lines",
+            status="proposed",
+            reason=reason,
+            params={"default": hidden_default, "views": ["front", "top", "right"]},
+        )
+    )
+    return ProposalSet(proposals=proposals)
+
+
+__all__ = [
+    "DETAIL_MIN_MM",
+    "DETAIL_SCALES",
+    "EXTENT_TOL_MM",
+    "SMALL_FEATURE_MM",
+    "Proposal",
+    "ProposalSet",
+    "propose_views",
+]
