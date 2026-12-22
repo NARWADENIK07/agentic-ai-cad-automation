@@ -4,7 +4,7 @@
 |---|---|
 | Status | **Proposed, for review** (ADR D-045, status Proposed) |
 | Date | 2026-12-17 |
-| Baseline | `main` at `e0164aa`, beta `0.1.0-beta.1` |
+| Baseline | `main` at `e0164aa` (F32 closed afterwards at `8587e4b`, tag `F32-done`), beta `0.1.0-beta.1` |
 | Scope | Planning only. No application code, test or configuration was changed. |
 
 ## 0. How to read this
@@ -17,7 +17,7 @@ This blueprint **extends** the existing plan; it does not replace it. `00_MASTER
 
 | Area | Ready? | Evidence | Blocking for F33? |
 |---|---|---|---|
-| Codebase foundation | **Yes** | 177 commits, contracts v1.14, 43 ADRs, lint and format clean | No |
+| Codebase foundation | **Yes** | 177 commits, contracts v1.15, 46 ADRs, lint and format clean | No |
 | Test suite | **Yes, with flakes** | My run: 1,703 passed, 27 skipped, 3 failed (1 timing flake, 2 sandbox-only IPv6) | No; stability chore recommended |
 | Drawing engine (F24) | **Yes to extend** | Views, dimensions, three-way checks, SVG/PDF writers | No |
 | Windows | **No** | Never run on Windows although it is the stated development machine | **Yes** → chore CH-1 |
@@ -80,7 +80,7 @@ This blueprint **extends** the existing plan; it does not replace it. `00_MASTER
 | 2 | Run chore CH-1 (Windows baseline) before F33 | **Approve** | F33 depends on TechDraw behaviour that is unverified on Windows |
 | 3 | Keep F-numbering: CAD-to-Drawing is F33, not F01 | **Approve** | Avoids collisions with F01–F32 and broken links |
 | 4 | ISO drawings offer first-angle (preselected) and third-angle; ASME third-angle only; the projection is always stated on the sheet | **Approve** | Correctness for ISO readers |
-| 5 | F32 (assembly validation) stays open and must finish before F43; recommended soon because it is a known high-severity defect | Approve | Independent of F33 |
+| 5 | F32 (assembly validation) is closed (`8587e4b`, tag `F32-done`). It was a prerequisite for F43, now satisfied | None (done) | Independent of F33 |
 | 6 | Allow cloud model providers with per-project opt-in, text only by default (F36) | Approve, or keep local-only | Frontier models are likely needed for general Text-to-CAD; privacy kept by consent |
 | 7 | No Redis or Celery; PostgreSQL-backed workers for server deployments (F55) | Approve | Celery and Redis have no official Windows support; PostgreSQL is already required for servers |
 | 8 | Live CAD Agent may modify the open document inside an undoable transaction (amends rule 7 for live mode only, ADR in F52) | Approve direction now, details in F52 | MecAgent's core experience needs it |
@@ -96,7 +96,7 @@ This blueprint **extends** the existing plan; it does not replace it. `00_MASTER
 | Milestone | Features | What is true when reached |
 |---|---|---|
 | (gate) | CH-1 Windows baseline; test-stability chore | Windows facts recorded; known flakes fixed or quarantined |
-| (open) | F32 Assembly validation | Assemblies cannot pass unsolved |
+| (done) | F32 Assembly validation, closed in `8587e4b` (tag `F32-done`) | Assemblies cannot pass unsolved |
 | **M8 Drawing and knowledge workspace** | F33 CAD-to-Drawing, F34 Drawing-to-CAD workspace, F35 Knowledge workspace | Users reach drawings, intake and knowledge from the web app, proven on Windows |
 | **M9 General modelling** | F36 LLM providers and eval, F37 Runtime v2, F38 Modelling vocabulary v2, F39 Text-to-CAD v2, F40 Modification v2 | Arbitrary prismatic and turned parts from text, measured on real models, invented-value rate 0 |
 | **M10 Reverse engineering** | F41 STEP reconstruction, F42 Drawing and sketch to CAD v2 | STEP, drawings and sketches become parametric parts with equivalence proofs |

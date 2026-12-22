@@ -151,7 +151,7 @@ Follow `DESIGN_SYSTEM.md`. Keyboard operable throughout.
 
 ### Step 8. Close-out
 
-ADR (next free number after D-045; F32 may take one first), CONTRACTS bump (section 5), CODEMAP, capability matrix regenerated (`python scripts/gen_capability_matrix.py`), user guide section "Make a drawing", known-limitations update, PROGRESS.
+ADR (next free number after D-045), CONTRACTS bump (section 5), CODEMAP, capability matrix regenerated (`python scripts/gen_capability_matrix.py`), user guide section "Make a drawing", known-limitations update, PROGRESS.
 
 ## 4. Out of scope (do not build)
 
