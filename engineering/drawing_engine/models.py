@@ -20,6 +20,9 @@ _STRICT = ConfigDict(extra="forbid", allow_inf_nan=False)
 SheetName = Literal["A4", "A3", "A2", "A1", "A0"]
 Standard = Literal["ISO", "ASME"]
 ViewDirection = Literal["front", "top", "right", "isometric"]
+# F33 (ADR D-046). A projection is stated on the sheet; F24 output was third-angle for both standards.
+Projection = Literal["first_angle", "third_angle"]
+ViewKind = Literal["orthographic", "isometric", "section", "detail"]
 DimensionKind = Literal["length", "diameter", "position"]
 DimensionSource = Literal["feature_parameter", "measured", "derived"]
 
@@ -94,6 +97,10 @@ class ViewModel(BaseModel):
     center_mm: tuple[float, float]
     bounds: Box2D
     edges: list[list[tuple[float, float]]] = Field(default_factory=list)
+    # F33 (ADR D-046). Optional on read: F24-era data has none of these and loads unchanged.
+    kind: ViewKind = "orthographic"
+    label: str | None = None
+    hidden_edges: list[list[tuple[float, float]]] = Field(default_factory=list)
 
     def sheet_bounds(self) -> Box2D:
         """Bounding box of the drawn view in sheet mm (scaled, at its sheet position)."""
@@ -156,3 +163,9 @@ class DrawingModel(BaseModel):
     views: list[ViewModel] = Field(default_factory=list)
     dimensions: list[DimensionModel] = Field(default_factory=list)
     skipped: list[SkippedItem] = Field(default_factory=list)
+    # F33 (ADR D-046). Optional on read. ``projection`` defaults to third-angle because that is what
+    # F24 always drew (audit K-2), not a value invented for a new drawing.
+    projection: Projection = "third_angle"
+    title_block: dict[str, str] = Field(default_factory=dict)
+    notes: list[str] = Field(default_factory=list)
+    spec_hash: str | None = None
