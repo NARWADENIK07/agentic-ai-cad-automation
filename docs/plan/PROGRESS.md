@@ -82,8 +82,8 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 
 - Branch `feature/F33-drawing-workspace` cut from `plan/v2-blueprint` at `85b1932`.
 - Step 1 spike run on Linux FreeCAD 1.1.4 (2026-12-22). Results in F33 section 0 "Spike results". S1 partial (no cut-face accessor; the runtime must measure the cut face). S2–S5, S7 pass. S6 partial (center marks not exercised). S8 not run. S9 to measure in Step 3. Reopen segfault recorded in Open issues.
-- **Waiting for the owner:** approve the two design changes from the spike before Step 2: (a) the section hatch check measures the cut face with `Part` in the runtime, because TechDraw has no face accessor; (b) TechDraw names follow `view_<id>` and the exit code is never trusted.
-- Next after approval: Step 2 (drawing model v2, pure code in `engineering/drawing_engine/`).
+- **Approved 2026-12-22:** (a) section hatch check uses an independent expected area from `Part` and the drawn area read back from SVG; (b) every TechDraw object named `view_<id>`, guarded, outputs read back. Open S6 (center marks) and S9 (timing) are explicit Step 3 acceptance items (F33 spec, Step 3 items 8 and 9).
+- Next: Step 2 (drawing model v2, pure code in `engineering/drawing_engine/`). Plan shown to the owner before any code is written.
 
 ## Environment facts
 
@@ -150,7 +150,7 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | Found in | Issue | Severity | Planned fix |
 |---|---|---|---|
 | CH-1L | Windows never verified; deferred by owner, not blocked. The Windows steps in BLUEPRINT §8.3 are unrun, and F33, F34 and later specs still name the Windows machine in their real-acceptance lines. | medium | When a Windows machine is available; the spec wording is revisited at each feature's `/start-feature` |
-| F33-S7 | FreeCAD 1.1.4 (Linux) segfaults at process exit when a saved file with a TechDraw view named `detA` or `dA` is reopened (`view_detA`, `detX`, `x` did not crash in one run each; cause not isolated). Repro scripts in `output/spike_f33/`. | medium | F33 Step 3: name TechDraw objects `view_<id>`, verify files by reading them back, not by exit code |
+| F33-S7 | FreeCAD 1.1.4 (Linux) segfaults at process exit when a saved file with a TechDraw view named `detA` or `dA` is reopened. `view_detA`, `detX` and `x` did not crash in one run each; intermittent; cause not isolated. Repro key lines: F33 spec, section 0 "Repro key lines" (scripts in git-ignored `output/spike_f33/names.py`). | medium | F33 Step 3: all TechDraw names `view_<id>` (guard, tests 6); outputs verified by reading back, never by exit code |
 | F00 | `CADExecutor.run_macro` returns no `log_file`; `create_box` error says `Check log: None` | low | F02 |
 | F00 | `ConeParameters` / `CreateConeOperation` lack `strict=True`, unlike other creation schemas | low | F01 or F02 |
 | F00 | Ruff runs only `E4,E7,E9,F`; import sorting, bugbear, pyupgrade and RUF022 (36 findings with defaults) deferred | low | separate chore |

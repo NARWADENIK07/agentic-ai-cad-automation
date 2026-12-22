@@ -47,6 +47,30 @@ Scripts: `output/spike_f33/` (git-ignored; `spike.py`, `spike2.py`, `spike3.py`â
 
 **Stop rule:** S1 and S2 pass for edges, so section and detail views stay supported on Linux. No capability row becomes `unsupported` on this OS.
 
+**Approved decisions (owner, 2026-12-22)**
+
+- **D-S1 (hatch check, independent):** the runtime measures the cut face with `Part` from the source solid (slice at the cut plane, then face area). This is the *expected* area, from the model. The *drawn* area is read back from the saved SVG (hatch path geometry) of the output. The check compares the two. Never compare a value with itself.
+- **D-S7 (naming):** every TechDraw object is named `view_<id>` (`^view_[a-z][a-z0-9_]{0,31}$`, the pattern is one constant in the drawing engine). The engine refuses any other name before calling FreeCAD (`INVALID_PARAMETERS`, `details.reason: bad_object_name`). Outputs are verified by reading them back; the FreeCAD exit code is never evidence.
+- **Protocol:** C13 does not change for this (naming is an engine guard, not a request field), so no ADR is needed for the crash note. It is recorded as an Open issue in PROGRESS.
+
+**Repro key lines (`output/spike_f33/names.py` is git-ignored; these lines reproduce the crash):**
+
+```python
+doc = FreeCAD.newDocument("c")                       # any document name
+src = doc.addObject("Part::Feature", "Block"); src.Shape = Part.makeBox(40, 30, 20)
+page = doc.addObject("TechDraw::DrawPage", "Page")
+tmpl = doc.addObject("TechDraw::DrawSVGTemplate", "Tmpl"); tmpl.Template = "tmpl.svg"; page.Template = tmpl
+front = doc.addObject("TechDraw::DrawViewPart", "front"); front.Source = [src]; front.Direction = Vector(0, -1, 0)
+front.ScaleType = "Custom"; front.Scale = 1.0; page.addView(front); doc.recompute()
+det = doc.addObject("TechDraw::DrawViewDetail", "detA")   # <- crashing name; "view_detA", "detX", "x" did not crash
+det.BaseView = front; det.AnchorPoint = Vector(0, 0, 0); det.Radius = 8; det.ScaleType = "Custom"; det.Scale = 4.0
+page.addView(det); doc.recompute()
+doc.saveAs("n.FCStd"); FreeCAD.closeDocument(doc.Name)
+FreeCAD.openDocument("n.FCStd")                       # SIGSEGV at process exit (exit 139 / 1)
+```
+
+Observed: `detA` and `dA` crashed in every run; `view_detA`, `detX`, `x` did not crash in one run each. The first spike also reopened a `detA` file without a visible crash, so the trigger is intermittent. Cause not isolated.
+
 ## 1. Goal
 
 An engineer opens a part in a project, chooses a standard, projection method and sheet, and gets a **genuine engineering drawing**: views projected from the part's B-rep by TechDraw (never a screenshot of the 3D model), dimensions re-measured against the model, section and detail views where the part needs them, a filled title block, a preview, layout editing, a native FreeCAD drawing saved as a revision, and PDF, SVG and DXF exports. Every number on the sheet is either measured from the model or typed by a person. Nothing is invented.
@@ -125,6 +149,10 @@ Run on **both** the Linux FreeCAD 1.1.4 and the CH-1 Windows FreeCAD 1.1.x (defe
 3. **Drawable sources beyond PartDesign Bodies**: planning reads a new read-only runtime op `inspect_shape` (solid count, bounding box, holes from the F22 recognizer when present) so primitives and geometry-only imports can be drawn. Bodies keep using `inspect_document`. A source with more than one solid is refused with `INVALID_PARAMETERS` (`details.reason: multi_solid`), not merged.
 4. Adapter: capability rows `add_section_view`, `add_detail_view`, `add_annotation`, `set_title_block` from the probe (spike results decide); features `drawing_sections`, `drawing_details`, `drawing_hidden_lines`, `drawing_dxf` (bools); `formats.drawing_export` `["SVG","PDF","DXF"]` as probed. Version gate unchanged (1.1+).
 5. Mock adapter: simulate the new ops from scripted inspections, run the same checks, write no file, `simulated: true`.
+6. **Naming guard (D-S7).** `engineering/drawing_engine/` (or the runtime's name check, shared) refuses any TechDraw object name outside `^view_[a-z][a-z0-9_]{0,31}$` with `INVALID_PARAMETERS` and `details.reason: bad_object_name`, before any FreeCAD process starts. Tests: (a) a saved file with `view_<id>` names reopens in a fresh process and reads back; (b) a non-conforming name (`detA`) fails the guard with the reason, and no process is started.
+7. **Independent section hatch check (D-S1).** Expected cut-face area comes from `Part` in the runtime; the drawn hatch area is read back from the saved SVG. `section_<id>_hatch_area` passes only if the two agree within 1 %. A test feeds a deliberately wrong expected area and expects a fail.
+8. **Acceptance: S6 center marks (explicit, not silent).** `makeCenterLine` on real FreeCAD with two edges (a hole). Pass: the center line is in the saved file and in the SVG. Fail: record as an Open issue and mark center marks `unsupported` on that platform. The gap is not silently dropped.
+9. **Acceptance: S9 timing (explicit).** Measure one FreeCAD process launch and the flagship drawing wall time on Linux 1.1.4 and write both numbers into PROGRESS. The Windows number stays deferred (CH-1). A missing number is an open item, not a pass.
 
 ### Step 4. Drawing build service (pure orchestration, no web)
 
