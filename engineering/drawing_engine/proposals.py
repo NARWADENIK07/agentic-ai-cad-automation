@@ -28,6 +28,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from engineering.drawing_engine.models import Standard
 
+# Which plain view looks straight down a hole's axis (index 0 = X, 1 = Y, 2 = Z), so the hole is a circle.
+HOLE_VIEW_BY_AXIS: dict[int, str] = {0: "right", 1: "front", 2: "top"}
+
 _STRICT = ConfigDict(extra="forbid", allow_inf_nan=False)
 EXTENT_TOL_MM = 0.01
 SMALL_FEATURE_MM = (
@@ -83,7 +86,7 @@ def _dot(a: tuple[float, float, float], b: tuple[float, float, float]) -> float:
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 
-def _axis_index(axis: tuple[float, float, float]) -> int | None:
+def axis_index(axis: tuple[float, float, float]) -> int | None:
     """The principal axis (0 = X, 1 = Y, 2 = Z) if ``axis`` is axis-aligned, else ``None``."""
     for i, comp in enumerate(axis):
         if abs(abs(comp) - 1.0) <= 1e-6:
@@ -91,7 +94,7 @@ def _axis_index(axis: tuple[float, float, float]) -> int | None:
     return None
 
 
-def _body_extent(
+def body_extent(
     inspection: dict[str, Any],
 ) -> tuple[tuple[float, float, float], tuple[float, float, float]] | None:
     box = inspection.get("body", {}).get("bounding_box_mm")
@@ -100,7 +103,7 @@ def _body_extent(
     return _vec(box["min"]), _vec(box["max"])
 
 
-def _through(
+def is_through(
     hole: dict[str, Any],
     extent: tuple[tuple[float, float, float], tuple[float, float, float]],
 ) -> bool:
@@ -119,10 +122,6 @@ def _through(
     lo = _dot(_vec(hole["center_mm"]), axis)
     hi = lo + float(hole["depth_mm"])
     return abs(lo - body_lo) <= EXTENT_TOL_MM and abs(hi - body_hi) <= EXTENT_TOL_MM
-
-
-# Which plain view looks straight down a hole's axis, so the hole shows as a true circle.
-_VIEW_FOR_AXIS = {2: "top", 1: "front", 0: "right"}
 
 
 def _hole_id(index: int) -> str:
@@ -144,7 +143,7 @@ def propose_views(
         raise ValueError("sheet_scale must be greater than 0")
     proposals: list[Proposal] = []
     holes = list(inspection.get("body", {}).get("holes", []))
-    extent = _body_extent(inspection)
+    extent = body_extent(inspection)
     pockets = [
         f
         for f in inspection.get("features", [])
@@ -166,14 +165,14 @@ def propose_views(
     for index, hole in enumerate(holes):
         if extent is None:
             break
-        if _through(hole, extent):
+        if is_through(hole, extent):
             continue
         blind_holes.append(index)
         internal_features = True
     if blind_holes:
         first = blind_holes[0]
         hole = holes[first]
-        axis_i = _axis_index(_vec(hole["axis"]))
+        axis_i = axis_index(_vec(hole["axis"]))
         others = [_hole_id(i) for i in blind_holes[1:]]
         reason = (
             f"blind hole diameter {hole['diameter_mm']:g} mm, depth {hole['depth_mm']:g} mm: no outer view "
@@ -240,8 +239,8 @@ def propose_views(
             (s for s in DETAIL_SCALES if sheet_scale * s * diameter >= DETAIL_MIN_MM),
             None,
         )
-        axis_i = _axis_index(_vec(hole["axis"]))
-        base = _VIEW_FOR_AXIS.get(axis_i) if axis_i is not None else None
+        axis_i = axis_index(_vec(hole["axis"]))
+        base = HOLE_VIEW_BY_AXIS.get(axis_i) if axis_i is not None else None
         if scale is None or base is None:
             proposals.append(
                 Proposal(
@@ -298,6 +297,10 @@ def propose_views(
 
 
 __all__ = [
+    "HOLE_VIEW_BY_AXIS",
+    "axis_index",
+    "body_extent",
+    "is_through",
     "DETAIL_MIN_MM",
     "DETAIL_SCALES",
     "EXTENT_TOL_MM",

@@ -12,9 +12,9 @@ Views (third-angle style sheet, model X right, Y up in the top view, Z up in the
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 # Re-exported for F24 importers (synth, mock, tests). Defined in layout.py since F33 2c.
 from engineering.drawing_engine.layout import (  # noqa: F401
@@ -23,6 +23,12 @@ from engineering.drawing_engine.layout import (  # noqa: F401
     VIEW_AXES,
     layout_views,
     view_extent as _extent,
+)
+from engineering.drawing_engine.proposals import (
+    HOLE_VIEW_BY_AXIS,
+    axis_index,
+    body_extent,
+    is_through,
 )
 from engineering.drawing_engine.models import (
     MAX_HOLES_DIMENSIONED,
@@ -43,22 +49,28 @@ ZERO_AXIS_TOL = 1e-6
 
 
 class PlannedDimension(BaseModel):
-    """A dimension the drawing must contain, with the value the model gives for it."""
+    """A dimension the drawing must contain, with the value the model gives for it.
+
+    ``count`` is the number of holes a grouped diameter callout stands for (F33 2f; 1 otherwise).
+    ``depth`` (F33 2f) is planned only; no adapter draws it before F33 Step 3.
+    """
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     id: str
     view: str
-    kind: DimensionKind
+    kind: DimensionKind | Literal["depth"]
     axis: str | None
     expected_mm: float
     source: DimensionSource
     hole_index: int | None = None
+    count: int = Field(default=1, ge=1)
 
 
 class DimensionPlan(BaseModel):
     model_config = ConfigDict(extra="forbid")
     dimensions: list[PlannedDimension]
     skipped: list[SkippedItem]
+    warnings: list[str] = []
 
 
 def _size(inspection: dict[str, Any]) -> tuple[list[float], list[float]] | None:
@@ -214,3 +226,133 @@ def auto_scale(
 def sheet_dimensions(sheet: str) -> tuple[float, float]:
     """Width and height of a landscape sheet in mm."""
     return SHEET_SIZES_MM[sheet]
+
+
+DENSITY_WARN_DIMENSIONS = 25  # spec risk table: a density warning above 25 dimensions
+
+
+def plan_feature_dimensions(
+    inspection: dict[str, Any],
+    views: list[str],
+    *,
+    section_view: str | None = None,
+) -> DimensionPlan:
+    """The F33 (2f) dimension plan: grouped hole callouts, side holes, depth on the section view.
+
+    Rules, all from measured values (never invented):
+
+    * Overall X, Y, Z exactly as ``plan_dimensions`` (the Z overall is on the front or right view).
+    * Holes are grouped by base view and diameter: one diameter callout per group with ``count``, so the
+      sheet shows ``4× Ø8`` (ISO) or ``4X Ø8`` (ASME) through ``standards.hole_callout``.
+    * A hole's base view is the one that looks down its axis: Z on top, Y on front, X on right. Its two
+      position dimensions are from the lower corner of the body on that view's drawn axes. A hole whose base
+      view is not in the drawing is skipped with a reason; so is a hole whose axis is not axis-aligned.
+    * A blind hole (``is_through`` false) gets a ``depth`` dimension on ``section_view``. Without a section
+      view it is skipped with a reason (a depth is never guessed).
+    * More than ``DENSITY_WARN_DIMENSIONS`` dimensions adds a warning; the plan is still produced.
+    * ``MAX_HOLES_DIMENSIONED`` holes are dimensioned; the rest are skipped with a reason.
+    """
+    base = plan_dimensions(inspection, views)
+    dims: list[PlannedDimension] = [d for d in base.dimensions if d.kind == "length"]
+    skipped: list[SkippedItem] = [s for s in base.skipped if s.id.startswith("overall")]
+    extent = body_extent(inspection)
+    holes = list((inspection.get("body") or {}).get("holes") or [])
+    if extent is None or not holes:
+        return DimensionPlan(dimensions=dims, skipped=skipped, warnings=_density(dims))
+    lo, _ = extent
+    groups: dict[tuple[str, float], list[int]] = {}
+    per_hole: list[PlannedDimension] = []
+    for k, hole in enumerate(holes):
+        hid = f"hole_{k}"
+        if k >= MAX_HOLES_DIMENSIONED:
+            skipped.append(
+                SkippedItem(
+                    id=hid,
+                    reason=f"not_dimensioned: more than {MAX_HOLES_DIMENSIONED} holes",
+                )
+            )
+            continue
+        center, axis_vec, diameter = (
+            hole.get("center_mm"),
+            hole.get("axis"),
+            hole.get("diameter_mm"),
+        )
+        if not center or len(center) != 3:
+            skipped.append(
+                SkippedItem(id=hid, reason="the hole has no measured center")
+            )
+            continue
+        if diameter is None or diameter <= 0:
+            skipped.append(
+                SkippedItem(id=hid, reason="the hole has no measured diameter")
+            )
+            continue
+        a = axis_index(tuple(axis_vec)) if axis_vec and len(axis_vec) == 3 else None
+        if a is None:
+            skipped.append(
+                SkippedItem(id=hid, reason="the hole axis is not along X, Y or Z")
+            )
+            continue
+        view = HOLE_VIEW_BY_AXIS[a]
+        if view not in views:
+            skipped.append(
+                SkippedItem(
+                    id=hid,
+                    reason=f"the {view} view, which shows this hole round, is not in the drawing",
+                )
+            )
+            continue
+        groups.setdefault((view, round(float(diameter), 6)), []).append(k)
+        # Drawn x and y of this view are the model axes VIEW_AXES[view]; positions from the lower corner.
+        h_axis, v_axis = VIEW_AXES[view]
+        idx = {"x": 0, "y": 1, "z": 2}
+        per_hole.append(
+            PlannedDimension(
+                id=f"{hid}_x", view=view, kind="position", axis="x", source="derived", hole_index=k,
+                expected_mm=round(float(center[idx[h_axis]]) - lo[idx[h_axis]], 6),
+            )
+        )  # fmt: skip
+        per_hole.append(
+            PlannedDimension(
+                id=f"{hid}_y", view=view, kind="position", axis="y", source="derived", hole_index=k,
+                expected_mm=round(float(center[idx[v_axis]]) - lo[idx[v_axis]], 6),
+            )
+        )  # fmt: skip
+        if not is_through(hole, extent):
+            if section_view is None:
+                skipped.append(
+                    SkippedItem(
+                        id=f"{hid}_depth",
+                        reason="a blind hole's depth needs a section view",
+                    )
+                )
+            else:
+                per_hole.append(
+                    PlannedDimension(
+                        id=f"{hid}_depth", view=section_view, kind="depth", axis=None, source="measured",
+                        hole_index=k, expected_mm=round(float(hole["depth_mm"]), 6),
+                    )
+                )  # fmt: skip
+    for g, ((view, diameter), members) in enumerate(groups.items()):
+        dims.append(
+            PlannedDimension(
+                id=f"hole_group_{g}_d",
+                view=view,
+                kind="diameter",
+                axis=None,
+                source="measured",
+                expected_mm=diameter,
+                hole_index=members[0],
+                count=len(members),
+            )
+        )
+    dims.extend(per_hole)
+    return DimensionPlan(dimensions=dims, skipped=skipped, warnings=_density(dims))
+
+
+def _density(dims: list[PlannedDimension]) -> list[str]:
+    if len(dims) > DENSITY_WARN_DIMENSIONS:
+        return [
+            f"{len(dims)} dimensions: above {DENSITY_WARN_DIMENSIONS}, the sheet may be dense"
+        ]
+    return []
