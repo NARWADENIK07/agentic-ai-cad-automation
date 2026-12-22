@@ -27,6 +27,26 @@ Read these before designing anything. They are the starting point, not a wish li
 - **Route name collision.** `/api/v1/projects/{pid}/drawings` already exists and means *uploaded drawings for Drawing-to-CAD* (F25, C19). The service file `backend/app/services/drawings.py` is the intake service. New code must use other names (section 3).
 - **Existing export pattern.** `backend/app/services/conversion.py` writes an export file plus a JSON sidecar under a per-document folder, id `art_<32 hex>`, checksum verified on download. Reuse the pattern.
 
+### Spike results (Step 1, Linux, FreeCAD 1.1.4 Snap, bundled Python 3.12.3, 2026-12-22)
+
+Scripts: `output/spike_f33/` (git-ignored; `spike.py`, `spike2.py`, `spike3.py`–`spike7.py`, `gen_bisect.py`, `names.py`). Windows not run (deferred, CH-1).
+
+| # | Result | Evidence and consequence |
+|---|---|---|
+| S1 | **PARTIAL** | `DrawViewSection` recomputes headless; `getVisibleEdges()` returns 5 edges for a block cut through a blind hole. **No cut-face or hatch-area accessor exists** (only `CutSurfaceDisplay`, `FileHatchPattern`, `HatchScale`, `HatchRotation`, `HatchOffset`). Consequence: the runtime measures the cut face itself from the source solid (`Part` slice at the cut plane, then face area). `section_<id>_hatch_area` compares the app's drawn hatch with that measured area. Sections stay supported. |
+| S2 | PASS | `DrawViewDetail` recomputes headless with readable edges (1 edge in the test, a weak geometry test; the real test needs better geometry). `AnchorPoint` is in **base-view 2D coordinates**, not world coordinates: a world anchor gave `Bnd_Box is void` and 0 edges. |
+| S3 | PASS | `getHiddenEdges()` returns hidden edges headless (7 hidden, 4 visible on the front of a holed block). `HardHidden` and `SmoothHidden` are set through view properties. |
+| S4 | INFO | `DrawProjGroup` places views headless. Enum values are `First angle`, `Third angle`, `Default` (**case matters**: `Third Angle` is refused). First angle: Top at y = -60 mm (below Front), Right at x = -115 mm (left of Front). **Decision: own placement** (as the spec expects), because layout overrides, collision checks and sections need it. ProjGroup is not used. |
+| S5 | PASS | `EditableTexts` persist across `saveAs` and reopen (`title`, `drwno`). |
+| S6 | PARTIAL | `DrawViewAnnotation` (notes) works headless. Center marks: `makeCenterLine(subNames, mode)` exists and needs 2 edges, 2 vertices or faces. Not exercised yet; test in Step 3. |
+| S7 | PASS with limits | `TechDraw.writeDXFPage` on a fresh page writes `LINE`, `CIRCLE`, `SPLINE`, `LWPOLYLINE` and **no `TEXT`** (no title block, as the FreeCAD docs say). Dimensions were not in the spike. `writeDXFView` also works. The crash below affects reopened documents. |
+| S8 | not run | Record only, per the spec. |
+| S9 | not measured | The spike's wall time means nothing. Measure the flagship in Step 3. |
+
+**Defect found (not in the spec, open issue):** a saved FreeCAD file with a TechDraw view named `detA` or `dA` (names ending in an uppercase `A`) **segfaults (SIGSEGV) at process exit** after reopen, and one run crashed during generation. `view_detA`, `detX` and `x` did not crash in one run each; a `detA` file in the first spike reopened without a visible crash. Cause not isolated. **Rule for F33:** name every TechDraw object `view_<id>` (as F24 does), and never trust the FreeCAD exit code: read the saved file back and verify it. Tests reopen in a fresh process and check the output, not the exit code.
+
+**Stop rule:** S1 and S2 pass for edges, so section and detail views stay supported on Linux. No capability row becomes `unsupported` on this OS.
+
 ## 1. Goal
 
 An engineer opens a part in a project, chooses a standard, projection method and sheet, and gets a **genuine engineering drawing**: views projected from the part's B-rep by TechDraw (never a screenshot of the 3D model), dimensions re-measured against the model, section and detail views where the part needs them, a filled title block, a preview, layout editing, a native FreeCAD drawing saved as a revision, and PDF, SVG and DXF exports. Every number on the sheet is either measured from the model or typed by a person. Nothing is invented.

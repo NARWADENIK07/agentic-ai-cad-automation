@@ -4,7 +4,7 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress. **Next: F33 (CAD-to-Drawing workspace, NOT_STARTED, detailed).** Precondition: chore CH-1L (Linux baseline with FreeCAD 1.1.x, BLUEPRINT §8.3) is recorded under Environment facts (2026-12-22). Windows is deferred, not blocked (Open issues).
+- Feature: **F33 IN_PROGRESS** (CAD-to-Drawing workspace, branch `feature/F33-drawing-workspace`, started 2026-12-22). See Work in progress. Precondition: chore CH-1L (Linux baseline with FreeCAD 1.1.x, BLUEPRINT §8.3) is recorded under Environment facts (2026-12-22). Windows is deferred, not blocked (Open issues).
 - F32 closed on 2026-12-16. F31 closed on 2026-12-16 (Milestone M7 reached with caveats; tag `v0.1.0-beta.1`). F30 closed on 2026-12-16. F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
 - Next up: F33 (precondition CH-1L met on 2026-12-22; v2 roadmap F33–F56 proposed, ADR D-045, awaiting approval of BLUEPRINT §4). F29 is SKIPPED. Open work is in Open issues: CI coverage, a Windows session, a live Onshape account, a real-model run.
 - **Gate before F27: cleared 2026-12-15** by the timing chore on branch `chore/flaky-api-timing` (see the row at the end of Open issues for the cause and the evidence). F27 may start.
@@ -49,7 +49,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F30 | [Security review and hardening](features/F30_security-hardening.md) | 7 Release | F27, F20 | detailed | DONE | 2026-12-16 | see tag `F30-done` | Python 1882 passed + 5 skipped in one full run (`not integration and not ollama and not onshape`, includes FreeCAD; baseline 1502, +380, nothing lost); 374 new in `tests/security` (each shown red against the unfixed behavior, or caught by a deliberate break where no bug existed); ruff clean; `pip-audit`: 4 chromadb advisories with no fix, registered (L-01); `npm audit` 0. 9 defects fixed (F30-01..09), no authorization bug found. **Not run:** Windows, PostgreSQL, Ollama, live Onshape, a real model against hostile text, the CI workflow (first ran later the same day; passing since `6c42cbd`), an external penetration test, Vitest and Playwright (no web change) |
 | F31 | [Packaging, documentation and beta (Milestone M7)](features/F31_beta-release.md) **(M7)** | 7 Release | F30 | detailed | DONE | 2026-12-16 | see tags `F31-done` and `v0.1.0-beta.1` | Python 1945 passed + 6 skipped in one full run (`not integration and not ollama and not onshape`, includes FreeCAD; baseline 1882 + 5; collected ids vs `F30-done`: 0 removed, 64 added); new: 11 `test_web_static`, 15 `test_freecad_version_gate`, 9 `test_release_files`, 10 `test_release_policy` (1 skips), 8 `test_version`, 9 `tests/e2e/test_examples.py`, 1 flow test; clean install script **PASS 12 of 12** (`docs/release/CLEAN_INSTALL_REPORT.md`, FreeCAD 1.0.0 in the image); ruff check and format clean; `pip-audit` clean (5 registered chromadb rows ignored), `npm audit` 0. **Not run:** Windows, macOS, a clean machine for the desktop package, a real model, live Onshape, Vitest and Playwright (no web change). The CI workflow first ran after the close: `clean-install` and `dependency-audit` passed, `python` failed until the Qt libraries were added (`6c42cbd`) |
 | F32 | [Assembly validation that cannot pass an unsolved assembly](features/F32_assembly-validation.md) | 7 Release | F23, F31 | detailed | DONE | 2026-12-16 | see tag `F32-done` | Python 1962 passed + 6 skipped in one full run (`not integration and not ollama and not onshape`, includes FreeCAD 1.1.4; baseline 1945); integration 2 passed (`test_assembly_old_freecad`, `test_clean_install`); 15 of 15 assembly tests in the 1.0.0 image (by hand); 5 mutations caught; ruff check and format clean. **Not run:** Windows, other 1.0.x or 1.1.x builds, PostgreSQL, Ollama, live Onshape, the CI workflow on this branch (not pushed) |
-| F33 | [CAD-to-Drawing workspace](features/F33_drawing-workspace.md) | 8 Product surface | F24, F18, F13 | detailed | NOT_STARTED | | | |
+| F33 | [CAD-to-Drawing workspace](features/F33_drawing-workspace.md) | 8 Product surface | F24, F18, F13 | detailed | IN_PROGRESS | | | |
 | F34 | [Drawing-to-CAD workspace](features/F34_drawing-intake-workspace.md) | 8 Product surface | F25, F18, F16 | outline | NOT_STARTED | | | |
 | F35 | [Engineering knowledge workspace and cited answers](features/F35_knowledge-workspace.md) | 8 Product surface | F26, F16, F18 | outline | NOT_STARTED | | | |
 | F36 | [LLM providers, budgets and evaluation harness](features/F36_llm-providers-evaluation.md) | 9 General modeling | F08, F09, F10 | outline | NOT_STARTED | | | |
@@ -78,7 +78,12 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-None. The last feature closed here was F32 on 2026-12-16.
+### F33 (IN_PROGRESS, started 2026-12-22)
+
+- Branch `feature/F33-drawing-workspace` cut from `plan/v2-blueprint` at `85b1932`.
+- Step 1 spike run on Linux FreeCAD 1.1.4 (2026-12-22). Results in F33 section 0 "Spike results". S1 partial (no cut-face accessor; the runtime must measure the cut face). S2–S5, S7 pass. S6 partial (center marks not exercised). S8 not run. S9 to measure in Step 3. Reopen segfault recorded in Open issues.
+- **Waiting for the owner:** approve the two design changes from the spike before Step 2: (a) the section hatch check measures the cut face with `Part` in the runtime, because TechDraw has no face accessor; (b) TechDraw names follow `view_<id>` and the exit code is never trusted.
+- Next after approval: Step 2 (drawing model v2, pure code in `engineering/drawing_engine/`).
 
 ## Environment facts
 
@@ -145,6 +150,7 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | Found in | Issue | Severity | Planned fix |
 |---|---|---|---|
 | CH-1L | Windows never verified; deferred by owner, not blocked. The Windows steps in BLUEPRINT §8.3 are unrun, and F33, F34 and later specs still name the Windows machine in their real-acceptance lines. | medium | When a Windows machine is available; the spec wording is revisited at each feature's `/start-feature` |
+| F33-S7 | FreeCAD 1.1.4 (Linux) segfaults at process exit when a saved file with a TechDraw view named `detA` or `dA` is reopened (`view_detA`, `detX`, `x` did not crash in one run each; cause not isolated). Repro scripts in `output/spike_f33/`. | medium | F33 Step 3: name TechDraw objects `view_<id>`, verify files by reading them back, not by exit code |
 | F00 | `CADExecutor.run_macro` returns no `log_file`; `create_box` error says `Check log: None` | low | F02 |
 | F00 | `ConeParameters` / `CreateConeOperation` lack `strict=True`, unlike other creation schemas | low | F01 or F02 |
 | F00 | Ruff runs only `E4,E7,E9,F`; import sorting, bugbear, pyupgrade and RUF022 (36 findings with defaults) deferred | low | separate chore |
