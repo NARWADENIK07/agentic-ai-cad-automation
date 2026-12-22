@@ -580,3 +580,25 @@ Decision (proposed; each item is listed for approval in `BLUEPRINT.md` §4):
 - Direction for later ADRs (decided in their features): ISO drawings offer first-angle and third-angle with the projection stated on the sheet (F33); cloud model providers only with per-project consent and budgets (F36); PostgreSQL-backed worker processes and no Redis/Celery for server deployments (F55); the live agent may modify the open document inside an undoable FreeCAD transaction, amending rule 7 for live mode only (F52); the model keeps producing data, never code (rule 4 unchanged, including F50 automations).
 - Master plan baseline rows corrected to match accepted ADRs (knowledge: D-037; desktop: D-031).
 Consequences: no contract or code change by this ADR. 24 new feature files (F33 detailed, F34–F56 outlines rewritten at `/start-feature`), new planning documents (`BLUEPRINT.md`, `REFERENCE_ANALYSIS.md`, `AUDIT_2026-12-17.md`, `ARCHITECTURE.md`, `CAD_ENGINE_ARCHITECTURE.md`, `AI_AGENT_ARCHITECTURE.md`, `DATABASE_DESIGN.md`, `API_SPECIFICATION.md`, `TESTING_STRATEGY.md`, `security/SECURITY_ARCHITECTURE.md`), ledger rows NOT_STARTED, three Open issues rows. F32's own ADR takes the next free number (D-045 or later). Open decisions owned by the owner: licence, cloud provider, container FreeCAD version, first user group, docs repository notice.
+
+## D-046 C15 drawing data v2 and C22 DrawingSpec v1 (F33 Step 2)
+
+Status: Accepted · Date: 2026-12-22 · Feature: F33 (Steps 2a to 2g) · Supersedes: none · Extends: D-035
+
+Context: F33 turns the F24 drawing (one fixed third-angle sheet, orthographic views only, no hidden lines, no title block) into a drawing with a stated projection, section and detail views, hidden lines, title block and notes (`BLUEPRINT.md` §4; audit defect K-2 in `AUDIT_2026-12-17.md`). The drawing data (C15) and the request shape for a drawing (new C22) must change. Contracts change only through an ADR.
+
+Decision:
+
+1. **C15 drawing data v2 (additive, ADR D-046).** `ViewModel` gains `kind` (`orthographic | isometric | section | detail`, default `orthographic`), `label` (`str | null`, default `null`) and `hidden_edges` (polylines, default `[]`). `DrawingModel` gains `projection` (`first_angle | third_angle`, default `third_angle`), `title_block` (`dict[str, str]`, default `{}`), `notes` (`list[str]`, default `[]`) and `spec_hash` (`str | null`, default `null`). `DimensionModel` is unchanged in this ADR.
+2. **Compatibility of stored data (decisive).** Every new field is optional on read. Existing stored or emitted F24 drawing data (the runtime envelope under `drawing`, the mock output, any saved JSON in the F24 shape) must load unchanged. The default `projection = third_angle` is a statement of fact about F24 output: the F24 layout was fixed third-angle for both standards (audit K-2). It is not an engineering value invented for a new drawing. Unknown keys stay refused (`extra="forbid"`). A compatibility test loads a hand-written F24-era dict into the v2 model.
+3. **C22 DrawingSpec v1 (new, ADR D-046).** A versioned request (`drawing_spec_version: "1"`), strict, no defaults except the optional fields named below:
+   - required: `source_document` (str), `source_revision_id` (str), `source_sha256` (64 hex), `standard` (`ISO | ASME`), `projection` (`first_angle | third_angle`, **no default**), `sheet` (`A4`..`A0`), `scale` (`auto` or a ratio > 0), `views` (list), `show_hidden` per view (required).
+   - rules: `ASME` allows only `third_angle`; a `section` view needs `base_view` and `cut`; a `detail` view needs `base_view`, `anchor`, `radius_mm` and `scale`; an unknown field is refused.
+   - optional, default empty: `title_block` (`dict[str, str]`, fields validated in Step 2e), `notes` (`list[str]`), `layout` (view id to sheet point, applied by Step 2c).
+   - `spec_hash`: SHA-256 of the canonical JSON (sorted keys, no whitespace) of the validated spec.
+   - `LayoutPatch` is **not** defined here. It is defined with the layout API in Step 6.
+4. **Projection default is not changed by this ADR.** `DrawingSpec` has no default projection. The F24 layout shim (`layout_views`) keeps `third_angle`, so F24 output does not change silently. Fixing the ISO layout (K-2) is a visible output change and is a separate, owner-approved step (Open issues).
+
+Alternatives considered: a new `DrawingModelV2` class (rejected: two models for one drawing, and every consumer would branch); optional fields without defaults (rejected: F24 data would stop loading).
+
+Consequences: `CONTRACTS.md` version 1.16 (C15 drawing note, new C22). Tests: `tests/unit/test_drawing_model_v2.py` (F24-era load, defaults, strict refusal) and `tests/unit/test_drawing_spec.py` (2a). Test expected values are written by hand in the tests, never derived from the code under test.
