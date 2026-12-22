@@ -51,8 +51,8 @@
 
 ### Backend tasks
 
-- Turn `POST /drawings` into a job (`drawing_intake` kind) with C10 progress events; keep a synchronous mode behind `?wait=true` for existing callers until the next major API version.
-- Add `GET /projects/{pid}/drawings` (list with status) and set `retain_until` on stored files.
+- Turn the existing `POST /projects/{pid}/drawings` (201, synchronous today) into a job (`drawing_intake` kind) with C10 progress events; keep a synchronous mode behind `?wait=true` for existing callers until the next major API version.
+- Add `GET /projects/{pid}/drawings` (list with status), the only drawing route that does not exist yet, and set `retain_until` on stored files. Upload, get and source already exist (F25) and are reused.
 
 ### Frontend tasks
 
@@ -69,8 +69,8 @@
 
 ### API changes
 
-- `POST /projects/{pid}/drawings` answers 202 with `job_id` (sync behind `?wait=true`).
-- `GET /projects/{pid}/drawings` (paginated list).
+- `POST /projects/{pid}/drawings` changes from 201 to 202 with `job_id` (sync behind `?wait=true`). Existing and reused without change: `GET /drawings/{drawing_id}`, `GET /drawings/{drawing_id}/source`, `POST /requests/{request_id}/drawing-confirmations` (202).
+- `GET /projects/{pid}/drawings` (paginated list): new.
 
 ## 4. Out of scope (do not build)
 
@@ -117,7 +117,7 @@ Record in PROGRESS: evidence per platform (Linux, Windows), measured numbers nam
 
 ## 9. Complexity and risks
 
-Estimated complexity: **M (1 to 2 sessions)**.
+Estimated complexity: **M (1 to 2 sessions)**. The existing F25 routes take the upload, read, source and confirmation work out of the backend; what remains is the list route and the job change. The size stays M because the confirmation card, the PDF viewer and the browser tests carry it.
 
 | Risk | Handling |
 |---|---|

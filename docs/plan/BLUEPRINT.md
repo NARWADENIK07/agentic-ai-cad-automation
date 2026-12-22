@@ -17,7 +17,7 @@ This blueprint **extends** the existing plan; it does not replace it. `00_MASTER
 
 | Area | Ready? | Evidence | Blocking for F33? |
 |---|---|---|---|
-| Codebase foundation | **Yes** | 177 commits, contracts v1.15, 46 ADRs, lint and format clean | No |
+| Codebase foundation | **Yes** | 177 commits, contracts v1.15, 45 ADRs, lint and format clean | No |
 | Test suite | **Yes, with flakes** | My run: 1,703 passed, 27 skipped, 3 failed (1 timing flake, 2 sandbox-only IPv6) | No; stability chore recommended |
 | Drawing engine (F24) | **Yes to extend** | Views, dimensions, three-way checks, SVG/PDF writers | No |
 | Windows | **No** | Never run on Windows although it is the stated development machine | **Yes** → chore CH-1 |
@@ -66,7 +66,7 @@ This blueprint **extends** the existing plan; it does not replace it. `00_MASTER
 
 ## 3. Key findings
 
-1. **The engine is ahead of the product.** Assemblies, drawings, drawing intake, STEP recognition and knowledge exist below the API but users cannot reach them. Surfacing them is the cheapest value and is Phase 8.
+1. **The engine is ahead of the product.** Assemblies and CAD-to-drawing output have no API and no user interface. Drawing intake and knowledge have an API but no user interface. STEP import has an API (`format=step`) but no user interface. Surfacing them is the cheapest value and is Phase 8.
 2. **Windows has never been run**, and nothing in the evidence covers the platform you develop on. This must come first.
 3. **Model quality is unmeasured.** Before widening Text-to-CAD, measure (F36).
 4. **One defect found in the drawing engine**: the sheet uses third-angle arrangement for ISO and shows no projection symbol (K-2). F33 fixes it; Indian practice (IS/SP 46) uses first-angle.
@@ -85,7 +85,7 @@ This blueprint **extends** the existing plan; it does not replace it. `00_MASTER
 | 7 | No Redis or Celery; PostgreSQL-backed workers for server deployments (F55) | Approve | Celery and Redis have no official Windows support; PostgreSQL is already required for servers |
 | 8 | Live CAD Agent may modify the open document inside an undoable transaction (amends rule 7 for live mode only, ADR in F52) | Approve direction now, details in F52 | MecAgent's core experience needs it |
 | 9 | Choose a licence before any installer is distributed (F51) | Your choice (MIT, Apache-2.0, AGPL-3.0, proprietary) | Legal precondition; affects contributions and competitors |
-| 10 | Container image FreeCAD: switch from Debian 1.0.0 to a pinned 1.1.x so drawings and assemblies work in Docker | Approve when the server matters (revisits D-042) | Today the shipped image refuses both |
+| 10 | Container image FreeCAD: switch from Debian 1.0.0 to a pinned 1.1.x so drawings work in Docker | Approve when the server matters (revisits D-042) | Today the shipped image refuses drawings; assemblies run on 1.0 since F32 |
 | 11 | Mark `agentic-ai-cad-automation-docs` as superseded | Approve | It contradicts the current plan |
 | 12 | First user group stays "individual engineers on one Windows machine" (keeps team and production work in M14) | Approve, or say if a team server is needed sooner | Decides whether M14 moves before M11 |
 
@@ -156,7 +156,7 @@ flowchart LR
 - **Verify before building on it.** CH-1 (Windows) and F36 (real models) produce facts that later features depend on; building first and measuring later would repeat the F09/F10 situation.
 - **Surface before widen.** F33–F35 turn existing engines into product value at low risk and exercise the stack end to end on Windows.
 - **Foundation before vocabulary, vocabulary before intelligence.** F37 (runtime split and batching) makes F38's dozen new operations cheap and fast; F38 gives F39 something to plan with; F39 stores the design intent that F40, F41, F45, F48 need.
-- **Correctness before assemblies.** F32 must make assembly validation trustworthy before F43 exposes assemblies to users.
+- **Correctness before assemblies.** F32 made assembly validation trustworthy (closed, tag `F32-done`) before F43 exposes assemblies to users.
 - **Live agent late on purpose.** The live mode multiplies the impact of every agent mistake (it edits the user's open file), so it comes after the agent is measured and the modification path is proven (F39, F40), and after the Windows desktop app exists to pair with (F51).
 - **Team and production last** while the first user is a single engineer (decision 12). If that changes, M14 moves before M11 with no dependency conflict.
 
@@ -165,7 +165,7 @@ flowchart LR
 | # | Capability | Feature(s) |
 |---|---|---|
 | 1 | CAD-to-Drawing | F33 (+F47) |
-| 2 | Drawing-to-CAD | F34, F42 |
+| 2 | Drawing-to-CAD | API exists (F25); web workspace F34, F42 |
 | 3 | Text-to-CAD | F36, F37, F38, F39 |
 | 4 | STEP-to-CAD | F41 |
 | 5 | Sketch-to-CAD | F42 |
@@ -173,7 +173,7 @@ flowchart LR
 | 7 | Live CAD Agent | F52 |
 | 8 | AI CAD chat | exists; F35, F39 |
 | 9 | Background execution | exists; F55 |
-| 10 | Assembly creation | F32, F43 |
+| 10 | Assembly creation | F32 (done), F43 |
 | 11 | Assembly modification | F47 |
 | 12 | Exploded views | F46 |
 | 13 | Bill of materials | F46 |

@@ -22,7 +22,7 @@ Read these before designing anything. They are the starting point, not a wish li
 - **Position dimensions are not TechDraw objects** (TechDraw cannot dimension a circle center headless). They exist only in the app drawing model and the exports.
 - **Only parts with a PartDesign Body can be planned**, because planning reads `inspect_document`, which needs a Body (F07 note). Primitive documents and geometry-only imports (F22) cannot be drawn today.
 - **Reach is adapter-only.** No route, job kind, UI, project storage or agent intent. Exports go to `<workspace>/exports` and are never purged.
-- **Version gate.** Drawing operations are `unsupported` below FreeCAD 1.1 (`MIN_ASSEMBLY_DRAWING_VERSION`, D-042). The container image ships Debian FreeCAD 1.0.0, so drawings are refused there.
+- **Version gate.** Drawing operations are `unsupported` below FreeCAD 1.1 (`MIN_DRAWING_VERSION`, D-042). The container image ships Debian FreeCAD 1.0.0, so drawings are refused there.
 - **Cost.** Each step is one FreeCAD process. The flagship drawing needs 19 calls, about 6 s on Linux. Windows process start time is unmeasured (CH-1 measures it).
 - **Route name collision.** `/api/v1/projects/{pid}/drawings` already exists and means *uploaded drawings for Drawing-to-CAD* (F25, C19). The service file `backend/app/services/drawings.py` is the intake service. New code must use other names (section 3).
 - **Existing export pattern.** `backend/app/services/conversion.py` writes an export file plus a JSON sidecar under a per-document folder, id `art_<32 hex>`, checksum verified on download. Reuse the pattern.

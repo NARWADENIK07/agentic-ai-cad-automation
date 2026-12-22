@@ -177,16 +177,20 @@ Each row: method, path, purpose, request → response, permission, main errors, 
 
 ### F34 Drawing-to-CAD workspace
 
+Existing and reused without change: `GET .../drawings/{drawing_id}`, `GET .../drawings/{drawing_id}/source`, `POST .../requests/{request_id}/drawing-confirmations`. Only the list route is new.
+
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
-| POST | `/projects/{pid}/drawings` | Becomes 202 + job (`?wait=true` keeps the old synchronous answer) | `request.create` |
-| GET | `/projects/{pid}/drawings` | List uploaded drawings with status | `request.read` |
+| POST | `/projects/{pid}/drawings` | Existing route (201 today). Becomes 202 + job (`?wait=true` keeps the old synchronous answer) | `request.create` |
+| GET | `/projects/{pid}/drawings` | New: list uploaded drawings with status | `request.read` |
 
 ### F35 Knowledge workspace
 
+Existing and reused without change: list, get, chunks, delete and search under `/knowledge`, and the `/rule-packs` routes (section 3). The answer path is new.
+
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
-| POST | `/projects/{pid}/knowledge` | Becomes 202 + job (`?wait=true` keeps sync) | `knowledge.write` |
+| POST | `/projects/{pid}/knowledge` | Existing route (201 today). Becomes 202 + job (`?wait=true` keeps sync) | `knowledge.write` |
 | — | `/projects/{pid}/requests` | `knowledge_question` answers come through the existing request flow with a `citations` field in the request view | `request.create` |
 
 ### F36 LLM providers and evaluation

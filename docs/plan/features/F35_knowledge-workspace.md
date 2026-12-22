@@ -51,7 +51,7 @@
 
 ### Backend tasks
 
-- Intent spec and answer node in `agent_core`; citation validator; ingestion as a job (`knowledge_ingest`).
+- Intent spec and answer node in `agent_core`; citation validator; ingestion as a job (`knowledge_ingest`). No new CRUD, search or rule-pack routes: the F26 routes are reused.
 
 ### Frontend tasks
 
@@ -67,7 +67,7 @@
 
 ### API changes
 
-- `POST /projects/{pid}/knowledge` answers 202 with a job (sync kept behind `?wait=true`).
+- `POST /projects/{pid}/knowledge` changes from 201 to 202 with a job (sync kept behind `?wait=true`). Existing and reused without change: list, get, chunks, delete and search under `/knowledge`, and the `/rule-packs` routes. The only new API is the cited answer, which goes through the existing request route.
 
 ## 4. Out of scope (do not build)
 
@@ -113,7 +113,7 @@ Record in PROGRESS: evidence per platform (Linux, Windows), measured numbers nam
 
 ## 9. Complexity and risks
 
-Estimated complexity: **M (1 to 2 sessions)**.
+Estimated complexity: **M (1 to 2 sessions)**. The F26 routes take the CRUD, search and rule-pack work out of the backend. The size stays M because the citation validator, the answer intent, the Knowledge page and the measured gold set remain.
 
 | Risk | Handling |
 |---|---|
