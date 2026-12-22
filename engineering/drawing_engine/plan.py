@@ -16,6 +16,14 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
+# Re-exported for F24 importers (synth, mock, tests). Defined in layout.py since F33 2c.
+from engineering.drawing_engine.layout import (  # noqa: F401
+    DIM_STEP_MM,
+    GAP_MM,
+    VIEW_AXES,
+    layout_views,
+    view_extent as _extent,
+)
 from engineering.drawing_engine.models import (
     MAX_HOLES_DIMENSIONED,
     SHEET_SIZES_MM,
@@ -23,7 +31,6 @@ from engineering.drawing_engine.models import (
     DimensionKind,
     DimensionSource,
     SkippedItem,
-    usable_rect,
 )
 
 # For each model axis: (view, drawn axis in that view), in order of preference.
@@ -32,14 +39,7 @@ AXIS_VIEWS: dict[str, tuple[tuple[str, str], ...]] = {
     "y": (("top", "y"), ("right", "x")),
     "z": (("front", "y"), ("right", "y")),
 }
-VIEW_AXES: dict[str, tuple[str, str]] = {
-    "top": ("x", "y"),
-    "front": ("x", "z"),
-    "right": ("y", "z"),
-}
 ZERO_AXIS_TOL = 1e-6
-GAP_MM = 25.0  # space left between views and for dimension lines
-DIM_STEP_MM = 7.0  # one stacked dimension line (same value as primitives.DIM_STEP_MM; a test keeps them equal)
 
 
 class PlannedDimension(BaseModel):
@@ -188,11 +188,6 @@ def plan_dimensions(inspection: dict[str, Any], views: list[str]) -> DimensionPl
     return DimensionPlan(dimensions=dims, skipped=skipped)
 
 
-def _extent(size: dict[str, float], view: str) -> tuple[float, float]:
-    a, b = VIEW_AXES[view]
-    return size[a], size[b]
-
-
 def x_levels(inspection: dict[str, Any], views: list[str]) -> int:
     """How many horizontal dimension lines stack under the top view (they need room above the front view)."""
     return sum(
@@ -214,54 +209,6 @@ def auto_scale(
         if layout_views(sheet, size_mm, views, scale, levels) is not None:
             return scale
     return None
-
-
-def layout_views(
-    sheet: str,
-    size_mm: tuple[float, float, float],
-    views: list[str],
-    scale: float,
-    levels: int = 0,
-) -> dict[str, tuple[float, float]] | None:
-    """Sheet centers (mm) of the orthographic views at ``scale``, or ``None`` if they do not fit.
-
-    Front at lower left, top above it (aligned in X), right beside the front (aligned in Z).
-    Spacing is ``GAP_MM`` plus ``levels`` stacked dimension lines (``x_levels``) between front and top, so the
-    dimensions under the top view stay clear of the front view. Only the requested views are placed.
-    """
-    size = dict(zip("xyz", size_mm, strict=True))
-    ux0, uy0, ux1, uy1 = usable_rect(sheet)
-    ortho = [v for v in ("front", "top", "right") if v in views]
-    if not ortho:
-        return {}
-    ext = {v: (_extent(size, v)[0] * scale, _extent(size, v)[1] * scale) for v in ortho}
-    col_w = max([ext[v][0] for v in ("front", "top") if v in ortho] or [0.0])
-    right_w = ext["right"][0] if "right" in ortho else 0.0
-    total_w = col_w + (GAP_MM + right_w if right_w else 0.0)
-    vgap = GAP_MM + DIM_STEP_MM * levels
-    total_h = (ext["front"][1] if "front" in ortho else 0.0) + (
-        (vgap if "front" in ortho else 0.0) + ext["top"][1] if "top" in ortho else 0.0
-    )
-    if "front" not in ortho and "right" in ortho:
-        total_h = max(total_h, ext["right"][1])
-    if total_w + 2 * GAP_MM > ux1 - ux0 or total_h + 2 * GAP_MM > uy1 - uy0:
-        return None
-    x0 = ux0 + ((ux1 - ux0) - total_w) / 2
-    y0 = uy0 + ((uy1 - uy0) - total_h) / 2
-    out: dict[str, tuple[float, float]] = {}
-    cursor_y = y0
-    if "front" in ortho:
-        w, h = ext["front"]
-        out["front"] = (x0 + col_w / 2, cursor_y + h / 2)
-        cursor_y += h + vgap
-    if "top" in ortho:
-        w, h = ext["top"]
-        out["top"] = (x0 + col_w / 2, cursor_y + h / 2)
-    if "right" in ortho:
-        w, h = ext["right"]
-        base = out["front"][1] if "front" in out else y0 + h / 2
-        out["right"] = (x0 + col_w + GAP_MM + w / 2, base)
-    return out
 
 
 def sheet_dimensions(sheet: str) -> tuple[float, float]:
