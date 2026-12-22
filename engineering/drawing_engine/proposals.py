@@ -26,7 +26,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from engineering.drawing_engine.models import Standard
+from engineering.drawing_engine.models import Standard, scale_label
 
 # Which plain view looks straight down a hole's axis (index 0 = X, 1 = Y, 2 = Z), so the hole is a circle.
 HOLE_VIEW_BY_AXIS: dict[int, str] = {0: "right", 1: "front", 2: "top"}
@@ -36,12 +36,12 @@ EXTENT_TOL_MM = 0.01
 SMALL_FEATURE_MM = (
     2.0  # projected size under this at the sheet scale gets a detail view (spec 2.5)
 )
-DETAIL_MIN_MM = 5.0  # the enlarged projected size a detail must reach
-DETAIL_SCALES = (
-    2.0,
-    5.0,
-    10.0,
-)  # standard enlargements, ratios greater than 1 (2:1, 5:1, 10:1)
+DETAIL_MIN_MM = (
+    5.0  # the drawn size (model diameter x detail scale) a detail must reach
+)
+# Standard enlargement ratios (2:1, 5:1, 10:1). ISO 5455: each ratio is relative to the REAL PART, not to the
+# parent view. A detail labelled 5:1 draws the hole at 5 x its real size, whatever the parent view's scale.
+DETAIL_SCALES = (2.0, 5.0, 10.0)
 
 ProposalKind = Literal["section", "detail", "hidden_lines"]
 ProposalStatus = Literal["proposed", "needs_input"]
@@ -234,9 +234,14 @@ def propose_views(
         if projected >= SMALL_FEATURE_MM:
             continue
         diameter = float(hole["diameter_mm"])
-        # The smallest standard enlargement whose enlarged projected size reaches DETAIL_MIN_MM.
+        # The smallest standard enlargement (relative to the real part) that is larger than the sheet view and
+        # draws the hole at least DETAIL_MIN_MM wide. Drawn size = diameter x scale (no sheet scale in it).
         scale = next(
-            (s for s in DETAIL_SCALES if sheet_scale * s * diameter >= DETAIL_MIN_MM),
+            (
+                s
+                for s in DETAIL_SCALES
+                if s > sheet_scale and diameter * s >= DETAIL_MIN_MM
+            ),
             None,
         )
         axis_i = axis_index(_vec(hole["axis"]))
@@ -263,11 +268,17 @@ def propose_views(
                 status="proposed",
                 reason=(
                     f"{_hole_id(index)} is {projected:.2f} mm at this sheet scale (under {SMALL_FEATURE_MM:g} mm); "
-                    f"enlarged {scale:g}:1 it reaches {sheet_scale * scale * diameter:.2f} mm"
+                    f"detail at {scale_label(scale)} (relative to the real part) draws it "
+                    f"{diameter:g} x {scale:g} = {diameter * scale:.2f} mm"
                 ),
                 feature=_hole_id(index),
                 base_view=base,
-                params={"anchor": _hole_id(index), "scale": scale},
+                params={
+                    "anchor": _hole_id(index),
+                    "scale": scale,
+                    "label": scale_label(scale),
+                    "drawn_mm": round(diameter * scale, 6),
+                },
             )
         )
 

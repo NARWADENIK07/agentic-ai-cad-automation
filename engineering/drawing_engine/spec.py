@@ -58,6 +58,7 @@ class ViewSpec(BaseModel):
     cut: CutSpec | None = None
     anchor: str | None = Field(default=None, min_length=1, max_length=128)
     radius_mm: float | None = Field(default=None, gt=0)
+    # Detail only: the ratio relative to the REAL PART (ISO 5455), not to the parent view.
     scale: float | None = Field(default=None, gt=0)
     label: str | None = Field(default=None, pattern=_LABEL)
 

@@ -106,8 +106,9 @@ def test_through_all_pocket_gets_no_pocket_proposal() -> None:
 @pytest.mark.parametrize(
     ("diameter", "sheet_scale", "expected_scale", "expected_base"),
     [
-        # Ø1.5 axis Z at 1:2: projected 0.75 mm. 2:1 -> 1.5, 5:1 -> 3.75, 10:1 -> 7.5 (first at least 5 mm).
-        (1.5, 0.5, 10.0, "top"),
+        # Ø1.5 axis Z at 1:2, labels relative to the real part (ISO 5455). Drawn = 1.5 x scale:
+        # 2:1 -> 3.0 (under 5 mm), 5:1 -> 7.5 (first at least 5 mm). The sheet scale is not multiplied in.
+        (1.5, 0.5, 5.0, "top"),
         # Ø1.5 at 1:1: projected 1.5 mm. 2:1 -> 3.0 (under 5), 5:1 -> 7.5 (first at least 5 mm).
         (1.5, 1.0, 5.0, "top"),
     ],
@@ -119,7 +120,8 @@ def test_small_hole_gets_the_smallest_enlargement_that_reaches_5_mm(
     result = propose_views(_insp(PLATE_BBOX, [hole]), sheet_scale=sheet_scale)
     details = result.of("detail", "proposed")
     assert len(details) == 1
-    assert details[0].params == {"anchor": "hole_0", "scale": expected_scale}
+    assert details[0].params["anchor"] == "hole_0"
+    assert details[0].params["scale"] == expected_scale
     assert details[0].base_view == expected_base
 
 
@@ -165,3 +167,41 @@ def test_plain_plate_has_hidden_lines_off() -> None:
 def test_sheet_scale_must_be_positive() -> None:
     with pytest.raises(ValueError):
         propose_views(_insp(PLATE_BBOX), sheet_scale=0.0)
+
+
+def test_detail_label_and_drawn_size_for_a_1_5_mm_hole_at_1_to_2() -> None:
+    # Hand computation: Ø1.5 x 5 (label 5:1, real-part ratio) = 7.5 mm drawn. Not 1.5 x 10 = 15 mm (10:1), and
+    # not 1.5 x 2.5 (parent-relative 5:1 on a 1:2 sheet, which is not a standard ratio).
+    hole = {**THROUGH_HOLE, "diameter_mm": 1.5}
+    result = propose_views(_insp(PLATE_BBOX, [hole]), sheet_scale=0.5)
+    detail = result.of("detail", "proposed")[0]
+    assert detail.params["label"] == "5:1"
+    assert detail.params["scale"] == 5.0
+    assert detail.params["drawn_mm"] == 7.5
+    assert (
+        "5 x 1.5" not in detail.reason
+    )  # the reason states diameter x scale, in that order
+    assert "1.5 x 5 = 7.50 mm" in detail.reason
+
+
+def test_detail_must_be_larger_than_the_sheet_view() -> None:
+    # Ø0.5 at 2:1 sheet: projected 1.0 mm (under 2). Candidates must exceed 2:1: 5:1 draws 2.5 mm (under 5),
+    # 10:1 draws 5.0 mm. Label 10:1, drawn 5.0 mm.
+    hole = {**THROUGH_HOLE, "diameter_mm": 0.5}
+    result = propose_views(_insp(PLATE_BBOX, [hole]), sheet_scale=2.0)
+    detail = result.of("detail", "proposed")[0]
+    assert detail.params["label"] == "10:1"
+    assert detail.params["drawn_mm"] == 5.0
+
+
+def test_counterbore_notice_is_one_aggregated_notice_per_part() -> None:
+    # Three holes, one part: exactly one counterbore/countersink notice, not one per hole.
+    holes = [{**THROUGH_HOLE, "center_mm": [x, 10.0, 0.0]} for x in (10.0, 60.0, 110.0)]
+    result = propose_views(_insp(PLATE_BBOX, holes), sheet_scale=1.0)
+    notices = [
+        p
+        for p in result.of("section", "needs_input")
+        if p.missing == ["counterbore_or_countersink_detection"]
+    ]
+    assert len(notices) == 1
+    assert notices[0].feature is None

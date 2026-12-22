@@ -409,7 +409,7 @@ A workflow is data. It never contains code, and an imported file is untrusted.
 Strict request for a drawing built from a part revision. `drawing_spec_version: "1"`.
 
 - Required: `source_document`, `source_revision_id`, `source_sha256` (64 hex), `standard` (`ISO | ASME`), `projection` (`first_angle | third_angle`, no default), `sheet` (`A4`..`A0`), `scale` (`auto` or a ratio > 0), `views`.
-- `views[]`: `id`, `kind` (`orthographic | isometric | section | detail`), `show_hidden` (required bool). Orthographic and isometric need `direction` (`front | top | right | left | isometric`; `left` per the D-046 amendment, accepted by the model, refused by the C13 runtime until Step 3). Section needs `base_view`, `cut` (`{axis, feature}`) and `label`. Detail needs `base_view`, `anchor` (`feature`), `radius_mm`, `scale`, `label`.
+- `views[]`: `id`, `kind` (`orthographic | isometric | section | detail`), `show_hidden` (required bool). Orthographic and isometric need `direction` (`front | top | right | left | isometric`; `left` per the D-046 amendment, accepted by the model, refused by the C13 runtime until Step 3). Section needs `base_view`, `cut` (`{axis, feature}`) and `label`. Detail needs `base_view`, `anchor` (`feature`), `radius_mm`, `scale` (an absolute ratio relative to the real part, ISO 5455; not relative to the parent view), `label`.
 - Optional, default empty: `title_block` (`dict[str, str]`, validated in Step 2e), `notes` (`list[str]`), `layout` (view id to sheet point, applied in Step 2c).
 - `ASME` allows only `third_angle`. Unknown fields are refused. `spec_hash` = SHA-256 of the canonical JSON.
 - `LayoutPatch` is defined with the layout API (Step 6), not here.
