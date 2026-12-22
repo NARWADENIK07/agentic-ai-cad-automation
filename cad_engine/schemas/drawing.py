@@ -22,11 +22,13 @@ from engineering.drawing_engine.models import (
     DimensionKind,
     SheetName,
     Standard,
-    ViewDirection,
 )
 
 _STRICT = ConfigDict(extra="forbid", allow_inf_nan=False)
 MAX_SCALE = 100.0
+# C13 runtime protocol. Kept at the F24 values: ``left`` joins it only when the FreeCAD runtime maps it
+# (F33 Step 3 acceptance). Until then a request with ``left`` is refused here, not inside FreeCAD.
+RuntimeViewDirection = Literal["front", "top", "right", "isometric"]
 
 
 class SheetPoint(BaseModel):
@@ -49,7 +51,7 @@ class CreateDrawingParams(BaseModel):
     sheet: SheetName
     standard: Standard
     scale: float | Literal["auto"]
-    views: list[ViewDirection] | None = None
+    views: list[RuntimeViewDirection] | None = None
     title: str | None = Field(default=None, max_length=120)
 
     @model_validator(mode="after")
@@ -67,7 +69,7 @@ class AddViewParams(BaseModel):
 
     model_config = _STRICT
     view_id: Ident
-    direction: ViewDirection
+    direction: RuntimeViewDirection
     position: SheetPoint
 
 

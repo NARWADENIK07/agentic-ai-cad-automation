@@ -125,3 +125,38 @@ def test_view_model_defaults_alone() -> None:
     assert view.kind == "orthographic"
     assert view.label is None
     assert view.hidden_edges == []
+
+
+# ADR D-046 amendment: ``left`` is a view direction (optional on read; F24-era data is unchanged).
+
+
+def test_left_is_an_accepted_view_direction_on_the_model() -> None:
+    view = ViewModel.model_validate(
+        {**F24_ERA_DRAWING["views"][0], "direction": "left"}
+    )
+    assert view.direction == "left"
+    assert view.kind == "orthographic"
+
+
+def test_f24_era_drawing_still_loads_after_the_left_amendment() -> None:
+    model = DrawingModel.model_validate(F24_ERA_DRAWING)
+    assert model.views[0].direction == "front"
+    assert model.projection == "third_angle"
+
+
+def test_runtime_add_view_refuses_left_until_step_3_maps_it() -> None:
+    # C13 runtime protocol keeps the F24 literal: a request with ``left`` is refused before FreeCAD runs.
+    from pydantic import ValidationError as PydanticValidationError
+
+    from cad_engine.schemas.drawing import AddViewParams
+
+    base = {
+        "view_id": "view_front",
+        "position": {
+            "x": {"value": 10.0, "unit": "mm"},
+            "y": {"value": 10.0, "unit": "mm"},
+        },
+    }
+    AddViewParams.model_validate({**base, "direction": "right"})
+    with pytest.raises(PydanticValidationError):
+        AddViewParams.model_validate({**base, "direction": "left"})

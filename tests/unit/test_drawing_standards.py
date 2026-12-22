@@ -72,3 +72,21 @@ def test_hole_callout_refuses_zero_count_and_zero_diameter() -> None:
         hole_callout("ISO", 0, 8.0)
     with pytest.raises(ValueError):
         hole_callout("ISO", 4, 0.0)
+
+
+def test_left_side_view_is_on_the_opposite_side_to_the_right_side_view() -> None:
+    # First angle: right view left of front, so the left-side view is right of front (hand-stated).
+    assert arrangement("first_angle").left_side == "right_of_front"
+    # Third angle: right view right of front, so the left-side view is left of front (hand-stated).
+    assert arrangement("third_angle").left_side == "left_of_front"
+
+
+def test_projection_label_text_is_tied_to_the_arrangement_rule() -> None:
+    from engineering.drawing_engine.standards import projection_label
+
+    # Label written by hand. "FIRST" must follow the first-angle arrangement (top below the front view).
+    assert projection_label("first_angle") == "FIRST ANGLE PROJECTION"
+    assert projection_label("third_angle") == "THIRD ANGLE PROJECTION"
+    for projection in ("first_angle", "third_angle"):
+        says_first = projection_label(projection).startswith("FIRST")  # type: ignore[arg-type]
+        assert says_first == (arrangement(projection).top == "below_front")  # type: ignore[arg-type]

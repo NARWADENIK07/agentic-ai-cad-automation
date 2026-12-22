@@ -187,3 +187,41 @@ def test_check_layout_direct_inside_and_overlap_rules() -> None:
             "A3", {"a": (100.0, 100.0, 200.0, 150.0), "b": (190.0, 100.0, 300.0, 150.0)}
         )
     assert info.value.reason == "views_overlap"
+
+
+# Left side view (D-046 amendment). Hand values, A3, scale 1:1, all four views.
+# Side widths: right and left are both 80 mm (y). Blocks: 80 + 25 = 105 each side, total_w = 105 + 120 + 105 = 330,
+# x0 = 10 + (400 - 330) / 2 = 45. Column left edge = 45 + 105 = 150, column centre x = 210.
+THIRD_ALL_LEFT = {
+    "front": (210.0, 106.0),
+    "top": (210.0, 176.0),
+    "right": (335.0, 106.0),  # right block on the right: 150 + 120 + 25 + 40
+    "left": (85.0, 106.0),  # left block on the left: 45 + 40
+}
+FIRST_ALL_LEFT = {
+    "front": (210.0, 211.0),
+    "top": (210.0, 141.0),
+    "right": (85.0, 211.0),  # first angle: right view on the left
+    "left": (335.0, 211.0),  # first angle: left view on the right
+}
+
+
+def test_four_views_third_angle_puts_left_on_the_left_and_right_on_the_right() -> None:
+    centers = place_views(
+        "A3", SIZE, ["front", "top", "right", "left"], 1.0, projection="third_angle"
+    )
+    _close(centers, THIRD_ALL_LEFT)
+
+
+def test_four_views_first_angle_mirrors_the_side_views() -> None:
+    centers = place_views(
+        "A3", SIZE, ["front", "top", "right", "left"], 1.0, projection="first_angle"
+    )
+    _close(centers, FIRST_ALL_LEFT)
+
+
+def test_front_and_left_only_third_angle_is_centred_in_height() -> None:
+    # Only the front column (height 10): y0 = 30 + (257 - 10) / 2 = 153.5, front centre y = 158.5.
+    # Width 105 + 120 = 225, x0 = 97.5. Left centre x = 97.5 + 40 = 137.5; column centre x = 97.5 + 105 + 60 = 262.5.
+    centers = place_views("A3", SIZE, ["front", "left"], 1.0, projection="third_angle")
+    _close(centers, {"front": (262.5, 158.5), "left": (137.5, 158.5)})

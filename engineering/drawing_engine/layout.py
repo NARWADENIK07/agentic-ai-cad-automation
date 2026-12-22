@@ -29,6 +29,7 @@ VIEW_AXES: dict[str, tuple[str, str]] = {
     "top": ("x", "y"),
     "front": ("x", "z"),
     "right": ("y", "z"),
+    "left": ("y", "z"),
 }
 _EPS = 1e-9
 
@@ -107,7 +108,11 @@ def _ortho_centers(
     projection: Projection,
     levels: int,
 ) -> dict[str, tuple[float, float]] | None:
-    """Auto centres of the orthographic views for ``projection``, or ``None`` if they do not fit."""
+    """Auto centres of the orthographic views for ``projection``, or ``None`` if they do not fit.
+
+    The column holds ``front`` and ``top``. A side view (``right`` or ``left``) sits on the side the
+    arrangement gives it, one per side. Each side block is its view width plus ``GAP_MM``.
+    """
     arr = arrangement(projection)
     ux0, uy0, ux1, uy1 = usable_rect(sheet)
     ext = {
@@ -115,23 +120,31 @@ def _ortho_centers(
         for v in ortho
     }
     col_w = max([ext[v][0] for v in ("front", "top") if v in ortho] or [0.0])
-    right_w = ext["right"][0] if "right" in ortho else 0.0
-    total_w = col_w + (GAP_MM + right_w if right_w else 0.0)
+    # Which side each side view sits on: right follows ``right_side``, left is the other side.
+    side_of = {"right": arr.right_side, "left": arr.left_side}
+    left_blocks = [
+        v for v in ("right", "left") if v in ortho and side_of[v] == "left_of_front"
+    ]
+    right_blocks = [
+        v for v in ("right", "left") if v in ortho and side_of[v] == "right_of_front"
+    ]
+    left_w = sum(ext[v][0] + GAP_MM for v in left_blocks)
+    right_w = sum(ext[v][0] + GAP_MM for v in right_blocks)
+    total_w = left_w + col_w + right_w
     vgap = GAP_MM + DIM_STEP_MM * levels
     stack_h = (ext["front"][1] if "front" in ortho else 0.0) + (
         (vgap if "front" in ortho else 0.0) + ext["top"][1] if "top" in ortho else 0.0
     )
     total_h = stack_h
-    if "front" not in ortho and "right" in ortho:
-        total_h = max(total_h, ext["right"][1])
+    for side in ("right", "left"):
+        if "front" not in ortho and side in ortho:
+            total_h = max(total_h, ext[side][1])
     if total_w + 2 * GAP_MM > ux1 - ux0 or total_h + 2 * GAP_MM > uy1 - uy0:
         return None
-    # Left-hand edge of the whole arrangement (the right-side view sits on one side of the column).
+    # Left-hand edge of the whole arrangement.
     x0 = ux0 + ((ux1 - ux0) - total_w) / 2
     y0 = uy0 + ((uy1 - uy0) - total_h) / 2
-    col_x0 = x0 + (
-        right_w + GAP_MM if (right_w and arr.right_side == "left_of_front") else 0.0
-    )
+    col_x0 = x0 + left_w
     out: dict[str, tuple[float, float]] = {}
     # Rows, bottom to top. Third angle: front, then top above it. First angle: top, then front above it.
     if arr.top == "above_front":
@@ -143,13 +156,18 @@ def _ortho_centers(
         h = ext[name][1]
         out[name] = (col_x0 + col_w / 2, cursor_y + h / 2)
         cursor_y += h + vgap
-    if "right" in ortho:
-        w, h = ext["right"]
-        base = out["front"][1] if "front" in out else y0 + h / 2
-        if arr.right_side == "right_of_front":
-            out["right"] = (col_x0 + col_w + GAP_MM + w / 2, base)
-        else:
-            out["right"] = (x0 + w / 2, base)
+    base = out["front"][1] if "front" in out else None
+    # Side views: each block's view is centred on its own slot, aligned in height with the front view.
+    cursor_left = x0
+    for v in left_blocks:
+        w, h = ext[v]
+        out[v] = (cursor_left + w / 2, base if base is not None else y0 + h / 2)
+        cursor_left += w + GAP_MM
+    cursor_right = col_x0 + col_w + GAP_MM
+    for v in right_blocks:
+        w, h = ext[v]
+        out[v] = (cursor_right + w / 2, base if base is not None else y0 + h / 2)
+        cursor_right += w + GAP_MM
     return out
 
 
@@ -201,7 +219,7 @@ def place_views(
     rule (overrides are the usual cause).
     """
     size = dict(zip("xyz", size_mm, strict=True))
-    ortho = [v for v in ("front", "top", "right") if v in views]
+    ortho = [v for v in ("front", "top", "right", "left") if v in views]
     want_iso = "isometric" in views
     if want_iso and isometric_mm is None:
         raise LayoutError("views_do_not_fit", ["isometric"])

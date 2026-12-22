@@ -602,3 +602,10 @@ Decision:
 Alternatives considered: a new `DrawingModelV2` class (rejected: two models for one drawing, and every consumer would branch); optional fields without defaults (rejected: F24 data would stop loading).
 
 Consequences: `CONTRACTS.md` version 1.16 (C15 drawing note, new C22). Tests: `tests/unit/test_drawing_model_v2.py` (F24-era load, defaults, strict refusal) and `tests/unit/test_drawing_spec.py` (2a). Test expected values are written by hand in the tests, never derived from the code under test.
+
+### D-046 amendment (2026-12-22): `left` view direction
+
+- `ViewDirection` gains `left` on the **model** (`engineering/drawing_engine/models.py`, C15 drawing data and C22 `views[].direction`). It is optional on read: F24-era data (no `left`) loads unchanged, and a test loads it.
+- **Older readers reject unknown enum values.** A reader built before this amendment (any F24-era code or a saved drawing read by it) rejects `left` with a validation error rather than drawing it. That is the intended safe failure. Nothing writes `left` into F24-era data.
+- **The C13 runtime protocol keeps the F24 literal** (`cad_engine/schemas/drawing.py`, `RuntimeViewDirection`): `left` is refused before any FreeCAD process starts. It joins the protocol only when the FreeCAD runtime maps it, which is the F33 Step 3 acceptance item "left mapped and read back" (F33 spec). That is a separate C13 change and does not need a new ADR.
+- Arrangement: the left-side view is on the side opposite the right-side view (`Arrangement.left_side`, `engineering/drawing_engine/standards.py`).

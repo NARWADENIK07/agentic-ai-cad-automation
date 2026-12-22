@@ -30,14 +30,21 @@ class Arrangement:
     projection: Projection
     top: TopSide
     right_side: SideSide
+    left_side: SideSide
 
 
 ARRANGEMENTS: dict[Projection, Arrangement] = {
     "first_angle": Arrangement(
-        "first_angle", top="below_front", right_side="left_of_front"
+        "first_angle",
+        top="below_front",
+        right_side="left_of_front",
+        left_side="right_of_front",
     ),
     "third_angle": Arrangement(
-        "third_angle", top="above_front", right_side="right_of_front"
+        "third_angle",
+        top="above_front",
+        right_side="right_of_front",
+        left_side="left_of_front",
     ),
 }
 
@@ -69,3 +76,14 @@ def hole_callout(standard: Standard, count: int, diameter_mm: float) -> str:
         return diameter
     times = "×" if standard == "ISO" else "X"
     return f"{count}{times} {diameter}"
+
+
+PROJECTION_LABELS: dict[Projection, str] = {
+    "first_angle": "FIRST ANGLE PROJECTION",
+    "third_angle": "THIRD ANGLE PROJECTION",
+}
+
+
+def projection_label(projection: Projection) -> str:
+    """The text label for the title block (F33 2e draws it). The graphic symbol is not drawn yet (F33-SYMBOL)."""
+    return PROJECTION_LABELS[projection]

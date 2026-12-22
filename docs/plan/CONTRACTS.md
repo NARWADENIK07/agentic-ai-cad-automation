@@ -262,6 +262,7 @@ Finalized in F03 (D-014). `inspect_document` returns, in `data`:
 F24 (additive, D-035): `create_drawing` returns `{drawing: {sheet, standard, scale, source_document, source_sha256}}` (the adapter adds `scale_resolved_from: "auto"` when it resolved `auto`); `add_view` returns `{view: {id, direction, edge_count, bounds}}`; `add_dimension` returns `{dimension: {id, view, kind, value_mm, source}}` with `source` `measured` (length, diameter) or `derived` (position). `export_drawing` returns `report`: `{geometry_only: true, scale, sheet, standard, views[] {id, direction, edge_count}, dimensions[] {id, view, kind, value_mm, source, text}, skipped[] {id, reason}}`; a skipped item is a hole that has no measured center or diameter, whose axis is not Z, that is beyond the 16th, or any item no requested view shows. A mock result carries `simulated: true` and `file: null`. Sheets `A4 A3 A2 A1 A0` landscape, standards `ISO ASME`, view directions `front top right isometric`, dimension kinds `length diameter position`. Hole numbers are the order of `inspect_document` `body.holes`.
 
 F33 (additive, ADR D-046): drawing data v2. `ViewModel` gains `kind` (`orthographic | isometric | section | detail`, default `orthographic`), `label` (default `null`), `hidden_edges` (default `[]`). `DrawingModel` gains `projection` (default `third_angle`, the F24 fact), `title_block`, `notes` and `spec_hash` (defaults `{}`, `[]`, `null`). Every new field is optional on read; F24-era data loads unchanged. Unknown keys stay refused.
+D-046 amendment: `ViewDirection` gains `left` (model and C22 `views[].direction`). The C13 runtime schema keeps the F24 values until the runtime maps `left` (Step 3 acceptance). Older readers reject `left`.
 
 ## C16 Bridge protocol (F19)
 
@@ -408,7 +409,7 @@ A workflow is data. It never contains code, and an imported file is untrusted.
 Strict request for a drawing built from a part revision. `drawing_spec_version: "1"`.
 
 - Required: `source_document`, `source_revision_id`, `source_sha256` (64 hex), `standard` (`ISO | ASME`), `projection` (`first_angle | third_angle`, no default), `sheet` (`A4`..`A0`), `scale` (`auto` or a ratio > 0), `views`.
-- `views[]`: `id`, `kind` (`orthographic | isometric | section | detail`), `show_hidden` (required bool). Orthographic and isometric need `direction`. Section needs `base_view`, `cut` (`{axis, feature}`) and `label`. Detail needs `base_view`, `anchor` (`feature`), `radius_mm`, `scale`, `label`.
+- `views[]`: `id`, `kind` (`orthographic | isometric | section | detail`), `show_hidden` (required bool). Orthographic and isometric need `direction` (`front | top | right | left | isometric`; `left` per the D-046 amendment, accepted by the model, refused by the C13 runtime until Step 3). Section needs `base_view`, `cut` (`{axis, feature}`) and `label`. Detail needs `base_view`, `anchor` (`feature`), `radius_mm`, `scale`, `label`.
 - Optional, default empty: `title_block` (`dict[str, str]`, validated in Step 2e), `notes` (`list[str]`), `layout` (view id to sheet point, applied in Step 2c).
 - `ASME` allows only `third_angle`. Unknown fields are refused. `spec_hash` = SHA-256 of the canonical JSON.
 - `LayoutPatch` is defined with the layout API (Step 6), not here.

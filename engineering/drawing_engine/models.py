@@ -19,7 +19,8 @@ _STRICT = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 SheetName = Literal["A4", "A3", "A2", "A1", "A0"]
 Standard = Literal["ISO", "ASME"]
-ViewDirection = Literal["front", "top", "right", "isometric"]
+# "left" added by the D-046 amendment (F33). Older readers reject unknown values; see the ADR.
+ViewDirection = Literal["front", "top", "right", "left", "isometric"]
 # F33 (ADR D-046). A projection is stated on the sheet; F24 output was third-angle for both standards.
 Projection = Literal["first_angle", "third_angle"]
 ViewKind = Literal["orthographic", "isometric", "section", "detail"]
