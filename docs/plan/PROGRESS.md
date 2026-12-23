@@ -4,7 +4,7 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: **F33 IN_PROGRESS** (CAD-to-Drawing workspace, branch `feature/F33-drawing-workspace`). Sub-steps 2a to 2g committed (2g renderers and sheet checks, commit `2d9330a`). Hatch, cutting plane and detail circle are deferred to Step 3. See Work in progress. Precondition: chore CH-1L (Linux baseline with FreeCAD 1.1.x, BLUEPRINT §8.3) is recorded under Environment facts (2026-12-22). Windows is deferred, not blocked (Open issues).
+- Feature: **F33 IN_PROGRESS** (CAD-to-Drawing workspace, branch `feature/F33-drawing-workspace`). Steps 1 to 3 are done; Step 4 waits for the owner. See Work in progress. Precondition: chore CH-1L (Linux baseline with FreeCAD 1.1.x, BLUEPRINT §8.3) is recorded under Environment facts (2026-12-22). Windows is deferred, not blocked (Open issues).
 - F32 closed on 2026-12-16. F31 closed on 2026-12-16 (Milestone M7 reached with caveats; tag `v0.1.0-beta.1`). F30 closed on 2026-12-16. F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
 - Next up: F33 (precondition CH-1L met on 2026-12-22; v2 roadmap F33–F56 proposed, ADR D-045, awaiting approval of BLUEPRINT §4). F29 is SKIPPED. Open work is in Open issues: CI coverage, a Windows session, a live Onshape account, a real-model run.
 - **Gate before F27: cleared 2026-12-15** by the timing chore on branch `chore/flaky-api-timing` (see the row at the end of Open issues for the cause and the evidence). F27 may start.
@@ -80,35 +80,32 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 
 ### F33 (IN_PROGRESS, started 2026-12-22)
 
-- **Branch:** `feature/F33-drawing-workspace`. On origin up to `37c335f` (pushed 2026-12-23); later commits are local. `plan/v2-blueprint` on origin at `85b1932`. **Last code commit:** `0e5a8ea` (tests and contract text; the product code for it is in `bbafeba`, "add this", which was not made by the assistant).
-- **Phase:** Step 3. Stages (a) to (d) are done. **Stage (e): the two decisions are finished; the flagship run and S9 are open, stopped by a real FreeCAD crash (F33-DETAIL-CRASH). D-048 addendum 6 (the 0.5 s wait) is not approved as written: investigate first.**
+- **Branch:** `feature/F33-drawing-workspace`. On origin up to `37c335f` (pushed 2026-12-23); later commits are local. `plan/v2-blueprint` on origin at `85b1932`. **Last code commits:** `9f46b51` (the TechDraw wait), then the flagship script commit `feat(F33): stage e` that carries this text.
+- **Phase:** **Step 3 is done, stages (a) to (e).** Step 4 is not started.
 
 **Done in stage (e):**
-- F33-DXF-TITLE (D-048 addendum 5) and F33-HIDDEN-HOLE (D-050): code, tests, CONTRACTS (C8, C14, C15), CODEMAP. New: `tests/unit/test_drawing_hidden_holes.py` (18), `tests/adapters/test_drawing_hidden_holes_freecad.py` (9). The 3 tests that expected the old behavior are updated; the one-hole-rule test now follows the call through `_holes_with_sides`.
-- `scripts/flagship_drawing.py`: written, does not complete yet. Not run in the 2026-12-23 session that finished the decisions. No output files and no S9 numbers exist.
+- F33-DXF-TITLE (D-048 addendum 5) and F33-HIDDEN-HOLE (D-050), with tests and contracts (`0e5a8ea`).
+- F33-DETAIL-CRASH fixed (`9f46b51`, D-048 addendum 7): the runtime waits for TechDraw's workers with `QThreadPool.waitForDone`, limit 10 s, fail closed. Stress, outside the test set: `python scripts/stress_techdraw_wait.py`.
+- `scripts/flagship_drawing.py` completes, with the detail added before the dimensions. SVG, PDF and DXF in `output/flagship_f33/` (git-ignored), read back; 78, 79 and 77 checks, all pass. The PDF was looked at: see F33-LABEL-OVERLAP. The title block values are samples.
+- S9 measured: see Environment facts.
 
-**Tests at this checkpoint (real tree, `0e5a8ea`, Linux):**
-- Without FreeCAD (`not freecad and not integration and not ollama and not onshape`): **2166 passed, 5 skipped, 0 failed**.
-- FreeCAD 1.1.4: **203 passed, 1 skipped, 0 failed**.
-- `ruff check` and `ruff format --check` clean. Integration, Ollama, Onshape, Vitest and Playwright not run.
-- The crash itself is not covered by a test yet.
+**Tests at this checkpoint (Linux, FreeCAD 1.1.4):**
+- Without FreeCAD (`not freecad and not integration and not ollama and not onshape`): **2168 passed, 5 skipped, 0 failed** (before the fix 2166; 2 new).
+- FreeCAD: **224 passed, 1 skipped, 0 failed** (before the fix 203; 21 new).
+- `ruff check` and `ruff format --check` clean. F24 drawing, SVG and PDF: same hashes with the old and the new runtime on the same saved drawing; the mock was not changed.
+- Not run: integration, Ollama, Onshape, Vitest, Playwright, Windows.
 
 **Next steps, in order:**
-1. **F33-DETAIL-CRASH: step 4 done in scratch copies; `QThreadPool.waitForDone` is a real signal and works (D-048 addendum 6). Wait for the owner's go before the product change.** Then, as its own commit: wait after every open, before save and before every close, only for documents with a detail view; timeout and missing PySide6 refuse the step; nothing saved; refused steps keep their reason. A real FreeCAD regression test, detail first and last, repeated, on sheets that crash without the fix: 13 objects before the step (`output/spike_f33/crash/count.py`). ADR addendum (cause inferred; a real signal, not a timed sleep), CONTRACTS for the two new reasons, Open issue updated. Reference: `output/spike_f33/crash/prop.py` (git-ignored).
-2. After the fix, flagship script: move the views apart (`views_no_overlap` failed on the first layout). Then look at the rendered PDF.
-3. S9, spec limit: **at most 30 s for the flagship drawing on Linux**. `python scripts/flagship_drawing.py --runs 3` (process launch: median of 10). Report the numbers with the machine (AMD Ryzen 5 9600X, 14 GB RAM). Over the limit: stop and show the owner.
-4. Flagship run: SVG, PDF and DXF in `output/flagship_f33/`, each read back; tell the owner the path. The title block values are samples.
-5. Full gate, commit, `/checkpoint`, summary. Do not start Step 4 or the K-2 flip.
+1. The owner's go for Step 4 (drawing build service, F33 spec). Do not start it, or the K-2 flip, without it.
 - Later, each on its own: ISO first-angle default (F33-K2) with before and after drawings shown first; `examples/mounting_plate` with the API server up before `/finish-feature`; chore CH-2 (F33-HOLE-MERGE) before F38 and F39.
 - Step 4 notes: `auto_scale` does not take the note count, so the build service must pass it; `place_views` does not place sections or details yet (F33-2D).
 
 **Questions for the owner:**
-- F33-DETAIL-CRASH: may the `waitForDone` change go into the product (D-048 addendum 6, step 4)?
-- Answered 2026-12-23: `bbafeba` stays as it is.
+- May Step 4 start?
 
 **Commands to resume:**
 - Non-FreeCAD (run the folders in parallel): `python -m pytest -q -m "not freecad and not integration" tests/unit`, and the same for `tests/adapters`, `tests/agent`, `tests/api`
-- FreeCAD drawing tests (run in parallel): `python -m pytest -q -m freecad` with `tests/adapters/test_drawing_freecad.py`, `test_drawing_stage_a_freecad.py`, `test_inspect_shape_freecad.py`, `test_drawing_section_freecad.py`, `test_drawing_detail_freecad.py`, `test_drawing_annotations_freecad.py`, `test_drawing_concentric_freecad.py`, `test_drawing_hidden_holes_freecad.py`, `test_hole_position_freecad.py`
+- FreeCAD drawing tests (run in parallel): `python -m pytest -q -m freecad` with `tests/adapters/test_drawing_freecad.py`, `test_drawing_stage_a_freecad.py`, `test_inspect_shape_freecad.py`, `test_drawing_section_freecad.py`, `test_drawing_detail_freecad.py`, `test_drawing_annotations_freecad.py`, `test_drawing_concentric_freecad.py`, `test_drawing_hidden_holes_freecad.py`, `test_techdraw_wait_freecad.py`, `test_hole_position_freecad.py`
 - Run `tests/api/test_batches_freecad.py` alone: it watches for FreeCAD processes by the runtime script's path.
 - `python -m ruff check .` and `python -m ruff format --check .`
 
@@ -124,6 +121,14 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 - Node.js: v22.24.0 / npm 10.9.9 installed 2026-12-15 from the official tarball (sha256 verified) into `~/.local/node`; add `~/.local/node/bin` to `PATH` to use it (F15).
 - Baseline test result: before F00 changes, 95 passed with FreeCAD; 14 failed and 81 passed with FreeCAD hidden. After F00: 111 passed with FreeCAD; 96 passed and 15 skipped with FreeCAD hidden (see `AUDIT.md` §1, §6).
 - Unit test command: `python -m pytest -m "not freecad and not integration"` (96 tests). FreeCAD tests: `python -m pytest -m freecad` (15). Lint: `python -m ruff check .`. Health check: `python scripts/doctor.py`.
+
+### F33 S9: drawing time on Linux (2026-12-23)
+
+`python scripts/flagship_drawing.py --runs 3`. Machine: AMD Ryzen 5 9600X (6 cores), 14 GB RAM, Linux 7.0.0-48-generic, Python 3.14.4, FreeCAD 1.1.4 (Snap).
+
+- One FreeCAD process launch: median **0.182 s** (0.182 to 0.202, n = 10).
+- Flagship drawing with its SVG, PDF and DXF exports, 31 processes: **10.82, 11.19 and 11.09 s**; median 11.09 s. Limit 30 s: **pass**. This includes the TechDraw wait.
+- Windows: not measured (deferred, CH-1).
 
 ### CH-1L: Linux baseline with FreeCAD 1.1.x (2026-12-22)
 
@@ -196,6 +201,7 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | F33-CENTER-DXF | S6: `makeCenterLine` refuses hole circles on FreeCAD 1.1.4 headless, so the app draws the center marks (D-048 addendum 4). The DXF and the native FreeCAD drawing have none; the DXF export warns with `DXF_OMITS_CENTER_MARKS`. | low | Accepted limit. Look again with a newer FreeCAD |
 | F33-DXF-TITLE | The DXF has the notes but not the title block (the app draws it, TechDraw writes the DXF), and no warning says so. Seen on real FreeCAD 2026-12-23. | Decided by the owner: warning `DXF_OMITS_TITLE_BLOCK` (D-048 addendum 5). **RESOLVED 2026-12-23** (`0e5a8ea`). Native title block text is not planned now |
 | F33-HIDDEN-HOLE | `plan_dimensions` asks for every hole along Z, also one the top view does not show (blind, or a counterbore, from the underside). `add_dimension` refuses it (`hole_not_visible`), so the drawing cannot be exported. Existing F24 limit, fail safe. | Decided by the owner: declared skip (D-050). **RESOLVED 2026-12-23** (`0e5a8ea`) |
+| F33-LABEL-OVERLAP | On the flagship drawing the `Ø8.00` labels of the two holes on the cut A-A collide with the cutting-plane line, and one with its arrow and letter. No check looks at text against lines (`views_no_overlap` compares view boxes only). Equal hole positions are also dimensioned twice (known F24 limit). | medium | Owner decides: label placement in Step 4, or a check that reports it |
 | F33-DETAIL-CRASH | **RESOLVED 2026-12-23** (D-048 addendum 7): the runtime waits for TechDraw's workers before it closes a document with a detail view. Before, 16 of 19 operations could crash on such a sheet, depending on its number of objects, and a refused step could lose its real reason. **Remaining risk:** the cause is inferred, not proven; only Linux with FreeCAD 1.1.4 was tested. F33-S7 may be the same defect (not checked). | low | Run `python scripts/stress_techdraw_wait.py` after every FreeCAD update and on the first Windows session |
 | F33-DXF-POSDIM | The DXF omits hole position dimensions: TechDraw's headless writer cannot write circle centres, so the app does not draw them into the DXF (D-048 addendum 1). The SVG and PDF carry them. Reported as `report.dxf_omitted` and warning `DXF_OMITS_DIMENSIONS`. | low | Revisit when a headless TechDraw can write position dimensions, or when the app can draw them as text (needs an ADR) |
 | F33-WIRE | The 2d to 2f rules are pure functions. Nothing calls them yet: no runtime op draws grouped callouts, side holes, depth, the title block, notes, hidden lines, sections or details. The adapters and runtime do this in Step 3. | high | F33 Step 3 |

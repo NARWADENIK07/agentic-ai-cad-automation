@@ -126,7 +126,8 @@ def build_drawing(ex: PrimitiveExecutor, part: str) -> tuple[str, int]:
         note_count=len(NOTES),
     )
     side_x, top_y = centers["left"][0], centers["top"][1]
-    centers["isometric"] = (side_x + 15, top_y + 45)
+    # Right of the top view, from the bottom up: section, isometric, then the detail beside the left view.
+    centers["isometric"] = (side_x + 40, top_y + 21)
     run = Runner(ex, "dwg")
     sheet = {
         "source_document": part,
@@ -154,7 +155,7 @@ def build_drawing(ex: PrimitiveExecutor, part: str) -> tuple[str, int]:
             "base_view": "top",
             "cut": {"hole_index": index[10, 10], "axis": "y"},
             "label": "A",
-            "position": _at(side_x, top_y - 10),
+            "position": _at(side_x + 40, top_y - 56),
         },
     )
     run(
@@ -166,7 +167,7 @@ def build_drawing(ex: PrimitiveExecutor, part: str) -> tuple[str, int]:
             "radius_mm": 8.0,
             "ratio": 2,
             "label": "B",
-            "position": _at(side_x + 75, top_y + 40),
+            "position": _at(side_x + 88, centers["left"][1] + 4),
         },
     )
     for d in plan_dimensions(shape.data, list(VIEWS)).dimensions:
