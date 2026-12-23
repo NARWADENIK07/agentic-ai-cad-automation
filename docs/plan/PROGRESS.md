@@ -82,7 +82,7 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 
 - **Branch:** `feature/F33-drawing-workspace`. On origin up to `cbf1280` (pushed 2026-12-23); later commits are local. `plan/v2-blueprint` on origin at `85b1932`.
 - **Phase:** Steps 1 to 3 are done. **The owner's Step 4 is in progress**; it covers Steps 4, 5 and 6 of the feature file (build service, migration 0009, API), not the web and not the K-2 flip.
-- **Approval (owner, 2026-12-23):** parts 1 and 2 accepted as built, after looking at the two images. Part 3 approved. Part 4 approved with changes a to f, and built. **Parts 5 to 7 are not approved until the owner has seen part 4: no permissions, job or routes before that.**
+- **Approval (owner, 2026-12-23):** parts 1 and 2 accepted as built, after looking at the two images. Part 3 approved. Part 4 approved with changes a to f, and built. Part 4 accepted as built, with two additions (D-051). Part 5 approved, and built. **Parts 6 and 7 are not approved: no layout edit, no drawing exports, no rollback of drawings before that.**
 
 **Accepted by the owner (2026-12-23):** `dimension_labels_clear` is `warn`; the preview SVG needs `artifact.download`, with its own ADR in step 5; grouped callouts (`4× Ø8`) get their own ADR after Step 4 and before F33 closes.
 
@@ -90,21 +90,24 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 1. **DONE, accepted by the owner.** Diameter label placement and the check `dimension_labels_clear` (D-048 addendum 8).
 2. **DONE, accepted by the owner.** `sheet_layout.layout_sheet` places every view and chooses the scale (D-046 addendum: Step 4 layout).
 3. **DONE** (`ff29b6e`, `b9fd6b5`; D-048 addendum 9). `propose_views` proposes only sections FreeCAD can draw. `engineering/drawing_engine/build.py` builds a drawing from a `DrawingSpec`, on the mock and on FreeCAD.
-4. **BUILT** (`dc15d2a`, `9df706a`; D-051, D-048 addendum 11; contracts 1.19 and 1.20). The owner has not seen it yet.
+4. **BUILT** (`dc15d2a`, `9df706a`; D-051, D-048 addendum 11; contracts 1.19 and 1.20). Accepted by the owner as built.
    - First, on the old store: the C13/C14 rule that only `fail` refuses a drawing export, with its tests, and `tests/unit/test_revision_store_unchanged.py`. That file is unedited since.
    - Migration `0009_drawing_sheets`, models, `drw_`, and `DbRevisionStore` with `drawing=DrawingSave(spec, scale)`: revision, spec row and link in one transaction.
    - Up, down, up with two rows in each of the 29 tables: passes on SQLite, on PostgreSQL 16.16 (throwaway container, removed) and on a copy of `output/cadstudio.sqlite3`.
-   - Left for later: a drawing cannot be rolled back until part 6 (`drawing_needs_spec`); nothing writes `document_type` `part` yet (part 5 decides, an agent plan can also build an assembly).
-5. **NOT APPROVED.** `drawing.create`, `drawing.edit` (engineer, admin, owner), job kind `drawing_build` (`on_stage` gives the progress events and may raise to cancel; one empty workspace per build), routes for options, create, sheet and preview. `GET /sheet` returns `stale` and `stale_reason`. `test_repeated_idempotency_key_with_another_body_is_a_conflict`.
+   - The owner's two additions, built with part 5: (a) rolling back a drawing is refused with its own message and creates nothing; (b) a new document is `part` when its report measured one solid, else `unknown`.
+5. **BUILT** (`01f03ad`; D-052, D-053; contracts 1.21). The owner has not seen it yet.
+   - `drawing.create`, `drawing.edit`; job kind `drawing_build`; routes for options, create, sheet and preview, each with its security tests (every role, no token, another organization; markup in titles and notes).
+   - Job tests: progress events, cancel, timeout, failed check; also a cancel during the connect probe, two builds of one name, a tampered part, a failure while saving. Nothing is left behind in any of them.
+   - Queue bug found and fixed: the first job after a server start was submitted twice, and the second run took away the cancel token, so a cancel did not stop the CAD process. It concerned every job kind.
 6. **NOT APPROVED.** Layout edit (`LayoutPatch`, base revision checked on request and on save), drawing exports in the existing export route (STEP, IGES, STL give `EXPORT_UNSUPPORTED`; a stale drawing exports with `stale: true` and a warning), rollback of a drawing copies its spec row and link.
 7. **NOT APPROVED.** Security tests, full flow on FreeCAD, OpenAPI, `api-schema.ts`, contracts, docs, full gate.
 
-**Tests at this checkpoint (Linux, FreeCAD 1.1.4; code at `9df706a`):**
-- Without FreeCAD (`not freecad and not integration and not ollama and not onshape`): **2306 passed, 5 skipped, 0 failed** (2268 before, plus 38 new).
-- FreeCAD, full suite: **236 passed, 1 skipped, 0 failed** (234 before, plus 2 new).
-- PostgreSQL 16.16, throwaway container: `test_migration_0009.py` and `test_persistence.py`, 2 passed. The other integration tests were not run.
+**Tests at this checkpoint (Linux, FreeCAD 1.1.4, code of the part 5 commit):**
+- Without FreeCAD (`not freecad and not integration and not ollama and not onshape`): **2374 passed, 5 skipped, 0 failed** (2306 before, plus 68 new).
+- FreeCAD, full suite: **239 passed, 1 skipped, 0 failed** (236 before, plus 3 new in `tests/api/test_drawing_job_freecad.py`).
+- Web: Vitest **89 passed**; `npm run typecheck` clean. No screen was changed, only `api-schema.ts`.
 - `ruff check` and `ruff format --check` clean. `output/cadstudio.sqlite3` has the same checksum as before part 4.
-- Not run: Ollama, Onshape, Vitest, Playwright, Windows.
+- Not run: PostgreSQL (no migration changed), Ollama, Onshape, Playwright, Windows.
 
 **The owner's databases (rule of 2026-12-23):** never run a migration on `output/cadstudio.sqlite3` or on the stopped container `agentic-ai-cad-automation-postgres-1` and its volume. **Starting the app migrates the default database by itself** (`runtime_from_environment`), so set `CADSTUDIO_DATABASE_URL` to a scratch file for every run that could start it. PostgreSQL test: `docker run -d --name <own name> --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD=... -p 127.0.0.1::5432 postgres:16`, then `CADSTUDIO_TEST_POSTGRES_URL=postgresql+psycopg://... pytest -m integration tests/unit/test_migration_0009.py`, then remove only that container.
 
@@ -114,10 +117,10 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 
 **Later, each on its own:** ISO first-angle default (F33-K2) after Step 4, with before and after drawings shown first; F33-GROUPED-CALLOUTS; `examples/mounting_plate` with the API server up before `/finish-feature`; chore CH-2 (F33-HOLE-MERGE) before F38 and F39.
 
-**Resume:** `/start-feature`; part 5 only after the owner has seen part 4 and approved it. Tests: `.venv/bin/python -m pytest -q tests/unit -k drawing`; build: `.venv/bin/python -m pytest -q tests/adapters/test_drawing_build_freecad.py`; flagship: `.venv/bin/python scripts/flagship_drawing.py`.
+**Resume:** `/start-feature`; part 6 only after the owner has seen part 5 and approved it. Tests: `.venv/bin/python -m pytest -q tests/api/test_drawing_sheets_api.py tests/api/test_drawing_jobs.py`; job on FreeCAD: `tests/api/test_drawing_job_freecad.py`; build: `.venv/bin/python -m pytest -q tests/adapters/test_drawing_build_freecad.py`; flagship: `.venv/bin/python scripts/flagship_drawing.py`.
 Run `tests/api/test_batches_freecad.py` alone when other FreeCAD tests run in parallel: it watches for FreeCAD processes by the runtime script's path.
 
-**Questions for the owner:** part 4 as built (D-051, points marked (d)); then parts 5 to 7.
+**Questions for the owner:** part 5 as built (D-053, points marked (d)); then parts 6 and 7.
 
 ## Environment facts
 
