@@ -163,7 +163,7 @@ Run on **both** the Linux FreeCAD 1.1.4 and the CH-1 Windows FreeCAD 1.1.x (defe
 
 ### Step 5. Persistence (migration `0009_drawing_sheets`)
 
-- `cad_documents.document_type` `VARCHAR(16)` NOT NULL default `'part'`, CHECK in `part | assembly | drawing`. Backfill `part`.
+- **BUILT 2026-12-23 (D-051).** `cad_documents.document_type` `VARCHAR(16)` NOT NULL default `'unknown'`, CHECK in `part | drawing | assembly | unknown`. Existing rows are `unknown` (owner, change a).
 - `drawing_specs`: `id` (`drw_` prefix, new in C4), `project_id` FK, `document_id` FK → `cad_documents` (the drawing document), `revision_id` FK → `cad_revisions` (the drawing revision this spec produced, unique), `source_document_id` FK, `source_revision_id` FK, `source_sha256` CHAR(64), `standard`, `projection`, `sheet`, `scale_text`, `spec` JSON, `spec_hash` CHAR(64), `created_by`, `created_at`. Index `(project_id, source_document_id)`.
 - `revision_links`: `id`, `project_id` FK, `revision_id` FK (the dependent revision, e.g. the drawing), `target_revision_id` FK (e.g. the part), `kind` (`drawing_of`, later `component_of`), `target_sha256`, `created_at`. Unique `(revision_id, target_revision_id, kind)`. Index on `target_revision_id` (where-used queries for F49).
 - Downgrade drops both tables and the column. Run the migration on SQLite and, with `-m integration`, on PostgreSQL 16.

@@ -108,11 +108,11 @@ A revision is never modified. Rollback creates a new revision whose content equa
 
 All new tables are project-scoped (`project_id` FK, registered in `SCOPED_TABLES`) unless stated. Types are written for PostgreSQL; SQLite uses the SQLAlchemy equivalents.
 
-### F33 Drawing workspace (migration `0009_drawing_sheets`)
+### F33 Drawing workspace (migration `0009_drawing_sheets`): BUILT 2026-12-23
 
 | Change | Columns and types | Keys and indexes | Why |
 |---|---|---|---|
-| `cad_documents.document_type` | `VARCHAR(16) NOT NULL DEFAULT 'part'`, CHECK in (`part`,`assembly`,`drawing`) | backfill `part` | The UI and services must tell drawings from parts |
+| `cad_documents.document_type` | `VARCHAR(16) NOT NULL DEFAULT 'unknown'`, CHECK in (`part`,`drawing`,`assembly`,`unknown`) | existing rows `unknown` (D-051) | The UI and services must tell drawings from parts |
 | `drawing_specs` (new) | `id VARCHAR(48)` (`drw_`), `project_id`, `document_id`, `revision_id`, `source_document_id`, `source_revision_id`, `source_sha256 CHAR(64)`, `standard VARCHAR(8)`, `projection VARCHAR(16)`, `sheet VARCHAR(16)`, `scale_text VARCHAR(16)`, `spec JSONB`, `spec_hash CHAR(64)`, `created_by VARCHAR(64)`, `created_at VARCHAR(40)` | PK id; FK documents, revisions; UNIQUE revision_id; INDEX (project_id, source_document_id) | Reproducible drawings: the exact spec that produced each drawing revision |
 | `revision_links` (new) | `id BIGINT` identity, `project_id`, `revision_id`, `target_revision_id`, `kind VARCHAR(24)` (`drawing_of`, later `component_of`), `target_sha256 CHAR(64)`, `created_at` | PK id; FK both revisions; UNIQUE (revision_id, target_revision_id, kind); INDEX target_revision_id | Where-used queries for drawings and assemblies |
 

@@ -997,3 +997,17 @@ A drawing with a check at `warn` is right but needs a look, so its file is writt
 - **Proposal:** `propose_views` returns the same as a proposal; (d) new kind `view`.
 - (d) **Warning** `DRAWING_OMITS_HOLES`: every hole of the plan without dimensions, with its reason. This also covers holes that were skipped without a warning before (side holes, more than 16).
 - (d) **Check, C14** `hole_<k>_hidden`: declared from rays on the solid; checked against the circles in the saved SVG, which come from TechDraw's own hidden-line removal. A drawn circle with that center and diameter fails the export. Limit: a boss with exactly the same axis and diameter in front of the hole also fails it (safe side).
+
+## D-051 Drawings in the database: document type, spec and link (migration 0009)
+
+**Status:** Step 4 part 4 with the owner's changes a to f is approved (owner, 2026-12-23). The points marked (d) were chosen while building; the owner has not reviewed them. Contracts 1.20 (C4, C22).
+
+- **Type.** `cad_documents.document_type` is `part | drawing | assembly | unknown`. Every existing row becomes `unknown`: any `.FCStd` can be uploaded, so a stored document may be an assembly, and the rows do not say. This replaces the feature file's backfill `part`.
+- **One transaction.** `DbRevisionStore.init_document` and `promote` take `drawing=DrawingSave(spec, scale)`. Revision, spec row and link are committed together; a failure at any point leaves no row and no file.
+- **Ordinary saves are unchanged.** `tests/unit/test_revision_store_unchanged.py` was committed first (`dc15d2a`), green on the old store, and passes unedited on the new one.
+- (d) **No rebuild.** The column is added and dropped with plain SQL that SQLite (3.35 or newer) and PostgreSQL run in place. Alembic's batch mode would rebuild `cad_documents` while `cad_revisions` points at it.
+- (d) **A drawing is never without its spec.** A document of type `drawing` refuses a promote, an overwrite and, **until part 6 copies the spec and the link, a rollback** (`drawing_needs_spec`). No route makes drawings yet, so no one can meet this today.
+- (d) **A failed drawing cannot be saved with an override reason.** The override stays for parts.
+- (d) **`part` is not written yet.** The plan lets app code that built the part itself write `part`, but an agent plan can also build an assembly (C6 0.2), so it must look first. Until then such documents say `unknown`.
+- **Downgrade** drops both tables and the column. Documents, revisions and files stay; drawings then look like ordinary documents, and after a new upgrade they are `unknown`.
+
