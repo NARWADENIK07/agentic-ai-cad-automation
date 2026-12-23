@@ -1,4 +1,4 @@
-"""Drawing sheets made from a part (F33): options, create, read, preview. ``/drawings`` is the F25 intake."""
+"""Drawing sheets made from a part (F33): options, create, read, preview, layout. ``/drawings`` is the F25 intake."""
 
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ from fastapi import APIRouter, Query, Response
 
 from backend.app.api.deps import DrawingSheets, IdempotencyKey
 from backend.app.api.v1.schemas import DrawingSheetCreate
+from backend.app.services.drawing_layout import apply_layout
+from engineering.drawing_engine.layout_patch import LayoutPatch
 
 router = APIRouter(prefix="/projects/{project_id}/documents", tags=["Drawing sheets"])
 Revision = Annotated[
@@ -85,3 +87,22 @@ def sheet_preview(
         media_type="image/svg+xml",
         headers={**PREVIEW_HEADERS, "X-Preview-Sha256": sha256},
     )
+
+
+@router.put("/{name}/layout", status_code=202)
+def change_layout(
+    project_id: str,
+    name: str,
+    body: LayoutPatch,
+    sheets: DrawingSheets,
+    response: Response,
+    idempotency_key: IdempotencyKey = None,
+) -> dict[str, Any]:
+    """Change a drawing: positions, scale, visible views, title block fields, notes. Queues the build of a new
+    revision from the same part revision; no stored revision is changed. What the change does not name stays as
+    drawn. A position that does not fit is refused (422), never moved. 409 when `base_revision_id` is not current."""
+    view, replayed = apply_layout(sheets, project_id, name, body, idempotency_key)
+    if replayed:
+        response.status_code = 200
+        response.headers["Idempotent-Replay"] = "true"
+    return view

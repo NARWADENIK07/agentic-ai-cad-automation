@@ -142,11 +142,23 @@ def download_revision(
 
 @router.post("/{name}/export")
 def export_document(
-    project_id: str, name: str, body: ExportBody, documents: Documents
+    project_id: str,
+    name: str,
+    body: ExportBody,
+    documents: Documents,
+    response: Response,
+    idempotency_key: IdempotencyKey = None,
 ) -> dict[str, Any]:
-    """Export a stored revision. `FCStd` describes a copy of the revision. `STEP`, `IGES` and `STL` run the adapter,
-    re-read the file and return the round-trip report (bounding box, volume, solid count) and the format's limits."""
-    return documents.export(project_id, name, body.format, body.revision_id)
+    """Export a stored revision. `FCStd` describes a copy of the revision. `STEP`, `IGES` and `STL` (parts) run the
+    adapter, re-read the file and return the round-trip report (bounding box, volume, solid count) and the format's
+    limits. `PDF`, `SVG` and `DXF` (drawings) run the adapter, re-read and check the file, and return the checks, the
+    limits, every warning, and `stale` when the part has changed since the drawing was made."""
+    view, replayed = documents.export(
+        project_id, name, body.format, body.revision_id, idempotency_key
+    )
+    if replayed:
+        response.headers["Idempotent-Replay"] = "true"
+    return view
 
 
 @router.get("/{name}/exports/{export_id}/download")

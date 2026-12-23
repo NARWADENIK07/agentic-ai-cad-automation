@@ -334,8 +334,48 @@ class DocumentService:
         return self._store().revision_path(scope.project_id, name, revision_id), view
 
     def export(
+        self,
+        project_id: str,
+        name: str,
+        target_format: str,
+        revision_id: str | None,
+        idempotency_key: str | None = None,
+    ) -> tuple[dict[str, Any], bool]:
+        """One export, by document type and format. A repeated ``Idempotency-Key`` returns the first answer."""
+        scope = self.projects.scope(project_id, Action.DOCUMENT_DOWNLOAD)
+        drawing = self._doc(scope, name).document_type == "drawing"
+
+        def create() -> tuple[str, dict[str, Any]]:
+            if drawing:
+                from backend.app.services.drawing_export import export_drawing
+                from backend.app.services.drawing_sheets import DrawingSheetService
+
+                sheets = DrawingSheetService(self.runtime, self.actor)
+                view = export_drawing(
+                    sheets, project_id, name, target_format, revision_id
+                )
+            else:
+                view = self._export_part(project_id, name, target_format, revision_id)
+            return view.get("export_id") or view["revision_id"], view
+
+        return idempotency.run_once(
+            self.runtime.session_factory,
+            scope.project_id,
+            "export",
+            idempotency_key,
+            {"document": name, "format": target_format, "revision_id": revision_id},
+            create,
+        )
+
+    def _export_part(
         self, project_id: str, name: str, target_format: str, revision_id: str | None
     ) -> dict[str, Any]:
+        if target_format in ("PDF", "SVG", "DXF"):
+            raise CADError(
+                ErrorCode.EXPORT_UNSUPPORTED,
+                f"Only a drawing can be exported to {target_format}. Make a drawing of this part first.",
+                details={"supported": ["FCStd", "STEP", "IGES", "STL"]},
+            )
         if target_format in ("STEP", "IGES", "STL"):
             from backend.app.services.conversion import ConversionService
 

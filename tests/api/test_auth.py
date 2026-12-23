@@ -68,6 +68,7 @@ BODIES = {
             }
         ],
     },
+    "/layout": {"base_revision_id": "rev_x", "notes": ["x"]},
     "/jobs": {"text": "x"},
     "/clarifications": {"answers": {}},
     "/drawing-confirmations": {"confirmations": None},

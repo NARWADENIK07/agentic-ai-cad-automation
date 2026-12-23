@@ -18,6 +18,7 @@ geometry: the mock never claims a real validation.
 from __future__ import annotations
 
 import io
+import json
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -268,6 +269,10 @@ class MockAdapter:
             "operations": ["imported"],
             "file": Path(file).as_posix(),
         }
+        if self.writes_files and zipfile.is_zipfile(file):  # a drawing it wrote itself
+            with zipfile.ZipFile(file) as archive:
+                if "drawing.json" in archive.namelist():
+                    self.drawings[name] = json.loads(archive.read("drawing.json"))
         return ResultEnvelope.ok_result({"document": name}, diagnostics=self._diag())
 
     def import_geometry(
@@ -669,6 +674,10 @@ class MockAdapter:
             with zipfile.ZipFile(buffer, "w") as archive:
                 history = self.documents[request.document.name].get("operations", [])
                 archive.writestr("Document.xml", f"<Document>{history}</Document>")
+                if request.document.name in self.drawings:
+                    archive.writestr(
+                        "drawing.json", json.dumps(self.drawings[request.document.name])
+                    )
             return ResultEnvelope.ok_result(
                 {
                     "format": "FCStd",

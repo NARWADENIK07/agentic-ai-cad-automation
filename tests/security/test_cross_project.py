@@ -25,6 +25,7 @@ BODIES: dict[str, Any] = {
     "runs": {"values": {}},
     "macro": {"values": {}},
     "search": {"query": "x"},
+    "layout": {"base_revision_id": "rev_x", "notes": ["x"]},
     "drawing-sheets": {
         "standard": "ISO",
         "projection": "first_angle",

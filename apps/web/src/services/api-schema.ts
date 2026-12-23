@@ -669,8 +669,10 @@ export interface paths {
         put?: never;
         /**
          * Export Document
-         * @description Export a stored revision. `FCStd` describes a copy of the revision. `STEP`, `IGES` and `STL` run the adapter,
-         *     re-read the file and return the round-trip report (bounding box, volume, solid count) and the format's limits.
+         * @description Export a stored revision. `FCStd` describes a copy of the revision. `STEP`, `IGES` and `STL` (parts) run the
+         *     adapter, re-read the file and return the round-trip report (bounding box, volume, solid count) and the format's
+         *     limits. `PDF`, `SVG` and `DXF` (drawings) run the adapter, re-read and check the file, and return the checks, the
+         *     limits, every warning, and `stale` when the part has changed since the drawing was made.
          */
         post: operations["export_document_api_v1_projects__project_id__documents__name__export_post"];
         delete?: never;
@@ -736,6 +738,28 @@ export interface paths {
          */
         get: operations["inspect_document_api_v1_projects__project_id__documents__name__inspect_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/documents/{name}/layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Layout
+         * @description Change a drawing: positions, scale, visible views, title block fields, notes. Queues the build of a new
+         *     revision from the same part revision; no stored revision is changed. What the change does not name stays as
+         *     drawn. A position that does not fit is refused (422), never moved. 409 when `base_revision_id` is not current.
+         */
+        put: operations["change_layout_api_v1_projects__project_id__documents__name__layout_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2134,7 +2158,7 @@ export interface components {
              * @default FCStd
              * @enum {string}
              */
-            format: "FCStd" | "STEP" | "IGES" | "STL";
+            format: "FCStd" | "STEP" | "IGES" | "STL" | "PDF" | "SVG" | "DXF";
             /** Revision Id */
             revision_id?: string | null;
         };
@@ -2191,6 +2215,51 @@ export interface components {
              * @description Words describing what to look for.
              */
             query: string;
+        };
+        /**
+         * LayoutPatch
+         * @description The change. Every part but ``base_revision_id`` may be left out.
+         */
+        LayoutPatch: {
+            /**
+             * Base Revision Id
+             * @description The drawing revision this change was made on. It must still be the current one.
+             */
+            base_revision_id: string;
+            /**
+             * Notes
+             * @description All notes of the sheet; leave out to keep them.
+             */
+            notes?: string[] | null;
+            /**
+             * Positions
+             * @description View id to its new center on the sheet, mm; `null` lets the app place it.
+             */
+            positions?: {
+                [key: string]: [
+                    number,
+                    number
+                ] | null;
+            };
+            /**
+             * Scale
+             * @description A standard scale as a ratio (0.5 is 1:2). A new scale places all views again.
+             */
+            scale?: number | null;
+            /**
+             * Title Block
+             * @description Only the fields to change; an empty text clears an optional field.
+             */
+            title_block?: {
+                [key: string]: string;
+            };
+            /**
+             * Visible
+             * @description View id to shown or hidden. A hidden view can be shown again.
+             */
+            visible?: {
+                [key: string]: boolean;
+            };
         };
         /** LineGeometry */
         LineGeometry: {
@@ -3742,7 +3811,10 @@ export interface operations {
     export_document_api_v1_projects__project_id__documents__name__export_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Makes a repeated POST return the same resource. */
+                "Idempotency-Key"?: string | null;
+            };
             path: {
                 project_id: string;
                 name: string;
@@ -3863,6 +3935,47 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_layout_api_v1_projects__project_id__documents__name__layout_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes a repeated POST return the same resource. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                project_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayoutPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

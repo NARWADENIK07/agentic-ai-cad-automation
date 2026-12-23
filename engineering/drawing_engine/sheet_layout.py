@@ -309,7 +309,9 @@ def _place(
     others = sorted(
         (v for v in views if v.kind in _ORDER), key=lambda v: _ORDER[v.kind]
     )
-    block = _block(plain, sizes, rooms, projection) if plain else {}
+    # When the person placed every plain view, there is no block to fit.
+    placed = all(v.id in fixed for v in plain)
+    block = {} if placed else _block(plain, sizes, rooms, projection)
     whole = (
         _union(rooms[i].around(c, sizes[i]) for i, c in block.items())
         if block

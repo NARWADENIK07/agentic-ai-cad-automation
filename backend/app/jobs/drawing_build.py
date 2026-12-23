@@ -3,6 +3,9 @@
 ``build_drawing`` saves nothing. Only a build whose checks passed reaches ``DbRevisionStore``, which writes the
 revision, its spec and its link in one transaction. The workspace is removed whatever happens, and a preview
 whose revision was not saved is removed too. Nothing is retried.
+
+With ``base_revision_id`` in the command (a layout edit) the result is the next revision of that drawing, and only
+if the base is still the current one when it is saved.
 """
 
 from __future__ import annotations
@@ -57,7 +60,15 @@ def drive_drawing(
             result = build_drawing(spec, adapter, source, on_stage=on_stage)
             on_stage(SAVE_STAGE)
             record = _save(
-                runtime, store, scope, command["document"], spec, result, adapter
+                runtime,
+                store,
+                scope,
+                command["document"],
+                spec,
+                result,
+                adapter,
+                command.get("base_revision_id"),
+                command.get("placed", sorted(spec.layout)),
             )
     except CADError:
         # A CAD process killed by a cancel or a timeout ends here too, the connect probe included: say which it was.
@@ -67,7 +78,9 @@ def drive_drawing(
         AuditRepository(session, scope).add(
             new_id(IdPrefix.AUDIT),
             "",
-            "drawing.created",
+            "drawing.layout_applied"
+            if command.get("base_revision_id")
+            else "drawing.created",
             scope.actor,
             redact(
                 {
@@ -97,6 +110,8 @@ def _save(
     spec: DrawingSpec,
     result: DrawingResult,
     adapter: Any,
+    base_revision_id: str | None,
+    placed: list[str],
 ) -> Any:
     native = Path(result.native_file)
     drawn = Path(result.preview_file) if result.preview_file else None
@@ -119,14 +134,11 @@ def _save(
                 details={"reason": "preview_integrity"},
             )
         layout = {k: [round(v, 6) for v in xy] for k, xy in result.layout.centers.items()}  # fmt: skip
-        return store.init_document(
-            scope.project_id,
-            document,
-            native,
-            actor=scope.actor,
-            validation_report={
+        saved: dict[str, Any] = {
+            "actor": scope.actor,
+            "validation_report": {
                 **result.validation,
-                "sheet": {**result.report, "layout": layout},
+                "sheet": {**result.report, "layout": layout, "placed": placed},
                 "warnings": result.warnings,
                 "preview": {
                     "id": preview_id,
@@ -135,11 +147,20 @@ def _save(
                     "size_bytes": len(data),
                 },
             },
-            adapter_id=adapter.adapter_id,
-            adapter_version=adapter.adapter_version,
-            operation_ids=result.operation_ids,
-            drawing=DrawingSave(spec, result.layout.scale),
-        )
+            "adapter_id": adapter.adapter_id,
+            "adapter_version": adapter.adapter_version,
+            "operation_ids": result.operation_ids,
+            "drawing": DrawingSave(spec, result.layout.scale),
+        }
+        if base_revision_id is None:
+            return store.init_document(scope.project_id, document, native, **saved)
+        area = store.stage(scope.project_id, document, base_revision_id)
+        try:
+            shutil.copyfile(native, area.working_path)
+            return store.promote(area, **saved)  # CONFLICT when the base is not current
+        except BaseException:
+            store.discard(area, force=True)
+            raise
     except BaseException:
         target.unlink(missing_ok=True)
         raise

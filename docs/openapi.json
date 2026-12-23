@@ -1015,7 +1015,10 @@
               "FCStd",
               "STEP",
               "IGES",
-              "STL"
+              "STL",
+              "PDF",
+              "SVG",
+              "DXF"
             ],
             "title": "Format",
             "type": "string"
@@ -1161,6 +1164,105 @@
           "query"
         ],
         "title": "KnowledgeSearch",
+        "type": "object"
+      },
+      "LayoutPatch": {
+        "additionalProperties": false,
+        "description": "The change. Every part but ``base_revision_id`` may be left out.",
+        "properties": {
+          "base_revision_id": {
+            "description": "The drawing revision this change was made on. It must still be the current one.",
+            "maxLength": 48,
+            "minLength": 1,
+            "title": "Base Revision Id",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "All notes of the sheet; leave out to keep them.",
+            "title": "Notes"
+          },
+          "positions": {
+            "description": "View id to its new center on the sheet, mm; `null` lets the app place it.",
+            "maxProperties": 12,
+            "patternProperties": {
+              "^[a-z][a-z0-9_]{0,63}$": {
+                "anyOf": [
+                  {
+                    "maxItems": 2,
+                    "minItems": 2,
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "title": "Positions",
+            "type": "object"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A standard scale as a ratio (0.5 is 1:2). A new scale places all views again.",
+            "title": "Scale"
+          },
+          "title_block": {
+            "additionalProperties": {
+              "maxLength": 120,
+              "type": "string"
+            },
+            "description": "Only the fields to change; an empty text clears an optional field.",
+            "maxProperties": 20,
+            "propertyNames": {
+              "maxLength": 64
+            },
+            "title": "Title Block",
+            "type": "object"
+          },
+          "visible": {
+            "description": "View id to shown or hidden. A hidden view can be shown again.",
+            "maxProperties": 12,
+            "patternProperties": {
+              "^[a-z][a-z0-9_]{0,63}$": {
+                "type": "boolean"
+              }
+            },
+            "title": "Visible",
+            "type": "object"
+          }
+        },
+        "required": [
+          "base_revision_id"
+        ],
+        "title": "LayoutPatch",
         "type": "object"
       },
       "LineGeometry": {
@@ -4064,7 +4166,7 @@
     },
     "/api/v1/projects/{project_id}/documents/{name}/export": {
       "post": {
-        "description": "Export a stored revision. `FCStd` describes a copy of the revision. `STEP`, `IGES` and `STL` run the adapter,\nre-read the file and return the round-trip report (bounding box, volume, solid count) and the format's limits.",
+        "description": "Export a stored revision. `FCStd` describes a copy of the revision. `STEP`, `IGES` and `STL` (parts) run the\nadapter, re-read the file and return the round-trip report (bounding box, volume, solid count) and the format's\nlimits. `PDF`, `SVG` and `DXF` (drawings) run the adapter, re-read and check the file, and return the checks, the\nlimits, every warning, and `stale` when the part has changed since the drawing was made.",
         "operationId": "export_document_api_v1_projects__project_id__documents__name__export_post",
         "parameters": [
           {
@@ -4083,6 +4185,24 @@
             "schema": {
               "title": "Name",
               "type": "string"
+            }
+          },
+          {
+            "description": "Makes a repeated POST return the same resource.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Makes a repeated POST return the same resource.",
+              "title": "Idempotency-Key"
             }
           }
         ],
@@ -4341,6 +4461,88 @@
         "summary": "Inspect Document",
         "tags": [
           "Documents"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/documents/{name}/layout": {
+      "put": {
+        "description": "Change a drawing: positions, scale, visible views, title block fields, notes. Queues the build of a new\nrevision from the same part revision; no stored revision is changed. What the change does not name stays as\ndrawn. A position that does not fit is refused (422), never moved. 409 when `base_revision_id` is not current.",
+        "operationId": "change_layout_api_v1_projects__project_id__documents__name__layout_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Makes a repeated POST return the same resource.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Makes a repeated POST return the same resource.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LayoutPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Change Layout Api V1 Projects  Project Id  Documents  Name  Layout Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Layout",
+        "tags": [
+          "Drawing sheets"
         ]
       }
     },
