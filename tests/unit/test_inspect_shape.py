@@ -81,15 +81,17 @@ def _called_by(function: str) -> set[str]:
 def test_the_runtime_has_one_hole_rule() -> None:
     """Owner condition: ``inspect_shape`` uses ``_measure_holes`` and never the F22 recognizer.
 
-    Since D-050 it does so through ``_holes_with_sides``, which only adds ``visible_from``. Both inspections
+    Since D-050 it does so through ``_holes_with_sides``, which only adds ``visible_from`` (and, since D-056, through
+    ``_holes_info``, which says when that was cut short). Both inspections
     and the export use that one function, so the hole list is the same everywhere.
     """
     recognizer = {"_recognize_holes", "_recognize_features", "_recognized_holes"}
     assert "_measure_holes" in _called_by("_holes_with_sides")
+    assert "_holes_with_sides" in _called_by("_holes_info")
     assert not _called_by("_holes_with_sides") & recognizer
     for operation in ("_op_inspect_shape", "_op_inspect_document"):
-        assert "_holes_with_sides" in _called_by(operation)
-    assert "_holes_with_sides" in _called_by("_op_export_drawing")
+        assert "_holes_info" in _called_by(operation)
+    assert "_holes_info" in _called_by("_op_export_drawing")
     assert not _called_by("_op_inspect_shape") & recognizer
 
 

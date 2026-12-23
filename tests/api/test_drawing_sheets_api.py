@@ -91,7 +91,13 @@ def test_no_token_and_another_organization(shop, method, route) -> None:
 # ---- options -------------------------------------------------------------------------------
 def test_options_measure_the_part_and_propose_views_with_reasons(shop) -> None:
     out = shop.client.get(f"{shop.documents}/plate/drawing-options").json()
-    assert out["part"] == {"size_mm": [120, 80, 10], "solid_count": 1, "hole_count": 4}
+    assert out["part"] == {
+        "size_mm": [120, 80, 10],
+        "solid_count": 1,
+        "holes_dimensioned_max": 16,
+        "holes_truncated": None,
+        "hole_count": 4,
+    }
     assert out["source"]["document_type"] == "unknown"  # an upload is not measured
     projections = {s["id"]: s["projections"] for s in out["standards"]}
     assert projections == {"ISO": ["first_angle", "third_angle"], "ASME": ["third_angle"]}  # fmt: skip
@@ -397,3 +403,14 @@ def test_stage_names_are_the_builds(shop) -> None:
     nodes = [e["payload"]["node"] for e in shop.events(job["id"]) if e["type"] == "progress"]  # fmt: skip
     assert nodes == [*STAGES, "save"]
     assert deepcopy(body()) == body()
+
+
+def test_the_options_say_when_the_inspection_was_cut_short(shop) -> None:
+    """D-056: what was not measured stays unknown, and the person sees it."""
+    cut = {"field": "visible_from", "measured": 16, "total": 20}
+    hole = shop.part["body"]["holes"][0]
+    shop.part["body"].update(holes=[hole] * 20, holes_truncated=cut)
+    url = f"{shop.documents}/plate/drawing-options"
+    part = shop.client.get(url).json()["part"]
+    assert (part["hole_count"], part["holes_dimensioned_max"]) == (20, 16)
+    assert part["holes_truncated"] == cut

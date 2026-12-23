@@ -966,7 +966,7 @@ def _op_inspect_document(App, doc, params, ctx):
                 "max": [box.XMax, box.YMax, box.ZMax],
                 "size": [box.XLength, box.YLength, box.ZLength],
             },
-            holes=_holes_with_sides(shape),
+            **_holes_info(shape),
         )
         checks.append(
             _check(
@@ -1089,6 +1089,22 @@ def _measure_holes(shape):
 
 
 _SIDES_MAX_HOLES = 16  # a drawing dimensions at most this many (MAX_HOLES_DIMENSIONED)
+
+
+def _holes_info(shape):
+    """``holes`` of an inspection and, when their sides were not all measured, ``holes_truncated`` (D-056).
+
+    Every hole is listed with its position, diameter and depth. Only ``visible_from`` stops at the limit.
+    """
+    holes = _holes_with_sides(shape)
+    info = {"holes": holes}
+    if len(holes) > _SIDES_MAX_HOLES:
+        info["holes_truncated"] = {
+            "field": "visible_from",
+            "measured": _SIDES_MAX_HOLES,
+            "total": len(holes),
+        }
+    return info
 
 
 def _holes_with_sides(shape):
@@ -3072,7 +3088,7 @@ def _op_inspect_shape(App, doc, params, ctx):
                 "max": [box.XMax, box.YMax, box.ZMax],
                 "size": [box.XLength, box.YLength, box.ZLength],
             },
-            "holes": _holes_with_sides(shape),
+            **_holes_info(shape),
         },
         "validation": _report(
             [
@@ -4023,6 +4039,60 @@ def _hole_in_view(source, view_rec, geom, hole_index):
     return hole, best
 
 
+_SAME_MM = 0.01  # holes of one callout, or of one shared position, differ by no more than this (D-056)
+
+
+def _hole_group(source, view_rec, geom, kind, axis, indexes):
+    """Measure every hole of a grouped dimension; returns how many different circles the view shows for them.
+
+    Each hole must exist and be a visible circle. For a ``diameter`` all must have the first one's diameter and
+    depth, for a ``position`` the first one's coordinate along ``axis``.
+    """
+    first, edges = None, set()
+    for index in indexes:
+        hole, (_, edge, cx, cy, _) = _hole_in_view(source, view_rec, geom, index)
+        found = (
+            {"diameter_mm": hole["diameter_mm"], "depth_mm": hole["depth_mm"]}
+            if kind == "diameter"
+            else {"position_mm": cx if axis == "x" else cy}
+        )
+        first = first or found
+        for name, value in found.items():
+            if abs(value - first[name]) > _SAME_MM:
+                raise _Failure(
+                    "INVALID_OPERATION",
+                    "Hole %d does not belong to this dimension: %s is %.3f mm, the first hole has %.3f mm."
+                    % (index, name[:-3], value, first[name]),
+                    {
+                        "reason": "holes_differ",
+                        "hole_index": index,
+                        "what": name,
+                        "value_mm": round(value, 6),
+                        "first_mm": round(first[name], 6),
+                    },
+                )
+        if edge in edges:
+            raise _Failure(
+                "INVALID_OPERATION",
+                "Hole %d is the same circle in this view as another hole of the group."
+                % index,
+                {"reason": "same_circle", "hole_index": index},
+            )
+        edges.add(edge)
+    return len(edges)
+
+
+def _callout_prefix(standard, count, dxf=False):
+    """TechDraw format of a grouped diameter: ``4× Ø%.2w`` (``%.2w`` drops trailing zeros).
+
+    In a DXF the signs are ASCII codes: TechDraw writes UTF-8 into a file that declares ANSI_1252 (D-056).
+    """
+    times, dia = ("X" if standard == "ASME" else "\u00d7"), "\u00d8"
+    if dxf:
+        times, dia = times.replace("\u00d7", "\\U+00D7"), "%%c"
+    return ("%d%s " % (count, times) if count > 1 else "") + dia + "%.2w"
+
+
 def _drawn_dimension(doc, rec, source, geom, view_rec):
     """Measure one recorded dimension on the drawing itself: ``{"value_mm", "p1", "p2", "valid"}``.
 
@@ -4117,6 +4187,12 @@ def _op_add_dimension(App, doc, params, ctx):
         "hole_index": params.get("hole_index"),
     }
     rec["source"] = "derived" if kind == "position" else "measured"
+    count = None
+    if params.get("hole_indexes"):
+        group = list(params["hole_indexes"])
+        count = _hole_group(source, view_rec, geom, kind, rec["axis"], group)
+        # The dimension is drawn at the first hole; ``hole_indexes`` marks a grouped drawing.
+        rec.update(hole_index=group[0], hole_indexes=group)
     if kind in ("length", "diameter", "depth"):
         dim = doc.addObject("TechDraw::DrawViewDimension", "dim_" + did)
         if kind == "length":
@@ -4139,8 +4215,12 @@ def _op_add_dimension(App, doc, params, ctx):
             dim.Type = "DistanceX" if rec["axis"] == "x" else "DistanceY"
             dim.References2D = [(view, "Vertex%d" % e[0]) for e in ends]
         else:
-            _, best = _hole_in_view(source, view_rec, geom, params["hole_index"])
+            _, best = _hole_in_view(source, view_rec, geom, rec["hole_index"])
             dim.Type = "Diameter"
+            if count:
+                dim.FormatSpec = _callout_prefix(
+                    _meta_get(doc, "cadstudio_standard"), count
+                )
             dim.References2D = [(view, "Edge%d" % best[1])]
         page.addView(dim)
         dim.Label = did
@@ -4202,6 +4282,7 @@ def _op_add_dimension(App, doc, params, ctx):
             "kind": kind,
             "value_mm": round(drawn["value_mm"], 6),
             "source": rec["source"],
+            **({"hole_indexes": rec["hole_indexes"], "count": count} if count else {}),
         },
     }
 
@@ -4312,6 +4393,17 @@ def _op_export_drawing(App, doc, params, ctx):
                 "p2": tuple(round(c, 4) for c in drawn["p2"]),
             }
         )
+        group = rec.get("hole_indexes")
+        if group:  # counted again on the saved drawing, not taken from the record
+            count = _hole_group(
+                source, v["_rec"], v["_geom"], rec["kind"], rec.get("axis"), group
+            )
+            dims[-1].update(hole_indexes=group, count=count)
+            if rec["kind"] == "diameter" and params.get("format") == "DXF":
+                # Only in memory, for this file; the saved drawing keeps the plain signs.
+                doc.getObject("dim_" + rec["id"]).FormatSpec = _callout_prefix(
+                    _meta_get(doc, "cadstudio_standard"), count, dxf=True
+                )
         if rec["kind"] == "depth":
             expected_depths.append(
                 {
@@ -4369,7 +4461,7 @@ def _op_export_drawing(App, doc, params, ctx):
                     "min": [box.XMin, box.YMin, box.ZMin],
                     "max": [box.XMax, box.YMax, box.ZMax],
                 },
-                "holes": _holes_with_sides(shape),
+                **_holes_info(shape),
             },
         },
         "source_changed": current is not None and current != stored,

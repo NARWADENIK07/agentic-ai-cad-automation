@@ -494,7 +494,7 @@ def inspect_shape(insp: dict[str, Any] | None) -> dict[str, Any]:
             "The document holds more than one solid; they are not merged.",
             details={"reason": "multi_solid", "solids_found": count},
         )
-    keys = ("id", "volume_mm3", "bounding_box_mm", "holes")
+    keys = ("id", "volume_mm3", "bounding_box_mm", "holes", "holes_truncated")
     return {
         "operation": "inspect_shape",
         "body": {**{k: body[k] for k in keys if k in body}, "solid_count": count},
@@ -641,7 +641,9 @@ def run(
         planned = (
             _plan_depth(insp, view, params)
             if section
-            else _plan_one(insp, view["direction"], params)
+            else (_plan_group if params.get("hole_indexes") else _plan_one)(
+                insp, view["direction"], params
+            )
         )
         did = params["dimension_id"]
         checks = [_pass(f"dimension_value_{did}")]
@@ -674,6 +676,11 @@ def run(
                 "kind": planned.kind,
                 "value_mm": planned.expected_mm,
                 "source": planned.source,
+                **(
+                    {"hole_indexes": planned.hole_indexes, "count": planned.count}
+                    if planned.hole_indexes
+                    else {}
+                ),
             },
             "simulated": True,
         }, new
@@ -701,7 +708,10 @@ def run(
         dm = _dimension(
             insp, p.model_copy(update={"view": state["views"][p.view]["direction"]})
         )
-        dims.append(dm.model_copy(update={"view": p.view}))
+        group = (
+            {"hole_indexes": p.hole_indexes, "count": p.count} if p.hole_indexes else {}
+        )
+        dims.append(dm.model_copy(update={"view": p.view, **group}))
     directions = [
         v["direction"]
         for v in state["views"].values()
@@ -841,6 +851,30 @@ def _bounds(
 ) -> dict[str, tuple[float, float]]:
     _, (w, h) = view_edges(insp, direction, scale)
     return {"min": (-w / 2, -h / 2), "max": (w / 2, h / 2)}
+
+
+def _plan_group(
+    insp: dict[str, Any], direction: str, params: dict[str, Any]
+) -> PlannedDimension:
+    """A grouped dimension (D-056): every hole is looked up, and one that differs from the first is refused."""
+    group = params["hole_indexes"]
+    one = {**params, "hole_indexes": None}
+    found = [_plan_one(insp, direction, {**one, "hole_index": k}) for k in group]
+    depths = [float(_hole(insp, k)["depth_mm"]) for k in group]
+    for k, p, depth in zip(group, found, depths, strict=True):
+        pairs = {"value": (p.expected_mm, found[0].expected_mm)}
+        if p.kind == "diameter":
+            pairs = {"diameter": pairs["value"], "depth": (depth, depths[0])}
+        for what, (value, first) in pairs.items():
+            if abs(value - first) > LINEAR_TOL_MM:
+                raise _refuse(
+                    ErrorCode.INVALID_OPERATION,
+                    f"Hole {k} does not belong to this dimension: {what} is {value:.3f} mm, the first hole has "
+                    f"{first:.3f} mm.",
+                    "holes_differ",
+                    hole_index=k,
+                )
+    return found[0].model_copy(update={"hole_indexes": group, "count": len(group)})
 
 
 def _plan_one(

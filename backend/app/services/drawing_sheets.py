@@ -40,6 +40,7 @@ from common.ids import IdPrefix, new_id
 from engineering.drawing_engine.build import DETAIL_RATIOS, check_spec
 from engineering.drawing_engine.layout import LayoutError
 from engineering.drawing_engine.models import (
+    MAX_HOLES_DIMENSIONED,
     SHEET_SIZES_MM,
     STANDARD_SCALES,
     scale_label,
@@ -254,6 +255,9 @@ class DrawingSheetService:
                 "size_mm": box.get("size"),
                 "solid_count": shape["body"].get("solid_count"),
                 "hole_count": len(shape["body"].get("holes") or []),
+                # D-056: a sheet dimensions at most this many holes; ``holes_truncated`` says what was not measured.
+                "holes_dimensioned_max": MAX_HOLES_DIMENSIONED,
+                "holes_truncated": shape["body"].get("holes_truncated"),
             },
             "standards": [
                 {"id": s, "projections": p, "suggested_projection": SUGGESTED_PROJECTION[s]}

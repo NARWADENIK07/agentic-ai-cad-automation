@@ -53,7 +53,8 @@ ZERO_AXIS_TOL = 1e-6
 class PlannedDimension(BaseModel):
     """A dimension the drawing must contain, with the value the model gives for it.
 
-    ``count`` is the number of holes a grouped diameter callout stands for (F33 2f; 1 otherwise).
+    ``count`` is the number of holes a grouped dimension stands for (1 otherwise), ``hole_indexes`` are those holes
+    (D-056); ``hole_index`` is then the first of them.
     ``depth`` (F33) is drawn only on a section view.
     """
 
@@ -65,6 +66,7 @@ class PlannedDimension(BaseModel):
     expected_mm: float
     source: DimensionSource
     hole_index: int | None = None
+    hole_indexes: list[int] | None = None
     count: int = Field(default=1, ge=1)
 
 
