@@ -637,3 +637,55 @@ Status: Accepted (engine-internal; no contract change). Feature: F33.
 3. **Reason location.** The reason `bad_object_name` is reported in `details.problems[].reason`, the convention used for every parameter error. The F33 spec table said `details.reason`; the convention wins, and this addendum records the difference.
 4. **No C5 change.** The guard is an engine check, not a request field, so no CONTRACTS version bump is needed (D-S7, F33 spec section 3 step 6).
 5. **Scope.** Only view ids. Dimension ids (`dim_<id>`) are not TechDraw objects and keep the existing `Ident` rule.
+
+## D-047 Drawing data v3 (C15) and depth dimensions (F33 Step 3)
+
+**Status:** proposed, awaiting approval (2026-12-23). Written before any code, per the owner's order.
+
+**Context.** Step 3 draws section views, detail views and hatching, and depth dimensions on sections. The v2 model (D-046) has no place for a cut line, a detail circle, the hatch geometry or the expected cut-face area, and `DimensionModel` cannot carry a depth. Owner answers (2026-12-23): Q1 option A (fields on `ViewModel`), Q3 option A (depth kind with an axis rule; depth is verified by reading the saved sheet back).
+
+**Decision.**
+
+1. **New optional fields on `ViewModel` (C15, additive).** All default to empty or `null`. F24, 2a to 2g data load unchanged.
+   - `cut_line`: `null` or `{p1, p2, label, arrows}`. `p1`, `p2` are points in the base view's view units (Y up). `label` is a capital letter (`A`). Only views of kind `section` carry it.
+   - `detail_circle`: `null` or `{center, radius_mm, label, ratio}`. `center` in base view units; `radius_mm` in base view units; `ratio` a standard detail ratio (2, 5 or 10, relative to the real part, ISO 5455). Only the base view carries it; the detail view has its own `label`.
+   - `hatch`: `list[list[point]]`. Closed polygons of the cut face in the section view's units. Empty for non-section views.
+   - `expected_cut_area_mm2`: `null` or a number. The cut-face area measured by the runtime from the source solid (`Part` slice at the cut plane). Used only by the independent check (D-S1).
+2. **`DimensionModel.kind` gains `depth`.** Rules: `depth` needs an `axis` (the section view's `y`, the in-plane axis along the hole); `depth` is allowed only on a view of kind `section`; the source is `measured`. The validator on `DrawingModel` refuses a depth on any other view.
+3. **Depth verification.** The depth value is read back from the saved sheet (the SVG `data-value-mm` and the drawn points), not only from the model. Same rule as lengths (C14 three-way check).
+4. **`DrawingModel` gains no required fields.** The title block and notes stay as D-046.
+
+**Compatibility.** Each new field is optional on read. A v2 document (any 2a to 2g output) loads and renders byte-identically (the F33 2g tests already pin this for the SVG and PDF). Tests for the new fields are added in the stage that introduces each field, because a test for a field that does not exist yet can only fail.
+
+**Consequences.** Renderers draw the cut line, the detail circle and the hatch only when the data has them. Verify gains the C14 ids in D-048 point 4.
+
+**Not decided here.** Counterbore and pocket sections (Q4 option C: follow-up item, home F38).
+
+## D-048 Drawing operations and protocol (C5, C8, C13, C14), CONTRACTS 1.17 (F33 Step 3)
+
+**Status:** proposed, awaiting approval (2026-12-23). One CONTRACTS bump, to 1.17, covers C5, C8, C13, C14 and C15 (owner answer Q2 option A).
+
+**Context.** F33 Step 3 needs new operations, two capability features and the DXF path. The naming guard (D-046 addendum 4) is an engine check, not a contract change, and is not part of this ADR.
+
+**Decision.**
+
+1. **C5 new operations** (all in `DRAWING_OPERATIONS`, risk `low`, each refused before a process starts if its parameters are invalid):
+   - `inspect_shape` (read-only): `source_document` (a `.FCStd` in the workspace or a geometry import). Returns solid count, bounding box, and holes from the F22 recognizer when present. A source with more than one solid is refused with `INVALID_PARAMETERS`, reason `multi_solid`. Primitives and geometry-only imports become drawable through it. Bodies keep using `inspect_document`.
+   - `add_section_view`: `view_id` (naming guard), `base_view`, `cut` (a measured feature reference plus `axis`), `label` (a capital letter), `position`.
+   - `add_detail_view`: `view_id`, `base_view`, `anchor` (a measured feature reference), `radius_mm`, `ratio` (2, 5 or 10), `label`, `position`.
+   - `add_annotation`: `kind` `note` (text, validated by `validate_notes`) or `center_marks` (a `view_id`). Center marks are drawn only if the S6 acceptance passes (stage d); otherwise the capability row is `unsupported` on that platform.
+   - `set_title_block`: a field map validated against `REQUIRED_FIELDS` and `FIELD_LABELS` by `build_title_block`. A missing required field is refused by name.
+2. **C5 changed operations** (additive parameters):
+   - `create_drawing` gains `projection` (`first_angle | third_angle`). Required: no default in the schema (rule 5). ASME accepts `third_angle` only.
+   - `add_view` gains `show_hidden` (boolean, required).
+   - `export_drawing` gains format `DXF`. DXF is written by the runtime with `TechDraw.writeDXFPage` into the run directory; the app copies it and re-reads it.
+3. **C8 capability rows and features.** Rows: `add_section_view`, `add_detail_view`, `add_annotation`, `set_title_block`, `inspect_shape`. Features: `drawing_sections`, `drawing_details`, `drawing_hidden_lines`, `drawing_dxf` (booleans). `formats.drawing_export` is `["SVG","PDF","DXF"]` as probed. A row is `unsupported` with a `reasons` entry on a platform where its acceptance failed (S1, S2 for sections and details; S6 for center marks).
+4. **C14 check ids added** (the six in `sheet_checks` and `vector_checks` already exist from 2g and are listed for completeness): `view_<id>_from_brep` (the view's edges came from the TechDraw view of the `Source` shape; edge count above zero), `section_<id>_hatch_area` (the hatched area read back from the saved SVG agrees with `expected_cut_area_mm2` within 1 %; a deliberately wrong expected area must fail), `detail_<id>_scale_measured` (the detail's drawn scale, measured, equals its label ratio), `dxf_reread` (entity counts above zero and every dimension value present as text in the re-read file).
+5. **C13 protocol.** The new operations use the existing request and response shapes. `RuntimeViewDirection` gains `left` only after the runtime maps it and a fresh-process read-back passes (D-046 amendment, Step 3 acceptance 10). The DXF export and the read-back of the saved file are done in the runtime's read-only path.
+6. **Naming guard.** Unchanged from D-046 addendum 4. It applies to every new view-producing operation: section and detail views get `view_<id>` names too.
+
+**Compatibility.** Existing operations, their parameters and their responses do not change except the additive fields in point 2, and `create_drawing` projection becomes required for new calls. F24 callers that omit `projection` are refused with `INVALID_PARAMETERS` (reason `missing`); this is the one breaking point, and it is intentional (no invented engineering value, rule 5). The F24 tests that build a drawing will pass `projection` explicitly. This change is proposed here; the owner approves it before any code.
+
+**Consequences.** `inspect_shape` changes nothing in existing inspection output. `RuntimeViewDirection` stays F24-only until its acceptance passes. The mock adapter simulates every new operation from scripted data (`simulated: true`).
+
+**Not decided here.** Counterbore and pocket sections (follow-up, home F38). The ISO first-angle default flip (F33-K2, its own approved step after Step 3).
