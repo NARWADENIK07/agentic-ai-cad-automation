@@ -60,6 +60,8 @@ All paths start with `/api/v1/projects/{project}/documents`. Making and changing
 4. `PUT /{drawing}/layout` moves, hides or shows views and changes the scale, title fields or notes. It saves a new revision
    of the same part revision. A view you placed stays where you put it, also at a new scale; if it does not fit there, the
    change is refused and names the view. Send `null` as its position to let the app place it.
+   Equal holes share one callout, such as `4× Ø8` (`4X Ø8` in ASME). A drawing made before this existed keeps its single
+   dimensions until you change its layout; the answer then says so with `DIMENSIONS_REGROUPED`.
 5. `POST /{drawing}/export` gives PDF, SVG, DXF or FCStd. Read the `warnings`: the DXF has no hole position dimensions, title
    block or center marks.
 
