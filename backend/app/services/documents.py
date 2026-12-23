@@ -311,10 +311,11 @@ class DocumentService:
         return idempotency.run_once(
             self.runtime.session_factory,
             scope.project_id,
-            f"rollback:{name}",
+            "rollback",
             idempotency_key,
-            {"revision_id": revision_id},
+            {"document": name, "revision_id": revision_id},
             create,
+            old=idempotency.OldScope("rollback:", name, {"revision_id": revision_id}),
         )
 
     def revision_file(

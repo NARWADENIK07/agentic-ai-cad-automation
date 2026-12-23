@@ -53,7 +53,16 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-None. F30 is done; the last feature closed here was F30 on 2026-12-16.
+### CH-3 (chore, approved by the owner 2026-12-23): fixed idempotency scope for rollback
+
+- **Branch:** `chore/CH-3-idempotency-scope`, from `main` (`e0164aa`), pushed. **Not merged; `main` is not touched.** The owner decides about the merge.
+- **Done:** D-055. `backend/app/services/idempotency.py` (`OldScope`, length check), `backend/app/services/documents.py` (`rollback`), `tests/api/test_idempotency_scope.py`.
+- **Every place that gives `run_once` a scope:** `rollback:<name>` was the only one built from a name; fixed. Already fixed words on `main`: `request`, `batch`, `change.create`, `knowledge.add`, `rules.add`, `workflow_run`, `workflow`. On the F33 branch only: `export`, `drawing_sheet`, `drawing_layout`.
+- **Before and after on postgres:16** (first call, then the retry): 23 characters 201 and 200, 3 revisions, both times. 24, 40 and 80 characters: before 500 and 500 with 3, then 4 revisions; after 201 and 200 with 3 revisions. SQLite: 201 and 200 with 3 revisions, before and after.
+- **Tests:** @@TESTS@@
+- **When F33 and this branch meet:** delete `tests/api/test_idempotency_postgres.py` of F33 (its strict `xfail` marks fail once the fix is there; `test_idempotency_scope.py` replaces it) and close its open issue F33-IDEMPOTENCY-SCOPE. The code merges without a conflict; the documents under `docs/plan` conflict.
+- **Next:** nothing is approved. F33 goes on on its own branch (`feature/F33-drawing-workspace`); its PROGRESS there says what is left.
+- **PostgreSQL test:** `docker run -d --name <own name> --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD=... -p 127.0.0.1::5432 postgres:16`, then `CADSTUDIO_TEST_POSTGRES_URL=postgresql+psycopg://... .venv/bin/python -m pytest -m integration tests/api/test_idempotency_scope.py`, then remove only that container.
 
 ## Environment facts
 
@@ -102,6 +111,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 
 | Found in | Issue | Severity | Planned fix |
 |---|---|---|---|
+| CH-3 | `run_once` (`backend/app/services/idempotency.py`) writes the `Idempotency-Key` after the work is done. A crash between the two, or two calls with one key at the same moment, can do the work twice (read in the code, not reproduced). Every action with a key is concerned | medium | Own chore: reserve the key before the work |
 | F00 | `CADExecutor.run_macro` returns no `log_file`; `create_box` error says `Check log: None` | low | F02 |
 | F00 | `ConeParameters` / `CreateConeOperation` lack `strict=True`, unlike other creation schemas | low | F01 or F02 |
 | F00 | Ruff runs only `E4,E7,E9,F`; import sorting, bugbear, pyupgrade and RUF022 (36 findings with defaults) deferred | low | separate chore |
