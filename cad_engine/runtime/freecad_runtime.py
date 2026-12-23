@@ -2802,6 +2802,20 @@ def _model_view_bounds(shape, direction):
     )
 
 
+def _hidden_polylines(view, scale, geom):
+    """Hidden edges of a TechDraw view in the frame of ``geom`` (unscaled view units, Y up, centered).
+
+    Same transform as ``_view_geometry``; the visible-edge center is subtracted so the hidden lines
+    line up with the drawn views. Returns polylines (possibly empty).
+    """
+    cx, cy = geom.get("center", (0.0, 0.0))
+    out = []
+    for edge in view.getHiddenEdges():
+        pts = edge.discretize(Deflection=0.02)
+        out.append([(p.x / scale - cx, -p.y / scale - cy) for p in pts])
+    return out
+
+
 def _view_geometry(view, scale):
     """Visible edges of a TechDraw view as polylines in unscaled view units, Y up, centered on their bounds.
 
@@ -2910,6 +2924,7 @@ def _op_create_drawing(App, doc, params, ctx):
         cadstudio_source_sha256=sha,
         cadstudio_sheet=params["sheet"],
         cadstudio_standard=params["standard"],
+        cadstudio_projection=params["projection"],
         cadstudio_scale=repr(scale),
         cadstudio_title=params.get("title") or params["source_document"],
     )
@@ -2976,6 +2991,7 @@ def _op_add_view(App, doc, params, ctx):
     view.X = params["position"]["x"]
     view.Y = params["position"]["y"]
     view.Label = vid
+    view.HardHidden = bool(params["show_hidden"])
     doc.recompute()
     geom = _view_geometry(view, scale)
     views = _meta_json(doc, "cadstudio_views")
@@ -2985,6 +3001,7 @@ def _op_add_view(App, doc, params, ctx):
             "direction": direction,
             "x": params["position"]["x"],
             "y": params["position"]["y"],
+            "show_hidden": bool(params["show_hidden"]),
         }
     )
     _meta_put_json(doc, "cadstudio_views", views)
@@ -3272,6 +3289,11 @@ def _op_export_drawing(App, doc, params, ctx):
                     "max": (round(mx1, 4), round(my1, 4)),
                 },
                 "edges": _round_edges(geom["edges"]),
+                "hidden_edges": _round_edges(
+                    _hidden_polylines(view, scale, geom)
+                    if rec.get("show_hidden")
+                    else []
+                ),
                 "_geom": geom,
                 "_rec": rec,
             }
@@ -3318,6 +3340,8 @@ def _op_export_drawing(App, doc, params, ctx):
             "source_sha256": stored,
             "sheet": _meta_get(doc, "cadstudio_sheet"),
             "standard": _meta_get(doc, "cadstudio_standard"),
+            # Drawings saved before D-048 have no record; they were drawn third-angle (audit K-2).
+            "projection": _meta_get(doc, "cadstudio_projection", "third_angle"),
             "scale": scale,
             "units": "mm",
             "views": views,

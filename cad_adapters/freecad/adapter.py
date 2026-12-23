@@ -134,6 +134,12 @@ def build_capabilities(probe_data: dict[str, Any]) -> CapabilityReport:
             if asm_ok
             else [],  # F23: fixed, revolute, slider on planar faces
             "drawing": bool(modules.get("techdraw")) and not no_draw,
+            # D-048 (C8). Advertised only once implemented and tested: hidden lines in stage a2.
+            # Sections (stage b), details (stage c) and DXF (stage a3) stay False until then.
+            "drawing_hidden_lines": bool(modules.get("techdraw")) and not no_draw,
+            "drawing_sections": False,
+            "drawing_details": False,
+            "drawing_dxf": False,
             "preview_mesh": bool(
                 part
             ),  # F17: export_document(target_format="GLB"), a derived display mesh

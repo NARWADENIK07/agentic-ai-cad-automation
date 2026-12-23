@@ -390,8 +390,14 @@ class PrimitiveExecutor:
                 "scale": model.scale,
                 "sheet": model.sheet,
                 "standard": model.standard,
+                "projection": model.projection,
                 "views": [
-                    {"id": v.id, "direction": v.direction, "edge_count": len(v.edges)}
+                    {
+                        "id": v.id,
+                        "direction": v.direction,
+                        "edge_count": len(v.edges),
+                        "hidden_edge_count": len(v.hidden_edges),
+                    }
                     for v in model.views
                 ],
                 "dimensions": [

@@ -25,7 +25,7 @@ from engineering.drawing_engine import (
     render_svg,
 )
 from engineering.drawing_engine.plan import VIEW_AXES
-from engineering.drawing_engine.synth import _dimension, view_edges
+from engineering.drawing_engine.synth import _dimension, hidden_edges, view_edges
 from engineering.drawing_engine.models import DimensionModel, ViewModel
 
 LINEAR_TOL_MM = 0.01
@@ -100,6 +100,7 @@ def run(
             "source": src,
             "sheet": params["sheet"],
             "standard": params["standard"],
+            "projection": params["projection"],
             "scale": float(scale),
             "title": params.get("title") or src,
             "views": {},
@@ -135,6 +136,7 @@ def run(
                 params["view_id"]: {
                     "direction": params["direction"],
                     "center": (params["position"]["x"], params["position"]["y"]),
+                    "show_hidden": params["show_hidden"],
                 },
             },
         }
@@ -207,6 +209,7 @@ def run(
             center_mm=v["center"],
             bounds=_bounds(insp, v["direction"], state["scale"]),
             edges=view_edges(insp, v["direction"], state["scale"])[0],
+            hidden_edges=hidden_edges(insp, v["direction"]) if v["show_hidden"] else [],
         )
         for vid, v in state["views"].items()
     ]
@@ -225,6 +228,7 @@ def run(
         source_sha256=state["sha"],
         sheet=state["sheet"],
         standard=state["standard"],
+        projection=state["projection"],
         scale=state["scale"],
         views=views,
         dimensions=dims,
@@ -265,8 +269,14 @@ def run(
             "scale": model.scale,
             "sheet": model.sheet,
             "standard": model.standard,
+            "projection": model.projection,
             "views": [
-                {"id": v.id, "direction": v.direction, "edge_count": len(v.edges)}
+                {
+                    "id": v.id,
+                    "direction": v.direction,
+                    "edge_count": len(v.edges),
+                    "hidden_edge_count": len(v.hidden_edges),
+                }
                 for v in model.views
             ],
             "dimensions": [

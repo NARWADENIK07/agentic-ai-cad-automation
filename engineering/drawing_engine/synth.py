@@ -169,3 +169,46 @@ def _dimension(inspection: dict[str, Any], p: PlannedDimension) -> DimensionMode
         p1=corner,
         p2=(center[0], corner[1]) if p.axis == "x" else (corner[0], center[1]),
     )
+
+
+_AXIS_INDEX = {"x": 0, "y": 1, "z": 2}
+
+
+def hidden_edges(
+    inspection: dict[str, Any], direction: str
+) -> list[list[tuple[float, float]]]:
+    """Hidden lines of one orthographic view of the bounding-box model (view units, centered).
+
+    The rule (F33 stage a2): a hole whose axis lies in the view plane shows its two bore walls as
+    hidden lines, spanning the hole (its ``depth_mm``, or to the far face for a through hole). A hole
+    along the viewing direction is a circle and has no hidden walls. Isometric views have none.
+    """
+    if direction == "isometric":
+        return []
+    box = inspection["body"]["bounding_box_mm"]
+    lo, hi = box["min"], box["max"]
+    ax, ay = VIEW_AXES[direction]
+    ia, ib = _AXIS_INDEX[ax], _AXIS_INDEX[ay]
+    mid_a, mid_b = (lo[ia] + hi[ia]) / 2, (lo[ib] + hi[ib]) / 2
+    out: list[list[tuple[float, float]]] = []
+    for hole in inspection["body"].get("holes", []):
+        axis = hole["axis"]
+        k = max(range(3), key=lambda n: abs(axis[n]))
+        if k == ia:
+            along, across = ia, ib
+        elif k == ib:
+            along, across = ib, ia
+        else:
+            continue
+        c = hole["center_mm"]
+        r = hole["diameter_mm"] / 2
+        length = hole.get("depth_mm") or (hi[along] - c[along])
+        for side in (-r, r):
+            ends = []
+            for s_along in (c[along], c[along] + length):
+                q = [0.0, 0.0, 0.0]
+                q[along] = s_along
+                q[across] = c[across] + side
+                ends.append((q[ia] - mid_a, q[ib] - mid_b))
+            out.append(ends)
+    return out

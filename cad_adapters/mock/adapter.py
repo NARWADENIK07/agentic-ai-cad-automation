@@ -216,6 +216,11 @@ class MockAdapter:
                 "assembly": True,
                 "assembly_joints": list(JOINT_TYPES),
                 "drawing": True,
+                # D-048 (C8): same keys and values as the FreeCAD adapter (see test_drawing_adapters).
+                "drawing_hidden_lines": True,
+                "drawing_sections": False,
+                "drawing_details": False,
+                "drawing_dxf": False,
             },
             reasons={
                 op: "The mock adapter does not implement this operation."

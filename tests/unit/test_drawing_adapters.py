@@ -47,7 +47,7 @@ def m():
     return adapter
 
 
-def make(m, scale=1.0, views=("front", "top"), all_dims=True):
+def make(m, scale=1.0, views=("front", "top"), all_dims=True, show_hidden=False):
     centers = layout_views("A3", (120, 80, 10), list(views), scale, 5)
     r = call(
         m,
@@ -71,7 +71,7 @@ def make(m, scale=1.0, views=("front", "top"), all_dims=True):
             {
                 "view_id": v,
                 "direction": v,
-                "show_hidden": False,
+                "show_hidden": show_hidden,
                 "position": pos(*centers[v]),
             },
             doc,
