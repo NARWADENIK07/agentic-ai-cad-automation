@@ -332,22 +332,37 @@ def test_a_tampered_or_missing_preview_is_not_served(shop) -> None:
 
 
 # ---- owner's points on D-051 ------------------------------------------------------------------
-def test_rolling_back_a_drawing_is_refused_and_creates_no_revision(shop) -> None:
-    job = shop.drawing()
-    revision = job["result"]["revision_id"]
+def test_rolling_back_a_drawing_copies_its_spec_and_link(shop) -> None:
+    """Replaces the refusal test of part 4 (owner, 2026-12-23)."""
+    first = shop.drawing()["result"]["revision_id"]
     url = f"{shop.documents}/plate_drw/revisions"
-    before = shop.client.get(url).json()["items"]
-    files = sorted((shop.api.runtime.workspace / "store").rglob("*.FCStd"))
-    out = shop.client.post(f"{url}/{revision}/rollback", json={"confirm_name": "plate_drw"})  # fmt: skip
-    error(out, 400, "INVALID_OPERATION")
     second = _second_drawing_revision(shop)
-    assert second != revision
-    out = shop.client.post(f"{url}/{revision}/rollback", json={"confirm_name": "plate_drw"})  # fmt: skip
-    message = error(out, 400, "INVALID_OPERATION")
-    assert "drawing cannot be rolled back yet" in message
-    after = shop.client.get(url).json()["items"]
-    assert [r["id"] for r in after] == [before[0]["id"], second]
-    assert len(sorted((shop.api.runtime.workspace / "store").rglob("*.FCStd"))) == len(files) + 1  # fmt: skip
+
+    def sheet(revision: str = "") -> dict:
+        query = f"?revision={revision}" if revision else ""
+        return shop.client.get(f"{shop.documents}/plate_drw/sheet{query}").json()
+
+    old = sheet(first)
+    assert sheet()["revision"]["id"] == second
+    out = shop.client.post(f"{url}/{first}/rollback", json={"confirm_name": "plate_drw"})  # fmt: skip
+    assert out.status_code == 201, out.text
+    new = sheet()
+    third = out.json()["revision"]["revision_id"]
+    assert new["revision"]["id"] == third and third not in (first, second)
+    assert (new["revision"]["number"], new["revision"]["kind"]) == (3, "rollback")
+    assert new["revision"]["sha256"] == old["revision"]["sha256"]
+    own = ("revision", "is_head", "preview_url")
+    assert {k: v for k, v in new.items() if k not in own} == {
+        k: v for k, v in old.items() if k not in own
+    }
+    assert new["dimensions"] and new["source"]["document"] == "plate"
+    pictures = [shop.client.get(s["preview_url"]) for s in (old, new)]
+    assert [p.status_code for p in pictures] == [200, 200]
+    assert pictures[0].content == pictures[1].content
+    # Going back to the current revision is still refused, and creates nothing.
+    out = shop.client.post(f"{url}/{third}/rollback", json={"confirm_name": "plate_drw"})  # fmt: skip
+    error(out, 400, "INVALID_OPERATION")
+    assert len(shop.client.get(url).json()["items"]) == 3
 
 
 def _second_drawing_revision(shop) -> str:

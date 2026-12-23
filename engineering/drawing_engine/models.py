@@ -77,6 +77,12 @@ def scale_label(scale: float) -> str:
     return f"1:{1 / scale:g}"
 
 
+def scale_from_label(label: str) -> float:
+    """The ratio of a ``scale_label``: ``"1:2"`` -> ``0.5``."""
+    drawn, real = label.split(":")
+    return float(drawn) / float(real)
+
+
 def frame_rect(sheet: str) -> tuple[float, float, float, float]:
     """Drawing frame ``(x0, y0, x1, y1)`` in sheet mm."""
     w, h = SHEET_SIZES_MM[sheet]

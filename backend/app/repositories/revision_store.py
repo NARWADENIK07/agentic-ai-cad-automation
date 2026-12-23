@@ -11,7 +11,8 @@ database holds the manifest: storage key, sha256, size and metadata. Atomicity r
 
 A drawing revision (F33) is saved with ``drawing=DrawingSave(...)``: the revision row, its ``drawing_specs`` row
 and its ``revision_links`` row are in that same transaction, so there is never one without the others. A document
-of type ``drawing`` takes no revision without them.
+of type ``drawing`` takes no revision without them. A rollback of a drawing copies all three, and the stored report
+(what was drawn, the checks and the preview), from the revision it goes back to.
 
 Staging areas stay on the filesystem exactly as in ``FilesystemRevisionStore``. The store
 acts for one fixed ``actor``; every query goes through the scoped repositories, and the
@@ -39,7 +40,7 @@ from backend.app.repositories.runs import (
 )
 from common.errors import CADError, ErrorCode
 from common.ids import IdPrefix, new_id
-from engineering.drawing_engine.models import scale_label
+from engineering.drawing_engine.models import scale_from_label, scale_label
 from engineering.drawing_engine.spec import DrawingSpec
 from storage.revisions.lock import DEFAULT_STALE_SECONDS, document_lock
 from storage.revisions.models import DocumentManifest, RevisionRecord, StagingArea
@@ -238,6 +239,20 @@ class DbRevisionStore:
                 details={"reason": "source_checksum"},
             )
         return source
+
+    @staticmethod
+    def _saved_drawing(
+        session: Session, scope: Scope, doc: CadDocument, row: CadRevision
+    ) -> DrawingSave | None:
+        """What the drawing revision ``row`` was made from; ``None`` for a document that is not a drawing."""
+        if doc.document_type != "drawing":
+            return None
+        made = DrawingSpecRepository(session, scope).for_revision(row.id)
+        if made is None:  # ``_drawing_source`` then refuses the save
+            return None
+        return DrawingSave(
+            DrawingSpec.model_validate(made.spec), scale_from_label(made.scale_text)
+        )
 
     @staticmethod
     def _add_drawing_rows(
@@ -598,13 +613,8 @@ class DbRevisionStore:
             scope = self._scope(session, project)
             with document_lock(doc_dir / ".lock", self.stale_lock_seconds):
                 doc, manifest = self._manifest(session, scope, project, document)
-                if doc.document_type == "drawing":
-                    raise CADError(
-                        ErrorCode.INVALID_OPERATION,
-                        "A drawing cannot be rolled back yet. Make a new drawing from the part revision you want.",
-                        details={"reason": "drawing_needs_spec"},
-                    )
                 row = self._row(session, scope, doc, revision_id)
+                drawing = self._saved_drawing(session, scope, doc, row)
                 source = self._verified(row)
                 record, target = self._append(
                     session,
@@ -614,8 +624,10 @@ class DbRevisionStore:
                     source,
                     kind="rollback",
                     actor=actor,
+                    validation_report=row.validation_report if drawing else None,
                     validation_status=row.validation_status,
                     rolled_back_to=row.id,
+                    drawing=drawing,
                 )
                 self._commit(session, target)
                 return record

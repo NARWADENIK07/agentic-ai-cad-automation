@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from backend.app.database.models import CadRevision
 from backend.app.repositories import Scope
 from backend.app.repositories.revision_store import DbRevisionStore, DrawingSave
 from backend.app.repositories.runs import (
@@ -208,7 +209,7 @@ def test_a_drawing_whose_checks_failed_is_never_saved(w) -> None:
 
 
 def test_a_drawing_takes_no_revision_without_a_spec(w) -> None:
-    first = w.save(drawing_of("plate", w.part))
+    w.save(drawing_of("plate", w.part))
     area = w.staged(b"sheet 2")
     reason = "drawing_needs_spec"
     w.refused(
@@ -217,14 +218,63 @@ def test_a_drawing_takes_no_revision_without_a_spec(w) -> None:
         reason,
     )
     w.refused(lambda: w.save(None, overwrite=True), ErrorCode.INVALID_OPERATION, reason)
-    # Until part 6 copies the spec and the link, a drawing cannot be rolled back at all.
-    w.refused(
-        lambda: w.store.rollback_to(
-            w.project, "plate_drw", first.revision_id, actor="ann"
-        ),
-        ErrorCode.INVALID_OPERATION,
-        reason,
-    )
+
+
+def _two_revisions(w):
+    """A drawing drawn at 1:2 on A3, then changed to A2 with another report."""
+    old = {**WARN, "checks": [{"id": "c", "status": "warn"}], "preview": {"id": "art_1"}}  # fmt: skip
+    first = w.save(drawing_of("plate", w.part), report=old)
+    second = w.store.promote(
+        w.staged(b"sheet 2"), actor="ann", validation_report=PASS,
+        drawing=drawing_of("plate", w.part, sheet="A2"),
+    )  # fmt: skip
+    return first, second, old
+
+
+def test_a_rollback_of_a_drawing_copies_its_spec_its_link_and_its_report(w) -> None:
+    first, second, old = _two_revisions(w)
+    before = w.state()
+    back = w.store.rollback_to(w.project, "plate_drw", first.revision_id, actor="ben")
+    assert (back.kind, back.number, back.rolled_back_to) == ("rollback", 3, first.revision_id)  # fmt: skip
+    assert back.sha256 == first.sha256 != second.sha256
+    assert back.validation_status == "warn"
+    with w.factory() as s:
+        specs = DrawingSpecRepository(s, w.scope)
+        copy, origin = specs.for_revision(back.revision_id), specs.for_revision(first.revision_id)  # fmt: skip
+        assert copy.id != origin.id
+        for name in ("document_id", "source_document_id", "source_revision_id", "source_sha256",
+                     "standard", "projection", "sheet", "scale_text", "spec", "spec_hash"):  # fmt: skip
+            assert getattr(copy, name) == getattr(origin, name), name
+        assert (copy.sheet, copy.scale_text, copy.created_by) == ("A3", "1:2", "ben")
+        links = RevisionLinkRepository(s, w.scope)
+        (link,) = links.for_revision(back.revision_id)
+        assert (link.target_revision_id, link.kind, link.target_sha256) == (
+            w.part.revision_id, "drawing_of", w.part.sha256,
+        )  # fmt: skip
+        report = s.get(CadRevision, back.revision_id).validation_report
+        assert report == old
+    # The older revisions are as they were.
+    rows, files = w.state()
+    for table in ("cad_revisions", "drawing_specs", "revision_links"):
+        assert set(map(str, before[0][table])) <= set(map(str, rows[table]))
+        assert len(rows[table]) == len(before[0][table]) + 1
+    assert before[1].items() <= files.items()
+
+
+@pytest.mark.parametrize("fails", ["spec", "link", "commit"])
+def test_a_failed_rollback_of_a_drawing_saves_nothing(w, monkeypatch, fails) -> None:
+    first, _, _ = _two_revisions(w)
+    before = w.state()
+
+    def boom(*_a, **_k):
+        raise RuntimeError("injected")
+
+    owner = {"spec": DrawingSpecRepository, "link": RevisionLinkRepository, "commit": Session}[fails]  # fmt: skip
+    monkeypatch.setattr(owner, "commit" if fails == "commit" else "add", boom)
+    with pytest.raises(RuntimeError):
+        w.store.rollback_to(w.project, "plate_drw", first.revision_id, actor="ann")
+    monkeypatch.undo()
+    assert w.state() == before
 
 
 def test_a_part_never_gets_a_drawing_spec(w) -> None:
