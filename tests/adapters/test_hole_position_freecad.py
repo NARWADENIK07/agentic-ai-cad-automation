@@ -95,3 +95,57 @@ def test_the_depth_of_two_bores_on_one_axis_does_not_change(ex) -> None:  # noqa
     assert len(holes) == 1
     assert holes[0]["depth_mm"] == pytest.approx(5)
     assert holes[0]["center_mm"] == pytest.approx([30, 20, 0], abs=1e-6)
+
+
+# (part, number of holes). The solids of the detail tests and of the section tests (blind and through holes).
+def _test_parts():
+    from tests.adapters import test_drawing_detail_freecad as detail
+
+    section = (
+        "box(120, 80, 10).fuse(box(20, 20, 30, V(100, 60, 0)))"
+        ".fuse(box(30, 10, 25, V(-30, 0, 0))).removeSplitter()"
+        ".cut(cyl(4, 6, V(30, 40, 4))).cut(cyl(3, 10, V(90, 40, 0))).cut(cyl(5, 10, V(60, 65, 0)))"
+    )
+    return {"detail": (detail.PART, 4), "section": (section, 3)}
+
+
+@pytest.mark.parametrize("name", ["detail", "section"])
+def test_measure_holes_and_the_f22_recognizer_agree(ex, name) -> None:  # noqa: F811
+    """Two separate rules in the runtime, run on the same saved solid: same positions, diameters and axes."""
+    import json
+    from pathlib import Path
+
+    from cad_engine.runtime import freecad_runtime
+
+    expression, count = _test_parts()[name]
+    assert len(_solid(ex, name, expression)) == count
+    found = ex.workspace_root / f"{name}.json"
+    script = ex.workspace_root / f"{name}_parity.py"
+    script.write_text(
+        "import json, sys\n"
+        "import FreeCAD as App\n"
+        f"sys.path.insert(0, {str(Path(freecad_runtime.__file__).parent)!r})\n"
+        "import freecad_runtime as rt\n"
+        f"doc = App.openDocument({str(ex.workspace_root / 'documents' / (name + '.FCStd'))!r})\n"
+        "shape = doc.getObject('Block').Shape\n"
+        "rec = [f for f in rt._recognize_features(shape)['features'] if f['type'] == 'hole']\n"
+        f"json.dump([rt._measure_holes(shape), rec], open({str(found)!r}, 'w'))\n",
+        encoding="utf-8",
+    )
+    subprocess.run(
+        [str(ex.freecad_cmd), str(script)],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        timeout=120,
+        check=False,  # the written file is the evidence
+    )
+
+    def key(hole):
+        return tuple(round(c, 3) for c in hole["center_mm"])
+
+    measured, recognized = (sorted(h, key=key) for h in json.loads(found.read_text()))
+    assert len(measured) == len(recognized) == count
+    for a, b in zip(measured, recognized):
+        assert a["center_mm"] == pytest.approx(b["center_mm"], abs=1e-6)
+        assert a["diameter_mm"] == pytest.approx(b["diameter_mm"], abs=1e-6)
+        assert a["axis"] == pytest.approx(b["axis"], abs=1e-6)

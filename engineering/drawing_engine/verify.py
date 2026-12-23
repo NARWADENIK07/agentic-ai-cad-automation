@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 import re
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass
 from typing import Any
 
 from engineering.drawing_engine.models import (
@@ -18,10 +19,12 @@ from engineering.drawing_engine.models import (
     Box2D,
     DrawingModel,
     ViewModel,
+    detail_bases,
+    scale_label,
     usable_rect,
 )
 from engineering.drawing_engine.pdf import pdf_text, read_pdf
-from engineering.drawing_engine.plan import PlannedDimension
+from engineering.drawing_engine.plan import VIEW_AXES, PlannedDimension
 from engineering.drawing_engine.dxf import read_dxf
 from engineering.drawing_engine.primitives import (
     FIELD_LABELS,
@@ -113,20 +116,25 @@ def drawing_checks(
         )
     )
     ux0, uy0, ux1, uy1 = usable_rect(model.sheet)
+    bases = detail_bases(model.views)
     for v in model.views:
-        ok = abs(v.scale - model.scale) <= SCALE_TOLERANCE
+        # A detail view has its own declared ratio; every other view is at the sheet scale.
+        base = bases.get(v.id)
+        circle = base.detail_circle if base else None
+        scale = float(circle.ratio) if circle else model.scale
+        ok = abs(v.scale - scale) <= SCALE_TOLERANCE
         checks.append(
             _check(
                 f"view_{v.id}_scale",
                 "scale",
-                model.scale,
+                scale,
                 v.scale,
                 SCALE_TOLERANCE,
                 "",
                 ok,
                 ""
                 if ok
-                else f"View {v.id!r} has scale {v.scale:g}, the sheet scale is {model.scale:g}.",
+                else f"View {v.id!r} has scale {v.scale:g}, the {'declared ratio' if circle else 'sheet scale'} is {scale:g}.",
             )
         )
         e = len(v.edges)
@@ -530,6 +538,189 @@ def section_checks(svg: bytes, model: DrawingModel) -> list[dict[str, Any]]:
     return checks
 
 
+DETAIL_RATIO_REL_TOL = 0.01
+_DETAIL_POSITION_TOL_MM = 0.05  # sheet mm
+
+
+@dataclass(frozen=True)
+class DetailTarget:
+    """The feature a detail view must show, from the part's own measurement (not from the drawing)."""
+
+    hole_index: int
+    center: tuple[float, float]  # base view units, origin at the view's center
+    diameter_mm: float
+
+
+def detail_target(
+    source_model: dict[str, Any], hole_index: int, direction: str
+) -> DetailTarget:
+    """Where hole ``hole_index`` is in the ``direction`` view, from the part's bounding box and hole list."""
+    body = source_model["body"]
+    lo, hi = body["bounding_box_mm"]["min"], body["bounding_box_mm"]["max"]
+    hole = body["holes"][hole_index]
+    at = ["xyz".index(a) for a in VIEW_AXES[direction]]
+    x, y = (float(hole["center_mm"][i]) - (lo[i] + hi[i]) / 2 for i in at)
+    return DetailTarget(hole_index, (x, y), float(hole["diameter_mm"]))
+
+
+def _fit_circle(
+    points: list[tuple[float, float]],
+) -> tuple[tuple[float, float], float] | None:
+    """Center and radius of a closed round polyline, else ``None``."""
+    if len(points) < 9 or math.dist(points[0], points[-1]) > _ROUNDING_GAP_MM:
+        return None
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    center = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
+    radii = [math.dist(center, p) for p in points]
+    mean = sum(radii) / len(radii)
+    if max(abs(r - mean) for r in radii) > max(0.02 * mean, _ROUNDING_GAP_MM):
+        return None
+    return center, mean
+
+
+def _rings(
+    lines: list[list[tuple[float, float]]], center: tuple[float, float], limit: float
+) -> list[float]:
+    """Radii of the full circles drawn around ``center``, smaller than ``limit``, smallest first."""
+    fits = [f for f in map(_fit_circle, lines) if f]
+    return sorted(
+        r
+        for c, r in fits
+        if math.dist(c, center) <= _DETAIL_POSITION_TOL_MM and r < limit
+    )
+
+
+def _off_lines(p: tuple[float, float], lines: list[list[tuple[float, float]]]) -> float:
+    """Distance from ``p`` to the nearest drawn segment."""
+    best = math.inf
+    for line in lines:
+        for a, b in zip(line, line[1:]):
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            n = dx * dx + dy * dy
+            t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / n if n else 0.0
+            t = min(1.0, max(0.0, t))
+            best = min(best, math.dist(p, (a[0] + t * dx, a[1] + t * dy)))
+    return best
+
+
+def detail_checks(
+    svg: bytes, model: DrawingModel, targets: dict[str, DetailTarget]
+) -> list[dict[str, Any]]:
+    """``detail_<id>_scale_measured`` for every detail view, measured in the SVG file (D-048 addendum 3).
+
+    How the view was placed: TechDraw's ``Scale`` property is set to the declared ratio and ``AnchorPoint`` to
+    the hole's position. How it is checked: neither property is read. The circles drawn in the saved file are
+    measured, and
+
+    * ``ratio_from_part``: the hole's drawn diameter in the detail / its diameter in the part;
+    * ``ratio_from_base``: the same circle in the detail / in the base view, times the sheet scale;
+    * the detail circle on the base view is centered on the hole's position in the part;
+    * everything drawn in the detail is, at the measured ratio, also drawn there in the base view;
+    * the printed text states the declared ratio.
+
+    Shared input: the hole's position and diameter come from ``_measure_holes`` for both the placement and
+    the check, so a wrong hole measurement is not caught here.
+    """
+    details = [v for v in model.views if v.kind == "detail"]
+    if not details:
+        return []
+    root = ET.fromstring(svg)
+    height = float((root.get("viewBox") or "0 0 0 0").split()[3])
+    bases = detail_bases(model.views)
+    checks = []
+    for v in details:
+        base, target = bases.get(v.id), targets.get(v.id)
+        circle = base.detail_circle if base else None
+        declared = circle.ratio if circle else None
+        why: list[str] = []
+        from_part = from_base = offset = None
+        marks = _svg_polylines(root, f"detailcircle_{v.id}")
+        borders = _svg_polylines(root, f"view_{v.id}_border")
+        mark = _fit_circle(marks[0]) if marks else None
+        border = _fit_circle(borders[0]) if borders else None
+        if base is None or declared is None or mark is None or border is None:
+            why.append("no detail circle on a base view")
+        elif target is None:
+            why.append("no feature to compare with")
+        else:
+            base_lines = _svg_polylines(root, f"view_{base.id}")
+            lines = _svg_polylines(root, f"view_{v.id}")
+            wanted = (
+                base.center_mm[0] + target.center[0] * base.scale,
+                height - (base.center_mm[1] + target.center[1] * base.scale),
+            )
+            offset = math.dist(mark[0], wanted)
+            if offset > _DETAIL_POSITION_TOL_MM:
+                why.append("the detail circle is not on the feature")
+            in_base = _rings(base_lines, mark[0], mark[1])
+            in_detail = _rings(lines, border[0], border[1])
+            half = target.diameter_mm / 2
+            hole = next(
+                (
+                    k
+                    for k, r in enumerate(in_base)
+                    if abs(r - half * base.scale)
+                    <= max(DETAIL_RATIO_REL_TOL * r, _ROUNDING_GAP_MM)
+                ),
+                None,
+            )
+            if hole is None:
+                why.append("the feature is not inside the detail circle")
+            elif len(in_detail) != len(in_base):
+                why.append("the detail does not show the circles of the base view")
+            else:
+                from_part = in_detail[hole] / half
+                from_base = in_detail[hole] / in_base[hole] * model.scale
+                if any(
+                    abs(r - declared) > DETAIL_RATIO_REL_TOL * declared
+                    for r in (from_part, from_base)
+                ):
+                    why.append("the drawn ratio is not the declared ratio")
+                back = in_base[hole] / in_detail[hole]
+                strays = max(
+                    _off_lines(
+                        (
+                            mark[0][0] + (x - border[0][0]) * back,
+                            mark[0][1] + (y - border[0][1]) * back,
+                        ),
+                        base_lines,
+                    )
+                    for line in lines
+                    for x, y in line
+                )
+                if strays > _DETAIL_POSITION_TOL_MM:
+                    why.append("the detail shows something the base view does not")
+        texts = {
+            (t.text or "")
+            for g in root.iter(f"{_SVG}g")
+            if g.get("id") == f"view_{v.id}"
+            for t in g.iter(f"{_SVG}text")
+        }
+        if declared and f"{v.label} ({scale_label(declared)})" not in texts:
+            why.append("the declared ratio is not printed at the view")
+        checks.append(
+            _check(
+                f"detail_{v.id}_scale_measured",
+                "detail",
+                declared,
+                {
+                    "ratio_from_part": None
+                    if from_part is None
+                    else round(from_part, 4),
+                    "ratio_from_base": None
+                    if from_base is None
+                    else round(from_base, 4),
+                    "circle_offset_mm": None if offset is None else round(offset, 4),
+                },
+                DETAIL_RATIO_REL_TOL,
+                "",
+                not why,
+                "; ".join(why),
+            )
+        )
+    return checks
+
+
 def view_report(v: ViewModel) -> dict[str, Any]:
     """One entry of ``report.views`` (C15). Section views add their own keys; others are as in F24."""
     out: dict[str, Any] = {
@@ -545,6 +736,8 @@ def view_report(v: ViewModel) -> dict[str, Any]:
             "base_view": v.base_view,
             "cut_area_mm2": v.expected_cut_area_mm2,
         }
+    if v.kind == "detail":
+        out |= {"kind": v.kind, "label": v.label, "scale": v.scale}
     return out
 
 

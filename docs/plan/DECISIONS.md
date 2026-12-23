@@ -665,7 +665,7 @@ Status: Accepted (engine-internal; no contract change). Feature: F33.
 
 ### D-047 addendum 1 (2026-12-23): section views, independent cut-face check
 
-**Status:** corrected 2026-12-23. Point 1 (`base_view`) is accepted by the owner. Points 4 and 5 implement the owner's stage (b) condition on independence. **Points 2 (`cut_material_points`, C15), 3 (`arrows` type, C15), 6 (`add_dimension` kind `depth`, C5) and 7 (`cut` as `{hole_index, axis}`, C5) are implemented but were not put to the owner one by one: approval pending.** Points 1, 2 and 6 change C15 or C5 beyond D-047 and D-048.
+**Status:** accepted by the owner (2026-12-23): point 1 (`base_view`), and points 2 (`cut_material_points`), 3 (`arrows` type), 6 (`add_dimension` kind `depth`) and 7 (`cut` as `{hole_index, axis}`). Points 4 and 5 implement the owner's stage (b) condition on independence. Points 1, 2 and 6 change C15 or C5 beyond D-047 and D-048.
 
 **Context.** D-047 puts `cut_line` on the section view, with points in the base view's units, but no field names the base view, so a renderer cannot place the line. The owner also requires the expected and the checked cut-face areas to come from different methods.
 
@@ -754,7 +754,7 @@ Status: Accepted (engine-internal; no contract change). Feature: F33.
 
 ### D-048 addendum 2 (2026-12-23): `inspect_shape` details
 
-**Status:** corrected 2026-12-23. Point 1 follows the owner's condition (`inspect_shape` calls `_measure_holes`). Points 2 to 5 are implementation details that were not approved separately: approval pending.
+**Status:** accepted by the owner (2026-12-23): points 2 to 5. Point 1 follows the owner's condition that `inspect_shape` calls `_measure_holes`.
 
 1. Holes come from `_measure_holes`, the function `inspect_document` uses, not from the F22 recognizer as D-048 point 1 said. There is one hole rule.
 2. The source is the operation's source document, as for `inspect_document`; `params` is empty.
@@ -764,7 +764,7 @@ Status: Accepted (engine-internal; no contract change). Feature: F33.
 
 ### D-048 addendum 3 (2026-12-23): `add_detail_view` details and the independent ratio check
 
-**Status:** proposed. Approval pending. No new C14 id and no C15 field beyond D-047 (`detail_circle`).
+**Status:** accepted by the owner (2026-12-23): points 1 to 7, including the limit of one detail per base view. No new C14 id and no C15 field beyond D-047 (`detail_circle`).
 
 1. **Parameters (C5).** `{view_id, base_view, anchor: {hole_index}, radius_mm, ratio, label, position}`, all required. `ratio` is 2, 5 or 10, relative to the real part (ISO 5455, `628268d`). `radius_mm` is a number in part mm.
 2. **How the view is placed.** TechDraw's `Scale` is set to the declared ratio. `AnchorPoint` is set to the hole's position in base view 2D coordinates: part mm, Y up, origin at the center of the base view (S2, confirmed again on FreeCAD 1.1.4).
@@ -787,7 +787,7 @@ The layout keeps a full-width strip at the top of the frame free when the drawin
 
 ## D-049 Hole position along the axis corrected (F04 defect F33-HOLE-Z)
 
-**Status:** corrected 2026-12-23. The position fix is accepted by the owner. **Keeping the old list order and the old depth was the implementer's choice, reported to the owner after the commit: approval pending.**
+**Status:** accepted by the owner (2026-12-23): the position fix, and keeping the old list order and the old depth.
 
 **Decision.** `_measure_holes` adds the cylinder's own start position, so `center_mm` is the axis point at the lower end, as C15 always said. Nothing else in the result changes:
 

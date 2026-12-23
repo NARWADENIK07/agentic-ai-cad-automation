@@ -301,6 +301,36 @@ def section_fields(
     }
 
 
+def clip_to_circle(
+    edges: list[list[tuple[float, float]]], center: tuple[float, float], radius: float
+) -> list[list[tuple[float, float]]]:
+    """The parts of ``edges`` inside a circle, moved so its center is the origin (a detail view)."""
+    out: list[list[tuple[float, float]]] = []
+    for line in edges:
+        run: list[tuple[float, float]] = []
+        for a, b in zip(line, line[1:]):
+            ax, ay = a[0] - center[0], a[1] - center[1]
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            qa, qb = dx * dx + dy * dy, ax * dx + ay * dy
+            disc = qb * qb - qa * (ax * ax + ay * ay - radius * radius)
+            if qa == 0 or disc <= 0:
+                continue
+            root = math.sqrt(disc)
+            t0, t1 = max(0.0, (-qb - root) / qa), min(1.0, (-qb + root) / qa)
+            if t0 >= t1:
+                continue
+            p, q = (ax + dx * t0, ay + dy * t0), (ax + dx * t1, ay + dy * t1)
+            if run and math.dist(run[-1], p) < 1e-9:
+                run.append(q)
+            else:
+                if run:
+                    out.append(run)
+                run = [p, q]
+        if run:
+            out.append(run)
+    return out
+
+
 def bore_wall(
     inspection: dict[str, Any], hole_index: int, axis: str
 ) -> tuple[str, tuple[float, float], tuple[float, float]]:

@@ -57,6 +57,8 @@ from engineering.drawing_engine import (
     render_pdf,
     render_svg,
     PlannedDimension,
+    detail_checks,
+    detail_target,
     section_checks,
     view_report,
 )
@@ -362,9 +364,11 @@ class PrimitiveExecutor:
                 "FreeCAD returned a drawing that does not match its schema.",
                 diagnostics=diag(),
             )
-        # A section repeats the direction of a plain view; the plan covers the plain views, and each depth
+        # A section or detail repeats the direction of a plain view; the plan covers the plain views, and each depth
         # drawn on a section is compared with the part's own measurement.
-        directions = [v.direction for v in model.views if v.kind != "section"]
+        directions = [
+            v.direction for v in model.views if v.kind not in ("section", "detail")
+        ]
         plan = plan_dimensions(source_model, directions)
         model.skipped = plan.skipped
         try:
@@ -372,7 +376,14 @@ class PrimitiveExecutor:
                 PlannedDimension.model_validate(d)
                 for d in envelope.data.get("expected_depths", [])
             ]
-        except ValidationError:
+            directions_by_id = {v.id: v.direction for v in model.views}
+            targets = {
+                view_id: detail_target(
+                    source_model, hole_index, directions_by_id[view_id]
+                )
+                for view_id, hole_index in envelope.data.get("detail_holes", {}).items()
+            }
+        except (ValidationError, KeyError, IndexError):
             return ResultEnvelope.fail(
                 ErrorCode.CAD_PROCESS_FAILED,
                 "FreeCAD returned a drawing that does not match its schema.",
@@ -414,10 +425,8 @@ class PrimitiveExecutor:
         else:
             checks += export_checks(fmt, target.read_bytes(), model)
         # Measured in the saved SVG. A PDF or DXF of the same drawing is measured on its SVG form.
-        checks += section_checks(
-            target.read_bytes() if fmt == "SVG" else render_svg(model).encode("utf-8"),
-            model,
-        )
+        svg = target.read_bytes() if fmt == "SVG" else render_svg(model).encode("utf-8")
+        checks += section_checks(svg, model) + detail_checks(svg, model, targets)
         status = overall_status(checks)
         if status != "pass":
             target.unlink(missing_ok=True)

@@ -28,6 +28,9 @@ ViewKind = Literal["orthographic", "isometric", "section", "detail"]
 DimensionKind = Literal["length", "diameter", "position", "depth"]
 DimensionSource = Literal["feature_parameter", "measured", "derived"]
 
+# Declared scale of a detail view (F33, ADR D-047), relative to the real part.
+DetailRatio = Literal[2, 5, 10]
+
 # Landscape sheet sizes in mm (width, height).
 SHEET_SIZES_MM: dict[str, tuple[float, float]] = {
     "A4": (297.0, 210.0),
@@ -117,6 +120,18 @@ class CutLine(BaseModel):
     arrows: tuple[float, float]
 
 
+class DetailCircle(BaseModel):
+    """Which part of a base view a detail view enlarges (ADR D-047): center and radius in base view units, the
+    detail view's label, and the declared ratio. The ratio is relative to the real part (ISO 5455), not to the
+    base view."""
+
+    model_config = _STRICT
+    center: tuple[float, float]
+    radius_mm: float = Field(gt=0)
+    label: str = Field(pattern=r"^[A-Z]$")
+    ratio: DetailRatio
+
+
 class ViewModel(BaseModel):
     """One projected view. ``edges`` are polylines of visible edges (view units, discretized)."""
 
@@ -139,6 +154,8 @@ class ViewModel(BaseModel):
     expected_cut_area_mm2: float | None = Field(default=None, gt=0)
     # Points between the drawn edges where the solid has material on the cut plane (``isInside``).
     cut_material_points: list[tuple[float, float]] = Field(default_factory=list)
+    # F33 stage c (ADR D-047). Carried by the base view, not by the detail view; optional on read.
+    detail_circle: DetailCircle | None = None
 
     @model_validator(mode="after")
     def _section_fields(self) -> ViewModel:
@@ -152,7 +169,17 @@ class ViewModel(BaseModel):
         )
         if used and self.kind != "section":
             raise ValueError("only a section view has cut data")
+        if self.detail_circle is not None and self.kind != "orthographic":
+            raise ValueError("only an orthographic view carries a detail circle")
         return self
+
+    def caption(self, ratio: float | None = None) -> str:
+        """The text above the view: ``A-A`` (section), ``A (5:1)`` (detail, declared ``ratio``) or the direction."""
+        if self.kind == "section" and self.label:
+            return f"{self.label}-{self.label}"
+        if self.kind == "detail" and self.label:
+            return f"{self.label} ({scale_label(ratio)})" if ratio else self.label
+        return self.direction.upper()
 
     def sheet_bounds(self) -> Box2D:
         """Bounding box of the drawn view in sheet mm (scaled, at its sheet position)."""
@@ -195,6 +222,16 @@ class DimensionModel(BaseModel):
         )
 
 
+def detail_bases(views: list[ViewModel]) -> dict[str, ViewModel]:
+    """Detail view id -> the view that carries its detail circle (matched by label)."""
+    carriers = {v.detail_circle.label: v for v in views if v.detail_circle}
+    return {
+        v.id: carriers[v.label]
+        for v in views
+        if v.kind == "detail" and v.label in carriers
+    }
+
+
 class SkippedItem(BaseModel):
     """A dimension that was not made, with the reason. Never silent."""
 
@@ -232,6 +269,12 @@ class DrawingModel(BaseModel):
             if base is None or base is v or base.kind != "orthographic":
                 raise ValueError(
                     f"view {v.id!r}: base_view must name another orthographic view"
+                )
+        labels = [v.label for v in self.views if v.kind == "detail"]
+        for v in self.views:
+            if v.detail_circle and labels.count(v.detail_circle.label) != 1:
+                raise ValueError(
+                    f"view {v.id!r}: detail_circle must name one detail view by its label"
                 )
         for d in self.dimensions:
             if d.kind == "depth" and (

@@ -138,7 +138,7 @@ def build_capabilities(probe_data: dict[str, Any]) -> CapabilityReport:
             # Details (stage c) stay False until then.
             "drawing_hidden_lines": bool(modules.get("techdraw")) and not no_draw,
             "drawing_sections": draw_ok,
-            "drawing_details": False,
+            "drawing_details": draw_ok,
             # D-048 addendum 1: DXF omits hole position dimensions (declared limit).
             "drawing_dxf": bool(modules.get("techdraw")) and not no_draw,
             "preview_mesh": bool(

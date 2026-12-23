@@ -2867,6 +2867,27 @@ def _view_geometry(view, scale):
     }
 
 
+def _detail_geometry(view):
+    """Edges of a ``DrawViewDetail`` in part mm, Y up, with the anchor at the origin.
+
+    TechDraw closes the view with its own arcs at 1.01 x ``Radius``. They are a border, not part geometry,
+    and are left out; the app draws the border.
+    """
+    scale, radius = float(view.Scale), float(view.Radius)
+    edges = []
+    for edge in view.getVisibleEdges():
+        curve = edge.Curve
+        if (
+            type(curve).__name__ == "Circle"
+            and math.hypot(curve.Center.x, curve.Center.y) <= 1e-4 * scale
+            and abs(curve.Radius / scale - 1.01 * radius) <= 1e-4 * radius
+        ):
+            continue
+        pts = edge.discretize(Deflection=0.02)
+        edges.append([(p.x / scale, -p.y / scale) for p in pts])
+    return {"edges": edges, "bounds": (-radius, -radius, radius, radius)}
+
+
 def _round_edges(edges):
     return [[(round(x, 4), round(y, 4)) for x, y in poly] for poly in edges]
 
@@ -3312,7 +3333,7 @@ def _op_add_section_view(App, doc, params, ctx):
     normal, origin = _section_plane(source, hole_index, axis)
     base_normal, _, _ = _basis(base_rec["direction"])
     if (
-        base_rec.get("kind") == "section"
+        base_rec.get("kind") in ("section", "detail")
         or base_rec["direction"] == "isometric"
         or abs(base_normal.dot(normal)) > 1e-6
     ):
@@ -3408,6 +3429,139 @@ def _op_add_section_view(App, doc, params, ctx):
             "edge_count": count,
             "bounds": [round(v, 4) for v in geom["bounds"]],
             "cut_area_mm2": round(data["expected_cut_area_mm2"], 6),
+        },
+    }
+
+
+def _op_add_detail_view(App, doc, params, ctx):
+    _techdraw()
+    page, source = _drawing_parts(doc)
+    sheet_scale = float(_meta_get(doc, "cadstudio_scale"))
+    vid, label = params["view_id"], params["label"]
+    hole_index, ratio = params["anchor"]["hole_index"], params["ratio"]
+    radius = float(params["radius_mm"])
+    views = _meta_json(doc, "cadstudio_views")
+    if doc.getObject("view_" + vid) is not None:
+        raise _Failure(
+            "INVALID_OPERATION", "View id %r is already used." % vid, {"view_id": vid}
+        )
+    if any(v.get("label") == label for v in views):
+        raise _Failure(
+            "INVALID_OPERATION",
+            "View label %r is already used." % label,
+            {"reason": "label_used", "label": label},
+        )
+    base = _view_object(doc, params["base_view"])
+    base_rec = _view_record(doc, params["base_view"])
+    if (
+        base_rec.get("kind") in ("section", "detail")
+        or base_rec["direction"] == "isometric"
+    ):
+        raise _Failure(
+            "INVALID_PARAMETERS",
+            "The base view of a detail must be a plain view.",
+            {"reason": "base_view_not_plain", "base_view": params["base_view"]},
+        )
+    if any(
+        v.get("kind") == "detail" and v["base_view"] == params["base_view"]
+        for v in views
+    ):
+        raise _Failure(
+            "INVALID_OPERATION",
+            "View %r already has a detail circle; one per view is supported."
+            % params["base_view"],
+            {"reason": "base_view_has_detail", "base_view": params["base_view"]},
+        )
+    if ratio <= sheet_scale:
+        raise _Failure(
+            "INVALID_PARAMETERS",
+            "The detail ratio must be larger than the sheet scale.",
+            {
+                "reason": "ratio_not_larger",
+                "ratio": ratio,
+                "sheet_scale": sheet_scale,
+            },
+        )
+    base_geom = _view_geometry(base, sheet_scale)
+    hole, _ = _hole_in_view(source, base_rec, base_geom, hole_index)
+    if radius <= hole["diameter_mm"] / 2.0 * 1.05:
+        raise _Failure(
+            "INVALID_PARAMETERS",
+            "The detail circle must be larger than the hole.",
+            {
+                "reason": "radius_too_small",
+                "radius_mm": radius,
+                "hole_diameter_mm": hole["diameter_mm"],
+            },
+        )
+    direction = base_rec["direction"]
+    dv, xv, _ = _basis(direction)
+    mx0, my0, mx1, my1 = _model_view_bounds(source.Shape, direction)
+    px, py = _project(direction, App.Vector(*hole["center_mm"]))
+    view = doc.addObject("TechDraw::DrawViewDetail", "view_" + vid)
+    page.addView(view)
+    view.BaseView = base
+    view.Source = [source]
+    view.Direction = dv
+    view.XDirection = xv
+    # Base view 2D coordinates (S2): part mm, Y up, origin at the center of the base view. Not world coordinates.
+    view.AnchorPoint = App.Vector(px - (mx0 + mx1) / 2, py - (my0 + my1) / 2, 0)
+    view.Radius = radius
+    view.Reference = label
+    view.ScaleType = "Custom"
+    view.Scale = ratio
+    view.X = params["position"]["x"]
+    view.Y = params["position"]["y"]
+    view.Label = vid
+    doc.recompute()
+    geom = _detail_geometry(view)
+    views.append(
+        {
+            "id": vid,
+            "kind": "detail",
+            "direction": direction,
+            "x": params["position"]["x"],
+            "y": params["position"]["y"],
+            "show_hidden": False,
+            "base_view": params["base_view"],
+            "label": label,
+            "hole_index": hole_index,
+            "ratio": ratio,
+        }
+    )
+    _meta_put_json(doc, "cadstudio_views", views)
+    count = len(geom["edges"])
+    checks = [
+        _recompute_check(doc),
+        _check(
+            "view_%s_scale" % vid,
+            "scale",
+            ratio,
+            float(view.Scale),
+            1e-6,
+            "",
+            abs(float(view.Scale) - ratio) <= 1e-6,
+        ),
+        _check(
+            "view_%s_from_brep" % vid,
+            "edges",
+            {"source": DRAWING_SOURCE, "edges": ">0"},
+            {"source": [o.Name for o in view.Source], "edges": count},
+            None,
+            "",
+            [o.Name for o in view.Source] == [DRAWING_SOURCE] and count > 0,
+        ),
+    ]
+    return {
+        "validation": _report(checks),
+        "view": {
+            "id": vid,
+            "kind": "detail",
+            "direction": direction,
+            "label": label,
+            "base_view": params["base_view"],
+            "ratio": ratio,
+            "edge_count": count,
         },
     }
 
@@ -3612,10 +3766,13 @@ def _op_add_dimension(App, doc, params, ctx):
             "Dimension id %r is already used." % did,
             {"dimension_id": did},
         )
-    if (view_rec.get("kind") == "section") != (kind == "depth"):
+    if view_rec.get("kind") == "detail" or (view_rec.get("kind") == "section") != (
+        kind == "depth"
+    ):
         raise _Failure(
             "INVALID_OPERATION",
-            "A depth is dimensioned on a section view, and a section view takes only depths.",
+            "A depth is dimensioned on a section view, a section view takes only depths, and a detail view "
+            "takes no dimensions.",
             {"reason": "kind_not_on_this_view", "view_id": vid, "kind": kind},
         )
     geom = _view_geometry(view, scale)
@@ -3748,18 +3905,35 @@ def _op_export_drawing(App, doc, params, ctx):
     page, source = _drawing_parts(doc)
     scale = float(_meta_get(doc, "cadstudio_scale"))
     views, dims = [], []
+    circles, detail_holes = {}, {}
     recorded = {rec["id"]: rec for rec in _meta_json(doc, "cadstudio_views")}
     for view in [
         o
         for o in doc.Objects
-        if o.TypeId in ("TechDraw::DrawViewPart", "TechDraw::DrawViewSection")
+        if o.TypeId
+        in (
+            "TechDraw::DrawViewPart",
+            "TechDraw::DrawViewSection",
+            "TechDraw::DrawViewDetail",
+        )
     ]:
         rec = recorded.get(view.Name[len("view_") :])
         if rec is None:
             continue
         view.recompute()
-        geom = _view_geometry(view, scale)
+        detail = rec.get("kind") == "detail"
+        geom = _detail_geometry(view) if detail else _view_geometry(view, scale)
         mx0, my0, mx1, my1 = geom["bounds"]
+        if detail:
+            # Where the saved view really points, not where it was asked to point.
+            anchor = view.AnchorPoint
+            circles[rec["base_view"]] = {
+                "center": (round(anchor.x, 4), round(anchor.y, 4)),
+                "radius_mm": float(view.Radius),
+                "label": rec["label"],
+                "ratio": rec["ratio"],
+            }
+            detail_holes[rec["id"]] = rec["hole_index"]
         views.append(
             {
                 "id": rec["id"],
@@ -3781,6 +3955,7 @@ def _op_export_drawing(App, doc, params, ctx):
                     if rec.get("kind") == "section"
                     else {}
                 ),
+                **({"kind": "detail", "label": rec["label"]} if detail else {}),
                 "_geom": geom,
                 "_rec": rec,
             }
@@ -3815,6 +3990,8 @@ def _op_export_drawing(App, doc, params, ctx):
                 }
             )
     for v in views:
+        if v["id"] in circles:
+            v["detail_circle"] = circles[v["id"]]
         v.pop("_geom")
         v.pop("_rec")
     shape = source.Shape
@@ -3862,6 +4039,7 @@ def _op_export_drawing(App, doc, params, ctx):
         "source_changed": current is not None and current != stored,
         "expected_views": [rec["direction"] for rec in recorded.values()],
         "expected_depths": expected_depths,
+        "detail_holes": detail_holes,
     }
 
 
@@ -3883,6 +4061,7 @@ MODEL_HANDLERS = {
     "create_drawing": _op_create_drawing,
     "add_view": _op_add_view,
     "add_section_view": _op_add_section_view,
+    "add_detail_view": _op_add_detail_view,
     "add_dimension": _op_add_dimension,
     "export_drawing": _op_export_drawing,
     "inspect_shape": _op_inspect_shape,

@@ -15,9 +15,11 @@ from engineering.drawing_engine.models import (
     NOTES_STEP_MM,
     SHEET_SIZES_MM,
     TITLE_BLOCK_HEIGHT_MM,
+    DetailCircle,
     DimensionModel,
     DrawingModel,
     ViewModel,
+    detail_bases,
     frame_rect,
     scale_label,
 )
@@ -171,7 +173,10 @@ def build_primitives(model: DrawingModel) -> Primitives:
     else:
         _title_block_f24(model, out, x0, y0, x1)
     views = {v.id: v for v in model.views}
+    bases = detail_bases(model.views)
     for v in model.views:
+        base = bases.get(v.id)
+        circle = base.detail_circle if base else None
         for poly in v.edges:
             if len(poly) >= 2:
                 out.lines.append(
@@ -193,14 +198,14 @@ def build_primitives(model: DrawingModel) -> Primitives:
                 f"view_{v.id}",
                 v.center_mm[0],
                 sb.max[1] + 3,
-                f"{v.label}-{v.label}"
-                if v.kind == "section" and v.label
-                else v.direction.upper(),
+                v.caption(circle.ratio if circle else None),
                 3.0,
                 "middle",
             )
         )
         _section(v, views, out)
+        if base is not None and circle is not None:
+            _detail(v, base, circle, out)
     stack: dict[tuple[str, str], int] = {}
     for d in model.dimensions:
         v = views.get(d.view)
@@ -318,6 +323,33 @@ def _section(v: ViewModel, views: dict[str, ViewModel], out: Primitives) -> None
                 "middle",
             )
         )
+
+
+def _circle_points(center: Point, radius: float) -> tuple[Point, ...]:
+    """A closed circle as a polyline (72 chords), in sheet mm."""
+    points = [
+        (
+            center[0] + radius * math.cos(k * math.pi / 36),
+            center[1] + radius * math.sin(k * math.pi / 36),
+        )
+        for k in range(72)
+    ]
+    return (*points, points[0])
+
+
+def _detail(
+    v: ViewModel, base: ViewModel, circle: DetailCircle, out: Primitives
+) -> None:
+    """The detail circle with its letter on the base view, and the border of the detail view (ADR D-047)."""
+    group = f"detailcircle_{v.id}"
+    center, radius = _to_sheet(base, circle.center), circle.radius_mm * base.scale
+    out.lines.append(Line(group, _circle_points(center, radius), 0.18))
+    reach = (radius + 1.5) * math.sqrt(0.5)
+    out.texts.append(
+        Text(group, center[0] + reach, center[1] + reach, circle.label, TEXT_MM)
+    )
+    border = _circle_points(v.center_mm, circle.radius_mm * v.scale)
+    out.lines.append(Line(f"view_{v.id}_border", border, 0.18))
 
 
 def _title_block_v2(

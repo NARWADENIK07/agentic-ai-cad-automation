@@ -17,6 +17,8 @@ from engineering.drawing_engine import (
     PlannedDimension,
     auto_scale,
     x_levels,
+    detail_checks,
+    detail_target,
     drawing_checks,
     dxf_checks,
     dxf_omissions,
@@ -34,6 +36,7 @@ from engineering.drawing_engine.synth import (
     _dimension,
     _principal,
     bore_wall,
+    clip_to_circle,
     hidden_edges,
     section_fields,
     view_edges,
@@ -113,7 +116,7 @@ def _add_section(
             "The cut normal must be perpendicular to the hole axis.",
             "cut_not_along_hole",
         )
-    if base.get("kind") == "section" or cut["axis"] not in VIEW_AXES.get(
+    if base.get("kind") in ("section", "detail") or cut["axis"] not in VIEW_AXES.get(
         base["direction"], ()
     ):
         raise _refuse(
@@ -164,6 +167,128 @@ def _section_model(insp: dict[str, Any], state: dict[str, Any], vid: str) -> Vie
         cut_line={**cut, "label": v["label"]},
         **fields,
     )
+
+
+def _add_detail(
+    insp: dict[str, Any], state: dict[str, Any], params: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Simulated ``add_detail_view``: the same refusals and reasons as the FreeCAD runtime."""
+    vid, label, views = params["view_id"], params["label"], state["views"]
+    bid, k = params["base_view"], params["anchor"]["hole_index"]
+    if vid in views:
+        raise CADError(ErrorCode.INVALID_OPERATION, f"View id {vid!r} is already used.")
+    if any(v.get("label") == label for v in views.values()):
+        raise _refuse(
+            ErrorCode.INVALID_OPERATION,
+            f"View label {label!r} is already used.",
+            "label_used",
+            label=label,
+        )
+    base = views.get(bid)
+    if base is None:
+        raise CADError(ErrorCode.NOT_FOUND, f"View {bid!r} is not in the drawing.")
+    if (
+        base.get("kind") in ("section", "detail")
+        or base["direction"] not in VIEW_AXES
+        or base["direction"] == "isometric"
+    ):
+        raise _refuse(
+            ErrorCode.INVALID_PARAMETERS,
+            "The base view of a detail must be a plain view.",
+            "base_view_not_plain",
+            base_view=bid,
+        )
+    if any(v.get("kind") == "detail" and v["base_view"] == bid for v in views.values()):
+        raise _refuse(
+            ErrorCode.INVALID_OPERATION,
+            f"View {bid!r} already has a detail circle; one per view is supported.",
+            "base_view_has_detail",
+            base_view=bid,
+        )
+    if params["ratio"] <= state["scale"]:
+        raise _refuse(
+            ErrorCode.INVALID_PARAMETERS,
+            "The detail ratio must be larger than the sheet scale.",
+            "ratio_not_larger",
+        )
+    hole = _hole(insp, k)
+    if "xyz"[_principal(hole["axis"])] in VIEW_AXES[base["direction"]]:
+        raise _refuse(
+            ErrorCode.INVALID_OPERATION,
+            f"Hole {k} is not seen as a circle in the {base['direction']} view.",
+            "hole_not_circle_in_view",
+            hole_index=k,
+        )
+    if params["radius_mm"] <= hole["diameter_mm"] / 2 * 1.05:
+        raise _refuse(
+            ErrorCode.INVALID_PARAMETERS,
+            "The detail circle must be larger than the hole.",
+            "radius_too_small",
+        )
+    view = {
+        "kind": "detail",
+        "direction": base["direction"],
+        "center": (params["position"]["x"], params["position"]["y"]),
+        "show_hidden": False,
+        "base_view": bid,
+        "label": label,
+        "hole_index": k,
+        "radius_mm": params["radius_mm"],
+        "ratio": params["ratio"],
+    }
+    new = {**state, "views": {**views, vid: view}}
+    edges = _detail_model(insp, new, vid).edges
+    if not edges:  # the simulated part draws its holes only in the top view
+        raise _refuse(
+            ErrorCode.INVALID_OPERATION,
+            f"Hole {k} does not appear as a visible circle in view {bid!r}.",
+            "hole_not_visible",
+            hole_index=k,
+        )
+    return {
+        "validation": {"status": "pass", "checks": [_pass(f"view_{vid}_from_brep")]},
+        "view": {
+            "id": vid,
+            "kind": "detail",
+            "direction": view["direction"],
+            "label": label,
+            "base_view": bid,
+            "ratio": params["ratio"],
+            "edge_count": len(edges),
+        },
+        "simulated": True,
+    }, new
+
+
+def _detail_model(insp: dict[str, Any], state: dict[str, Any], vid: str) -> ViewModel:
+    v = state["views"][vid]
+    r = v["radius_mm"]
+    center = detail_target(insp, v["hole_index"], v["direction"]).center
+    edges = view_edges(insp, v["direction"], state["scale"])[0]
+    return ViewModel(
+        id=vid,
+        kind="detail",
+        direction=v["direction"],
+        scale=v["ratio"],
+        center_mm=v["center"],
+        label=v["label"],
+        bounds={"min": (-r, -r), "max": (r, r)},
+        edges=clip_to_circle(edges, center, r),
+    )
+
+
+def _circle_on(
+    insp: dict[str, Any], state: dict[str, Any], vid: str
+) -> dict[str, Any] | None:
+    """The detail circle that base view ``vid`` carries, if a detail was made from it."""
+    for v in state["views"].values():
+        if v.get("kind") == "detail" and v["base_view"] == vid:
+            target = detail_target(insp, v["hole_index"], v["direction"])
+            return {
+                "center": target.center,
+                **{key: v[key] for key in ("radius_mm", "label", "ratio")},
+            }
+    return None
 
 
 def _plan_depth(
@@ -314,6 +439,8 @@ def run(
         }, new
     if name == "add_section_view":
         return _add_section(insp, state, params)
+    if name == "add_detail_view":
+        return _add_detail(insp, state, params)
     if name == "add_dimension":
         view = state["views"].get(params["view_id"])
         if view is None:
@@ -327,10 +454,11 @@ def run(
                 f"Dimension id {params['dimension_id']!r} is already used.",
             )
         section = view.get("kind") == "section"
-        if section != (params["kind"] == "depth"):
+        if view.get("kind") == "detail" or section != (params["kind"] == "depth"):
             raise _refuse(
                 ErrorCode.INVALID_OPERATION,
-                "A depth is dimensioned on a section view, and a section view takes only depths.",
+                "A depth is dimensioned on a section view, a section view takes only depths, and a "
+                "detail view takes no dimensions.",
                 "kind_not_on_this_view",
                 view_id=params["view_id"],
             )
@@ -377,6 +505,8 @@ def run(
     views = [
         _section_model(insp, state, vid)
         if v.get("kind") == "section"
+        else _detail_model(insp, state, vid)
+        if v.get("kind") == "detail"
         else ViewModel(
             id=vid,
             direction=v["direction"],
@@ -385,6 +515,7 @@ def run(
             bounds=_bounds(insp, v["direction"], state["scale"]),
             edges=view_edges(insp, v["direction"], state["scale"])[0],
             hidden_edges=hidden_edges(insp, v["direction"]) if v["show_hidden"] else [],
+            detail_circle=_circle_on(insp, state, vid),
         )
         for vid, v in state["views"].items()
     ]
@@ -412,7 +543,9 @@ def run(
         )
         dims.append(dm.model_copy(update={"view": p.view}))
     directions = [
-        v["direction"] for v in state["views"].values() if v.get("kind") != "section"
+        v["direction"]
+        for v in state["views"].values()
+        if v.get("kind") not in ("section", "detail")
     ]
     plan = plan_dimensions(insp, directions)
     model = DrawingModel(
@@ -449,7 +582,13 @@ def run(
     else:
         payload = render_svg(model).encode() if fmt == "SVG" else render_pdf(model)
         checks += export_checks(fmt, payload, model)
-    checks += section_checks(render_svg(model).encode(), model)
+    svg = render_svg(model).encode()
+    targets = {
+        vid: detail_target(insp, v["hole_index"], v["direction"])
+        for vid, v in state["views"].items()
+        if v.get("kind") == "detail"
+    }
+    checks += section_checks(svg, model) + detail_checks(svg, model, targets)
     status = overall_status(checks)
     if status != "pass":
         raise _fail(

@@ -27,6 +27,9 @@ from engineering.drawing_engine.plan import (
 from engineering.drawing_engine.dxf import read_dxf, render_dxf
 from engineering.drawing_engine.svg import render_svg
 from engineering.drawing_engine.verify import (
+    DetailTarget,
+    detail_checks,
+    detail_target,
     drawing_checks,
     dxf_checks,
     dxf_omission_warning,
@@ -40,6 +43,7 @@ from engineering.drawing_engine.verify import (
 __all__ = [
     "SHEET_SIZES_MM",
     "STANDARD_SCALES",
+    "DetailTarget",
     "DimensionModel",
     "DimensionPlan",
     "DrawingModel",
@@ -47,6 +51,8 @@ __all__ = [
     "SkippedItem",
     "ViewModel",
     "auto_scale",
+    "detail_checks",
+    "detail_target",
     "drawing_checks",
     "dxf_checks",
     "dxf_omission_warning",

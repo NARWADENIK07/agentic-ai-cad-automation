@@ -1,6 +1,6 @@
 """Parameter schemas for the drawing operations (CONTRACTS C5, C13, C15; ADR D-035).
 
-``create_drawing`` · ``add_view`` · ``add_section_view`` · ``add_dimension`` · ``export_drawing`` · ``inspect_shape``.
+``create_drawing`` · ``add_view`` · ``add_section_view`` · ``add_detail_view`` · ``add_dimension`` · ``export_drawing`` · ``inspect_shape``.
 
 Nothing is defaulted: a missing sheet, standard, scale, view position or dimension kind is
 rejected (CLAUDE.md rule 5). ``scale`` is a positive ratio (``0.5`` is 1:2) or the word ``auto``,
@@ -29,6 +29,7 @@ from cad_engine.schemas.sketch import Ident, PositiveLength
 from engineering.drawing_engine.models import (
     VIEW_ID_PATTERN,
     STANDARD_SCALES,
+    DetailRatio,
     DimensionKind,
     SheetName,
     Standard,
@@ -131,6 +132,30 @@ class AddSectionViewParams(BaseModel):
     position: SheetPoint
 
 
+class DetailAnchor(BaseModel):
+    """The measured source hole a detail view is centered on (order of ``inspect_document`` holes)."""
+
+    model_config = _STRICT
+    hole_index: int = Field(ge=0, le=10000)
+
+
+class AddDetailViewParams(BaseModel):
+    """``add_detail_view`` (F33 stage c, ADR D-048): a round piece of ``base_view``, enlarged.
+
+    ``ratio`` is relative to the real part (ISO 5455): 5 draws a 1.5 mm hole 7.5 mm wide, whatever the
+    sheet scale. ``radius_mm`` is the radius of the detail circle in part mm.
+    """
+
+    model_config = _STRICT
+    view_id: ViewId
+    base_view: ViewId
+    anchor: DetailAnchor
+    radius_mm: float = Field(gt=0, le=1e6)
+    ratio: DetailRatio
+    label: str = Field(pattern=r"^[A-Z]$")
+    position: SheetPoint
+
+
 class AddDimensionParams(BaseModel):
     """``add_dimension``: one dimension on a view, chosen by geometry.
 
@@ -188,6 +213,7 @@ DRAWING_PARAMS: dict[str, type[BaseModel]] = {
     "create_drawing": CreateDrawingParams,
     "add_view": AddViewParams,
     "add_section_view": AddSectionViewParams,
+    "add_detail_view": AddDetailViewParams,
     "add_dimension": AddDimensionParams,
     "export_drawing": ExportDrawingParams,
     "inspect_shape": InspectShapeParams,
@@ -220,8 +246,10 @@ __all__ = [
     "DRAWING_PARAMS",
     "DRAWING_READ_ONLY",
     "STANDARD_SCALES",
+    "AddDetailViewParams",
     "AddDimensionParams",
     "AddSectionViewParams",
+    "DetailAnchor",
     "SectionCut",
     "AddViewParams",
     "CreateDrawingParams",
