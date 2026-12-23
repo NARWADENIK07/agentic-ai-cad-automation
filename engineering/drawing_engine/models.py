@@ -53,6 +53,10 @@ STANDARD_SCALES: tuple[float, ...] = (
 )
 MAX_HOLES_DIMENSIONED = 16
 SCALE_TOLERANCE = 1e-6
+# F33 D-S7 naming guard. Every TechDraw object is named ``view_<id>``; the id part must match this
+# pattern, so the full object name matches ``^view_[a-z][a-z0-9_]{0,31}$``. Uppercase letters are
+# refused because a saved TechDraw object named ``detA`` or ``dA`` crashed FreeCAD on reopen (Open issue F33-S7).
+VIEW_ID_PATTERN = r"^[a-z][a-z0-9_]{0,31}$"
 
 
 def scale_label(scale: float) -> str:

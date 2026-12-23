@@ -11,13 +11,16 @@ hole index of the source inspection), never by a CAD object name.
 
 from __future__ import annotations
 
+import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic_core import PydanticCustomError
 
 from cad_engine.schemas.assembly import DocName
 from cad_engine.schemas.sketch import Ident, PositiveLength
 from engineering.drawing_engine.models import (
+    VIEW_ID_PATTERN,
     STANDARD_SCALES,
     DimensionKind,
     SheetName,
@@ -68,9 +71,21 @@ class AddViewParams(BaseModel):
     """``add_view``: one orthographic or isometric view of the source part at the sheet scale."""
 
     model_config = _STRICT
-    view_id: Ident
+    # D-S7 naming guard: the TechDraw object of this view is ``view_<view_id>``. Refused before any
+    # FreeCAD process starts, with the reason ``bad_object_name``.
+    view_id: str
     direction: RuntimeViewDirection
     position: SheetPoint
+
+    @field_validator("view_id")
+    @classmethod
+    def _object_name(cls, value: str) -> str:
+        if not re.fullmatch(VIEW_ID_PATTERN, value):
+            raise PydanticCustomError(
+                "bad_object_name",
+                "view id must match ^[a-z][a-z0-9_]{0,31}$ (TechDraw object view_<id>)",
+            )
+        return value
 
 
 class AddDimensionParams(BaseModel):
