@@ -759,3 +759,39 @@ Status: Accepted (engine-internal; no contract change). Feature: F33.
 **Status:** accepted by the owner (Q7 option A). No C14 id.
 
 The layout keeps a full-width strip at the top of the frame free when the drawing has notes. Its height follows the number of notes. A full-width strip is used because the engine does not measure text width. A drawing without notes is laid out exactly as before.
+
+## D-049 Hole position along the axis corrected (F04 defect F33-HOLE-Z)
+
+**Status:** accepted by the owner, 2026-12-23.
+
+**Decision.** `_measure_holes` adds the cylinder's own start position, so `center_mm` is the axis point at the lower end, as C15 always said. Nothing else in the result changes:
+
+- **Order is kept.** Sorting by the corrected position would reorder holes along X or Y, and saved drawings store `hole_index`. The list is sorted by the earlier key.
+- **Depth is kept.** Taking the depth from corrected positions would turn two 5 mm bores on one axis into one 25 mm hole (they are merged: open issue F33-HOLE-MERGE).
+
+**Who reads `center_mm`:**
+
+| Reader | Uses the along-axis value | Effect of the fix |
+|---|---|---|
+| `plan_dimensions`, `x_levels` | no (x and y of Z holes only) | none |
+| `plan_feature_dimensions`, `propose_views` (through `is_through`) | yes | corrected: the flagship's through holes were classed as blind from real data. Not used in a live path yet |
+| Runtime `add_hole` checks, `_hole_in_view` (drawings) | no (across the axis only) | none |
+| F22 recognizer (`_recognize_holes`) | has its own, correct measurement | none; both now agree |
+| Change impact (`hole_deltas`, `reports_agree`) | yes | corrected: a hole can no longer look "moved" along its axis only because the cylinder starts elsewhere |
+| Agent graph checks (`measure.py`) | x and y of every hole, so yes for holes along X or Y | corrected for those; Z holes unchanged. Planned holes today are along Z |
+| Rule packs (edge distance, spacing) | no: they refuse holes not along Z | none |
+| Mock drawings (`synth.py`) | yes, from scripted data | none |
+| Agent report and web UI | passed through; the change screen shows x and y | shows the corrected value |
+| Onshape adapter | reports no holes | none |
+
+**Stored values.** Nothing is migrated.
+
+| Store | Holds it | What happens |
+|---|---|---|
+| Change requests: `impact_reports.report` | yes | A report made before the fix and approved after it can disagree with the fresh run. The request then becomes `stale`, nothing is saved, and the user is asked to analyze again. Finished reports keep the old number |
+| Agent runs: LangGraph `checkpoints.sqlite3`, and the report in `execution_jobs.result` of workflow jobs | yes | Kept as history. A run paused before its inspection measures again. A run resumed between inspection and validation uses the saved number (matters only for holes along X or Y) |
+| Replay records `idempotency/op_*.json` (`add_hole`) | yes | A replay of the same operation id returns the saved result, with the old number |
+| Saved drawings (`.FCStd`) | no, only `hole_index` | Order is kept, so the index still means the same hole; positions are measured again on export |
+| Revisions (`cad_revisions`) | no: the file and the validation checks | none |
+| Caches | none exist for inspections | none |
+

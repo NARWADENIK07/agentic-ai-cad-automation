@@ -954,6 +954,11 @@ def _measure_holes(shape):
 
     Returns a list of {"diameter_mm", "center_mm" (axis point at the lower end along
     "axis"), "axis" (unit, first non-zero component positive), "depth_mm"}.
+
+    A cylinder's own parameter starts at its surface center, not at the model origin, so the position
+    along the axis adds that center. Until 2026-12-23 it was left out (F33-HOLE-Z): the center was
+    wrong along the axis only. The list keeps the order it had then, because saved drawings refer to
+    holes by index.
     """
     groups = {}
     for face in shape.Faces:
@@ -973,6 +978,7 @@ def _measure_holes(shape):
         if (point - foot).dot(normal) >= 0:  # convex: an outer rounding, not a hole
             continue
         lo, hi = (-v1, -v0) if flipped else (v0, v1)
+        start = centre.dot(axis) + lo  # model position of the lower end along the axis
         key = (
             round(axis.x, 6) + 0.0, round(axis.y, 6) + 0.0, round(axis.z, 6) + 0.0,
             round(perp.x, 3) + 0.0, round(perp.y, 3) + 0.0, round(perp.z, 3) + 0.0,
@@ -987,26 +993,30 @@ def _measure_holes(shape):
                 "span": 0.0,
                 "lo": lo,
                 "hi": hi,
+                "start": start,
             },
         )
         entry["span"] += u1 - u0
         entry["lo"], entry["hi"] = min(entry["lo"], lo), max(entry["hi"], hi)
+        entry["start"] = min(entry["start"], start)
     holes = []
     for g in groups.values():
         if g["span"] < 2.0 * math.pi - 1e-6:
             continue  # a partial cylinder, such as a slot end
         # centre at the lower end: perpendicular offset plus axial position
-        centre = g["perp"] + g["axis"] * g["lo"]
+        centre = g["perp"] + g["axis"] * g["start"]
+        old = g["perp"] + g["axis"] * g["lo"]
+        order = [round(old.x, 6), round(old.y, 6), round(old.z, 6)]
         holes.append(
-            {
+            (order, {
                 "diameter_mm": round(2.0 * g["radius"], 6),
                 "center_mm": [round(centre.x, 6), round(centre.y, 6), round(centre.z, 6)],
                 "axis": [round(g["axis"].x, 6) + 0.0, round(g["axis"].y, 6) + 0.0, round(g["axis"].z, 6) + 0.0],
                 "depth_mm": round(g["hi"] - g["lo"], 6),
-            }
+            })
         )  # fmt: skip
-    holes.sort(key=lambda h: (h["axis"], h["center_mm"]))
-    return holes
+    holes.sort(key=lambda h: (h[1]["axis"], h[0]))
+    return [h for _, h in holes]
 
 
 # ------------------------------------------------ feature recognition v0 (F22)

@@ -266,6 +266,27 @@ def test_moved_hole_flag():
     assert r.geometry.holes[0].flags == ["moved"]
 
 
+def test_a_report_with_the_old_hole_position_does_not_agree_with_a_new_run():
+    """F33-HOLE-Z (D-049): a report reviewed before the fix is refused on apply (stale), never mixed."""
+    from engineering.change_intelligence import reports_agree
+
+    def report(z):
+        after = plate(10.0)
+        for h in after["body"]["holes"]:
+            h["center_mm"] = [*h["center_mm"][:2], z]
+        return build_report(
+            document="plate",
+            change=CHANGE,
+            edited_feature="hole_1_sketch",
+            before=plate(8.0),
+            after=after,
+            validation={"status": "pass", "checks": []},
+        )
+
+    assert reports_agree(report(0.0), report(0.0))
+    assert not reports_agree(report(-10.0), report(0.0))
+
+
 def test_unknown_downstream_is_not_analyzed_never_empty():
     r = build_report(
         document="d",
