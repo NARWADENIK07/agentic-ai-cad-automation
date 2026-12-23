@@ -323,11 +323,13 @@ class PrimitiveExecutor:
                     op_id, operation, clean, document_path, diag, source_path
                 )
                 if operation == "export_drawing":
+                    if clean.get("format") != "DXF":
+                        return self._finish_export_drawing(envelope, clean, diag)
                     return self._finish_export_drawing(
                         envelope,
                         clean,
                         diag,
-                        lambda places: self._run(
+                        write_dxf=lambda places: self._run(
                             op_id,
                             operation,
                             {**clean, "callout_places": places},
@@ -386,7 +388,8 @@ class PrimitiveExecutor:
         envelope: ResultEnvelope[dict[str, Any]],
         params: dict[str, Any],
         diag,
-        write_dxf: Callable[[dict[str, Any]], ResultEnvelope[dict[str, Any]]],
+        write_dxf: Callable[[dict[str, Any]], ResultEnvelope[dict[str, Any]]]
+        | None = None,
     ) -> ResultEnvelope[dict[str, Any]]:
         """Verify, render and re-read a drawing export (F24, ADR D-035). The app, not the CAD process, writes the file.
 
@@ -491,7 +494,7 @@ class PrimitiveExecutor:
             )
         if fmt == "DXF":
             staged = envelope.data.get("dxf_path")
-            if staged is None and model.layout_rules >= 2:
+            if staged is None and model.layout_rules >= 2 and write_dxf is not None:
                 written = write_dxf(callout_places(model))
                 if not written.ok or written.data is None:
                     return written
