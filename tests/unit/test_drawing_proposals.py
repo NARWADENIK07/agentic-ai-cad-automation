@@ -51,10 +51,41 @@ def test_blind_hole_gets_a_section_through_its_centre_with_the_reason() -> None:
     sections = result.of("section", "proposed")
     assert len(sections) == 1
     assert sections[0].feature == "hole_0"
-    assert sections[0].base_view == "front"
+    assert sections[0].base_view == "top"  # the front view cannot show a cut along y
     assert sections[0].params["cut"] == {"axis": "y", "feature": "hole_0"}
     assert sections[0].params["through_point_mm"] == [220.0, 15.0, 8.0]
     assert "blind hole diameter 6 mm, depth 12 mm" in sections[0].reason
+
+
+@pytest.mark.parametrize(
+    ("axis", "cut", "base"),
+    [
+        # The cut plane holds the hole's axis, and the base view shows the plane edge-on.
+        ([0.0, 0.0, 1.0], "y", "top"),
+        ([1.0, 0.0, 0.0], "y", "top"),
+        ([0.0, 1.0, 0.0], "x", "top"),  # a cut along y would cross this hole
+        ([0.6, 0.0, 0.8], "y", "top"),
+        ([0.0, 0.6, 0.8], "x", "top"),
+        ([0.6, 0.8, 0.0], "z", "front"),
+    ],
+)
+def test_the_section_cuts_along_the_hole_and_its_base_view_can_show_it(
+    axis, cut, base
+) -> None:
+    hole = {**BLIND_HOLE, "axis": axis, "depth_mm": 5.0}
+    (section,) = propose_views(_insp(BLOCK_BBOX, [hole]), sheet_scale=1.0).of(
+        "section", "proposed"
+    )
+    assert (section.params["cut"]["axis"], section.base_view) == (cut, base)
+
+
+def test_a_hole_no_main_cut_can_follow_needs_input() -> None:
+    hole = {**BLIND_HOLE, "axis": [0.48, 0.6, 0.64], "depth_mm": 5.0}
+    result = propose_views(_insp(BLOCK_BBOX, [hole]), sheet_scale=1.0)
+    assert result.of("section", "proposed") == []
+    assert ["cut_along_the_hole"] in [
+        p.missing for p in result.of("section", "needs_input")
+    ]
 
 
 def test_through_hole_gets_no_section() -> None:

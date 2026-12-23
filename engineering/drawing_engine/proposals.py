@@ -140,6 +140,45 @@ def hidden_from(hole: dict[str, Any], view: str) -> bool:
     return seen is not None and EYE_SIDE[view] not in seen
 
 
+def section_cut(hole: dict[str, Any]) -> tuple[str, str] | None:
+    """``(cut normal axis, base view)`` of a full section along ``hole``, or ``None`` when no main axis works.
+
+    The cut plane holds the hole's axis, so its normal is a main axis perpendicular to it: Y first (the section
+    then looks like a front view), else X, else Z. The base view must show the plane edge-on to carry the cut
+    line: the top view does for Y and X, the front view for Z. ``add_section_view`` refuses anything else.
+    """
+    axis = _vec(hole["axis"])
+    for name, base in (("y", "top"), ("x", "top"), ("z", "front")):
+        if abs(axis["xyz".index(name)]) <= 1e-6:
+            return name, base
+    return None
+
+
+def _section_proposal(index: int, hole: dict[str, Any], reason: str) -> Proposal:
+    """A section through hole ``index``; ``needs_input`` when no main axis is perpendicular to it."""
+    cut = section_cut(hole)
+    if cut is None:
+        return Proposal(
+            kind="section",
+            status="needs_input",
+            reason=f"{reason}; no cut along X, Y or Z contains its axis",
+            feature=_hole_id(index),
+            missing=["cut_along_the_hole"],
+        )
+    return Proposal(
+        kind="section",
+        status="proposed",
+        reason=reason,
+        feature=_hole_id(index),
+        base_view=cut[1],
+        params={
+            "cut": {"axis": cut[0], "feature": _hole_id(index)},
+            "hole_axis_index": axis_index(_vec(hole["axis"])),
+            "through_point_mm": list(hole["center_mm"]),
+        },
+    )
+
+
 def view_that_shows(hole: dict[str, Any]) -> str:
     """What to add so that a hidden hole is seen: the left view when it opens to -X, else a section."""
     return "left" if EYE_SIDE["left"] in (hole.get("visible_from") or []) else "section"
@@ -189,7 +228,6 @@ def propose_views(
     if blind_holes:
         first = blind_holes[0]
         hole = holes[first]
-        axis_i = axis_index(_vec(hole["axis"]))
         others = [_hole_id(i) for i in blind_holes[1:]]
         reason = (
             f"blind hole diameter {hole['diameter_mm']:g} mm, depth {hole['depth_mm']:g} mm: no outer view "
@@ -197,20 +235,7 @@ def propose_views(
         )
         if others:
             reason += f"; also blind: {', '.join(others)}"
-        proposals.append(
-            Proposal(
-                kind="section",
-                status="proposed",
-                reason=reason,
-                feature=_hole_id(first),
-                base_view="front",
-                params={
-                    "cut": {"axis": "y", "feature": _hole_id(first)},
-                    "hole_axis_index": axis_i,
-                    "through_point_mm": list(hole["center_mm"]),
-                },
-            )
-        )
+        proposals.append(_section_proposal(first, hole, reason))
 
     # ---- Holes that the view along their axis cannot show (they open to the other side).
     for index, hole in enumerate(holes):
@@ -233,20 +258,11 @@ def propose_views(
             )
         elif index not in blind_holes[:1]:  # the first blind hole has its section
             proposals.append(
-                Proposal(
-                    kind="section",
-                    status="proposed",
-                    reason=(
-                        f"{hidden_reason}; no available view looks from its open side, so a section "
-                        "through it shows its width and depth"
-                    ),
-                    feature=_hole_id(index),
-                    base_view="front",
-                    params={
-                        "cut": {"axis": "y", "feature": _hole_id(index)},
-                        "hole_axis_index": axis_i,
-                        "through_point_mm": list(hole["center_mm"]),
-                    },
+                _section_proposal(
+                    index,
+                    hole,
+                    f"{hidden_reason}; no available view looks from its open side, so a section "
+                    "through it shows its width and depth",
                 )
             )
 
@@ -377,4 +393,5 @@ __all__ = [
     "Proposal",
     "ProposalSet",
     "propose_views",
+    "section_cut",
 ]
