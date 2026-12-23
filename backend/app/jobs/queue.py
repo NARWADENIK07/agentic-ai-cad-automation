@@ -63,7 +63,9 @@ class InProcessJobQueue:
         self._pool = ThreadPoolExecutor(
             max_workers=max_workers, thread_name_prefix="job"
         )
-        self._tokens: dict[str, CancelToken] = {}
+        # A job can be submitted twice (``recover`` and the caller that created the queue). Only one run claims it,
+        # so each run adds and removes its own token: the other one must not take the running job's token away.
+        self._tokens: dict[str, list[CancelToken]] = {}
         self._lock = threading.Lock()
         # F27 deferred start: jobs with ``not_before`` in the future wait here until due (one-shot, no recurrence).
         self._waiting: dict[str, datetime] = {}
@@ -107,12 +109,14 @@ class InProcessJobQueue:
             row = self.store.get(job_id)
             token = CancelToken(row.timeout_seconds or self.default_timeout)
             with self._lock:
-                self._tokens[job_id] = token
+                self._tokens.setdefault(job_id, []).append(token)
             try:
                 self.runner.run(job_id, token)
             finally:
                 with self._lock:
-                    self._tokens.pop(job_id, None)
+                    self._tokens[job_id].remove(token)
+                    if not self._tokens[job_id]:
+                        del self._tokens[job_id]
         except Exception:  # noqa: BLE001 - the runner already fails its job; this is the last resort
             log.exception("job %s: worker error", job_id)
             self.store.transition(
@@ -125,8 +129,8 @@ class InProcessJobQueue:
 
     def cancel(self, job_id: str) -> None:
         with self._lock:
-            token = self._tokens.get(job_id)
-        if token is not None:
+            tokens = list(self._tokens.get(job_id, ()))
+        for token in tokens:
             token.cancel()
 
     def recover(self) -> int:
