@@ -15,10 +15,12 @@ from dataclasses import dataclass
 from typing import Any
 
 from engineering.drawing_engine.models import (
+    MAX_HOLES_DIMENSIONED,
     Projection,
     SCALE_TOLERANCE,
     Box2D,
     DrawingModel,
+    SkippedItem,
     ViewModel,
     detail_bases,
     scale_label,
@@ -26,7 +28,11 @@ from engineering.drawing_engine.models import (
 )
 from engineering.drawing_engine.pdf import pdf_text, read_pdf
 from engineering.drawing_engine.layout import view_point
-from engineering.drawing_engine.plan import VIEW_AXES, PlannedDimension
+from engineering.drawing_engine.plan import (
+    OVER_LIMIT_REASON,
+    VIEW_AXES,
+    PlannedDimension,
+)
 from engineering.drawing_engine.proposals import hidden_from
 from engineering.drawing_engine.dxf import plain_text, read_dxf
 from engineering.drawing_engine.primitives import (
@@ -1092,6 +1098,7 @@ def dxf_center_mark_warning(omitted: list[str]) -> dict[str, str]:
 
 
 _HOLE_SKIP = re.compile(r"hole_(?:group_)?\d+")
+_HOLE_NUMBER = re.compile(r"hole_(\d+)")
 HOLE_SKIP_CODE = "DRAWING_OMITS_HOLES"
 
 
@@ -1102,14 +1109,34 @@ def hole_skips(model: DrawingModel) -> list[str]:
 
 def hole_skip_warning(model: DrawingModel) -> dict[str, str]:
     """The export warning for holes without dimensions (D-050). The ids are in ``report.skipped``."""
-    listed = [
-        f"{s.id} ({s.reason})" for s in model.skipped if s.id in hole_skips(model)
-    ]
+    ids = set(hole_skips(model))
     return {
         "code": HOLE_SKIP_CODE,
         "message": "These holes have no dimensions on this drawing: "
-        + "; ".join(listed),
+        + "; ".join(_skips_as_text([s for s in model.skipped if s.id in ids])),
     }
+
+
+def _skips_as_text(skipped: list[SkippedItem]) -> list[str]:
+    """``hole_16 to hole_19 (reason)``: holes with following numbers and the same reason are one entry."""
+    runs: list[tuple[SkippedItem, SkippedItem]] = []  # first and last of each
+    for item in skipped:
+        if runs and item.reason == runs[-1][1].reason:
+            now, before = (_HOLE_NUMBER.fullmatch(s.id) for s in (item, runs[-1][1]))
+            if now and before and int(now[1]) == int(before[1]) + 1:
+                runs[-1] = (runs[-1][0], item)
+                continue
+        runs.append((item, item))
+    texts = []
+    for first, last in runs:
+        name = first.id if first is last else f"{first.id} to {last.id}"
+        reason = (
+            f"a sheet dimensions at most {MAX_HOLES_DIMENSIONED} holes"
+            if first.reason == OVER_LIMIT_REASON
+            else first.reason
+        )
+        texts.append(f"{name} ({reason})")
+    return texts
 
 
 def hidden_hole_checks(

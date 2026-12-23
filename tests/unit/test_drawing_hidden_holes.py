@@ -17,7 +17,11 @@ from engineering.drawing_engine import (
     hole_skips,
     plan_dimensions,
 )
-from engineering.drawing_engine.plan import plan_feature_dimensions
+from engineering.drawing_engine.models import SkippedItem
+from engineering.drawing_engine.plan import (
+    plan_feature_dimensions,
+    plan_grouped_dimensions,
+)
 from engineering.drawing_engine.proposals import hidden_from, propose_views
 from engineering.drawing_engine.svg import render_svg
 from tests.unit.test_adapters import mock
@@ -207,3 +211,41 @@ def test_the_warning_covers_every_skipped_hole_but_no_other_skip() -> None:
     assert hole_skips(Model) == ["hole_1"]
     message = hole_skip_warning(Model)["message"]
     assert "hole_1" in message and "overall_z" not in message
+
+
+def _warning(skipped: list[tuple[str, str]]) -> str:
+    class Model:
+        pass
+
+    Model.skipped = [SkippedItem(id=i, reason=why) for i, why in skipped]
+    return hole_skip_warning(Model)["message"]
+
+
+def test_holes_over_the_limit_are_one_range_in_plain_words() -> None:
+    holes = [_hole(8.0, (10 + 5 * k, 40, 0), 10.0) for k in range(20)]
+    plan = plan_grouped_dimensions(plate(holes), ["front", "top"])
+
+    class Model:
+        skipped = plan.skipped
+
+    message = hole_skip_warning(Model)["message"]
+    assert message == (
+        "These holes have no dimensions on this drawing: "
+        "hole_16 to hole_19 (a sheet dimensions at most 16 holes); "
+        "hole_group_0 (no callout: 4 more hole(s) like these 16 are beyond the 16 holes a sheet dimensions, "
+        "so a count would be wrong)"
+    )
+    # The report still names every hole on its own.
+    assert [s.id for s in plan.skipped if s.id.startswith("hole_1")] == [
+        f"hole_{k}" for k in range(16, 20)
+    ]
+
+
+def test_only_following_numbers_with_the_same_reason_make_a_range() -> None:
+    message = _warning(
+        [("hole_1", "a"), ("hole_2", "a"), ("hole_4", "a"), ("hole_5", "b"), ("hole_9", "b"), ("hole_10", "b"),
+         ("hole_group_0", "b"), ("hole_group_1", "b"), ("overall_z", "b")]
+    )  # fmt: skip
+    assert message.split(": ", 1)[1] == (
+        "hole_1 to hole_2 (a); hole_4 (a); hole_5 (b); hole_9 to hole_10 (b); hole_group_0 (b); hole_group_1 (b)"
+    )

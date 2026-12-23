@@ -49,6 +49,7 @@ AXIS_VIEWS: dict[str, tuple[tuple[str, str], ...]] = {
     "z": (("front", "y"), ("right", "y")),
 }
 ZERO_AXIS_TOL = 1e-6
+OVER_LIMIT_REASON = f"not_dimensioned: more than {MAX_HOLES_DIMENSIONED} holes"
 
 
 class PlannedDimension(BaseModel):
@@ -161,7 +162,7 @@ def plan_dimensions(inspection: dict[str, Any], views: list[str]) -> DimensionPl
             skipped.append(
                 SkippedItem(
                     id=hid,
-                    reason=f"not_dimensioned: more than {MAX_HOLES_DIMENSIONED} holes",
+                    reason=OVER_LIMIT_REASON,
                 )
             )
             continue
@@ -404,7 +405,7 @@ def plan_feature_dimensions(
             skipped.append(
                 SkippedItem(
                     id=hid,
-                    reason=f"not_dimensioned: more than {MAX_HOLES_DIMENSIONED} holes",
+                    reason=OVER_LIMIT_REASON,
                 )
             )
             continue
