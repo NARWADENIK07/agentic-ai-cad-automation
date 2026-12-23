@@ -220,6 +220,114 @@ def plan_dimensions(inspection: dict[str, Any], views: list[str]) -> DimensionPl
     return DimensionPlan(dimensions=dims, skipped=skipped)
 
 
+SAME_MM = 0.01  # holes of one callout, or of one shared position, differ by no more than this (C3, D-056)
+
+
+def plan_grouped_dimensions(
+    inspection: dict[str, Any], views: list[str]
+) -> DimensionPlan:
+    """``plan_dimensions`` with grouped hole callouts (D-056): the plan of every new F33 drawing.
+
+    Same choice of holes, same limits and skips. Identical holes share one diameter with ``hole_indexes`` and
+    ``count``; an equal position is planned once per axis, for all holes that have it.
+    """
+    plan = plan_dimensions(inspection, views)
+    holes = list((inspection.get("body") or {}).get("holes") or [])
+    dimensions, left_out = _grouped(plan.dimensions, holes)
+    return DimensionPlan(
+        dimensions=dimensions,
+        skipped=[*plan.skipped, *left_out],
+        warnings=_density(dimensions),
+    )
+
+
+def plan_like(
+    inspection: dict[str, Any], views: list[str], *, grouped: bool
+) -> DimensionPlan:
+    """The plan a stored drawing was made with: ``grouped`` as ``DrawingModel.grouped`` says (D-056)."""
+    return (plan_grouped_dimensions if grouped else plan_dimensions)(inspection, views)
+
+
+def _identical(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """One callout may stand for both holes: same direction, diameter, depth and open sides.
+
+    A side that was not measured is unknown, not different; the caller decides what that means.
+    """
+    sides = [h.get("visible_from") for h in (a, b)]
+    return (
+        all(
+            abs(abs(p) - abs(q)) <= ZERO_AXIS_TOL
+            for p, q in zip(a["axis"], b["axis"], strict=True)
+        )
+        and abs(float(a["diameter_mm"]) - float(b["diameter_mm"])) <= SAME_MM
+        and abs(float(a.get("depth_mm") or 0) - float(b.get("depth_mm") or 0))
+        <= SAME_MM
+        and (None in sides or sorted(sides[0]) == sorted(sides[1]))
+    )
+
+
+def _grouped(
+    planned: list[PlannedDimension], holes: list[dict[str, Any]]
+) -> tuple[list[PlannedDimension], list[SkippedItem]]:
+    """One dimension per set of identical holes and per equal position; the others stay as they are.
+
+    A group that a hole beyond ``MAX_HOLES_DIMENSIONED`` belongs to has no callout, because its count would be
+    wrong; it is listed as skipped.
+    """
+    dims = [d for d in planned if d.kind not in ("diameter", "position")]
+    skipped: list[SkippedItem] = []
+    callouts: list[list[PlannedDimension]] = []
+    places: list[list[PlannedDimension]] = []
+    for d in planned:
+        if d.kind == "diameter":
+            groups, same = (
+                callouts,
+                lambda g, d=d: _identical(holes[g[0].hole_index], holes[d.hole_index]),
+            )
+        elif d.kind == "position":
+            groups, same = (
+                places,
+                lambda g, d=d: (
+                    g[0].axis == d.axis
+                    and abs(g[0].expected_mm - d.expected_mm) <= SAME_MM
+                ),
+            )
+        else:
+            continue
+        found = next((g for g in groups if g[0].view == d.view and same(g)), None)
+        if found is None:
+            groups.append([d])
+        else:
+            found.append(d)
+
+    def one(group: list[PlannedDimension], name: str) -> PlannedDimension:
+        indexes = [int(d.hole_index or 0) for d in group]
+        return group[0].model_copy(
+            update={"id": name, "hole_indexes": indexes, "count": len(indexes)}
+        )
+
+    beyond = [
+        h
+        for h in holes[MAX_HOLES_DIMENSIONED:]
+        if h.get("diameter_mm") and h.get("axis")
+    ]
+    for k, group in enumerate(callouts):
+        first = holes[int(group[0].hole_index or 0)]
+        more = sum(_identical(first, h) for h in beyond)
+        if more:
+            skipped.append(
+                SkippedItem(
+                    id=f"hole_group_{k}",
+                    reason=f"no callout: {more} more hole(s) like these {len(group)} are beyond the "
+                    f"{MAX_HOLES_DIMENSIONED} holes a sheet dimensions, so a count would be wrong",
+                )
+            )
+            continue
+        dims.append(one(group, f"hole_group_{k}_d"))
+    dims += [one(g, f"hole_{g[0].hole_index}_{g[0].axis}") for g in places]
+    return dims, skipped
+
+
 def x_levels(inspection: dict[str, Any], views: list[str]) -> int:
     """How many horizontal dimension lines stack under the top view (they need room above the front view)."""
     return sum(
@@ -257,13 +365,13 @@ def plan_feature_dimensions(
     *,
     section_view: str | None = None,
 ) -> DimensionPlan:
-    """The F33 (2f) dimension plan: grouped hole callouts, side holes, depth on the section view.
+    """The F33 (2f) plan with side holes and depths. Not used by any drawing yet (F33-SIDE-HOLES); the drawings use
+    ``plan_grouped_dimensions``. Both group holes with the same function.
 
     Rules, all from measured values (never invented):
 
     * Overall X, Y, Z exactly as ``plan_dimensions`` (the Z overall is on the front or right view).
-    * Holes are grouped by base view and diameter: one diameter callout per group with ``count``, so the
-      sheet shows ``4× Ø8`` (ISO) or ``4X Ø8`` (ASME) through ``standards.hole_callout``.
+    * Identical holes of one base view share a diameter callout with ``count``, and equal positions one dimension.
     * A hole's base view is the one that looks down its axis: Z on top, Y on front, X on right. Its two
       position dimensions are from the lower corner of the body on that view's drawn axes. A hole whose base
       view is not in the drawing is skipped with a reason; so is a hole whose axis is not axis-aligned.
@@ -280,7 +388,6 @@ def plan_feature_dimensions(
     if extent is None or not holes:
         return DimensionPlan(dimensions=dims, skipped=skipped, warnings=_density(dims))
     lo, _ = extent
-    groups: dict[tuple[str, float], list[int]] = {}
     per_hole: list[PlannedDimension] = []
     for k, hole in enumerate(holes):
         hid = f"hole_{k}"
@@ -325,7 +432,12 @@ def plan_feature_dimensions(
         if hidden_from(hole, view):
             skipped.append(_hidden_skip(k, hole, view))
             continue
-        groups.setdefault((view, round(float(diameter), 6)), []).append(k)
+        per_hole.append(
+            PlannedDimension(
+                id=f"{hid}_d", view=view, kind="diameter", axis=None, source="measured", hole_index=k,
+                expected_mm=round(float(diameter), 6),
+            )
+        )  # fmt: skip
         # Drawn x and y of this view are the model axes VIEW_AXES[view]; positions from the lower corner.
         h_axis, v_axis = VIEW_AXES[view]
         idx = {"x": 0, "y": 1, "z": 2}
@@ -356,21 +468,12 @@ def plan_feature_dimensions(
                         hole_index=k, expected_mm=round(float(hole["depth_mm"]), 6),
                     )
                 )  # fmt: skip
-    for g, ((view, diameter), members) in enumerate(groups.items()):
-        dims.append(
-            PlannedDimension(
-                id=f"hole_group_{g}_d",
-                view=view,
-                kind="diameter",
-                axis=None,
-                source="measured",
-                expected_mm=diameter,
-                hole_index=members[0],
-                count=len(members),
-            )
-        )
-    dims.extend(per_hole)
-    return DimensionPlan(dimensions=dims, skipped=skipped, warnings=_density(dims))
+    depths = [d for d in per_hole if d.kind == "depth"]
+    found, left_out = _grouped([d for d in per_hole if d.kind != "depth"], holes)
+    dims += [*found, *depths]
+    return DimensionPlan(
+        dimensions=dims, skipped=[*skipped, *left_out], warnings=_density(dims)
+    )
 
 
 def _density(dims: list[PlannedDimension]) -> list[str]:

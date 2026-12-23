@@ -84,28 +84,16 @@ def test_four_equal_through_holes_are_one_grouped_callout_with_count_four() -> N
     assert len(groups) == 1
     assert groups[0].expected_mm == 8.0
     assert groups[0].count == 4
-    assert [
-        d.expected_mm
-        for d in plan.dimensions
-        if d.id.startswith("hole_") and d.id.endswith("_x")
-    ] == [
-        10.0,
-        110.0,
-        10.0,
-        110.0,
+    # Each equal position once, for the holes that share it (D-056).
+    places = [d for d in plan.dimensions if d.kind == "position"]
+    assert [(d.axis, d.expected_mm, d.hole_indexes) for d in places] == [
+        ("x", 10.0, [0, 2]),
+        ("y", 10.0, [0, 1]),
+        ("x", 110.0, [1, 3]),
+        ("y", 70.0, [2, 3]),
     ]
-    assert [
-        d.expected_mm
-        for d in plan.dimensions
-        if d.id.startswith("hole_") and d.id.endswith("_y")
-    ] == [
-        10.0,
-        10.0,
-        70.0,
-        70.0,
-    ]
-    # Hand count: 3 overall + 1 group + 4 x positions + 4 y positions = 12. No hole is dimensioned twice.
-    assert len(plan.dimensions) == 12
+    # Hand count: 3 overall + 1 group + 2 x positions + 2 y positions = 8.
+    assert len(plan.dimensions) == 8
     assert plan.warnings == []
 
 
@@ -156,11 +144,11 @@ def test_a_hole_that_is_not_axis_aligned_is_skipped_with_a_reason() -> None:
 
 
 def test_more_than_25_dimensions_adds_a_density_warning_without_dropping_any() -> None:
-    # Nine through holes, each a different diameter (nine groups). 3 overall + 9 groups + 9 x + 9 y = 30.
+    # Nine through holes, each with its own diameter and place. 3 overall + 9 groups + 9 x + 9 y = 30.
     holes = [
         {
             "diameter_mm": float(d),
-            "center_mm": [10.0 * d, 10.0, 0.0],
+            "center_mm": [10.0 * d, 5.0 * d, 0.0],
             "axis": [0.0, 0.0, 1.0],
             "depth_mm": 10.0,
         }
