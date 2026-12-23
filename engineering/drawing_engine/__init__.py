@@ -32,6 +32,8 @@ from engineering.drawing_engine.verify import (
     dxf_omission_warning,
     dxf_omissions,
     export_checks,
+    section_checks,
+    view_report,
     overall_status,
 )
 
@@ -50,6 +52,8 @@ __all__ = [
     "dxf_omission_warning",
     "dxf_omissions",
     "export_checks",
+    "section_checks",
+    "view_report",
     "layout_views",
     "overall_status",
     "plan_dimensions",

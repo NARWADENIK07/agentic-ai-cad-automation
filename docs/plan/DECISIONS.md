@@ -696,6 +696,12 @@ Status: Accepted (engine-internal; no contract change). Feature: F33.
 
 **Compatibility.** Both fields are optional on read; F24 to stage (a3) data loads unchanged.
 
+**Implemented (stage b, 2026-12-23).** As decided, with these details:
+
+- **Independence, as built.** Expected area: `_section_data` in the runtime (`Part` slice). Checked area: `regions.enclosed_area` in the app, from the TechDraw edges in the saved SVG. PDF and DXF exports are measured on the SVG form of the same model, not on the PDF or DXF file.
+- **Depth is refused unless the bore wall is drawn without a gap** (`_drawn_between`). `_measure_holes` merges two bores on one axis (F33-HOLE-MERGE), so flanges bored 5 and 10 deep measure as one hole 10 deep. Both ends of that length are real corners in the section; without the guard a false depth of 10 was accepted (shown on real FreeCAD).
+- **The mock** draws a drilled block from its scripted data. Its expected area and its edges come from the same numbers, so its check proves the plumbing, not the geometry. The proof is the FreeCAD tests.
+
 ## D-048 Drawing operations and protocol (C5, C8, C13, C14), CONTRACTS 1.17 (F33 Step 3)
 
 **Status:** accepted by the owner with five conditions (2026-12-23). One CONTRACTS bump, to 1.17, covers C5, C8, C13, C14 and C15 (owner answer Q2 option A).

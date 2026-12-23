@@ -49,7 +49,7 @@ C5_NAMES = {
     # F24 (ADR D-035)
     "create_drawing", "add_view", "add_dimension", "export_drawing",
     # F33 stage b (ADR D-048)
-    "inspect_shape",
+    "inspect_shape", "add_section_view",
 }  # fmt: skip
 
 

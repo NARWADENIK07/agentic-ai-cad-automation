@@ -56,6 +56,9 @@ from engineering.drawing_engine import (
     plan_dimensions,
     render_pdf,
     render_svg,
+    PlannedDimension,
+    section_checks,
+    view_report,
 )
 from cad_engine.schemas.drawing import (
     DRAWING_NEW_DOCUMENT,
@@ -359,13 +362,26 @@ class PrimitiveExecutor:
                 "FreeCAD returned a drawing that does not match its schema.",
                 diagnostics=diag(),
             )
-        directions = [v.direction for v in model.views]
+        # A section repeats the direction of a plain view; the plan covers the plain views, and each depth
+        # drawn on a section is compared with the part's own measurement.
+        directions = [v.direction for v in model.views if v.kind != "section"]
         plan = plan_dimensions(source_model, directions)
         model.skipped = plan.skipped
+        try:
+            depths = [
+                PlannedDimension.model_validate(d)
+                for d in envelope.data.get("expected_depths", [])
+            ]
+        except ValidationError:
+            return ResultEnvelope.fail(
+                ErrorCode.CAD_PROCESS_FAILED,
+                "FreeCAD returned a drawing that does not match its schema.",
+                diagnostics=diag(),
+            )
         checks = drawing_checks(
             model,
             list(envelope.data.get("expected_views", directions)),
-            plan.dimensions,
+            [*plan.dimensions, *depths],
             self.tolerances.linear_mm,
         )
         fmt = params["format"]
@@ -397,6 +413,11 @@ class PrimitiveExecutor:
             checks += dxf_checks(target.read_bytes(), model)
         else:
             checks += export_checks(fmt, target.read_bytes(), model)
+        # Measured in the saved SVG. A PDF or DXF of the same drawing is measured on its SVG form.
+        checks += section_checks(
+            target.read_bytes() if fmt == "SVG" else render_svg(model).encode("utf-8"),
+            model,
+        )
         status = overall_status(checks)
         if status != "pass":
             target.unlink(missing_ok=True)
@@ -423,15 +444,7 @@ class PrimitiveExecutor:
                 "sheet": model.sheet,
                 "standard": model.standard,
                 "projection": model.projection,
-                "views": [
-                    {
-                        "id": v.id,
-                        "direction": v.direction,
-                        "edge_count": len(v.edges),
-                        "hidden_edge_count": len(v.hidden_edges),
-                    }
-                    for v in model.views
-                ],
+                "views": [view_report(v) for v in model.views],
                 "dimensions": [
                     {
                         "id": d.id,

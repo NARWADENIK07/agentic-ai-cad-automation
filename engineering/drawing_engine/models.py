@@ -24,7 +24,8 @@ ViewDirection = Literal["front", "top", "right", "left", "isometric"]
 # F33 (ADR D-046). A projection is stated on the sheet; F24 output was third-angle for both standards.
 Projection = Literal["first_angle", "third_angle"]
 ViewKind = Literal["orthographic", "isometric", "section", "detail"]
-DimensionKind = Literal["length", "diameter", "position"]
+# "depth" (F33, ADR D-047): the length of a hole's bore, only on a section view.
+DimensionKind = Literal["length", "diameter", "position", "depth"]
 DimensionSource = Literal["feature_parameter", "measured", "derived"]
 
 # Landscape sheet sizes in mm (width, height).
@@ -105,6 +106,17 @@ class Box2D(BaseModel):
         return self.max[1] - self.min[1]
 
 
+class CutLine(BaseModel):
+    """Where a section cuts its base view (ADR D-047): ends in base view units, a capital letter, and the
+    viewing direction as a unit vector in the base view."""
+
+    model_config = _STRICT
+    p1: tuple[float, float]
+    p2: tuple[float, float]
+    label: str = Field(pattern=r"^[A-Z]$")
+    arrows: tuple[float, float]
+
+
 class ViewModel(BaseModel):
     """One projected view. ``edges`` are polylines of visible edges (view units, discretized)."""
 
@@ -119,6 +131,28 @@ class ViewModel(BaseModel):
     kind: ViewKind = "orthographic"
     label: str | None = None
     hidden_edges: list[list[tuple[float, float]]] = Field(default_factory=list)
+    # F33 stage b (ADR D-047 and addendum 1). Only on kind ``section``; optional on read.
+    base_view: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_]{0,63}$")
+    cut_line: CutLine | None = None
+    # Closed loops of the cut face: outer loops counter-clockwise, holes clockwise. From the ``Part`` slice.
+    hatch: list[list[tuple[float, float]]] = Field(default_factory=list)
+    expected_cut_area_mm2: float | None = Field(default=None, gt=0)
+    # Points between the drawn edges where the solid has material on the cut plane (``isInside``).
+    cut_material_points: list[tuple[float, float]] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _section_fields(self) -> ViewModel:
+        if (self.cut_line is None) != (self.base_view is None):
+            raise ValueError("cut_line and base_view come together")
+        used = (
+            self.base_view is not None
+            or self.hatch
+            or self.expected_cut_area_mm2 is not None
+            or self.cut_material_points
+        )
+        if used and self.kind != "section":
+            raise ValueError("only a section view has cut data")
+        return self
 
     def sheet_bounds(self) -> Box2D:
         """Bounding box of the drawn view in sheet mm (scaled, at its sheet position)."""
@@ -132,7 +166,7 @@ class DimensionModel(BaseModel):
 
     ``p1``/``p2`` are the measured points in view units: the two ends of a ``length`` or
     ``position`` dimension, and for a ``diameter`` the circle center (``p1``) and a rim point (``p2``).
-    ``axis`` is ``x`` or ``y`` in the view for length and position dimensions.
+    ``axis`` is ``x`` or ``y`` in the view for length, position and depth dimensions.
     """
 
     model_config = _STRICT
@@ -148,7 +182,7 @@ class DimensionModel(BaseModel):
     @model_validator(mode="after")
     def _axis_rule(self) -> DimensionModel:
         if self.kind != "diameter" and self.axis is None:
-            raise ValueError("a length or position dimension needs an axis")
+            raise ValueError("a length, position or depth dimension needs an axis")
         return self
 
     @property
@@ -187,3 +221,21 @@ class DrawingModel(BaseModel):
     title_block: dict[str, str] = Field(default_factory=dict)
     notes: list[str] = Field(default_factory=list)
     spec_hash: str | None = None
+
+    @model_validator(mode="after")
+    def _view_references(self) -> DrawingModel:
+        views = {v.id: v for v in self.views}
+        for v in self.views:
+            if v.base_view is None:
+                continue
+            base = views.get(v.base_view)
+            if base is None or base is v or base.kind != "orthographic":
+                raise ValueError(
+                    f"view {v.id!r}: base_view must name another orthographic view"
+                )
+        for d in self.dimensions:
+            if d.kind == "depth" and (
+                d.view not in views or views[d.view].kind != "section"
+            ):
+                raise ValueError(f"dimension {d.id!r}: a depth needs a section view")
+        return self

@@ -135,9 +135,9 @@ def build_capabilities(probe_data: dict[str, Any]) -> CapabilityReport:
             else [],  # F23: fixed, revolute, slider on planar faces
             "drawing": bool(modules.get("techdraw")) and not no_draw,
             # D-048 (C8). Advertised only once implemented and tested: hidden lines in stage a2.
-            # Sections (stage b) and details (stage c) stay False until then.
+            # Details (stage c) stay False until then.
             "drawing_hidden_lines": bool(modules.get("techdraw")) and not no_draw,
-            "drawing_sections": False,
+            "drawing_sections": draw_ok,
             "drawing_details": False,
             # D-048 addendum 1: DXF omits hole position dimensions (declared limit).
             "drawing_dxf": bool(modules.get("techdraw")) and not no_draw,

@@ -28,6 +28,7 @@ from engineering.drawing_engine.primitives import (
     build_primitives,
     is_v2,
 )
+from engineering.drawing_engine.regions import enclosed_area, loops_area
 from engineering.drawing_engine.standards import ARRANGEMENTS, projection_label
 
 LINEAR_TOL_MM = 0.01
@@ -350,17 +351,17 @@ def sheet_checks(model: DrawingModel) -> list[dict[str, Any]]:
     ``projection_arrangement`` (the front, top and right or left views sit where the projection puts
     them), ``projection_symbol_present`` (the projection text label is drawn), ``views_inside_sheet`` and
     ``views_no_overlap`` (view boxes without their dimension stacks, against the usable sheet area),
-    ``titleblock_fields`` (every field of the F33 2e set is present). The notes block is not checked against
-    the views yet (Open issues F33-NOTES-LAYOUT: a new C14 id needs an ADR). A sheet without v2 data fails ``titleblock_fields``: F24 data
+    ``titleblock_fields`` (every field of the F33 2e set is present). The layout reserves the room for
+    the notes block (D-046 addendum 5); it is not checked here. A sheet without v2 data fails ``titleblock_fields``: F24 data
     has no generated title block.
     """
     checks: list[dict[str, Any]] = []
     arrangement = ARRANGEMENTS[model.projection]
-    front = next(
-        (v for v in model.views if v.id == "front" or v.direction == "front"), None
-    )
-    top = next((v for v in model.views if v.direction == "top"), None)
-    side = next((v for v in model.views if v.direction in ("right", "left")), None)
+    # A section shares its direction with a plain view but is not part of the projection arrangement.
+    plain = [v for v in model.views if v.kind not in ("section", "detail")]
+    front = next((v for v in plain if v.id == "front" or v.direction == "front"), None)
+    top = next((v for v in plain if v.direction == "top"), None)
+    side = next((v for v in plain if v.direction in ("right", "left")), None)
     if front is not None and top is not None:
         expected = {"top": arrangement.top}
         measured = {
@@ -445,6 +446,106 @@ def sheet_checks(model: DrawingModel) -> list[dict[str, Any]]:
         )
     )
     return checks
+
+
+CUT_AREA_REL_TOL = 0.01
+_SVG = "{http://www.w3.org/2000/svg}"
+_ROUNDING_GAP_MM = 0.01  # sheet mm; the SVG writes three decimals
+
+
+def _svg_polylines(root: ET.Element, group: str) -> list[list[tuple[float, float]]]:
+    """Points (sheet mm, Y down as in the file) of every polyline of one group."""
+    out = []
+    for g in root.iter(f"{_SVG}g"):
+        if g.get("id") == group:
+            for line in g.iter(f"{_SVG}polyline"):
+                pairs = (p.split(",") for p in (line.get("points") or "").split())
+                out.append([(float(x), float(y)) for x, y in pairs])
+    return out
+
+
+def section_checks(svg: bytes, model: DrawingModel) -> list[dict[str, Any]]:
+    """``section_<id>_hatch_area`` for every section view, measured in the SVG file (D-047 addendum 1).
+
+    Three areas must agree within 1 %:
+
+    * expected: ``expected_cut_area_mm2``, the ``Part`` slice of the solid;
+    * edges: the regions TechDraw's own section edges enclose in the file, where the solid has material.
+      This is the independent check of the expected area;
+    * hatch: the hatch outline in the file. It is built from the same slice as the expected area, so on its
+      own it only proves that the hatch was drawn and saved as computed.
+    """
+    sections = [v for v in model.views if v.kind == "section"]
+    if not sections:
+        return []
+    root = ET.fromstring(svg)
+    height = float((root.get("viewBox") or "0 0 0 0").split()[3])
+    checks = []
+    for v in sections:
+        unit = v.scale * v.scale
+        hatch = loops_area(_svg_polylines(root, f"hatch_{v.id}_outline")) / unit
+        lines = len(_svg_polylines(root, f"hatch_{v.id}"))
+        points = [
+            (
+                v.center_mm[0] + x * v.scale,
+                height - (v.center_mm[1] + y * v.scale),
+            )
+            for x, y in v.cut_material_points
+        ]
+        drawn, _ = enclosed_area(
+            _svg_polylines(root, f"view_{v.id}"), points, _ROUNDING_GAP_MM
+        )
+        edges = None if drawn is None else drawn / unit
+        expected = v.expected_cut_area_mm2
+        why = []
+        if not expected:
+            why.append("no expected area")
+        if edges is None:
+            why.append("the view's edges enclose no cut face")
+        if not lines:
+            why.append("no hatch lines")
+        if expected and abs(hatch - expected) > CUT_AREA_REL_TOL * expected:
+            why.append("the hatch does not match the slice")
+        if expected and edges is not None:
+            if abs(edges - expected) > CUT_AREA_REL_TOL * expected:
+                why.append("the view's edges do not match the slice")
+            if abs(hatch - edges) > CUT_AREA_REL_TOL * expected:
+                why.append("the hatch does not match the view's edges")
+        checks.append(
+            _check(
+                f"section_{v.id}_hatch_area",
+                "section",
+                None if expected is None else round(expected, 4),
+                {
+                    "hatch": round(hatch, 4),
+                    "edges": None if edges is None else round(edges, 4),
+                    "hatch_lines": lines,
+                },
+                CUT_AREA_REL_TOL,
+                "mm2",
+                not why,
+                "; ".join(why),
+            )
+        )
+    return checks
+
+
+def view_report(v: ViewModel) -> dict[str, Any]:
+    """One entry of ``report.views`` (C15). Section views add their own keys; others are as in F24."""
+    out: dict[str, Any] = {
+        "id": v.id,
+        "direction": v.direction,
+        "edge_count": len(v.edges),
+        "hidden_edge_count": len(v.hidden_edges),
+    }
+    if v.kind == "section":
+        out |= {
+            "kind": v.kind,
+            "label": v.label,
+            "base_view": v.base_view,
+            "cut_area_mm2": v.expected_cut_area_mm2,
+        }
+    return out
 
 
 def vector_checks(pdf: bytes) -> list[dict[str, Any]]:

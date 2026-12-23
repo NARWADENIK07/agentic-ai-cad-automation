@@ -26,9 +26,18 @@ from engineering.drawing_engine import (
     render_dxf,
     render_pdf,
     render_svg,
+    section_checks,
+    view_report,
 )
 from engineering.drawing_engine.plan import VIEW_AXES
-from engineering.drawing_engine.synth import _dimension, hidden_edges, view_edges
+from engineering.drawing_engine.synth import (
+    _dimension,
+    _principal,
+    bore_wall,
+    hidden_edges,
+    section_fields,
+    view_edges,
+)
 from engineering.drawing_engine.models import DimensionModel, ViewModel
 
 LINEAR_TOL_MM = 0.01
@@ -61,6 +70,125 @@ def _fail(report_checks: list[dict[str, Any]], message: str) -> CADError:
         ErrorCode.GEOMETRY_VALIDATION_FAILED,
         message,
         details={"validation": {"status": "fail", "checks": report_checks}},
+    )
+
+
+def _refuse(code: ErrorCode, message: str, reason: str, **details: Any) -> CADError:
+    return CADError(code, message, details={"reason": reason, **details})
+
+
+def _hole(insp: dict[str, Any], index: int) -> dict[str, Any]:
+    holes = (insp.get("body") or {}).get("holes") or []
+    if index >= len(holes):
+        raise CADError(
+            ErrorCode.INVALID_PARAMETERS,
+            f"The part has {len(holes)} holes; hole_index {index} does not exist.",
+            details={"holes": len(holes), "hole_index": index},
+        )
+    return holes[index]
+
+
+def _add_section(
+    insp: dict[str, Any], state: dict[str, Any], params: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Simulated ``add_section_view``: the same refusals and reasons as the FreeCAD runtime."""
+    vid, label, cut = params["view_id"], params["label"], params["cut"]
+    if vid in state["views"]:
+        raise CADError(ErrorCode.INVALID_OPERATION, f"View id {vid!r} is already used.")
+    if any(v.get("label") == label for v in state["views"].values()):
+        raise _refuse(
+            ErrorCode.INVALID_OPERATION,
+            f"Section label {label!r} is already used.",
+            "label_used",
+            label=label,
+        )
+    base = state["views"].get(params["base_view"])
+    if base is None:
+        raise CADError(
+            ErrorCode.NOT_FOUND, f"View {params['base_view']!r} is not in the drawing."
+        )
+    if "xyz"[_principal(_hole(insp, cut["hole_index"])["axis"])] == cut["axis"]:
+        raise _refuse(
+            ErrorCode.INVALID_PARAMETERS,
+            "The cut normal must be perpendicular to the hole axis.",
+            "cut_not_along_hole",
+        )
+    if base.get("kind") == "section" or cut["axis"] not in VIEW_AXES.get(
+        base["direction"], ()
+    ):
+        raise _refuse(
+            ErrorCode.INVALID_PARAMETERS,
+            "The base view must be a plain view that shows the cut plane edge-on.",
+            "base_view_not_edge_on",
+            base_view=params["base_view"],
+        )
+    fields = section_fields(insp, cut["hole_index"], cut["axis"], base["direction"])
+    view = {
+        "kind": "section",
+        "direction": fields["direction"],
+        "center": (params["position"]["x"], params["position"]["y"]),
+        "show_hidden": False,
+        "base_view": params["base_view"],
+        "label": label,
+        "cut": cut,
+    }
+    return {
+        "validation": {"status": "pass", "checks": [_pass(f"view_{vid}_from_brep")]},
+        "view": {
+            "id": vid,
+            "kind": "section",
+            "direction": fields["direction"],
+            "label": label,
+            "base_view": params["base_view"],
+            "edge_count": len(fields["edges"]),
+            "cut_area_mm2": round(fields["expected_cut_area_mm2"], 6),
+        },
+        "simulated": True,
+    }, {**state, "views": {**state["views"], vid: view}}
+
+
+def _section_model(insp: dict[str, Any], state: dict[str, Any], vid: str) -> ViewModel:
+    v = state["views"][vid]
+    base = state["views"][v["base_view"]]
+    fields = section_fields(
+        insp, v["cut"]["hole_index"], v["cut"]["axis"], base["direction"]
+    )
+    cut = fields.pop("cut")
+    return ViewModel(
+        id=vid,
+        kind="section",
+        scale=state["scale"],
+        center_mm=v["center"],
+        label=v["label"],
+        base_view=v["base_view"],
+        cut_line={**cut, "label": v["label"]},
+        **fields,
+    )
+
+
+def _plan_depth(
+    insp: dict[str, Any], view: dict[str, Any], params: dict[str, Any]
+) -> PlannedDimension:
+    """The bore length of a hole that the section cuts through its axis."""
+    k = params["hole_index"]
+    hole, cut = _hole(insp, k), view["cut"]
+    n = "xyz".index(cut["axis"])
+    plane = _hole(insp, cut["hole_index"])["center_mm"][n]
+    if _principal(hole["axis"]) == n or abs(hole["center_mm"][n] - plane) > 1e-3:
+        raise _refuse(
+            ErrorCode.INVALID_OPERATION,
+            f"Hole {k} is not cut through its axis in this view.",
+            "hole_not_in_section",
+            hole_index=k,
+        )
+    return PlannedDimension(
+        id=params["dimension_id"],
+        view=params["view_id"],
+        kind="depth",
+        axis=bore_wall(insp, k, cut["axis"])[0],
+        expected_mm=float(hole["depth_mm"]),
+        source="measured",
+        hole_index=k,
     )
 
 
@@ -184,6 +312,8 @@ def run(
             },
             "simulated": True,
         }, new
+    if name == "add_section_view":
+        return _add_section(insp, state, params)
     if name == "add_dimension":
         view = state["views"].get(params["view_id"])
         if view is None:
@@ -196,7 +326,19 @@ def run(
                 ErrorCode.INVALID_OPERATION,
                 f"Dimension id {params['dimension_id']!r} is already used.",
             )
-        planned = _plan_one(insp, view["direction"], params)
+        section = view.get("kind") == "section"
+        if section != (params["kind"] == "depth"):
+            raise _refuse(
+                ErrorCode.INVALID_OPERATION,
+                "A depth is dimensioned on a section view, and a section view takes only depths.",
+                "kind_not_on_this_view",
+                view_id=params["view_id"],
+            )
+        planned = (
+            _plan_depth(insp, view, params)
+            if section
+            else _plan_one(insp, view["direction"], params)
+        )
         did = params["dimension_id"]
         checks = [_pass(f"dimension_value_{did}")]
         expected = params.get("expected_mm")
@@ -233,7 +375,9 @@ def run(
         }, new
     # export_drawing (read-only)
     views = [
-        ViewModel(
+        _section_model(insp, state, vid)
+        if v.get("kind") == "section"
+        else ViewModel(
             id=vid,
             direction=v["direction"],
             scale=state["scale"],
@@ -247,11 +391,29 @@ def run(
     dims: list[DimensionModel] = []
     for d in state["dims"].values():
         p = PlannedDimension.model_validate(d)
+        if p.kind == "depth":
+            cut_axis = state["views"][p.view]["cut"]["axis"]
+            _, p1, p2 = bore_wall(insp, p.hole_index or 0, cut_axis)
+            dims.append(
+                DimensionModel(
+                    id=p.id,
+                    view=p.view,
+                    kind="depth",
+                    axis=p.axis,
+                    value_mm=p.expected_mm,
+                    source="measured",
+                    p1=p1,
+                    p2=p2,
+                )  # fmt: skip
+            )
+            continue
         dm = _dimension(
             insp, p.model_copy(update={"view": state["views"][p.view]["direction"]})
         )
         dims.append(dm.model_copy(update={"view": p.view}))
-    directions = [v["direction"] for v in state["views"].values()]
+    directions = [
+        v["direction"] for v in state["views"].values() if v.get("kind") != "section"
+    ]
     plan = plan_dimensions(insp, directions)
     model = DrawingModel(
         title=state["title"],
@@ -276,8 +438,9 @@ def run(
             update={"id": by_key.get((p.view, p.kind, p.axis, p.hole_index), p.id)}
         )
         for p in plan.dimensions
-    ]
-    checks = drawing_checks(model, directions, planned, LINEAR_TOL_MM)
+    ] + [p for p in stored if p.kind == "depth"]
+    expected_views = [v["direction"] for v in state["views"].values()]
+    checks = drawing_checks(model, expected_views, planned, LINEAR_TOL_MM)
     fmt = params["format"]
     if fmt == "DXF":
         # The mock simulates TechDraw's DXF with the pure writer of the same model (simulated: true).
@@ -286,6 +449,7 @@ def run(
     else:
         payload = render_svg(model).encode() if fmt == "SVG" else render_pdf(model)
         checks += export_checks(fmt, payload, model)
+    checks += section_checks(render_svg(model).encode(), model)
     status = overall_status(checks)
     if status != "pass":
         raise _fail(
@@ -306,15 +470,7 @@ def run(
             "sheet": model.sheet,
             "standard": model.standard,
             "projection": model.projection,
-            "views": [
-                {
-                    "id": v.id,
-                    "direction": v.direction,
-                    "edge_count": len(v.edges),
-                    "hidden_edge_count": len(v.hidden_edges),
-                }
-                for v in model.views
-            ],
+            "views": [view_report(v) for v in model.views],
             "dimensions": [
                 {
                     "id": d.id,

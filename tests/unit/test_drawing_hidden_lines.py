@@ -55,14 +55,16 @@ def test_the_two_adapters_agree_on_the_d48_feature_keys() -> None:
     freecad_features = connected_freecad(MODULES).get_capabilities().data.features
     for key in D48_KEYS:
         assert mock_features[key] == freecad_features[key], key
-    # Hidden lines (stage a2) and DXF (stage a3) are advertised; sections and details wait (b, c).
+    # Hidden lines (stage a2) and DXF (stage a3) are advertised; sections (b) too; details wait (c).
     assert mock_features["drawing_hidden_lines"] is True
     assert freecad_features["drawing_hidden_lines"] is True
     assert (
         mock_features["drawing_dxf"] is True and freecad_features["drawing_dxf"] is True
     )
-    for key in ("drawing_sections", "drawing_details"):
-        assert mock_features[key] is False and freecad_features[key] is False
+    assert mock_features["drawing_sections"] is True  # stage b
+    assert freecad_features["drawing_sections"] is True
+    assert mock_features["drawing_details"] is False
+    assert freecad_features["drawing_details"] is False
 
 
 def test_f24_era_view_data_still_loads_without_the_new_fields() -> None:

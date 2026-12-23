@@ -1,6 +1,6 @@
 """Parameter schemas for the drawing operations (CONTRACTS C5, C13, C15; ADR D-035).
 
-``create_drawing`` · ``add_view`` · ``add_dimension`` · ``export_drawing`` · ``inspect_shape``.
+``create_drawing`` · ``add_view`` · ``add_section_view`` · ``add_dimension`` · ``export_drawing`` · ``inspect_shape``.
 
 Nothing is defaulted: a missing sheet, standard, scale, view position or dimension kind is
 rejected (CLAUDE.md rule 5). ``scale`` is a positive ratio (``0.5`` is 1:2) or the word ``auto``,
@@ -12,14 +12,14 @@ hole index of the source inspection), never by a CAD object name.
 from __future__ import annotations
 
 import re
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
     StrictBool,
-    field_validator,
     model_validator,
 )
 from pydantic_core import PydanticCustomError
@@ -39,6 +39,19 @@ MAX_SCALE = 100.0
 # C13 runtime protocol. Kept at the F24 values: ``left`` joins it only when the FreeCAD runtime maps it
 # (F33 Step 3 acceptance). Until then a request with ``left`` is refused here, not inside FreeCAD.
 RuntimeViewDirection = Literal["front", "top", "right", "isometric"]
+
+
+def _object_name(value: str) -> str:
+    """D-S7 naming guard: the TechDraw object of a view is ``view_<view_id>``."""
+    if not re.fullmatch(VIEW_ID_PATTERN, value):
+        raise PydanticCustomError(
+            "bad_object_name",
+            "view id must match ^[a-z][a-z0-9_]{0,31}$ (TechDraw object view_<id>)",
+        )
+    return value
+
+
+ViewId = Annotated[str, AfterValidator(_object_name)]
 
 
 class SheetPoint(BaseModel):
@@ -89,21 +102,33 @@ class AddViewParams(BaseModel):
     model_config = _STRICT
     # D-S7 naming guard: the TechDraw object of this view is ``view_<view_id>``. Refused before any
     # FreeCAD process starts, with the reason ``bad_object_name``.
-    view_id: str
+    view_id: ViewId
     direction: RuntimeViewDirection
     position: SheetPoint
     # F33 D-048 (breaking, required). False keeps the F24 output (no hidden lines drawn).
     show_hidden: StrictBool
 
-    @field_validator("view_id")
-    @classmethod
-    def _object_name(cls, value: str) -> str:
-        if not re.fullmatch(VIEW_ID_PATTERN, value):
-            raise PydanticCustomError(
-                "bad_object_name",
-                "view id must match ^[a-z][a-z0-9_]{0,31}$ (TechDraw object view_<id>)",
-            )
-        return value
+
+class SectionCut(BaseModel):
+    """A cut plane through the measured axis of source hole ``hole_index``; ``axis`` is its normal."""
+
+    model_config = _STRICT
+    hole_index: int = Field(ge=0, le=10000)
+    axis: Literal["x", "y", "z"]
+
+
+class AddSectionViewParams(BaseModel):
+    """``add_section_view`` (F33 stage b, ADR D-048): a full section at the sheet scale.
+
+    The cut line is drawn on ``base_view``, which must show the plane edge-on.
+    """
+
+    model_config = _STRICT
+    view_id: ViewId
+    base_view: ViewId
+    cut: SectionCut
+    label: str = Field(pattern=r"^[A-Z]$")
+    position: SheetPoint
 
 
 class AddDimensionParams(BaseModel):
@@ -112,6 +137,7 @@ class AddDimensionParams(BaseModel):
     * ``length``: the overall extent of the view along ``axis`` (``x`` or ``y`` of the view).
     * ``diameter``: the circle of the source hole number ``hole_index`` (order of ``inspect_document`` holes).
     * ``position``: the distance of that hole's center from the lower-left corner of the view along ``axis``.
+    * ``depth``: the bore length of that hole, only on a section view cut through its axis.
 
     ``expected_mm`` is optional: the value the plan says the model has. When given, the runtime
     also checks the drawn value against it (a deliberately wrong expectation fails the call).
@@ -135,6 +161,8 @@ class AddDimensionParams(BaseModel):
             raise ValueError("a diameter dimension needs a hole_index and no axis")
         if self.kind == "position" and (self.axis is None or self.hole_index is None):
             raise ValueError("a position dimension needs an axis and a hole_index")
+        if self.kind == "depth" and (self.hole_index is None or self.axis is not None):
+            raise ValueError("a depth dimension needs a hole_index and no axis")
         return self
 
 
@@ -159,6 +187,7 @@ DRAWING_EXPORT_FORMATS: tuple[str, ...] = ("SVG", "PDF", "DXF")
 DRAWING_PARAMS: dict[str, type[BaseModel]] = {
     "create_drawing": CreateDrawingParams,
     "add_view": AddViewParams,
+    "add_section_view": AddSectionViewParams,
     "add_dimension": AddDimensionParams,
     "export_drawing": ExportDrawingParams,
     "inspect_shape": InspectShapeParams,
@@ -192,6 +221,8 @@ __all__ = [
     "DRAWING_READ_ONLY",
     "STANDARD_SCALES",
     "AddDimensionParams",
+    "AddSectionViewParams",
+    "SectionCut",
     "AddViewParams",
     "CreateDrawingParams",
     "ExportDrawingParams",

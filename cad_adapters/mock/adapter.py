@@ -220,7 +220,7 @@ class MockAdapter:
                 "drawing": True,
                 # D-048 (C8): same keys and values as the FreeCAD adapter (see test_drawing_adapters).
                 "drawing_hidden_lines": True,
-                "drawing_sections": False,
+                "drawing_sections": True,
                 "drawing_details": False,
                 "drawing_dxf": True,  # same omissions as TechDraw (D-048 addendum 1)
             },

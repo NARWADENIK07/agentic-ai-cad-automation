@@ -3119,6 +3119,378 @@ def _op_add_view(App, doc, params, ctx):
     }
 
 
+# ---- section views (F33 stage b, ADR D-047 addendum 1)
+# Normal axis of the cut -> the view direction that looks straight at it.
+_SECTION_DIRECTION = {"x": "right", "y": "front", "z": "top"}
+
+
+def _source_hole(source, hole_index):
+    holes = _measure_holes(source.Shape)
+    if hole_index >= len(holes):
+        raise _Failure(
+            "INVALID_PARAMETERS",
+            "The part has %d holes; hole_index %d does not exist."
+            % (len(holes), hole_index),
+            {"holes": len(holes), "hole_index": hole_index},
+        )
+    return holes[hole_index]
+
+
+def _section_plane(source, hole_index, axis):
+    """``(normal toward the viewer, point on the plane)``: the plane through the hole's measured axis."""
+    import FreeCAD as App
+
+    hole = _source_hole(source, hole_index)
+    normal, _, _ = _basis(_SECTION_DIRECTION[axis])
+    if abs(normal.dot(App.Vector(*hole["axis"]))) > 1e-6:
+        raise _Failure(
+            "INVALID_PARAMETERS",
+            "The cut normal must be perpendicular to the hole axis.",
+            {"reason": "cut_not_along_hole", "hole_index": hole_index, "axis": axis},
+        )
+    return normal, App.Vector(*hole["center_mm"])
+
+
+def _kept_half_center(shape, direction, normal, origin):
+    """Projected center of the half behind the plane, which TechDraw centers a section view on; with its size."""
+    import FreeCAD as App
+    import Part
+
+    size = 4.0 * (
+        shape.BoundBox.DiagonalLength + (origin - shape.BoundBox.Center).Length
+    )
+    block = Part.makeBox(size, size, size, App.Vector(-size / 2, -size / 2, 0))
+    block.Placement = App.Placement(
+        origin, App.Rotation(App.Vector(0, 0, 1), normal * -1.0)
+    )
+    x0, y0, x1, y1 = _model_view_bounds(shape.common(block), direction)
+    return (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
+
+
+def _cell_points(polylines):
+    """One interior point per cell between the edges. Copy of ``regions.cell_points`` (equal by test):
+
+    this file cannot import the app package.
+    """
+    segments = []
+    for poly in polylines:
+        for a, b in zip(poly, poly[1:]):
+            if math.hypot(a[0] - b[0], a[1] - b[1]) > 1e-9:
+                segments.append((a, b) if a[1] <= b[1] else (b, a))
+    levels = sorted({p[1] for s in segments for p in s})
+    out = []
+    for v0, v1 in zip(levels, levels[1:]):
+        ends = []
+        for (au, av), (bu, bv) in segments:
+            if av <= v0 and bv >= v1:
+                slope = (bu - au) / (bv - av)
+                ends.append((au + slope * (v0 - av), au + slope * (v1 - av)))
+        ends.sort(key=lambda e: e[0] + e[1])
+        for a, b in zip(ends, ends[1:]):
+            left, right = (a[0] + a[1]) / 2, (b[0] + b[1]) / 2
+            if right - left > 1e-3 and v1 - v0 > 1e-3:
+                out.append(((left + right) / 2, (v0 + v1) / 2))
+    return out
+
+
+def _wire_loop(wire, to_view, ccw):
+    """A closed wire as view points without the repeated last point, turned counter-clockwise or clockwise."""
+    pts = []
+    for edge in wire.OrderedEdges:
+        run = [to_view(p) for p in edge.discretize(Deflection=0.02)]
+        if pts and math.dist(pts[-1], run[0]) > math.dist(pts[-1], run[-1]):
+            run.reverse()
+        elif not pts and len(wire.OrderedEdges) > 1:
+            nxt = wire.OrderedEdges[1]
+            ends = [to_view(v.Point) for v in nxt.Vertexes]
+            if min(math.dist(run[0], e) for e in ends) < min(
+                math.dist(run[-1], e) for e in ends
+            ):
+                run.reverse()
+        pts.extend(run if not pts else run[1:])
+    if len(pts) > 1 and math.dist(pts[0], pts[-1]) < 1e-6:
+        pts.pop()
+    area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1]))
+    if (area > 0) != ccw:
+        pts.reverse()
+    return [(round(x, 4), round(y, 4)) for x, y in pts]
+
+
+def _section_data(doc, view, rec, source, geom):
+    """Cut data of a saved section view.
+
+    Expected area and hatch: a ``Part`` slice of the solid. Material points: ``isInside`` at one point in
+    each cell between TechDraw's own edges. The app compares the slice with the area those edges enclose.
+    """
+    import FreeCAD as App
+    import Part
+
+    shape, direction = source.Shape, rec["direction"]
+    normal, origin = _section_plane(source, rec["hole_index"], rec["axis"])
+    # The plane TechDraw really used, read from the saved view.
+    drawn_n, drawn_o = App.Vector(view.SectionNormal), view.SectionOrigin
+    if (drawn_n - normal).Length > 1e-6 or abs((drawn_o - origin).dot(normal)) > 1e-4:
+        raise _Failure(
+            "GEOMETRY_VALIDATION_FAILED",
+            "Section %r is not cut through its hole." % rec["id"],
+            {"reason": "section_plane_moved", "view_id": rec["id"]},
+        )
+    _, xv, yv = _basis(direction)
+    cx, cy, _, _ = _kept_half_center(shape, direction, normal, origin)
+    depth = origin.dot(normal)
+
+    def to_view(p):
+        return (p.dot(xv) - cx, p.dot(yv) - cy)
+
+    faces = []
+    wires = shape.slice(normal, depth)
+    if wires:
+        faces = Part.makeFace(wires, "Part::FaceMakerBullseye").Faces
+    if not faces:
+        raise _Failure(
+            "GEOMETRY_VALIDATION_FAILED",
+            "The cut plane of section %r meets no material." % rec["id"],
+            {"reason": "empty_cut", "view_id": rec["id"]},
+        )
+    hatch = []
+    for face in faces:
+        outer = face.OuterWire
+        hatch.append(_wire_loop(outer, to_view, True))
+        hatch.extend(
+            _wire_loop(w, to_view, False) for w in face.Wires if not w.isSame(outer)
+        )
+    points = [
+        (round(u, 4), round(v, 4))
+        for u, v in _cell_points(_round_edges(geom["edges"]))
+        if shape.isInside(xv * (u + cx) + yv * (v + cy) + normal * depth, 1e-6, False)
+    ]
+    base = _view_record(doc, rec["base_view"])
+    bdir = base["direction"]
+    bx0, by0, bx1, by1 = _model_view_bounds(shape, bdir)
+    px, py = _project(bdir, origin)
+    px, py = px - (bx0 + bx1) / 2, py - (by0 + by1) / 2
+    ax, ay = _project(bdir, normal * -1.0)
+    hw, hh = (bx1 - bx0) / 2, (by1 - by0) / 2
+    ends = ((-hw, py), (hw, py)) if abs(ay) > abs(ax) else ((px, -hh), (px, hh))
+    return {
+        "kind": "section",
+        "label": rec["label"],
+        "base_view": rec["base_view"],
+        "cut_line": {
+            "p1": tuple(round(c, 4) for c in ends[0]),
+            "p2": tuple(round(c, 4) for c in ends[1]),
+            "label": rec["label"],
+            "arrows": (round(ax, 6) + 0.0, round(ay, 6) + 0.0),
+        },
+        "hatch": hatch,
+        "expected_cut_area_mm2": sum(f.Area for f in faces),
+        "cut_material_points": points,
+    }
+
+
+def _op_add_section_view(App, doc, params, ctx):
+    _techdraw()
+    page, source = _drawing_parts(doc)
+    scale = float(_meta_get(doc, "cadstudio_scale"))
+    vid, label = params["view_id"], params["label"]
+    views = _meta_json(doc, "cadstudio_views")
+    if doc.getObject("view_" + vid) is not None:
+        raise _Failure(
+            "INVALID_OPERATION", "View id %r is already used." % vid, {"view_id": vid}
+        )
+    if any(v.get("label") == label for v in views):
+        raise _Failure(
+            "INVALID_OPERATION",
+            "Section label %r is already used." % label,
+            {"reason": "label_used", "label": label},
+        )
+    base, base_rec = (
+        _view_object(doc, params["base_view"]),
+        _view_record(doc, params["base_view"]),
+    )
+    hole_index, axis = params["cut"]["hole_index"], params["cut"]["axis"]
+    normal, origin = _section_plane(source, hole_index, axis)
+    base_normal, _, _ = _basis(base_rec["direction"])
+    if (
+        base_rec.get("kind") == "section"
+        or base_rec["direction"] == "isometric"
+        or abs(base_normal.dot(normal)) > 1e-6
+    ):
+        raise _Failure(
+            "INVALID_PARAMETERS",
+            "The base view must be a plain view that shows the cut plane edge-on.",
+            {"reason": "base_view_not_edge_on", "base_view": params["base_view"]},
+        )
+    direction = _SECTION_DIRECTION[axis]
+    _, xv, _ = _basis(direction)
+    view = doc.addObject("TechDraw::DrawViewSection", "view_" + vid)
+    page.addView(view)
+    view.BaseView = base
+    view.Source = [source]
+    view.SectionNormal = normal
+    view.SectionOrigin = origin
+    view.Direction = normal
+    view.XDirection = xv
+    view.SectionDirection = "Aligned"
+    view.SectionSymbol = label
+    view.ScaleType = "Custom"
+    view.Scale = scale
+    view.X = params["position"]["x"]
+    view.Y = params["position"]["y"]
+    view.Label = vid
+    doc.recompute()
+    geom = _view_geometry(view, scale)
+    rec = {
+        "id": vid,
+        "kind": "section",
+        "direction": direction,
+        "x": params["position"]["x"],
+        "y": params["position"]["y"],
+        "show_hidden": False,
+        "base_view": params["base_view"],
+        "label": label,
+        "hole_index": hole_index,
+        "axis": axis,
+    }
+    views.append(rec)
+    _meta_put_json(doc, "cadstudio_views", views)
+    data = _section_data(doc, view, rec, source, geom)
+    _, _, half_w, half_h = _kept_half_center(source.Shape, direction, normal, origin)
+    expected = (round(half_w * scale, 4), round(half_h * scale, 4))
+    measured = (
+        round(geom["measured_width"] * scale, 4),
+        round(geom["measured_height"] * scale, 4),
+    )
+    same = all(
+        abs(e - m) <= max(_SCALE_MEASURED_REL_TOL * e, 1e-3)
+        for e, m in zip(expected, measured)
+    )
+    count = len(geom["edges"])
+    checks = [
+        _recompute_check(doc),
+        _check(
+            "view_%s_scale" % vid,
+            "scale",
+            scale,
+            float(view.Scale),
+            1e-6,
+            "",
+            abs(float(view.Scale) - scale) <= 1e-6,
+        ),
+        _check(
+            "view_%s_from_brep" % vid,
+            "edges",
+            {"source": DRAWING_SOURCE, "edges": ">0"},
+            {"source": [o.Name for o in view.Source], "edges": count},
+            None,
+            "",
+            [o.Name for o in view.Source] == [DRAWING_SOURCE] and count > 0,
+        ),
+        _check(
+            "view_%s_scale_measured" % vid,
+            "scale",
+            expected,
+            measured,
+            _SCALE_MEASURED_REL_TOL,
+            "mm",
+            same,
+            "" if same else "The section does not show the half behind the cut plane.",
+        ),
+    ]
+    return {
+        "validation": _report(checks),
+        "view": {
+            "id": vid,
+            "kind": "section",
+            "direction": direction,
+            "label": label,
+            "base_view": params["base_view"],
+            "edge_count": count,
+            "bounds": [round(v, 4) for v in geom["bounds"]],
+            "cut_area_mm2": round(data["expected_cut_area_mm2"], 6),
+        },
+    }
+
+
+def _drawn_between(edges, a, b):
+    """True when the drawn edges cover the straight line from ``a`` to ``b`` without a gap.
+
+    Vertices at both ends are not enough: two separate bores on one axis can have an end at each point
+    (F33-HOLE-MERGE), and the length between them would then be a false depth.
+    """
+    length = math.hypot(b[0] - a[0], b[1] - a[1])
+    if length <= _CIRCLE_MATCH_MM:
+        return False
+    ux, uy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+    spans = []
+    for poly in edges:
+        for p, q in zip(poly, poly[1:]):
+            on = [
+                (
+                    (x - a[0]) * ux + (y - a[1]) * uy,
+                    abs((y - a[1]) * ux - (x - a[0]) * uy),
+                )
+                for x, y in (p, q)
+            ]
+            if max(on[0][1], on[1][1]) <= _CIRCLE_MATCH_MM:
+                spans.append(sorted((on[0][0], on[1][0])))
+    reached = 0.0
+    for lo, hi in sorted(spans):
+        if lo > reached + _CIRCLE_MATCH_MM:
+            break
+        reached = max(reached, hi)
+    return reached >= length - _CIRCLE_MATCH_MM
+
+
+def _bore_wall(view, view_rec, source, hole_index, scale, geom):
+    """The two ends of one bore wall in a section view, found among TechDraw's own vertices.
+
+    Returns ``(hole, axis in the view, (vertex index, u, v) at each end)``.
+    """
+    import FreeCAD as App
+
+    hole = _source_hole(source, hole_index)
+    normal, origin = _section_plane(source, view_rec["hole_index"], view_rec["axis"])
+    low, along = App.Vector(*hole["center_mm"]), App.Vector(*hole["axis"])
+    if abs(along.dot(normal)) > 1e-6 or abs((low - origin).dot(normal)) > 1e-3:
+        raise _Failure(
+            "INVALID_OPERATION",
+            "Hole %d is not cut through its axis in view %r."
+            % (hole_index, view_rec["id"]),
+            {"reason": "hole_not_in_section", "hole_index": hole_index},
+        )
+    direction = view_rec["direction"]
+    cx, cy, _, _ = _kept_half_center(source.Shape, direction, normal, origin)
+    gx, gy = geom["center"]
+    verts = [
+        (k, q.x / scale - gx, -q.y / scale - gy)
+        for k, q in enumerate(view.getVisibleVertexes())
+    ]
+    across = normal.cross(along) * (hole["diameter_mm"] / 2.0)
+    for side in (across, across * -1.0):
+        found = []
+        for point in (low + side, low + side + along * hole["depth_mm"]):
+            u, v = _project(direction, point)
+            near = [
+                q
+                for q in verts
+                if math.hypot(q[1] - (u - cx), q[2] - (v - cy)) <= _CIRCLE_MATCH_MM
+            ]
+            if near:
+                found.append(near[0])
+        if len(found) == 2 and _drawn_between(
+            geom["edges"], found[0][1:], found[1][1:]
+        ):
+            du, dv = found[1][1] - found[0][1], found[1][2] - found[0][2]
+            return hole, ("x" if abs(du) > abs(dv) else "y"), found
+    raise _Failure(
+        "INVALID_OPERATION",
+        "The wall of hole %d is not drawn from end to end in view %r."
+        % (hole_index, view_rec["id"]),
+        {"reason": "hole_not_visible", "hole_index": hole_index},
+    )
+
+
 def _hole_in_view(source, view_rec, geom, hole_index):
     """The measured source hole, its center in view units (origin at the view bounds center) and its circle edge."""
     direction = view_rec["direction"]
@@ -3184,6 +3556,16 @@ def _drawn_dimension(doc, rec, source, geom, view_rec):
         p1 = (x0, y0)
         p2 = (x1, y0) if axis == "x" else (x0, y1)
         return {"value_mm": value, "p1": p1, "p2": p2, "valid": bool(obj.isValid())}
+    if kind == "depth":
+        view = _view_object(doc, view_rec["id"])
+        scale = float(_meta_get(doc, "cadstudio_scale"))
+        _, _, ends = _bore_wall(view, view_rec, source, rec["hole_index"], scale, geom)
+        return {
+            "value_mm": abs(obj.getRawValue()),
+            "p1": ends[0][1:],
+            "p2": ends[1][1:],
+            "valid": bool(obj.isValid()),
+        }
     _, (_, k, cx, cy, r) = _hole_in_view(source, view_rec, geom, rec["hole_index"])
     if kind == "diameter":
         return {
@@ -3199,6 +3581,8 @@ def _drawn_dimension(doc, rec, source, geom, view_rec):
 
 def _model_dimension(source, view_rec, geom, rec):
     """What the source model says the dimension is, measured on the part's own shape (not on the view)."""
+    if rec["kind"] == "depth":
+        return _source_hole(source, rec["hole_index"])["depth_mm"]
     direction = view_rec["direction"]
     mx0, my0, mx1, my1 = _model_view_bounds(source.Shape, direction)
     idx = 0 if rec.get("axis") == "x" else 1
@@ -3228,6 +3612,12 @@ def _op_add_dimension(App, doc, params, ctx):
             "Dimension id %r is already used." % did,
             {"dimension_id": did},
         )
+    if (view_rec.get("kind") == "section") != (kind == "depth"):
+        raise _Failure(
+            "INVALID_OPERATION",
+            "A depth is dimensioned on a section view, and a section view takes only depths.",
+            {"reason": "kind_not_on_this_view", "view_id": vid, "kind": kind},
+        )
     geom = _view_geometry(view, scale)
     if not geom["edges"]:
         raise _Failure(
@@ -3243,7 +3633,7 @@ def _op_add_dimension(App, doc, params, ctx):
         "hole_index": params.get("hole_index"),
     }
     rec["source"] = "derived" if kind == "position" else "measured"
-    if kind in ("length", "diameter"):
+    if kind in ("length", "diameter", "depth"):
         dim = doc.addObject("TechDraw::DrawViewDimension", "dim_" + did)
         if kind == "length":
             verts = view.getVisibleVertexes()
@@ -3258,6 +3648,12 @@ def _op_add_dimension(App, doc, params, ctx):
             lo, hi = min(pts, key=lambda p: p[1]), max(pts, key=lambda p: p[1])
             dim.Type = "DistanceX" if params["axis"] == "x" else "DistanceY"
             dim.References2D = [(view, "Vertex%d" % lo[0]), (view, "Vertex%d" % hi[0])]
+        elif kind == "depth":
+            _, rec["axis"], ends = _bore_wall(
+                view, view_rec, source, params["hole_index"], scale, geom
+            )
+            dim.Type = "DistanceX" if rec["axis"] == "x" else "DistanceY"
+            dim.References2D = [(view, "Vertex%d" % e[0]) for e in ends]
         else:
             _, best = _hole_in_view(source, view_rec, geom, params["hole_index"])
             dim.Type = "Diameter"
@@ -3353,7 +3749,11 @@ def _op_export_drawing(App, doc, params, ctx):
     scale = float(_meta_get(doc, "cadstudio_scale"))
     views, dims = [], []
     recorded = {rec["id"]: rec for rec in _meta_json(doc, "cadstudio_views")}
-    for view in [o for o in doc.Objects if o.TypeId == "TechDraw::DrawViewPart"]:
+    for view in [
+        o
+        for o in doc.Objects
+        if o.TypeId in ("TechDraw::DrawViewPart", "TechDraw::DrawViewSection")
+    ]:
         rec = recorded.get(view.Name[len("view_") :])
         if rec is None:
             continue
@@ -3376,11 +3776,17 @@ def _op_export_drawing(App, doc, params, ctx):
                     if rec.get("show_hidden")
                     else []
                 ),
+                **(
+                    _section_data(doc, view, rec, source, geom)
+                    if rec.get("kind") == "section"
+                    else {}
+                ),
                 "_geom": geom,
                 "_rec": rec,
             }
         )
     by_view = {v["id"]: v for v in views}
+    expected_depths = []
     for rec in _meta_json(doc, "cadstudio_dimensions"):
         v = by_view[rec["view"]]
         drawn = _drawn_dimension(doc, rec, source, v["_geom"], v["_rec"])
@@ -3396,6 +3802,18 @@ def _op_export_drawing(App, doc, params, ctx):
                 "p2": tuple(round(c, 4) for c in drawn["p2"]),
             }
         )
+        if rec["kind"] == "depth":
+            expected_depths.append(
+                {
+                    "id": rec["id"],
+                    "view": rec["view"],
+                    "kind": "depth",
+                    "axis": rec["axis"],
+                    "expected_mm": _source_hole(source, rec["hole_index"])["depth_mm"],
+                    "source": "measured",
+                    "hole_index": rec["hole_index"],
+                }
+            )
     for v in views:
         v.pop("_geom")
         v.pop("_rec")
@@ -3443,6 +3861,7 @@ def _op_export_drawing(App, doc, params, ctx):
         },
         "source_changed": current is not None and current != stored,
         "expected_views": [rec["direction"] for rec in recorded.values()],
+        "expected_depths": expected_depths,
     }
 
 
@@ -3463,6 +3882,7 @@ MODEL_HANDLERS = {
     "check_interference": _op_check_interference,
     "create_drawing": _op_create_drawing,
     "add_view": _op_add_view,
+    "add_section_view": _op_add_section_view,
     "add_dimension": _op_add_dimension,
     "export_drawing": _op_export_drawing,
     "inspect_shape": _op_inspect_shape,

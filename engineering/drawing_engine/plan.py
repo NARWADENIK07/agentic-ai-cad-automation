@@ -12,7 +12,7 @@ Views (third-angle style sheet, model X right, Y up in the top view, Z up in the
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -52,13 +52,13 @@ class PlannedDimension(BaseModel):
     """A dimension the drawing must contain, with the value the model gives for it.
 
     ``count`` is the number of holes a grouped diameter callout stands for (F33 2f; 1 otherwise).
-    ``depth`` (F33 2f) is planned only; no adapter draws it before F33 Step 3.
+    ``depth`` (F33) is drawn only on a section view.
     """
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     id: str
     view: str
-    kind: DimensionKind | Literal["depth"]
+    kind: DimensionKind
     axis: str | None
     expected_mm: float
     source: DimensionSource

@@ -22,6 +22,8 @@ from engineering.drawing_engine.models import (
     scale_label,
 )
 
+from engineering.drawing_engine.regions import hatch_lines
+
 DIM_OFFSET_MM = 8.0  # first dimension line distance from the view
 DIM_STEP_MM = 7.0  # distance between stacked dimension lines
 TEXT_MM = 3.5
@@ -29,6 +31,10 @@ ARROW_MM = 2.5
 NOTE = "Geometry only. Not a compliance, fit or manufacturability check."
 HIDDEN_DASH_MM = (3.0, 1.0)  # ISO 128 line type 02 (hidden), drawn as a dash pattern
 CENTER_DASH_MM = (6.0, 1.0, 1.0, 1.0)  # ISO 128 line type 04 (center line)
+HATCH_MM = 3.0  # largest distance between hatch lines
+CUT_OUTLINE_MM = 0.5  # the outline of a cut face is drawn thicker than other edges
+CUT_OVERRUN_MM = 4.0  # the cutting-plane line runs this far past the part
+CUT_ARROW_MM = 6.0  # length of the arrows that show the viewing direction
 CENTER_OVERRUN_MM = 3.0  # a center line runs this far past the hole's rim
 # Title block cells: label shown on the sheet for each field of ``DrawingModel.title_block``.
 FIELD_LABELS: dict[str, str] = {
@@ -187,11 +193,14 @@ def build_primitives(model: DrawingModel) -> Primitives:
                 f"view_{v.id}",
                 v.center_mm[0],
                 sb.max[1] + 3,
-                v.direction.upper(),
+                f"{v.label}-{v.label}"
+                if v.kind == "section" and v.label
+                else v.direction.upper(),
                 3.0,
                 "middle",
             )
         )
+        _section(v, views, out)
     stack: dict[tuple[str, str], int] = {}
     for d in model.dimensions:
         v = views.get(d.view)
@@ -269,6 +278,46 @@ def _dimension(
         _linear(group, a, b, "x", sb.min[1] - gap, d.text, out)
     else:
         _linear(group, a, b, "y", sb.min[0] - gap, d.text, out)
+
+
+def _section(v: ViewModel, views: dict[str, ViewModel], out: Primitives) -> None:
+    """Hatch and outline of the cut face, and the cutting-plane line on the base view (ADR D-047)."""
+    if v.hatch:
+        loops = [[_to_sheet(v, p) for p in loop] for loop in v.hatch]
+        box = v.sheet_bounds()
+        # Closer lines on a small view, so it still reads as hatched.
+        spacing = min(HATCH_MM, max(1.0, min(box.width, box.height) / 4))
+        for loop in loops:
+            out.lines.append(
+                Line(f"hatch_{v.id}_outline", (*loop, loop[0]), CUT_OUTLINE_MM)
+            )
+        for a, b in hatch_lines(loops, spacing):
+            out.lines.append(Line(f"hatch_{v.id}", (a, b), 0.13))
+    base = views.get(v.base_view or "")
+    if v.cut_line is None or base is None:
+        return
+    group = f"cutline_{v.id}"
+    p1, p2 = _to_sheet(base, v.cut_line.p1), _to_sheet(base, v.cut_line.p2)
+    n = math.dist(p1, p2) or 1.0
+    ux, uy = (p2[0] - p1[0]) / n, (p2[1] - p1[1]) / n
+    p1 = (p1[0] - ux * CUT_OVERRUN_MM, p1[1] - uy * CUT_OVERRUN_MM)
+    p2 = (p2[0] + ux * CUT_OVERRUN_MM, p2[1] + uy * CUT_OVERRUN_MM)
+    out.lines.append(Line(group, (p1, p2), 0.18, CENTER_DASH_MM))
+    dx, dy = v.cut_line.arrows
+    for end in (p1, p2):
+        tip = (end[0] + dx * CUT_ARROW_MM, end[1] + dy * CUT_ARROW_MM)
+        out.lines.append(Line(group, (end, tip), 0.35))
+        out.lines.append(_arrow(group, tip, (dx, dy)))
+        out.texts.append(
+            Text(
+                group,
+                tip[0] + dx * 2.5,
+                tip[1] + dy * 2.5 - 1.2,
+                v.cut_line.label,
+                TEXT_MM,
+                "middle",
+            )
+        )
 
 
 def _title_block_v2(

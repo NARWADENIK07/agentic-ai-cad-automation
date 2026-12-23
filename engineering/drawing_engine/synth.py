@@ -12,6 +12,7 @@ from typing import Any
 
 from engineering.drawing_engine.models import DimensionModel, DrawingModel, ViewModel
 from engineering.drawing_engine.plan import VIEW_AXES, PlannedDimension, plan_dimensions
+from engineering.drawing_engine.regions import cell_points
 
 CIRCLE_SEGMENTS = 48
 _ISO = (math.cos(math.radians(30)), math.sin(math.radians(30)))
@@ -212,3 +213,110 @@ def hidden_edges(
                 ends.append((q[ia] - mid_a, q[ib] - mid_b))
             out.append(ends)
     return out
+
+
+# Normal axis of a cut -> the view that looks straight at it, and which way that view looks along the axis.
+SECTION_DIRECTION = {"x": ("right", -1.0), "y": ("front", 1.0), "z": ("top", -1.0)}
+
+
+def _principal(axis: Any) -> int:
+    return max(range(3), key=lambda n: abs(axis[n]))
+
+
+def section_fields(
+    inspection: dict[str, Any], hole_index: int, axis: str, base_direction: str
+) -> dict[str, Any]:
+    """``ViewModel`` fields of a section of the bounding-box model through hole ``hole_index`` (F33 stage b).
+
+    The caller has checked that the cut runs along the hole and that the base view shows it edge-on. A
+    drilled block only: other features of the real part are not in this model.
+    """
+    body = inspection["body"]
+    lo, hi = body["bounding_box_mm"]["min"], body["bounding_box_mm"]["max"]
+    mid = [(a + b) / 2 for a, b in zip(lo, hi)]
+    direction, sight = SECTION_DIRECTION[axis]
+    n = _AXIS_INDEX[axis]
+    ia, ib = (_AXIS_INDEX[a] for a in VIEW_AXES[direction])
+    plane = body["holes"][hole_index]["center_mm"][n]
+    w, h = hi[ia] - lo[ia], hi[ib] - lo[ib]
+    boxes: list[tuple[float, float, float, float]] = []
+    rounds: list[tuple[float, float, float]] = []
+    for hole in body["holes"]:
+        c, r, along = (
+            hole["center_mm"],
+            hole["diameter_mm"] / 2,
+            _principal(hole["axis"]),
+        )
+        length = hole.get("depth_mm") or hi[along] - c[along]
+        if along == n:
+            if c[n] < plane < c[n] + length:
+                rounds.append((c[ia] - mid[ia], c[ib] - mid[ib], r))
+            continue
+        off = abs(c[n] - plane)
+        if off >= r:
+            continue
+        half = math.sqrt(r * r - off * off)
+        across = ib if along == ia else ia
+        low, high = [0.0] * 3, [0.0] * 3
+        low[along], high[along] = c[along], c[along] + length
+        low[across], high[across] = c[across] - half, c[across] + half
+        boxes.append(
+            (
+                low[ia] - mid[ia],
+                low[ib] - mid[ib],
+                high[ia] - mid[ia],
+                high[ib] - mid[ib],
+            )
+        )
+    outer = _rect(w, h)
+    cuts = [[(a, b), (a, d), (c, d), (c, b), (a, b)] for a, b, c, d in boxes]
+    circles = [_circle(x, y, r)[::-1] for x, y, r in rounds]
+    edges = [outer, *cuts, *circles]
+
+    def material(p: tuple[float, float]) -> bool:
+        return (
+            abs(p[0]) < w / 2
+            and abs(p[1]) < h / 2
+            and not any(a < p[0] < c and b < p[1] < d for a, b, c, d in boxes)
+            and not any(math.dist(p, (x, y)) < r for x, y, r in rounds)
+        )
+
+    ba, bb = (_AXIS_INDEX[a] for a in VIEW_AXES[base_direction])
+    at = plane - mid[n]
+    half_w, half_h = (hi[ba] - lo[ba]) / 2, (hi[bb] - lo[bb]) / 2
+    if n == bb:
+        ends, arrows = ((-half_w, at), (half_w, at)), (0.0, sight)
+    else:
+        ends, arrows = ((at, -half_h), (at, half_h)), (sight, 0.0)
+    return {
+        "direction": direction,
+        "bounds": {"min": (-w / 2, -h / 2), "max": (w / 2, h / 2)},
+        "edges": edges,
+        "hatch": [loop[:-1] for loop in edges],
+        "expected_cut_area_mm2": w * h
+        - sum((c - a) * (d - b) for a, b, c, d in boxes)
+        - sum(math.pi * r * r for _, _, r in rounds),
+        "cut_material_points": [p for p in cell_points(edges) if material(p)],
+        "cut": {"p1": ends[0], "p2": ends[1], "arrows": arrows},
+    }
+
+
+def bore_wall(
+    inspection: dict[str, Any], hole_index: int, axis: str
+) -> tuple[str, tuple[float, float], tuple[float, float]]:
+    """View axis and the two ends of the bore wall of a hole cut through its axis, in the section view."""
+    body = inspection["body"]
+    lo, hi = body["bounding_box_mm"]["min"], body["bounding_box_mm"]["max"]
+    ia, ib = (_AXIS_INDEX[a] for a in VIEW_AXES[SECTION_DIRECTION[axis][0]])
+    hole = body["holes"][hole_index]
+    along = _principal(hole["axis"])
+    across = ib if along == ia else ia
+    low = list(hole["center_mm"])
+    low[across] -= hole["diameter_mm"] / 2
+    high = list(low)
+    high[along] += hole["depth_mm"]
+    ends = [
+        (q[ia] - (lo[ia] + hi[ia]) / 2, q[ib] - (lo[ib] + hi[ib]) / 2)
+        for q in (low, high)
+    ]
+    return ("x" if along == ia else "y"), ends[0], ends[1]

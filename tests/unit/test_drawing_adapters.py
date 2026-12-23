@@ -163,6 +163,7 @@ def test_view_position_and_dimension_shape_rules():
         "add_dimension",
         "export_drawing",
         "inspect_shape",  # F33 stage b (D-048)
+        "add_section_view",  # F33 stage b (D-048)
     }
 
 
