@@ -99,6 +99,9 @@ def test_options_measure_the_part_and_propose_views_with_reasons(shop) -> None:
     assert out["proposed"]["scale"] == {"value": 1.0, "label": "1:1"}
     assert [v["direction"] for v in out["proposed"]["views"]] == ["front", "top", "left", "isometric"]  # fmt: skip
     assert all(p["reason"] for p in out["proposed"]["proposals"])
+    on_sheet = [v["direction"] for v in out["proposed"]["views"] if v["kind"] == "orthographic"]  # fmt: skip
+    (hidden,) = [p for p in out["proposed"]["proposals"] if p["kind"] == "hidden_lines"]
+    assert hidden["params"]["views"] == on_sheet == ["front", "top", "left"]
     assert out["title_block"]["required"] == list(FIELDS)
     assert out["drawing_name"] == "plate_drw"
     # A revision never changes, so it is measured once.

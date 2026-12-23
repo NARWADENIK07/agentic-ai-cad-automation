@@ -236,3 +236,31 @@ def test_counterbore_notice_is_one_aggregated_notice_per_part() -> None:
     ]
     assert len(notices) == 1
     assert notices[0].feature is None
+
+
+# ---- the proposals name views that are on the sheet ----
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_proposals_name_only_views_of_the_sheet(side) -> None:
+    along_x = {**THROUGH_HOLE, "diameter_mm": 1.5, "center_mm": [0.0, 40.0, 5.0],
+               "axis": [1.0, 0.0, 0.0], "depth_mm": 120.0, "visible_from": ["-x", "+x"]}  # fmt: skip
+    sheet = ["front", "top", side, "isometric"]
+    found = propose_views(_insp(PLATE_BBOX, [along_x]), sheet_scale=1.0, views=sheet)
+    assert found.of("hidden_lines")[0].params["views"] == ["front", "top", side]
+    (detail,) = found.of("detail", "proposed")
+    assert detail.base_view == side
+    assert found.of("view") == []  # a through hole is seen from both sides
+
+
+@pytest.mark.parametrize(
+    ("side", "other", "opens"), [("left", "right", "+x"), ("right", "left", "-x")]
+)
+def test_a_hole_on_the_far_side_proposes_the_other_side_view(side, other, opens) -> None:  # fmt: skip
+    hole = {**BLIND_HOLE, "center_mm": [200.0, 15.0, 8.0], "axis": [1.0, 0.0, 0.0],
+            "visible_from": [opens]}  # fmt: skip
+    sheet = ["front", "top", side, "isometric"]
+    found = propose_views(_insp(BLOCK_BBOX, [hole]), sheet_scale=1.0, views=sheet)
+    (view,) = found.of("view", "proposed")
+    assert view.params == {"direction": other}
+    assert f"hidden in the {side} view; the {other} view shows it" in view.reason

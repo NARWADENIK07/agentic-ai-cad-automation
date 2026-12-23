@@ -22,6 +22,7 @@ missing, the hole's through state is ``needs_input``.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -33,6 +34,9 @@ HOLE_VIEW_BY_AXIS: dict[int, str] = {0: "right", 1: "front", 2: "top"}
 
 # The side each plain view looks from, as in ``body.holes[].visible_from``.
 EYE_SIDE: dict[str, str] = {"top": "+z", "front": "-y", "right": "+x", "left": "-x"}
+
+# The sheet the rules assume when the caller does not say which views it has.
+DEFAULT_VIEWS = ("front", "top", "right")
 
 _STRICT = ConfigDict(extra="forbid", allow_inf_nan=False)
 EXTENT_TOL_MM = 0.01
@@ -179,6 +183,13 @@ def _section_proposal(index: int, hole: dict[str, Any], reason: str) -> Proposal
     )
 
 
+def _view_along(axis_i: int, views: Sequence[str]) -> str:
+    """The view of this sheet that looks along the axis: for X its side view, left or right."""
+    if axis_i == 0 and "left" in views and "right" not in views:
+        return "left"
+    return HOLE_VIEW_BY_AXIS[axis_i]
+
+
 def view_that_shows(hole: dict[str, Any]) -> str:
     """What to add so that a hidden hole is seen: the left view when it opens to -X, else a section."""
     return "left" if EYE_SIDE["left"] in (hole.get("visible_from") or []) else "section"
@@ -189,11 +200,13 @@ def propose_views(
     *,
     sheet_scale: float,
     standard: Standard = "ISO",
+    views: Sequence[str] = DEFAULT_VIEWS,
 ) -> ProposalSet:
     """Propose sections, details and the hidden-line default for one inspection (F33 2d).
 
     ``sheet_scale`` is the ratio on the sheet (0.5 means 1:2). ``standard`` is recorded for the caller;
-    the rules do not depend on it. Raises ``ValueError`` for a non-positive scale.
+    the rules do not depend on it. ``views`` are the directions on the sheet: a proposal only names one of them
+    as a base view, and the hidden-line default lists exactly its front, top and side views. Raises ``ValueError`` for a non-positive scale.
     """
     if not sheet_scale > 0:
         raise ValueError("sheet_scale must be greater than 0")
@@ -240,20 +253,22 @@ def propose_views(
     # ---- Holes that the view along their axis cannot show (they open to the other side).
     for index, hole in enumerate(holes):
         axis_i = axis_index(_vec(hole["axis"]))
-        if axis_i is None or not hidden_from(hole, HOLE_VIEW_BY_AXIS[axis_i]):
+        if axis_i is None or not hidden_from(hole, _view_along(axis_i, views)):
             continue
+        shown_in = _view_along(axis_i, views)
         hidden_reason = (
             f"{_hole_id(index)} (diameter {hole['diameter_mm']:g} mm) is hidden in the "
-            f"{HOLE_VIEW_BY_AXIS[axis_i]} view"
+            f"{shown_in} view"
         )
-        if view_that_shows(hole) == "left":
+        other_side = {"left": "right", "right": "left"}.get(shown_in)
+        if other_side and EYE_SIDE[other_side] in (hole.get("visible_from") or []):
             proposals.append(
                 Proposal(
                     kind="view",
                     status="proposed",
-                    reason=f"{hidden_reason}; the left view shows it as a circle",
+                    reason=f"{hidden_reason}; the {other_side} view shows it as a circle",
                     feature=_hole_id(index),
-                    params={"direction": "left"},
+                    params={"direction": other_side},
                 )
             )
         elif index not in blind_holes[:1]:  # the first blind hole has its section
@@ -316,7 +331,7 @@ def propose_views(
             None,
         )
         axis_i = axis_index(_vec(hole["axis"]))
-        base = HOLE_VIEW_BY_AXIS.get(axis_i) if axis_i is not None else None
+        base = _view_along(axis_i, views) if axis_i is not None else None
         if scale is None or base is None:
             proposals.append(
                 Proposal(
@@ -372,7 +387,10 @@ def propose_views(
             kind="hidden_lines",
             status="proposed",
             reason=reason,
-            params={"default": hidden_default, "views": ["front", "top", "right"]},
+            params={
+                "default": hidden_default,
+                "views": [v for v in views if v != "isometric"],
+            },
         )
     )
     return ProposalSet(proposals=proposals)

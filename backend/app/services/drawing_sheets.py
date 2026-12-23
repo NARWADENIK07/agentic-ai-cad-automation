@@ -207,6 +207,7 @@ class DrawingSheetService:
             shape,
             sheet_scale=scale or min(STANDARD_SCALES),
             standard=standard,  # type: ignore[arg-type]
+            views=BASE_VIEWS,
         )
         return {
             "source": source,
