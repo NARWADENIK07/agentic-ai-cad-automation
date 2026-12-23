@@ -12,6 +12,7 @@ The title block values are samples typed here, not data of a real organization.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import platform
 import shutil
@@ -27,15 +28,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from cad_engine.executor.primitives import PrimitiveExecutor  # noqa: E402
-from engineering.drawing_engine import (  # noqa: E402
-    plan_dimensions,
-    read_dxf,
-    read_pdf,
-)
-from engineering.drawing_engine.sheet_layout import (  # noqa: E402
-    SheetView,
-    layout_sheet,
-)
+from cad_adapters.base import AdapterConfig  # noqa: E402
+from cad_adapters.freecad.adapter import FreeCADAdapter  # noqa: E402
+from engineering.drawing_engine import read_dxf, read_pdf  # noqa: E402
+from engineering.drawing_engine.build import build_drawing  # noqa: E402
+from engineering.drawing_engine.spec import DrawingSpec  # noqa: E402
 
 OUT = ROOT / "output" / "flagship_f33"
 LIMIT_S = 30.0  # F33 spec, NFR "Performance": the flagship drawing on Linux
@@ -109,119 +106,85 @@ def build_part(ex: PrimitiveExecutor) -> str:
     return run.doc
 
 
-def build_drawing(ex: PrimitiveExecutor, part: str) -> tuple[str, int]:
-    """The full drawing of ``part``. Returns the document and the number of operations."""
-    shape = ex.execute("inspect_shape", {}, source_document=part)
-    if not shape.ok or shape.data is None:
-        raise RuntimeError(f"inspect_shape failed: {shape.error}")
-    holes = shape.data["body"]["holes"]
+def flagship_spec(source: Path, holes: list[dict[str, Any]]) -> DrawingSpec:
+    """What a person would ask for: views and texts. Scale and positions are chosen by the build."""
     index = {
         tuple(round(c) for c in h["center_mm"][:2]): k for k, h in enumerate(holes)
     }
-    planned = plan_dimensions(shape.data, list(VIEWS)).dimensions
-    layout = layout_sheet(
-        "A3",
-        SIZE,
-        [
-            *(
-                SheetView(v, "isometric" if v == "isometric" else "orthographic", v)
-                for v in VIEWS
-            ),
-            SheetView("sec_a", "section", "front", "top", toward=(0.0, 1.0)),
-            SheetView(
-                "det_b", "detail", "top", "top", anchor_mm=(50.0, 30.0), detail_mm=32.0
-            ),
-        ],
-        "auto",
-        projection="first_angle",
-        dimensions=[
-            *((d.view, d.kind, d.axis) for d in planned),
-            ("sec_a", "depth", "y"),
-        ],
-        note_count=len(NOTES),
-    )
-    centers = layout.centers
-    run = Runner(ex, "dwg")
-    sheet = {
-        "source_document": part,
-        "sheet": "A3",
-        "standard": "ISO",
-        "projection": "first_angle",
-        "scale": layout.scale,
-        "title": FIELDS["title"],
-    }
-    run("create_drawing", sheet)
-    for view in VIEWS:
-        run(
-            "add_view",
-            {
-                "view_id": view,
-                "direction": view,
-                "show_hidden": view in ("front", "left"),
-                "position": _at(*centers[view]),
-            },
-        )
-    run(
-        "add_section_view",
+    views: list[dict[str, Any]] = [
         {
-            "view_id": "sec_a",
-            "base_view": "top",
-            "cut": {"hole_index": index[10, 10], "axis": "y"},
-            "label": "A",
-            "position": _at(*centers["sec_a"]),
-        },
-    )
-    run(
-        "add_detail_view",
-        {
-            "view_id": "det_b",
-            "base_view": "top",
-            "anchor": {"hole_index": index[110, 70]},
-            "radius_mm": 8.0,
-            "ratio": 2,
-            "label": "B",
-            "position": _at(*centers["det_b"]),
-        },
-    )
-    for d in planned:
-        params = {
-            "dimension_id": d.id,
-            "view_id": d.view,
-            "kind": d.kind,
-            "axis": d.axis,
-            "hole_index": d.hole_index,
-            "expected_mm": d.expected_mm,
+            "id": view,
+            "kind": "isometric" if view == "isometric" else "orthographic",
+            "direction": view,
+            "show_hidden": view in ("front", "left"),
         }
-        run("add_dimension", {k: v for k, v in params.items() if v is not None})
-    run(
-        "add_dimension",
+        for view in VIEWS
+    ]
+    section = {
+        "id": "sec_a",
+        "kind": "section",
+        "base_view": "top",
+        "show_hidden": False,
+        "cut": {"axis": "y", "feature": f"hole_{index[10, 10]}"},
+        "label": "A",
+    }
+    detail = {
+        "id": "det_b",
+        "kind": "detail",
+        "base_view": "top",
+        "show_hidden": False,
+        "anchor": f"hole_{index[110, 70]}",
+        "radius_mm": 8.0,
+        "scale": 2.0,
+        "label": "B",
+    }
+    return DrawingSpec.model_validate(
         {
-            "dimension_id": "hole_depth",
-            "view_id": "sec_a",
-            "kind": "depth",
-            "hole_index": index[10, 10],
-        },
+            "drawing_spec_version": "1",
+            "source_document": "plate",
+            "source_revision_id": "rev_sample",
+            "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+            "standard": "ISO",
+            "projection": "first_angle",
+            "sheet": "A3",
+            "scale": "auto",
+            "views": [*views, section, detail],
+            "title_block": FIELDS,
+            "notes": list(NOTES),
+        }
     )
-    run("add_annotation", {"kind": "center_marks", "view_id": "top"})
-    for text in NOTES:
-        run("add_annotation", {"kind": "note", "text": text})
-    run("set_title_block", {"fields": FIELDS})
-    assert run.doc is not None
-    return run.doc, run.count + 1
 
 
-def export(ex: PrimitiveExecutor, doc: str) -> dict[str, dict[str, Any]]:
-    """Export the three formats. Each export opens the saved drawing in a new process and checks the file."""
-    out = {}
-    for fmt in FORMATS:
-        result = ex.execute(
-            "export_drawing", {"format": fmt, "name": "flagship"}, source_document=doc
+def drawing(folder: Path, spec: DrawingSpec, source: Path) -> dict[str, dict[str, Any]]:
+    """The drawing of ``spec`` in the empty workspace ``folder``, in all three formats.
+
+    Each export opens the saved drawing in a new process and checks the file it wrote.
+    """
+    ex = PrimitiveExecutor(folder, timeout_seconds=60)
+    adapter = FreeCADAdapter(executor=ex)
+    connected = adapter.connect(AdapterConfig(workspace_root=str(folder)))
+    if not connected.ok:
+        raise RuntimeError(f"FreeCAD is not available: {connected.error}")
+    result = build_drawing(spec, adapter, source, prefix="flagship")
+    out = {
+        "SVG": {
+            "validation": result.validation,
+            "report": result.report,
+            "warnings": result.warnings,
+            "operations": len(result.operation_ids),
+        }
+    }
+    for fmt in FORMATS[1:]:
+        exported = ex.execute(
+            "export_drawing",
+            {"format": fmt, "name": "flagship"},
+            source_document=result.document,
         )
-        if not result.ok or result.data is None:
-            raise RuntimeError(f"{fmt} export failed: {result.error}")
+        if not exported.ok or exported.data is None:
+            raise RuntimeError(f"{fmt} export failed: {exported.error}")
         out[fmt] = {
-            **result.data,
-            "warning_codes": [w.code for w in result.warnings],
+            **exported.data,
+            "warnings": [w.model_dump(mode="json") for w in exported.warnings],
         }
     return out
 
@@ -249,14 +212,6 @@ def read_back(folder: Path) -> dict[str, dict[str, Any]]:
     }
 
 
-def timed_drawing(ex: PrimitiveExecutor, part: str) -> tuple[float, int, dict]:
-    """Seconds for the whole drawing with its three exports, the number of FreeCAD processes, the exports."""
-    start = time.perf_counter()
-    doc, operations = build_drawing(ex, part)
-    exports = export(ex, doc)
-    return time.perf_counter() - start, operations + len(FORMATS), exports
-
-
 def _workspace() -> tempfile.TemporaryDirectory:
     # Under output/, because the Snap build of FreeCAD cannot read /tmp.
     base = ROOT / "output" / "test_workspaces"
@@ -271,17 +226,30 @@ def main() -> int:
     launches: list[float] = []
     walls: list[float] = []
     for n in range(max(1, args.runs)):
-        with _workspace() as folder:
-            ex = PrimitiveExecutor(folder, timeout_seconds=60)
+        with _workspace() as parts, _workspace() as folder:
+            ex = PrimitiveExecutor(parts, timeout_seconds=60)
             if n == 0 and args.runs > 1:
                 for _ in range(10):
                     start = time.perf_counter()
                     if not ex.probe_runtime().ok:
                         raise RuntimeError("FreeCAD does not start")
                     launches.append(time.perf_counter() - start)
-            seconds, processes, exports = timed_drawing(ex, build_part(ex))
-            walls.append(seconds)
-            print(f"drawing {n + 1}: {seconds:.2f} s, {processes} FreeCAD processes")
+            part = build_part(ex)
+            shape = ex.execute("inspect_shape", {}, source_document=part)
+            if not shape.ok or shape.data is None:
+                raise RuntimeError(f"inspect_shape failed: {shape.error}")
+            source = ex.workspace_root / "documents" / f"{part}.FCStd"
+            spec = flagship_spec(source, shape.data["body"]["holes"])
+            start = time.perf_counter()
+            exports = drawing(Path(folder), spec, source)
+            walls.append(time.perf_counter() - start)
+            counts = {f: len(e["validation"]["checks"]) for f, e in exports.items()}
+            print(
+                f"drawing {n + 1}: {walls[-1]:.2f} s for {spec.spec_hash[:12]}, "
+                f"{exports['SVG']['operations']} operations up to the SVG, scale "
+                f"{exports['SVG']['report']['scale']:g}, checks {counts}, status "
+                f"{ {f: e['validation']['status'] for f, e in exports.items()} }"
+            )
             if n == 0:
                 OUT.mkdir(parents=True, exist_ok=True)
                 for fmt in FORMATS:  # this script's own files, replaced on each run

@@ -394,10 +394,12 @@ def layout_sheet(
     dimensions: Iterable[tuple[str, str, str | None]] = (),
     note_count: int = 0,
     positions: Mapping[str, Point] | None = None,
+    below: float | None = None,
 ) -> SheetLayout:
     """Scale and sheet centers for ``views``. ``auto`` is the largest standard scale at which everything fits.
 
-    ``size_mm`` is the part's extent along X, Y and Z. ``positions`` are the person's own view centers. Raises
+    ``size_mm`` is the part's extent along X, Y and Z. ``positions`` are the person's own view centers.
+    ``below`` limits ``auto`` to scales smaller than it (a detail must be larger than the sheet scale). Raises
     ``LayoutError`` (module docstring); ``unknown_view`` for a position of a view that is not in ``views``.
     """
     fixed = dict(positions or {})
@@ -408,7 +410,12 @@ def layout_sheet(
     rooms = dimension_room(views, dimensions)
     area = usable_rect(sheet, note_count)
     failure: LayoutError | None = None
-    for ratio in STANDARD_SCALES if scale == "auto" else (float(scale),):
+    ratios = (
+        [s for s in STANDARD_SCALES if below is None or s < below]
+        if scale == "auto"
+        else [float(scale)]
+    )
+    for ratio in ratios:
         try:
             centers = _place(views, size_mm, ratio, rooms, projection, area, fixed)
         except LayoutError as exc:

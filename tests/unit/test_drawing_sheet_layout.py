@@ -18,6 +18,7 @@ from engineering.drawing_engine.sheet_layout import (
     isometric_extent,
     layout_sheet,
 )
+from engineering.drawing_engine.synth import view_edges
 
 PLATE = (120.0, 80.0, 10.0)
 FRONT = SheetView("front", "orthographic", "front")
@@ -166,3 +167,9 @@ def test_room_by_hand() -> None:
 def test_isometric_extent_of_the_plate() -> None:
     # 200 / sqrt 2 and 200 / sqrt 6 + 10 * sqrt(2/3): measured on FreeCAD's own view in the flagship.
     assert isometric_extent(PLATE) == pytest.approx((141.421, 89.815), abs=1e-3)
+
+
+def test_the_mock_draws_the_isometric_view_at_the_same_size() -> None:
+    box = {"min": [0, 0, 0], "max": list(PLATE)}
+    _, size = view_edges({"body": {"bounding_box_mm": box}}, "isometric", 1.0)
+    assert size == pytest.approx(isometric_extent(PLATE))

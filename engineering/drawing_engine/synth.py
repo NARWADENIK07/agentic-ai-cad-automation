@@ -41,7 +41,9 @@ def _circle(cx: float, cy: float, r: float) -> list[tuple[float, float]]:
 
 
 def _iso(x: float, y: float, z: float) -> tuple[float, float]:
-    return ((x - y) * _ISO[0], (x + y) * _ISO[1] + z)
+    """A true isometric projection, at the size FreeCAD draws it (each axis shortened by sqrt(2/3))."""
+    k = math.sqrt(2 / 3)
+    return ((x - y) * _ISO[0] * k, ((x + y) * _ISO[1] + z) * k)
 
 
 def view_edges(
