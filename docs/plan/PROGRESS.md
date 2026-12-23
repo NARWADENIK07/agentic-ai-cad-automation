@@ -4,7 +4,7 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: **F33 IN_PROGRESS** (CAD-to-Drawing workspace, branch `feature/F33-drawing-workspace`). Steps 1 to 3 are done; the owner's Step 4 is built (all seven parts, no web); the owner looks at part 7 next. What is left before `/finish-feature` is listed under Work in progress. Precondition: chore CH-1L (Linux baseline with FreeCAD 1.1.x, BLUEPRINT §8.3) is recorded under Environment facts (2026-12-22). Windows is deferred, not blocked (Open issues).
+- Feature: **F33 IN_PROGRESS** (CAD-to-Drawing workspace, branch `feature/F33-drawing-workspace`). Steps 1 to 3 are done; the owner's Step 4 is built (all seven parts, no web); accepted by the owner. What is left before `/finish-feature` is listed under Work in progress. Precondition: chore CH-1L (Linux baseline with FreeCAD 1.1.x, BLUEPRINT §8.3) is recorded under Environment facts (2026-12-22). Windows is deferred, not blocked (Open issues).
 - F32 closed on 2026-12-16. F31 closed on 2026-12-16 (Milestone M7 reached with caveats; tag `v0.1.0-beta.1`). F30 closed on 2026-12-16. F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
 - Next up: F33 (precondition CH-1L met on 2026-12-22; v2 roadmap F33–F56 proposed, ADR D-045, awaiting approval of BLUEPRINT §4). F29 is SKIPPED. Open work is in Open issues: CI coverage, a Windows session, a live Onshape account, a real-model run.
 - **Gate before F27: cleared 2026-12-15** by the timing chore on branch `chore/flaky-api-timing` (see the row at the end of Open issues for the cause and the evidence). F27 may start.
@@ -82,7 +82,7 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 
 - **Branch:** `feature/F33-drawing-workspace`, pushed to origin on 2026-12-23 with this checkpoint (owner's request; not `main`). `plan/v2-blueprint` on origin at `85b1932`.
 - **Phase:** Steps 1 to 3 are done. **The owner's Step 4 is in progress**; it covers Steps 4, 5 and 6 of the feature file (build service, migration 0009, API), not the web and not the K-2 flip.
-- **Approval (owner, 2026-12-23):** parts 1 and 2 accepted as built, after looking at the two images. Part 3 approved. Part 4 approved with changes a to f, and built. Part 4 accepted as built, with two additions (D-051). Part 5 accepted as built (D-053), with limits on the measurement added. Part 6 approved with seven conditions, and built. Part 6 accepted as built, D-054 included, with one change (a new scale keeps views placed by hand). Part 7 approved, and built; the owner has not seen it yet.
+- **Approval (owner, 2026-12-23):** parts 1 and 2 accepted as built, after looking at the two images. Part 3 approved. Part 4 approved with changes a to f, and built. Part 4 accepted as built, with two additions (D-051). Part 5 accepted as built (D-053), with limits on the measurement added. Part 6 approved with seven conditions, and built. Part 6 accepted as built, D-054 included, with one change (a new scale keeps views placed by hand). Part 7 accepted as built, with D-054 (e). Chore CH-3 approved as the next work, on its own branch from `main`.
 
 **Accepted by the owner (2026-12-23):** `dimension_labels_clear` is `warn`; the preview SVG needs `artifact.download`, with its own ADR in step 5; grouped callouts (`4× Ø8`) get their own ADR after Step 4 and before F33 closes.
 
@@ -105,11 +105,10 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
    - `PUT /{drawing}/layout` with `LayoutPatch`; PDF, SVG, DXF and FCStd in the existing export route, with every warning and `stale`; rollback of a drawing copies spec, link and report.
    - **Replaced tests:** `test_rolling_back_a_drawing_is_refused_and_creates_no_revision` is now `test_rolling_back_a_drawing_copies_its_spec_and_link` (API); in `tests/unit/test_drawing_save.py` the refusal inside `test_a_drawing_takes_no_revision_without_a_spec` is now `test_a_rollback_of_a_drawing_copies_its_spec_its_link_and_its_report` and `test_a_failed_rollback_of_a_drawing_saves_nothing`.
    - For the owner to look at: `output/f33_part6/` (git-ignored): `1_created.png`, `2_edited.png`, `export.pdf`, `export.dxf`, `export.FCStd`.
-7. **BUILT** (`e8e533b`, `4c35ba5` and this checkpoint; contracts 1.23). The owner has not seen it yet.
+7. **BUILT** (`e8e533b`, `4c35ba5` and the checkpoint `500f069`; contracts 1.23). Accepted by the owner as built; the refusal of a line-up now names the view that blocks it.
    - `tests/security/test_drawing_routes.py`: every drawing route with real ids: no token, another organization, another project of the same person, names that are paths. It checks that both all-routes sweeps call every drawing route with a valid body, and fails when a new drawing route is not in its list.
    - `tests/api/test_drawing_flow_freecad.py`: uploaded part with a blind hole, the proposed section, a new scale with a view placed by hand, a changed part, four exports: 21.6 s, limit 30 s.
    - F33-IDEMPOTENCY-SCOPE reproduced on PostgreSQL 16; not fixed; proposed as chore CH-3 (Open issues).
-   - New behaviour the owner has not reviewed: D-054 (e), projection views always line up.
    - User guide "Make a drawing", known limitations, capability matrix (stale since Step 3), `openapi.json`, `api-schema.ts`.
 
 **Tests at this checkpoint (Linux, FreeCAD 1.1.4, part 7 code):**
@@ -128,7 +127,7 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 - Existing databases (checked read-only): `output/cadstudio.sqlite3` is at `0008` with 0 documents; `~/.local/share/CAD Studio` and `cadstudio-test` hold no database. **Not checked:** the project's PostgreSQL volume (its container is stopped).
 
 **What F33 still needs before `/finish-feature`:**
-1. The owner's look at part 7 and D-054 (e).
+1. Done: part 7 and D-054 (e) accepted by the owner.
 2. F33-GROUPED-CALLOUTS, with its own ADR (gate set by the owner).
 3. F33-K2, ISO first-angle default: before and after drawings shown first, then the F24 fixtures and flagship SVG.
 4. Step 7, the web: wizard, preview, layout editor, document page; Vitest, Playwright, axe, new baselines.
@@ -142,7 +141,7 @@ Not part of F33: chore CH-3 (proposed) and chore CH-2 (F33-HOLE-MERGE) before F3
 
 **Resume:** `/start-feature`. No next part is approved. Tests: `.venv/bin/python -m pytest -q tests/security/test_drawing_routes.py tests/api/test_drawing_layout_api.py tests/unit/test_drawing_layout_patch.py`; whole flows on FreeCAD: `tests/api/test_drawing_layout_freecad.py`, `tests/api/test_drawing_flow_freecad.py`.
 
-**Questions for the owner:** part 7 as built with D-054 (e); chore CH-3; the order of points 2 to 4.
+**Questions for the owner:** the order of points 2 to 4.
 
 ## Environment facts
 

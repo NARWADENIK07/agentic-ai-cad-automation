@@ -208,6 +208,27 @@ def test_a_new_scale_keeps_hand_placed_views_or_names_them(shop) -> None:
     assert sheet(shop)["scale"]["drawn"] == "1:1"
 
 
+def test_the_refusal_names_the_view_that_blocks_the_line_up(shop) -> None:
+    """D-054 (e): the front view has one place, above the top view. The isometric view has nothing to do with it."""
+    patch = {
+        "base_revision_id": sheet(shop)["revision"]["id"],
+        "scale": 0.5,
+        "positions": {"v_top": [200, 235], "iso": [60, 60]},
+    }
+
+    def call():
+        message = error(put(shop, patch), 422, "INVALID_PARAMETERS")
+        assert "view_outside_sheet: v_front, v_left (in line with v_top)." in message
+
+    unchanged(shop, call)
+    # A new drawing with a given position says the same; there the job is refused.
+    out = shop.create(drawing_name="n2", scale=0.5, layout={"v_top": [200, 235]})
+    job = shop.finished(out.json()["job_id"])
+    assert job["status"] == "failed", job
+    assert "v_front, v_left (in line with v_top)" in job["error"]["message"]
+    assert "n2" not in shop.names()
+
+
 # ---- what it refuses --------------------------------------------------------------------------
 def test_a_stale_base_is_refused_in_the_request(shop) -> None:
     first = moved(shop)

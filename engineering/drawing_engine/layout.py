@@ -52,10 +52,19 @@ Box = tuple[float, float, float, float]  # (x0, y0, x1, y1) in sheet mm
 
 
 class LayoutError(ValueError):
-    """A layout that cannot be made or that breaks a rule. ``reason`` is one of ``LayoutReason``."""
+    """A layout that cannot be made or that breaks a rule. ``reason`` is one of ``LayoutReason``.
 
-    def __init__(self, reason: LayoutReason, view_ids: Sequence[str]) -> None:
-        super().__init__(f"{reason}: {', '.join(view_ids)}")
+    ``lined_up_with`` are the views with a given position that leave the named ones only this place.
+    """
+
+    def __init__(
+        self,
+        reason: LayoutReason,
+        view_ids: Sequence[str],
+        lined_up_with: Sequence[str] = (),
+    ) -> None:
+        line = f" (in line with {', '.join(lined_up_with)})" if lined_up_with else ""
+        super().__init__(f"{reason}: {', '.join(view_ids)}{line}")
         self.reason = reason
         self.view_ids = list(view_ids)
 

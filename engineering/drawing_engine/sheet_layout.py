@@ -364,7 +364,12 @@ def _place(
         if best is None or len(centers) > best[0]:
             best = (len(centers), missing)
     assert best is not None
-    raise best[1]
+    error = best[1]
+    if set(error.view_ids) & (set(block) - set(fixed)):
+        given = [v for v in plain if v.id in fixed]
+        front = [v.id for v in given if v.direction == "front"]
+        raise LayoutError(error.reason, error.view_ids, front or [v.id for v in given])
+    raise error
 
 
 def _line_up(
