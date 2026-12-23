@@ -1,3 +1,5 @@
 # Development tooling on top of requirements.txt (F00).
 -r requirements.txt
 ruff==0.17.7
+# The drawing export tests read the PDF with a second, independent reader (same pin as requirements-vision.txt).
+pypdf==7.4.0

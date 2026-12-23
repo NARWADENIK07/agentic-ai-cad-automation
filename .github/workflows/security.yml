@@ -36,8 +36,10 @@ jobs:
       - name: Audit pinned Python requirements
         # The four chromadb advisories (five rows, one id twice) are registered in docs/plan/security/KNOWN_LIMITATIONS.md (L-01): they concern the
         # Chroma HTTP server and its RBAC provider, which this project does not run (embedded PersistentClient only).
+        # The Pillow advisory (L-01a) concerns ImageMath division, which nothing here uses. Remove it when a fixed Pillow is out.
         run: |
-          for f in requirements.txt requirements-vision.txt requirements-dev.txt; do pip-audit -r "$f" --no-deps --disable-pip; done
+          for f in requirements.txt requirements-dev.txt; do pip-audit -r "$f" --no-deps --disable-pip; done
+          pip-audit -r requirements-vision.txt --no-deps --disable-pip --ignore-vuln CVE-2026-137940
           pip-audit -r requirements-knowledge.txt --no-deps --disable-pip \
             --ignore-vuln PYSEC-2026-311 --ignore-vuln PYSEC-2026-3813 --ignore-vuln PYSEC-2026-3814 --ignore-vuln PYSEC-2026-3815
       - uses: actions/setup-node@v4

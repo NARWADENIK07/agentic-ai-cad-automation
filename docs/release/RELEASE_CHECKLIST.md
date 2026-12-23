@@ -27,7 +27,7 @@ Do not tick an item from memory.
 
 | # | Command | Expect |
 |---|---|---|
-| 10 | `pip install -r requirements-security.txt` then `pip-audit -r requirements.txt --no-deps --disable-pip` (and `-vision`, `-dev`) | no vulnerabilities |
+| 10 | `pip install -r requirements-security.txt` then `pip-audit -r requirements.txt --no-deps --disable-pip` (and `-dev`; `-vision` with `--ignore-vuln CVE-2026-137940`) | no vulnerabilities (the ignored one is register item L-01a; re-check whether a fix exists) |
 | 11 | `pip-audit -r requirements-knowledge.txt --no-deps --disable-pip --ignore-vuln PYSEC-2026-311 --ignore-vuln PYSEC-2026-3813 --ignore-vuln PYSEC-2026-3814 --ignore-vuln PYSEC-2026-3815` | clean (the four are register item L-01; re-check whether a fix exists) |
 | 12 | `cd apps/web && npm audit --audit-level=high` | 0 |
 | 13 | `python -m pytest tests/security -q` | all pass |
