@@ -883,3 +883,36 @@ The layout keeps a full-width strip at the top of the frame free when the drawin
 | `detail_checks` (app) | check of a detail view | center and radius in the saved SVG, radius within 0.5 % or 0.01 sheet mm. Unchanged |
 
 **Effect.** A bore that the view does not show (a counterbore cut from the far side) used to borrow the circle of the hole in front of it for its position dimensions. It is now refused. The dimension plan still asks for that hole, so such a view still cannot be exported: open issue F33-HIDDEN-HOLE.
+
+### D-048 addendum 5 (2026-12-23): the DXF warns that it has no title block (F33-DXF-TITLE)
+
+**Status:** accepted by the owner (2026-12-23): a warning code, an updated export report, and no native title block text yet. The names below were chosen while building and have not been shown to the owner yet.
+
+Every DXF export carries the warning `DXF_OMITS_TITLE_BLOCK` and `report.dxf_title_block: false`, in both adapters. TechDraw writes the DXF; the app draws the title block, so it is in the SVG and PDF only.
+
+### D-048 addendum 6 (2026-12-23): wait for TechDraw before closing a document with a detail view
+
+**Status:** proposed. Approval pending. Not built.
+
+**Defect F33-DETAIL-CRASH** (real FreeCAD 1.1.4, Linux; also in `37c335f`). Adding dimensions to a sheet that already has a detail view ends in a segmentation fault or exit code 1, after the response was written. The app refuses the step ("FreeCAD reported success but exited abnormally"), so no wrong drawing is accepted, but the drawing cannot be finished in that order. Retries fail too.
+
+| Tried in scratch copies of the runtime (`_run_modeling`, before `App.closeDocument`) | Result |
+|---|---|
+| As today, or without closing the document | crashes |
+| Wait until the detail's visible edges can be read | crashes; they can be read at once |
+| Wait 0.1 s, 0.3 s or 1 s | all steps succeed (one run each) |
+| No wait, detail added after the dimensions | all steps succeed (one run) |
+
+Cause, inferred from these results: TechDraw still works on the detail view in the background when the document closes or the process exits.
+
+**Proposed.** `_run_modeling` waits 0.5 s before closing a document that has a `TechDraw::DrawViewDetail`. No "finished" signal was found, so this is a margin, not a guarantee; an abnormal exit stays refused. A real test adds the detail first and then the dimensions, repeated to check that it is stable.
+
+## D-050 A hole the chosen views cannot show is a declared skip (F33-HIDDEN-HOLE)
+
+**Status:** accepted by the owner (2026-12-23): a declared skip with a reason in the plan, the export report and a warning; the app proposes the view that would show the hole; only declared skips pass, any other missing dimension fails. The details marked (d) were chosen while building and have not been shown to the owner yet.
+
+- (d) **Measured, C15 additive:** `body.holes[].visible_from`, for example `["+z", "-z"]`: the sides from which the hole is seen as a full circle. The runtime (`_holes_with_sides`) sends 12 lines outward from the rim of each end; none may meet material. Only holes along X, Y or Z, and the first 16. Without the key nothing is treated as hidden, so older data behaves as before.
+- **Plan:** a hole that the view along its axis cannot show is in `skipped` with the reason and what to add. There is no view from below or behind, so that is the left view for a hole open to -X, else a section through it.
+- **Proposal:** `propose_views` returns the same as a proposal; (d) new kind `view`.
+- (d) **Warning** `DRAWING_OMITS_HOLES`: every hole of the plan without dimensions, with its reason. This also covers holes that were skipped without a warning before (side holes, more than 16).
+- (d) **Check, C14** `hole_<k>_hidden`: declared from rays on the solid; checked against the circles in the saved SVG, which come from TechDraw's own hidden-line removal. A drawn circle with that center and diameter fails the export. Limit: a boss with exactly the same axis and diameter in front of the hole also fails it (safe side).

@@ -80,29 +80,36 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 
 ### F33 (IN_PROGRESS, started 2026-12-22)
 
-- **Branch:** `feature/F33-drawing-workspace`. On origin up to `8e060dd` (pushed 2026-12-23, with `plan/v2-blueprint` at `85b1932`); later commits are local. **Last code commit:** `574206f` (stage d). **Checkpoint commit:** the `wip(F33)` commit that follows it.
-- **Phase:** Step 3. Stages (a), (b), (c) and (d) are done. **Stopped before stage (e)**, as the owner asked.
+- **Branch:** `feature/F33-drawing-workspace`. On origin up to `37c335f` (pushed 2026-12-23); later commits are local. `plan/v2-blueprint` on origin at `85b1932`. **Last code commit:** `bbafeba` ("add this"). It was not made by the assistant; it holds the unfinished code for the two decisions below. The `wip(F33)` checkpoint follows it.
+- **Phase:** Step 3. Stages (a) to (d) are done (gate green at `574206f`). **Stage (e) started, stopped by a real FreeCAD crash (F33-DETAIL-CRASH). Waiting for the owner's approval of D-048 addendum 6.**
 
-**Done in stage (d):**
-- `d9676f9`: `_hole_in_view` matches a hole's circle by center and radius (D-049 addendum 1). Found by a failing real test on a counterbore. On the old code 3 of the 5 new tests fail.
-- `574206f`: `add_annotation` (notes, center marks) and `set_title_block` in FreeCAD and mock, `document_type`, `unsupported_character`, `DXF_OMITS_CENTER_MARKS`, `titleblock_unfilled` (D-048 addendum 4, accepted).
-- Center marks are placed from `_measure_holes` and checked in the saved SVG against the F22 recognizer. Both read the same solid: the check proves the marks are drawn at the measured centers, not that the measurement is right.
-- Naming-guard test 6a on FreeCAD, and `left` mapped in the runtime with a fresh-process read-back.
+**Done since stage (d), tests incomplete:**
+- F33-DXF-TITLE (D-048 addendum 5): warning and report field, FreeCAD and mock.
+- F33-HIDDEN-HOLE (D-050): `visible_from`, declared skip, proposal, warning, `hole_<k>_hidden` check, FreeCAD and mock.
+- `scripts/flagship_drawing.py`: does not complete yet. No output files and no S9 numbers exist.
 
-**Tests at `574206f` (all seen passing, real tree):**
-- `tests/unit`, `adapters`, `agent`, `api` without FreeCAD: **1538 passed, 6 skipped**. Other folders: **613 passed**.
-- FreeCAD 1.1.4, Linux: **194 passed, 1 skipped** (182 before, 5 for the fix, 7 for stage d), batch-cancel test included (run alone).
-- `ruff check` and `ruff format --check` clean (536 files). F24 mock hashes unchanged: SVG `c6317748555bd313e1a09c31e834b5c651bcc87f6c58792cf337490e5d7dd980`, PDF `57f530201530943b2e3e29308dc95764b4ddcc1746336c93803747bac58626a3`.
-- Failing tests: none.
+**Tests at this checkpoint (real tree):**
+- `tests/unit`, `adapters`, `agent`, `api` without FreeCAD: **1536 passed, 2 failed, 6 skipped**. Other folders: **613 passed**.
+- FreeCAD 1.1.4, Linux: **193 passed, 1 failed, 1 skipped**.
+- `ruff check` clean, F24 mock hashes unchanged.
+- **Failing (3), all because the test still expects the behavior before the two decisions:**
+  - `tests/unit/test_drawing_dxf.py::test_mock_and_freecad_omit_the_same_dimensions` and `tests/adapters/test_drawing_stage_a_freecad.py::test_dxf_is_written_by_techdraw_and_reread_by_the_app`: expect only `DXF_OMITS_DIMENSIONS`; now `DXF_OMITS_TITLE_BLOCK` comes too.
+  - `tests/unit/test_inspect_shape.py::test_the_runtime_has_one_hole_rule`: expects a direct call of `_measure_holes`; `_op_inspect_shape` now calls it through `_holes_with_sides`. Keep what it protects: one hole rule, never the recognizer.
+- The crash itself is not covered by a test yet.
 
-**Next steps, in order (start here after the owner's go-ahead):**
-1. Stage (e) S9 timing and the flagship run.
-2. After Step 3, on its own: ISO first-angle default (F33-K2), with before and after flagship drawings shown to the owner before merging.
-3. Before `/finish-feature`: run `examples/mounting_plate` with the API server up (Definition of done).
+**Next steps, in order:**
+1. **Get the owner's answer on D-048 addendum 6.** If approved: build the wait in `_run_modeling`, add the real test (detail first, then dimensions, repeated), run the FreeCAD tests, commit on its own.
+2. Finish the two decisions: update the 3 tests; negative test that an undeclared missing dimension still fails; real FreeCAD test with a hole drilled from the underside (skip, report, warning, export passes); a wrongly declared skip fails `hole_<k>_hidden`; proposal and mock tests; `tests/adapters/test_drawing_concentric_freecad.py` has a counterbore from below to reuse. Add C14, C15, warning codes and report fields to CONTRACTS. Show the owner the points marked (d) in D-050.
+3. Flagship script: add the detail near the end, and move the views apart (`views_no_overlap` failed on the first layout). Then look at the rendered PDF.
+4. S9, spec limit: **at most 30 s for the flagship drawing on Linux**. `python scripts/flagship_drawing.py --runs 3` (process launch: median of 10). Report the numbers with the machine (AMD Ryzen 5 9600X, 14 GB RAM). Over the limit: stop and show the owner.
+5. Flagship run: SVG, PDF and DXF in `output/flagship_f33/`, each read back; tell the owner the path. The title block values are samples.
+6. Full gate, commit, `/checkpoint`, summary. Do not start Step 4 or the K-2 flip.
+- Later, each on its own: ISO first-angle default (F33-K2) with before and after drawings shown first; `examples/mounting_plate` with the API server up before `/finish-feature`; chore CH-2 (F33-HOLE-MERGE) before F38 and F39.
 - Step 4 notes: `auto_scale` does not take the note count, so the build service must pass it; `place_views` does not place sections or details yet (F33-2D).
-- Separate chore CH-2 (F33-HOLE-MERGE), with its own ADR, before F38 and F39.
 
-**Questions for the owner** (neither blocks stage e; no approval is pending on built work): F33-DXF-TITLE (the DXF has no title block and no warning says so) and F33-HIDDEN-HOLE (a hole the top view does not show blocks the export).
+**Questions for the owner:**
+- Approve D-048 addendum 6 (0.5 s wait)? Asked twice in chat, not answered yet.
+- Was `bbafeba` meant to stay as it is? The assistant builds on top of it unless told otherwise.
 
 **Commands to resume:**
 - Non-FreeCAD (run the folders in parallel): `python -m pytest -q -m "not freecad and not integration" tests/unit`, and the same for `tests/adapters`, `tests/agent`, `tests/api`
@@ -192,8 +199,9 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | F33-ONE-DETAIL | A base view can carry one detail only (`base_view_has_detail`), because D-047 gives a view one `detail_circle`. | low | Follow-up: several details of one view need a **new additive field** (for example `detail_circles`), with an ADR; the type of `detail_circle` does not change |
 | F33-PDF-CHARS | The PDF uses a built-in font that covers Windows-1252 only, so the diameter sign U+2300, the single "less or equal" sign and Devanagari (Hindi) cannot be printed. Since stage (d) such a character is refused in titles, notes and title block fields, with the character named and what works instead (`Ø`, `<=`). A drawing saved earlier with such a title still prints `?`. | medium | Embed a font later (covers U+2300 and Hindi; Hindi also needs text shaping). Needs a licensing and dependency decision by the owner |
 | F33-CENTER-DXF | S6: `makeCenterLine` refuses hole circles on FreeCAD 1.1.4 headless, so the app draws the center marks (D-048 addendum 4). The DXF and the native FreeCAD drawing have none; the DXF export warns with `DXF_OMITS_CENTER_MARKS`. | low | Accepted limit. Look again with a newer FreeCAD |
-| F33-DXF-TITLE | The DXF has the notes but not the title block (the app draws it, TechDraw writes the DXF), and no warning says so. Seen on real FreeCAD 2026-12-23. | medium | Owner decision: a warning code, or the fields as native TechDraw text. Not in D-048 addendum 4, so not built |
-| F33-HIDDEN-HOLE | `plan_dimensions` asks for every hole along Z, also one the top view does not show (blind, or a counterbore, from the underside). `add_dimension` refuses it (`hole_not_visible`), so the drawing cannot be exported. Existing F24 limit, fail safe. | medium | Plan such a hole as `skipped` with a reason, or on another view. Needs its own decision |
+| F33-DXF-TITLE | The DXF has the notes but not the title block (the app draws it, TechDraw writes the DXF), and no warning says so. Seen on real FreeCAD 2026-12-23. | Decided by the owner: warning `DXF_OMITS_TITLE_BLOCK` (D-048 addendum 5). Code written, tests and CONTRACTS open. Native title block text is not planned now |
+| F33-HIDDEN-HOLE | `plan_dimensions` asks for every hole along Z, also one the top view does not show (blind, or a counterbore, from the underside). `add_dimension` refuses it (`hole_not_visible`), so the drawing cannot be exported. Existing F24 limit, fail safe. | Decided by the owner: declared skip (D-050). Code written, tests and CONTRACTS open |
+| F33-DETAIL-CRASH | FreeCAD crashes when dimensions are added to a sheet that already has a detail view (stage c code; the app refuses the step). Adding the detail after the dimensions avoids it. | high | D-048 addendum 6 (0.5 s wait before closing), waiting for approval |
 | F33-DXF-POSDIM | The DXF omits hole position dimensions: TechDraw's headless writer cannot write circle centres, so the app does not draw them into the DXF (D-048 addendum 1). The SVG and PDF carry them. Reported as `report.dxf_omitted` and warning `DXF_OMITS_DIMENSIONS`. | low | Revisit when a headless TechDraw can write position dimensions, or when the app can draw them as text (needs an ADR) |
 | F33-WIRE | The 2d to 2f rules are pure functions. Nothing calls them yet: no runtime op draws grouped callouts, side holes, depth, the title block, notes, hidden lines, sections or details. The adapters and runtime do this in Step 3. | high | F33 Step 3 |
 | F00 | `CADExecutor.run_macro` returns no `log_file`; `create_box` error says `Check log: None` | low | F02 |
