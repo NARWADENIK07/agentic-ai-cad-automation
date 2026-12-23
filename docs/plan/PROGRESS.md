@@ -80,69 +80,55 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 
 ### F33 (IN_PROGRESS, started 2026-12-22)
 
-- **Branch:** `feature/F33-drawing-workspace`. **Last code commit:** `ea34869` (Step 3 item 6, naming guard). **Checkpoint commit:** the `wip(F33)` commit that follows it.
-- **Phase:** Step 2 (drawing model v2, pure code in `engineering/drawing_engine/`) is complete except the Step 2g items deferred below. Step 3 (runtime and adapter) has not started.
+- **Branch:** `feature/F33-drawing-workspace`. **Last code commit:** `b517939` (stage a3, DXF). **Checkpoint commit:** the `wip(F33)` commit that follows it.
+- **Phase:** Step 3 (runtime and adapter). Stages a1, a2, a3 done. Stages b to e not started. The owner approved D-047 and D-048 with five conditions (see D-048 addenda; condition 5: `inspect_shape` calls `_measure_holes`, no second copy).
 
-**Done (files, operations, tests), in commit order:**
-- `f5bd6bf` amendment: `left` view direction (`models.py`); runtime C13 literal kept at F24 values. Tests: `test_drawing_model_v2.py`, `test_drawing_standards.py`, `test_drawing_layout.py`.
-- `35e605b` ADR D-046; CONTRACTS 1.16.
-- `b97285b` 2a: v2 fields on `ViewModel`/`DrawingModel`; `spec.py` (`DrawingSpec` v1, `spec_hash`). Tests: `test_drawing_model_v2.py`, `test_drawing_spec.py`.
-- `dfb1535` 2b: `standards.py` (arrangement, `projection_allowed`, `hole_callout`, `projection_label`). Tests: `test_drawing_standards.py`.
-- `a692b32` 2c: `layout.py` (`place_views`, `check_layout`, `LayoutError`). Tests: `test_drawing_layout.py`.
-- `816c0f6` 2d: `proposals.py` (`propose_views`, `is_through`). Tests: `test_drawing_proposals.py`.
-- `3cfad43` 2e: `titleblock.py` (`build_title_block`, `validate_notes`). Tests: `test_drawing_titleblock.py`.
-- `aacf485` 2f: `plan.py` (`plan_feature_dimensions`, grouped holes, depth planned only). Tests: `test_drawing_feature_plan.py`.
-- `628268d` fix: detail ratio absolute to the real part (ISO 5455).
-- `2d9330a` 2g: renderers and sheet checks.
-  - `primitives.py`: `Line.dash`; `is_v2(model)` (true when `title_block` is non-empty); v2 branch draws the generated 4x5 title block (`_title_block_v2`, `FIELD_LABELS`), the projection text label (`Projection: <label>`), dashed hidden edges (`view_<id>_hidden`, `HIDDEN_DASH_MM`), center lines through dimensioned holes (`center_<dim id>`, `CENTER_DASH_MM`), and the numbered notes block (`_notes`). F24 data takes the unchanged F24 title block path.
-  - `svg.py`, `pdf.py`: honour `Line.dash` (SVG `stroke-dasharray`; PDF `[..] 0 d` in points, reset after each dashed line).
-  - `verify.py`: `sheet_checks(model)` returns `projection_arrangement`, `projection_symbol_present`, `views_inside_sheet`, `views_no_overlap`, `titleblock_fields` (`SHEET_CHECK_IDS`). `vector_checks(pdf)` returns `pdf_vector_only`.
-  - Tests: `tests/unit/test_drawing_render_v2.py` (7), `tests/unit/test_drawing_sheet_checks.py` (12).
-- `ea34869` Step 3 item 6: naming guard (D-S7). `models.VIEW_ID_PATTERN` = `^[a-z][a-z0-9_]{0,31}$`; `AddViewParams.view_id` refuses other ids with reason `bad_object_name` in `details.problems`, before any process (`validate_params`; `execute` tested with a launcher that fails if called). Mock adapter inherits it. Tests: `tests/unit/test_drawing_names.py` (16).
+**Done, in commit order (Step 2 and earlier as before; new here):**
+- `2d9330a` 2g renderers and sheet checks; `ea34869` naming guard (D-S7, `bad_object_name` in `details.problems[].reason`).
+- `a2049aa` stage a1: `create_drawing.projection` (required, no default; ASME allows only third angle) and `add_view.show_hidden` (required, `StrictBool`). Every caller passes the F24 values, so F24 output is byte-identical. Tests: `tests/unit/test_drawing_params_v3.py` (15).
+- `47fac62` stage a2: hidden lines. FreeCAD sets `HardHidden`, reads `getHiddenEdges`, and the saved SVG is read back (`tests/adapters/test_drawing_stage_a_freecad.py`, 2). Mock: `synth.hidden_edges`. Tests: `tests/unit/test_drawing_hidden_lines.py` (8).
+- `b517939` stage a3: DXF export. `engineering/drawing_engine/dxf.py` (`render_dxf`, `read_dxf`). `dxf_checks` (`dxf_reread`). TechDraw writes into `staging/`, the app copies to `exports/` and deletes the staged copy. D-048 addendum 1: TechDraw's headless DXF omits hole position dimensions; the derived omission set is reported as `report.dxf_omitted` and warning `DXF_OMITS_DIMENSIONS`. `drawing_dxf` true in both adapters (FreeCAD only after its real DXF test passed). Tests: `tests/unit/test_drawing_dxf.py` (9, incl. mock/FreeCAD omission conformance), FreeCAD DXF test in `test_drawing_stage_a_freecad.py`.
 
-**Tests at `ea34869` (run before the commit, on the committed code):**
-- `python -m pytest -q tests/unit/test_drawing_*.py` : **246 passed** (0 failed, 0 skipped).
-- `python -m pytest -q -m "not freecad and not integration" tests/unit tests/adapters tests/agent tests/api` : **1334 passed, 6 skipped, 133 deselected** (138.9 s). Baseline before F33 was 1299 passed.
-- `python -m pytest -q -m freecad tests/adapters/test_drawing_freecad.py` : **9 passed** (FreeCAD 1.1.4, Linux, 41.6 s).
-- `python -m ruff check .` : clean. `python -m ruff format --check .` : 518 files already formatted.
+**Tests at `b517939` (run on the committed code):**
+- `python -m pytest -q -m "not freecad and not integration" tests/unit tests/adapters tests/agent tests/api` : **1367 passed, 6 skipped, 136 deselected** (138.9 s).
+- `python -m pytest -q -m freecad tests/adapters/test_drawing_freecad.py tests/adapters/test_drawing_stage_a_freecad.py` : **12 passed** (FreeCAD 1.1.4, Linux, 58.5 s).
+- `python -m ruff check .` : clean. `python -m ruff format --check .` : 523 files already formatted.
+- F24 mock baseline: SVG `c6317748555bd313e1a09c31e834b5c651bcc87f6c58792cf337490e5d7dd980` (16462 bytes), PDF `57f530201530943b2e3e29308dc95764b4ddcc1746336c93803747bac58626a3` (8996 bytes). Both match.
 - **Failing tests: none.**
 
-**Not done in Step 2g (deferred, recorded as Open issues F33-HATCH and F33-NOTES-LAYOUT):**
-- Section hatch (45 degrees), cutting-plane line with arrows, detail circle with label. The model has no cut-face, cut-line or detail-circle data. These need a C15 addition (ADR) and runtime data, so they belong to Step 3.
-- Verify checks `dxf_reread`, `view_<id>_from_brep`, `section_<id>_hatch_area`, `detail_<id>_scale_measured`: Step 3 (they need the runtime or the DXF path).
-- Notes-versus-view clearance: not a check. A new C14 id needs an ADR.
-- Center marks are drawn only for dimensioned holes, from the diameter dimension's center. They are not checked on real FreeCAD (Step 3 item 8).
-- Title block text width is not measured against cell width. Long values may run past the cell.
-- Graphic projection symbol: not drawn (F33-SYMBOL). The text label ships.
-- `view_<id>` TechDraw naming guard (D-S7): Step 3 item 6. Not in 2g.
+**Not done (Step 3 remainder):**
+- Stage (b): `add_section_view` with an independent cut-face check (expected area from a `Part` slice, compared with the hatch polygon area read back from the saved SVG, 1 % tolerance; stop if they share a source); `inspect_shape` calling `_measure_holes`; `drawing_sections`; C15 ViewModel optional fields (ADR addendum, next step 2 below).
+- Stage (c): `add_detail_view`, `drawing_details`. Stage (d): `add_annotation`, `set_title_block`, center marks (S6). Stage (e): S9 timing and flagship run.
+- Naming guard test 6a FreeCAD half (saved `view_<id>` names reopened in a fresh process) not written.
+- Web UI does not show the DXF omission warning yet (F33 step 7).
+- Section hatch, cutting-plane line and detail circle are not drawn (F33-HATCH).
 
 **Next steps, in order (start here):**
-1. Owner decision (blocks Step 3 start): confirm that the 2g remainder (hatch, cutting plane, detail circle, `view_<id>_from_brep`, `dxf_reread`) moves into Step 3. Recommended yes. Record the answer in DECISIONS (an addendum to D-046).
-2. ADR addendum for C15: fields for section cut line, detail circle and hatch polygons on `ViewModel` (all optional, default empty, so F24 and 2g data load unchanged). Needed before Step 3 item 2 draws anything.
-3. Step 3 item 1: schemas in `cad_engine/schemas/drawing.py` (`add_section_view`, `add_detail_view`, `add_annotation`, `set_title_block`, `create_drawing.projection`, `add_view.show_hidden`, `export_drawing` DXF). C5 names to update in `tests/adapters/conformance.py`.
-4. DONE in `ea34869` (Step 3 item 6). Still open for item 6: the FreeCAD half of test 6a (a saved file with `view_<id>` names reopened in a fresh process and read back) is not written yet.
-5. Then Step 3 items 2 to 5, 7 to 9 in the spec order. Each step gets its own commit with tests.
+1. Stop and show the owner the stage (a3) summary before stage (b).
+2. ADR addendum for C15: optional `ViewModel` fields for the section cut line, detail circle and hatch polygons (default empty, so F24 and 2g data load unchanged). Needed before stage (b) draws anything.
+3. Stage (b) per the owner's conditions: schemas (`add_section_view`), runtime (`_op_add_section_view`, section hatch in the saved SVG), independent cut-face check, `inspect_shape` via `_measure_holes`, FreeCAD read-back tests, compatibility tests in the same commit.
+4. Stages (c), (d), (e) in order after (b). Each: full non-FreeCAD suite, FreeCAD drawing tests, lint and format, commit, checkpoint.
 
-**Failing or skipped tests and suspected cause:** no failing tests. 6 skipped are optional packages (unchanged from before F33). No F33 FreeCAD test exists for hidden edges, center lines or the title block yet (the FreeCAD drawing tests cover F24 only). That is Step 3.
+**Failing or skipped tests and suspected cause:** no failing tests. 6 skipped are optional packages (unchanged from before F33).
 
-**Decisions made, not yet in DECISIONS.md:** none. Written as D-046 addendum 3 (2g) and addendum 4 (naming guard) in this checkpoint.
+**Decisions made, not yet in DECISIONS.md:** none. D-048 addendum 1 (DXF omissions) is written.
 
-**Questions still open for the owner (each blocks a named step):**
+**Questions still open for the owner:**
 1. F33-INSP-1 and F33-INSP-2: may `inspect_document` gain counterbore, countersink, stepped bore and pocket fields? C15 change, needs an ADR. Blocks: counterbore and pocket sections.
 2. F33-SYMBOL: confirm the ISO 5456-2 (or IS/SP 46) graphic projection symbol orientation. Blocks: the graphic symbol only.
-3. F33-DEPTH-MODEL: approve an ADR amendment so `DimensionModel` can carry kind `depth`. Blocks: depth dimensions on the sheet (Step 3).
-4. F33-K2: approve the timing of the ISO first-angle flip (visible output change). Not in 2g.
-5. New: confirm the 2g remainder moves to Step 3 (next steps item 1).
-6. New: should notes-versus-view clearance become a C14 check id (needs ADR), or should layout reserve space for notes?
+3. F33-DEPTH-MODEL: approve an ADR amendment so `DimensionModel` can carry kind `depth`. Blocks: depth dimensions on the sheet.
+4. F33-K2: approve the timing of the ISO first-angle flip (visible output change), after Step 3, with before and after flagship drawings.
+5. Notes-versus-view clearance: C14 check id (needs ADR), or layout reserves space for notes?
 
-**Open issues still open (PROGRESS, Open issues):** F33-INSP-1, F33-INSP-2, F33-DEPTH-MODEL, F33-WIRE, F33-SYMBOL, F33-K2, F33-2D, F33-HATCH, F33-NOTES-LAYOUT.
+**Open issues still open (PROGRESS, Open issues):** F33-INSP-1, F33-INSP-2, F33-DEPTH-MODEL, F33-WIRE, F33-SYMBOL, F33-K2, F33-2D, F33-HATCH, F33-NOTES-LAYOUT, F33-DXF-POSDIM (new, low).
 
 **Commands to resume:**
 - Drawing unit tests (about 6 s): `python -m pytest -q tests/unit/test_drawing_*.py`
 - Full non-FreeCAD suite (about 140 s; run with timeout 600000): `python -m pytest -q -m "not freecad and not integration" tests/unit tests/adapters tests/agent tests/api`
-- FreeCAD drawing tests (about 42 s): `python -m pytest -q -m freecad tests/adapters/test_drawing_freecad.py`
+- FreeCAD drawing tests (about 60 s): `python -m pytest -q -m freecad tests/adapters/test_drawing_freecad.py tests/adapters/test_drawing_stage_a_freecad.py`
 - Lint and format gate: `python -m ruff check .` and `python -m ruff format --check .`
-- FreeCAD binary: `/snap/bin/freecad.cmd`. Spike scripts (git-ignored): `output/spike_f33/`.
+- F24 baseline hashes: `python /tmp/claude-1000/s/736821401343/scratchpad/baseline_f24.py` (from the repo root; the scratchpad is session-specific, recreate it if missing)
+- FreeCAD binary: `/snap/bin/freecad.cmd`.
 
 ## Environment facts
 
