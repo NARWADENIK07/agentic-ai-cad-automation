@@ -47,7 +47,7 @@ def _pos(x, y):
 def _drawing(ex, part, *, projection, show_hidden, name):
     """Create, add the front and top views with ``show_hidden``, then every planned dimension."""
     views = ["front", "top"]
-    centers = layout_views("A3", (120, 80, 10), views, 1.0, 5, projection="third_angle")
+    centers = layout_views("A3", (120, 80, 10), views, 1.0, 5, projection=projection)
     run(
         ex,
         "create_drawing",
@@ -147,6 +147,7 @@ def test_dxf_is_written_by_techdraw_and_reread_by_the_app(ex, part) -> None:
     assert out.data["report"]["dxf_title_block"] is False
     assert sorted(w.code for w in out.warnings) == [
         "DXF_OMITS_DIMENSIONS",
+        "DXF_OMITS_PROJECTION",
         "DXF_OMITS_TITLE_BLOCK",
     ]
     assert checks["dxf_reread"]["measured"]["undeclared_missing"] == []
