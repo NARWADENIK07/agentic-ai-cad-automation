@@ -42,10 +42,26 @@ recognised as guesses and labelled as such. Assemblies, colours and PMI are not 
 ## Assemblies and drawings (API and adapter)
 
 Two-part assemblies with fixed, revolute and slider joints on planar faces, degrees of freedom computed from the joints, and
-an interference check. Drawings: ISO sheet, front and top views, overall and hole dimensions, SVG and PDF export. Reading a
+an interference check. Drawings are described in the next section. Reading a
 drawing back (PDF with a text layer, or an image with OCR) always asks you to confirm values and to state the sheet unit once.
 No web screens yet; see `examples/two_part_assembly` and `examples/drawing_roundtrip`. Assemblies need FreeCAD 1.0 or newer
 and drawings 1.1 or newer; older versions are refused.
+
+## Make a drawing (API only)
+
+All paths start with `/api/v1/projects/{project}/documents`. Making and changing a drawing needs the engineer role or above.
+
+1. `GET /{part}/drawing-options` measures the part and lists standards, sheets, scales and the views, sections and details
+   the app proposes, each with its reason.
+2. `POST /{part}/drawing-sheets` starts a job that saves a new document, by default `{part}_drw`. State the projection; there
+   is no default. Nothing is saved when a check fails.
+3. `GET /{drawing}/sheet` shows the views, the dimensions with their sources and the checks; `GET /{drawing}/sheet/preview.svg`
+   is the picture. `stale` means that the part has changed since the drawing was made.
+4. `PUT /{drawing}/layout` moves, hides or shows views and changes the scale, title fields or notes. It saves a new revision
+   of the same part revision. A view you placed stays where you put it, also at a new scale; if it does not fit there, the
+   change is refused and names the view. Send `null` as its position to let the app place it.
+5. `POST /{drawing}/export` gives PDF, SVG, DXF or FCStd. Read the `warnings`: the DXF has no hole position dimensions, title
+   block or center marks.
 
 ## Knowledge and rule packs (API only)
 

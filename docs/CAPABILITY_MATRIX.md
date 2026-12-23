@@ -5,11 +5,14 @@ reports at runtime (CONTRACTS C8). Do not edit by hand. `—` means unsupported.
 
 | Operation | freecad 0.1.0 (1.1.4) | onshape 0.1.0 (Onshape cloud (REST API v9 features, v10 documents, v11 export)) |
 |---|---|---|
+| `add_annotation` | native | — |
+| `add_detail_view` | native | — |
 | `add_dimension` | native | — |
 | `add_hole` | native | — |
 | `add_joint` | native | — |
 | `add_pad` | native | native |
 | `add_pocket` | native | limited |
+| `add_section_view` | native | — |
 | `add_view` | native | — |
 | `check_interference` | native | — |
 | `create_assembly` | native | — |
@@ -26,14 +29,16 @@ reports at runtime (CONTRACTS C8). Do not edit by hand. `—` means unsupported.
 | `insert_component` | native | — |
 | `inspect_assembly` | native | — |
 | `inspect_document` | native | limited |
+| `inspect_shape` | native | — |
 | `modify_parameter` | native | — |
 | `place_component` | native | — |
 | `save_document` | — | — |
+| `set_title_block` | native | — |
 | `validate_document` | translated | limited |
 
 ## freecad
 
-Features: assembly=True, assembly_joints=['fixed', 'revolute', 'slider'], drawing=True, feature_recognition=True, preview_mesh=True, sketch_constraints=True
+Features: assembly=True, assembly_joints=['fixed', 'revolute', 'slider'], drawing=True, drawing_details=True, drawing_dxf=True, drawing_hidden_lines=True, drawing_sections=True, feature_recognition=True, preview_mesh=True, sketch_constraints=True
 Export formats: FCStd, STEP, IGES, STL. Import formats: FCStd, STEP, IGES.
 
 | Operation | Level | Why |
@@ -49,10 +54,13 @@ Export formats: STEP. Import formats: none.
 
 | Operation | Level | Why |
 |---|---|---|
+| `add_annotation` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
+| `add_detail_view` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `add_dimension` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `add_hole` | unsupported | No hole feature request is documented in the public Onshape API pages. |
 | `add_joint` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `add_pocket` | limited | Extrude with operation REMOVE. Feature JSON follows the public docs' pattern but was not verified on a live Onshape account. Same option limits as add_pad. |
+| `add_section_view` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `add_view` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `check_interference` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `create_assembly` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
@@ -69,9 +77,11 @@ Export formats: STEP. Import formats: none.
 | `insert_component` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `inspect_assembly` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `inspect_document` | limited | Feature status and volume are read; no bounding box endpoint is documented, so it is reported as unmeasured. |
+| `inspect_shape` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `modify_parameter` | unsupported | Editing an existing feature is not implemented for Onshape. |
 | `place_component` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `save_document` | unsupported | Onshape saves continuously; there is no save operation. |
+| `set_title_block` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `validate_document` | limited | Checks feature status and volume; geometry checks that need a bounding box are unmeasured. |
 
 ## Parity: FreeCAD and Onshape (F28)

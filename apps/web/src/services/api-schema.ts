@@ -2243,7 +2243,7 @@ export interface components {
             };
             /**
              * Scale
-             * @description A standard scale as a ratio (0.5 is 1:2). A new scale places all views again.
+             * @description A standard scale as a ratio (0.5 is 1:2). The app places its views again; views placed by hand stay.
              */
             scale?: number | null;
             /**
