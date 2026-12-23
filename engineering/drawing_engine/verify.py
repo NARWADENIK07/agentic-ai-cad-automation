@@ -9,12 +9,25 @@ All functions return C14 check dicts and never state compliance, fit or manufact
 from __future__ import annotations
 
 import math
+import re
 import xml.etree.ElementTree as ET
 from typing import Any
 
-from engineering.drawing_engine.models import SCALE_TOLERANCE, DrawingModel, usable_rect
+from engineering.drawing_engine.models import (
+    SCALE_TOLERANCE,
+    Box2D,
+    DrawingModel,
+    ViewModel,
+    usable_rect,
+)
 from engineering.drawing_engine.pdf import pdf_text, read_pdf
 from engineering.drawing_engine.plan import PlannedDimension
+from engineering.drawing_engine.primitives import (
+    FIELD_LABELS,
+    build_primitives,
+    is_v2,
+)
+from engineering.drawing_engine.standards import ARRANGEMENTS, projection_label
 
 LINEAR_TOL_MM = 0.01
 
@@ -285,3 +298,173 @@ def export_checks(fmt: str, data: bytes, model: DrawingModel) -> list[dict[str, 
             )
         )
     return checks
+
+
+SHEET_CHECK_IDS = (
+    "projection_arrangement",
+    "projection_symbol_present",
+    "views_inside_sheet",
+    "views_no_overlap",
+    "titleblock_fields",
+)
+
+
+def _overlaps(a: Box2D, b: Box2D) -> bool:
+    """True when two boxes share interior area (touching edges do not count)."""
+    eps = 1e-9
+    return (
+        a.min[0] < b.max[0] - eps
+        and b.min[0] < a.max[0] - eps
+        and a.min[1] < b.max[1] - eps
+        and b.min[1] < a.max[1] - eps
+    )
+
+
+def _inside(box: Box2D, usable: tuple[float, float, float, float]) -> bool:
+    x0, y0, x1, y1 = usable
+    eps = 1e-9
+    return (
+        box.min[0] >= x0 - eps
+        and box.min[1] >= y0 - eps
+        and box.max[0] <= x1 + eps
+        and box.max[1] <= y1 + eps
+    )
+
+
+def _arrangement_measured(
+    front: ViewModel, other: ViewModel, axis: int, low_name: str, high_name: str
+) -> str:
+    """``low_name`` when ``other`` is below/left of the front view, ``high_name`` above/right, else ``same``."""
+    a, b = other.center_mm[axis], front.center_mm[axis]
+    if a < b:
+        return low_name
+    if a > b:
+        return high_name
+    return "same"
+
+
+def sheet_checks(model: DrawingModel) -> list[dict[str, Any]]:
+    """F33 2g checks of a sheet built with v2 data (generated title block). Measurements, never a verdict.
+
+    ``projection_arrangement`` (the front, top and right or left views sit where the projection puts
+    them), ``projection_symbol_present`` (the projection text label is drawn), ``views_inside_sheet`` and
+    ``views_no_overlap`` (view boxes without their dimension stacks, against the usable sheet area),
+    ``titleblock_fields`` (every field of the F33 2e set is present). The notes block is not checked against
+    the views yet (Open issues F33-NOTES-LAYOUT: a new C14 id needs an ADR). A sheet without v2 data fails ``titleblock_fields``: F24 data
+    has no generated title block.
+    """
+    checks: list[dict[str, Any]] = []
+    arrangement = ARRANGEMENTS[model.projection]
+    front = next(
+        (v for v in model.views if v.id == "front" or v.direction == "front"), None
+    )
+    top = next((v for v in model.views if v.direction == "top"), None)
+    side = next((v for v in model.views if v.direction in ("right", "left")), None)
+    if front is not None and top is not None:
+        expected = {"top": arrangement.top}
+        measured = {
+            "top": _arrangement_measured(front, top, 1, "below_front", "above_front")
+        }
+        if side is not None:
+            expected["side"] = (
+                arrangement.right_side
+                if side.direction == "right"
+                else arrangement.left_side
+            )
+            measured["side"] = _arrangement_measured(
+                front, side, 0, "left_of_front", "right_of_front"
+            )
+        passed = all(expected[k] == measured[k] for k in expected)
+        checks.append(
+            _check(
+                "projection_arrangement",
+                "drawing",
+                expected,
+                measured,
+                None,
+                "",
+                passed,
+                f"{model.projection} arrangement",
+            )
+        )
+    label = projection_label(model.projection)
+    drawn = f"Projection: {label}"
+    texts = [t.text for t in build_primitives(model).texts]
+    checks.append(
+        _check(
+            "projection_symbol_present",
+            "drawing",
+            drawn,
+            model.title_block.get("projection"),
+            None,
+            "",
+            drawn in texts and model.title_block.get("projection") == label,
+            "text label only (F33-SYMBOL)",
+        )
+    )
+    usable = usable_rect(model.sheet)
+    boxes = {v.id: v.sheet_bounds() for v in model.views}
+    outside = sorted(v for v, b in boxes.items() if not _inside(b, usable))
+    checks.append(
+        _check(
+            "views_inside_sheet",
+            "drawing",
+            [],
+            outside,
+            None,
+            "",
+            not outside,
+            "view boxes without dimension stacks",
+        )
+    )
+    ids = sorted(boxes)
+    clashes = [
+        [a, b]
+        for i, a in enumerate(ids)
+        for b in ids[i + 1 :]
+        if _overlaps(boxes[a], boxes[b])
+    ]
+    checks.append(
+        _check("views_no_overlap", "drawing", [], clashes, None, "", not clashes)
+    )
+    missing = sorted(set(FIELD_LABELS) - set(model.title_block))
+    empty = sorted(
+        k for k, v in model.title_block.items() if k != "approved_by" and not v.strip()
+    )
+    checks.append(
+        _check(
+            "titleblock_fields",
+            "drawing",
+            sorted(FIELD_LABELS),
+            {"missing": missing, "empty": empty},
+            None,
+            "",
+            is_v2(model) and not missing and not empty,
+            "" if is_v2(model) else "no generated title block (F24 data)",
+        )
+    )
+    return checks
+
+
+def vector_checks(pdf: bytes) -> list[dict[str, Any]]:
+    """``pdf_vector_only``: the file has no image XObject (the drawing is lines and text only)."""
+    found = sorted(
+        {
+            m.group(0).decode("ascii")
+            for m in re.finditer(
+                rb"/Subtype\s*/Image|/DCTDecode|/JPXDecode|/Type\s*/XObject", pdf
+            )
+        }
+    )
+    return [
+        _check(
+            "pdf_vector_only",
+            "export",
+            [],
+            found,
+            None,
+            "",
+            not found,
+            "no image XObject in the PDF",
+        )
+    ]

@@ -45,9 +45,13 @@ def _content(prim: Primitives) -> bytes:
         if len(pts) < 2:
             continue
         ops.append(f"{_f(ln.width_mm * PT_PER_MM)} w")
+        if ln.dash:
+            ops.append("[" + " ".join(_f(d * PT_PER_MM) for d in ln.dash) + "] 0 d")
         ops.append(f"{_f(pts[0][0] * PT_PER_MM)} {_f(pts[0][1] * PT_PER_MM)} m")
         ops.extend(f"{_f(x * PT_PER_MM)} {_f(y * PT_PER_MM)} l" for x, y in pts[1:])
         ops.append("S")
+        if ln.dash:
+            ops.append("[] 0 d")
     for t in prim.texts:
         size = t.size_mm * PT_PER_MM
         width = len(t.text) * size * _AVG_CHAR_EM

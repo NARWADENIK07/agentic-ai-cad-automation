@@ -25,9 +25,14 @@ def render_svg(model: DrawingModel) -> str:
     groups: dict[str, list[str]] = {}
     for ln in prim.lines:
         pts = " ".join(f"{_fmt(x)},{_fmt(h - y)}" for x, y in ln.points)
+        dash = (
+            f' stroke-dasharray="{" ".join(_fmt(d) for d in ln.dash)}"'
+            if ln.dash
+            else ""
+        )
         groups.setdefault(ln.group, []).append(
             f'<polyline points="{pts}" fill="none" stroke="#000" stroke-width="{_fmt(ln.width_mm)}" '
-            'stroke-linecap="round" stroke-linejoin="round"/>'
+            f'stroke-linecap="round" stroke-linejoin="round"{dash}/>'
         )
     for t in prim.texts:
         anchor = {"start": "start", "middle": "middle", "end": "end"}[t.anchor]

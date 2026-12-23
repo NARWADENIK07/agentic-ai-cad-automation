@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 
 from engineering.drawing_engine.models import (
     SHEET_SIZES_MM,
+    TITLE_BLOCK_HEIGHT_MM,
     DimensionModel,
     DrawingModel,
     ViewModel,
@@ -23,6 +24,33 @@ DIM_STEP_MM = 7.0  # distance between stacked dimension lines
 TEXT_MM = 3.5
 ARROW_MM = 2.5
 NOTE = "Geometry only. Not a compliance, fit or manufacturability check."
+HIDDEN_DASH_MM = (3.0, 1.0)  # ISO 128 line type 02 (hidden), drawn as a dash pattern
+CENTER_DASH_MM = (6.0, 1.0, 1.0, 1.0)  # ISO 128 line type 04 (center line)
+CENTER_OVERRUN_MM = 3.0  # a center line runs this far past the hole's rim
+# Title block cells: label shown on the sheet for each field of ``DrawingModel.title_block``.
+FIELD_LABELS: dict[str, str] = {
+    "title": "Title",
+    "drawing_number": "Drawing no",
+    "revision": "Revision",
+    "legal_owner": "Owner",
+    "creator": "Created by",
+    "approved_by": "Approved by",
+    "date_of_issue": "Date",
+    "scale": "Scale",
+    "sheet": "Sheet",
+    "projection": "Projection",
+    "standard": "Standard",
+    "units": "Units",
+    "general_tolerance": "General tol",
+    "material": "Material",
+    "source_part": "Source part",
+    "source_revision": "Source rev",
+    "source_sha256_short": "SHA-256",
+    "footer": "",
+}
+TB_COLUMNS = 4
+TB_ROWS = 5
+TB_TEXT_MM = 2.5
 
 Point = tuple[float, float]
 
@@ -32,6 +60,9 @@ class Line:
     group: str
     points: tuple[Point, ...]
     width_mm: float = 0.25
+    # Dash pattern in mm (on, off, on, ...). Empty means a continuous line. F33 2g: hidden edges
+    # (ISO 128 line type 02) and center lines (line type 04).
+    dash: tuple[float, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -124,8 +155,61 @@ def build_primitives(model: DrawingModel) -> Primitives:
     out.lines.append(
         Line("frame", ((x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)), 0.5)
     )
-    ty = y0 + 20.0
+    ty = y0 + TITLE_BLOCK_HEIGHT_MM
     out.lines.append(Line("titleblock", ((x0, ty), (x1, ty)), 0.35))
+    if is_v2(model):
+        _title_block_v2(model, out, x0, y0, x1)
+    else:
+        _title_block_f24(model, out, x0, y0, x1)
+    views = {v.id: v for v in model.views}
+    for v in model.views:
+        for poly in v.edges:
+            if len(poly) >= 2:
+                out.lines.append(
+                    Line(f"view_{v.id}", tuple(_to_sheet(v, p) for p in poly))
+                )
+        for poly in v.hidden_edges:
+            if len(poly) >= 2:
+                out.lines.append(
+                    Line(
+                        f"view_{v.id}_hidden",
+                        tuple(_to_sheet(v, p) for p in poly),
+                        0.18,
+                        HIDDEN_DASH_MM,
+                    )
+                )
+        sb = v.sheet_bounds()
+        out.texts.append(
+            Text(
+                f"view_{v.id}",
+                v.center_mm[0],
+                sb.max[1] + 3,
+                v.direction.upper(),
+                3.0,
+                "middle",
+            )
+        )
+    stack: dict[tuple[str, str], int] = {}
+    for d in model.dimensions:
+        v = views.get(d.view)
+        if v is None:
+            continue
+        _dimension(d, v, stack, out)
+    if is_v2(model):
+        _center_lines(model, views, out)
+        _notes(model, out, x0, y1)
+    return out
+
+
+def is_v2(model: DrawingModel) -> bool:
+    """True for a drawing with F33 v2 data (a generated title block). F24 data renders as before."""
+    return bool(model.title_block)
+
+
+def _title_block_f24(
+    model: DrawingModel, out: Primitives, x0: float, y0: float, x1: float
+) -> None:
+    """The F24 title block: title, source line, note, scale and sheet. Kept byte-for-byte (F24 tests)."""
     out.texts.append(Text("titleblock", x0 + 3, y0 + 12, model.title, 5.0))
     out.texts.append(
         Text(
@@ -157,31 +241,6 @@ def build_primitives(model: DrawingModel) -> Primitives:
             "end",
         )
     )
-    views = {v.id: v for v in model.views}
-    for v in model.views:
-        for poly in v.edges:
-            if len(poly) >= 2:
-                out.lines.append(
-                    Line(f"view_{v.id}", tuple(_to_sheet(v, p) for p in poly))
-                )
-        sb = v.sheet_bounds()
-        out.texts.append(
-            Text(
-                f"view_{v.id}",
-                v.center_mm[0],
-                sb.max[1] + 3,
-                v.direction.upper(),
-                3.0,
-                "middle",
-            )
-        )
-    stack: dict[tuple[str, str], int] = {}
-    for d in model.dimensions:
-        v = views.get(d.view)
-        if v is None:
-            continue
-        _dimension(d, v, stack, out)
-    return out
 
 
 def _dimension(
@@ -207,3 +266,75 @@ def _dimension(
         _linear(group, a, b, "x", sb.min[1] - gap, d.text, out)
     else:
         _linear(group, a, b, "y", sb.min[0] - gap, d.text, out)
+
+
+def _title_block_v2(
+    model: DrawingModel, out: Primitives, x0: float, y0: float, x1: float
+) -> None:
+    """The generated title block (F33 2e fields) in a grid of ``TB_COLUMNS`` x ``TB_ROWS`` cells.
+
+    Each cell is ``label: value`` in one line of text. Values are drawn as given; markup is escaped by
+    the writers, never here. A field outside ``FIELD_LABELS`` is drawn with its raw key as label.
+    """
+    cells = [
+        (FIELD_LABELS.get(key, key), value)
+        for key, value in model.title_block.items()
+        if key != "footer"
+    ]
+    footer = model.title_block.get("footer", "")
+    width = (x1 - x0 - 6.0) / TB_COLUMNS
+    row_step = (TITLE_BLOCK_HEIGHT_MM - 3.0) / TB_ROWS
+    for index, (label, value) in enumerate(cells):
+        col, row = index // TB_ROWS, index % TB_ROWS
+        if col >= TB_COLUMNS:
+            break  # more fields than cells: the field list is fixed in titleblock.py
+        x = x0 + 3 + col * width
+        y = y0 + TITLE_BLOCK_HEIGHT_MM - 3.0 - row * row_step
+        text = f"{label}: {value}" if label else value
+        out.texts.append(Text("titleblock", x, y, text, TB_TEXT_MM))
+    if footer:
+        out.texts.append(Text("titleblock", x1 - 3, y0 + 1.5, footer, 2.2, "end"))
+
+
+def _center_lines(
+    model: DrawingModel, views: dict[str, ViewModel], out: Primitives
+) -> None:
+    """Center lines through the centers of the dimensioned holes (one per diameter dimension).
+
+    A hole in a group of equal holes is dimensioned once, so only that hole gets center lines.
+    """
+    for d in model.dimensions:
+        v = views.get(d.view)
+        if v is None or d.kind != "diameter":
+            continue
+        c = _to_sheet(v, d.p1)
+        rim = _to_sheet(v, d.p2)
+        reach = math.dist(c, rim) + CENTER_OVERRUN_MM
+        group = f"center_{d.id}"
+        out.lines.append(
+            Line(
+                group,
+                ((c[0] - reach, c[1]), (c[0] + reach, c[1])),
+                0.18,
+                CENTER_DASH_MM,
+            )
+        )
+        out.lines.append(
+            Line(
+                group,
+                ((c[0], c[1] - reach), (c[0], c[1] + reach)),
+                0.18,
+                CENTER_DASH_MM,
+            )
+        )
+
+
+def _notes(model: DrawingModel, out: Primitives, x0: float, y1: float) -> None:
+    """The notes block, top left inside the frame. Lines are typed by the person (validated upstream)."""
+    if not model.notes:
+        return
+    out.texts.append(Text("notes", x0 + 3, y1 - 5, "Notes", 3.0))
+    for index, note in enumerate(model.notes):
+        out.texts.append(
+            Text("notes", x0 + 3, y1 - 9.0 - index * 4.0, f"{index + 1}. {note}", 2.6)
+        )
