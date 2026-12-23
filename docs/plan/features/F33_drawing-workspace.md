@@ -170,14 +170,14 @@ Run on **both** the Linux FreeCAD 1.1.4 and the CH-1 Windows FreeCAD 1.1.x (defe
 
 ### Step 6. API (`backend/app/api/v1/drawing_sheets.py`, service `backend/app/services/drawing_sheets.py`)
 
-Do not reuse `/drawings` (F25). All routes are project-scoped, authenticated, use the C11 envelope and the `Idempotency-Key` rules.
+**BUILT 2026-12-23:** options, create, sheet and preview (D-052, D-053). Layout and export are not built. Do not reuse `/drawings` (F25). All routes are project-scoped, authenticated, use the C11 envelope and the `Idempotency-Key` rules.
 
 | Method | Path | Purpose | Permission | Result |
 |---|---|---|---|---|
 | GET | `/api/v1/projects/{pid}/documents/{name}/drawing-options` | Allowed standards, projections, sheets, scales, views and **proposed** sections and details with reasons, for this part revision and adapter | `document.read` | 200 options |
 | POST | `/api/v1/projects/{pid}/documents/{name}/drawing-sheets` | Create a drawing document from part `name`. Body: `DrawingSpec` request (+ optional `drawing_name`, default `<name>_drw`) | `drawing.create` (new) | 202 `{job_id, drawing_name}` |
 | GET | `/api/v1/projects/{pid}/documents/{drawing}/sheet` | The drawing model of a revision (`?revision=`): views, dimensions with values and sources, title block, notes, layout, checks | `document.read` | 200 |
-| GET | `/api/v1/projects/{pid}/documents/{drawing}/sheet/preview.svg` | The stored preview SVG (`image/svg+xml`, `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'`) | `document.read` | 200 |
+| GET | `/api/v1/projects/{pid}/documents/{drawing}/sheet/preview.svg` | The stored preview SVG (`image/svg+xml`, `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`) | `artifact.download` (D-052) | 200 |
 | PUT | `/api/v1/projects/{pid}/documents/{drawing}/layout` | Apply a layout patch (positions, scale, view toggles, title fields, notes) to the head revision. Body carries `base_revision_id`; stale base is `CONFLICT` | `drawing.edit` (new) | 202 `{job_id}` |
 | POST | `/api/v1/projects/{pid}/documents/{drawing}/export` | Existing route; for `document_type=drawing` it accepts `PDF`, `SVG`, `DXF`, `FCStd` | `document.download` | 200 `{export_id, download_url, sha256, size_bytes, checks, limits}` |
 

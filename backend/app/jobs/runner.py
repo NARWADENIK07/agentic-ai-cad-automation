@@ -21,6 +21,7 @@ from agent_core.graph import (
 )
 from backend.app.core.runtime import ApiRuntime
 from backend.app.jobs.batch_run import drive_batch
+from backend.app.jobs.drawing_build import drive_drawing
 from backend.app.jobs.states import EventType, JobStatus
 from backend.app.jobs.stop import Stopped as _Stopped
 from backend.app.jobs.workflow_run import drive_workflow
@@ -56,6 +57,9 @@ class JobRunner:
             token.cancel()
         try:
             with use_token(token):
+                if job.kind == "drawing_build":  # F33: no agent, no approval pause
+                    self._drawing(job, command, token)
+                    return
                 result = self._drive(job, command, token)
         except _Stopped as stop:
             self._stopped(job_id, stop.reason, job.timeout_seconds)
@@ -76,6 +80,21 @@ class JobRunner:
             )
             return
         self._settle(job_id, command, result)
+
+    def _drawing(self, job: Any, command: dict[str, Any], token: CancelToken) -> None:
+        def progress(payload: dict[str, Any]) -> None:
+            self.store.add_event(job.id, EventType.PROGRESS, payload)
+
+        summary = drive_drawing(
+            self.runtime, job, command, self._guard(job.id, token), progress
+        )
+        self.store.transition(
+            job.id,
+            JobStatus.COMPLETED,
+            EventType.COMPLETED,
+            summary,
+            result=summary,
+        )
 
     # ---- the graph ------------------------------------------------------------------
     def _drive(

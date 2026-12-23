@@ -615,6 +615,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/documents/{name}/drawing-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Drawing Options
+         * @description Standards, projections, sheets and scales, and the views the app proposes for this part, with reasons.
+         *     The part is measured by the CAD adapter. `standard` and `sheet` only steer the proposal.
+         */
+        get: operations["drawing_options_api_v1_projects__project_id__documents__name__drawing_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/documents/{name}/drawing-sheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Drawing Sheet
+         * @description Queue the build of a drawing of part `name`. The drawing is a new document, saved only when all its checks
+         *     passed; follow the job for its progress. The part is never changed. The server records the part's revision
+         *     and checksum.
+         */
+        post: operations["create_drawing_sheet_api_v1_projects__project_id__documents__name__drawing_sheets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/documents/{name}/export": {
         parameters: {
             query?: never;
@@ -771,6 +814,47 @@ export interface paths {
          * @description Create a new revision with the content of an older one. The body must repeat the document name.
          */
         post: operations["rollback_revision_api_v1_projects__project_id__documents__name__revisions__revision_id__rollback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/documents/{name}/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sheet
+         * @description The drawing of a revision: views, dimensions with their sources, title block, notes, checks. `stale` is
+         *     true when the part has changed since (`stale_reason`: `source_changed` or `source_missing`).
+         */
+        get: operations["get_sheet_api_v1_projects__project_id__documents__name__sheet_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/documents/{name}/sheet/preview.svg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sheet Preview
+         * @description The stored preview of a drawing revision (checksum verified first). Show it in an `<img>`.
+         */
+        get: operations["sheet_preview_api_v1_projects__project_id__documents__name__sheet_preview_svg_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1896,6 +1980,19 @@ export interface components {
             /** Password */
             password: string;
         };
+        /**
+         * CutSpec
+         * @description A section plane: its normal ``axis`` through the measured centre of ``feature``.
+         */
+        CutSpec: {
+            /**
+             * Axis
+             * @enum {string}
+             */
+            axis: "x" | "y" | "z";
+            /** Feature */
+            feature: string;
+        };
         /** CylinderParameters */
         CylinderParameters: {
             /** Height */
@@ -1961,6 +2058,64 @@ export interface components {
              * @description The sheet unit, only when the drawing gave none (`unit: null` in the drawing). It confirms no value.
              */
             unit?: ("mm" | "in") | null;
+        };
+        /**
+         * DrawingSheetCreate
+         * @description A drawing of a part. The server fills in the source revision and its checksum (F33, CONTRACTS C22).
+         */
+        DrawingSheetCreate: {
+            /** Adapter Id */
+            adapter_id?: string | null;
+            /**
+             * Drawing Name
+             * @description Default: `<part>_drw`.
+             */
+            drawing_name?: string | null;
+            /**
+             * Layout
+             * @description View id to its centre on the sheet, mm. Views without one are placed by the app.
+             */
+            layout?: {
+                [key: string]: [
+                    number,
+                    number
+                ];
+            };
+            /** Notes */
+            notes?: string[];
+            /**
+             * Projection
+             * @enum {string}
+             */
+            projection: "first_angle" | "third_angle";
+            /**
+             * Revision Id
+             * @description Part revision; default: the head.
+             */
+            revision_id?: string | null;
+            /**
+             * Scale
+             * @default auto
+             */
+            scale: "auto" | number;
+            /**
+             * Sheet
+             * @enum {string}
+             */
+            sheet: "A4" | "A3" | "A2" | "A1" | "A0";
+            /**
+             * Standard
+             * @enum {string}
+             */
+            standard: "ISO" | "ASME";
+            /** Timeout Seconds */
+            timeout_seconds?: number | null;
+            /** Title Block */
+            title_block?: {
+                [key: string]: string;
+            };
+            /** Views */
+            views: components["schemas"]["ViewSpec"][];
         };
         /** EditBody */
         EditBody: {
@@ -2276,6 +2431,34 @@ export interface components {
              * @enum {string}
              */
             type: "vertical";
+        };
+        /**
+         * ViewSpec
+         * @description One requested view. Which fields are needed depends on ``kind`` (checked below).
+         */
+        ViewSpec: {
+            /** Anchor */
+            anchor?: string | null;
+            /** Base View */
+            base_view?: string | null;
+            cut?: components["schemas"]["CutSpec"] | null;
+            /** Direction */
+            direction?: ("front" | "top" | "right" | "left" | "isometric") | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "orthographic" | "isometric" | "section" | "detail";
+            /** Label */
+            label?: string | null;
+            /** Radius Mm */
+            radius_mm?: number | null;
+            /** Scale */
+            scale?: number | null;
+            /** Show Hidden */
+            show_hidden: boolean;
         };
         /** WorkflowCreate */
         WorkflowCreate: {
@@ -3475,6 +3658,87 @@ export interface operations {
             };
         };
     };
+    drawing_options_api_v1_projects__project_id__documents__name__drawing_options_get: {
+        parameters: {
+            query?: {
+                /** @description A revision id; default: the head. */
+                revision?: string | null;
+                adapter_id?: string | null;
+                standard?: "ISO" | "ASME";
+                sheet?: "A4" | "A3" | "A2" | "A1" | "A0";
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_drawing_sheet_api_v1_projects__project_id__documents__name__drawing_sheets_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes a repeated POST return the same resource. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                project_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrawingSheetCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     export_document_api_v1_projects__project_id__documents__name__export_post: {
         parameters: {
             query?: never;
@@ -3757,6 +4021,78 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sheet_api_v1_projects__project_id__documents__name__sheet_get: {
+        parameters: {
+            query?: {
+                /** @description A revision id; default: the head. */
+                revision?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sheet_preview_api_v1_projects__project_id__documents__name__sheet_preview_svg_get: {
+        parameters: {
+            query?: {
+                /** @description A revision id; default: the head. */
+                revision?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": unknown;
                 };
             };
             /** @description Validation Error */

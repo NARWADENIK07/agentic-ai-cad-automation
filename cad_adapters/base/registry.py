@@ -34,6 +34,11 @@ class AdapterRegistry:
         """Registered adapter ids, sorted."""
         return sorted(self._factories)
 
+    def create(self, adapter_id: str) -> CADAdapter:
+        """A new, unconnected adapter that ``get`` does not hand out (an instance registered as such is shared)."""
+        self.get(adapter_id)  # the same refusal for an unknown id
+        return self._factories[adapter_id]()
+
     def get(self, adapter_id: str) -> CADAdapter:
         if adapter_id not in self._factories:
             raise CADError(

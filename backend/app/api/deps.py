@@ -14,6 +14,7 @@ from backend.app.services.agent_requests import AgentRequestService
 from backend.app.services.audit import AuditService
 from backend.app.services.changes import ChangeService
 from backend.app.services.documents import DocumentService
+from backend.app.services.drawing_sheets import DrawingSheetService
 from backend.app.services.drawings import DrawingService
 from backend.app.services.batches import BatchService
 from backend.app.services.knowledge import KnowledgeService
@@ -125,6 +126,10 @@ def drawings_service(runtime: Runtime, actor: Actor) -> DrawingService:
     return DrawingService(runtime, actor)
 
 
+def drawing_sheets_service(runtime: Runtime, actor: Actor) -> DrawingSheetService:
+    return DrawingSheetService(runtime, actor)
+
+
 def knowledge_service(runtime: Runtime, actor: Actor) -> KnowledgeService:
     return KnowledgeService(runtime, actor)
 
@@ -161,6 +166,7 @@ Audit = Annotated[AuditService, Depends(audit_service)]
 Organization = Annotated[OrganizationService, Depends(organization_service)]
 Jobs = Annotated[JobService, Depends(jobs_service)]
 Drawings = Annotated[DrawingService, Depends(drawings_service)]
+DrawingSheets = Annotated[DrawingSheetService, Depends(drawing_sheets_service)]
 Knowledge = Annotated[KnowledgeService, Depends(knowledge_service)]
 Workflows = Annotated[WorkflowService, Depends(workflows_service)]
 Batches = Annotated[BatchService, Depends(batches_service)]

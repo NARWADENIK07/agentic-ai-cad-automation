@@ -17,6 +17,8 @@ geometry: the mock never claims a real validation.
 
 from __future__ import annotations
 
+import io
+import zipfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -92,10 +94,14 @@ class MockAdapter:
         import_formats: list[str] | None = None,
         adapter_id: str = ADAPTER_ID,
         simulated: bool = True,
+        writes_files: bool = False,
     ) -> None:
         # ``simulated`` adapters are never proposed as alternatives by routing.
         # Routing tests pass ``simulated=False`` to stand in for a real CAD.
         self.simulated = simulated
+        # F33: write exported drawings and documents under ``workspace_root`` (still no CAD geometry).
+        self.writes_files = writes_files
+        self._root: Path | None = None
         self.adapter_id = adapter_id
         self.cad_version = cad_version
         self._operations: dict[str, Support] = operations or {
@@ -193,6 +199,7 @@ class MockAdapter:
     # --------------------------------------------------------- contract
     def connect(self, config: AdapterConfig) -> ResultEnvelope[dict[str, Any]]:
         self._connected = True
+        self._root = Path(config.workspace_root)
         return ResultEnvelope.ok_result(
             {"connected": True, "cad_version": self.cad_version},
             diagnostics=self._diag(),
@@ -556,6 +563,11 @@ class MockAdapter:
             self.documents[target] = {"operations": [*history, name]}
             self.drawings[target] = state
             data = {**data, "operation": name, "document": target}
+        payload = data.pop("payload", None)
+        if payload is not None and self.writes_files:
+            data["file"] = self._write(
+                f"{operation.params['name']}.{data['format'].lower()}", payload
+            )
         warnings = []
         if hole_warning := data.pop("hole_warning", None):
             warnings.append(hole_warning)
@@ -574,6 +586,13 @@ class MockAdapter:
         return ResultEnvelope.ok_result(
             data, warnings=warnings, diagnostics=diagnostics
         )
+
+    def _write(self, name: str, data: bytes) -> str:
+        assert self._root is not None
+        folder = self._root / "exports"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_bytes(data)
+        return (folder / name).as_posix()
 
     @staticmethod
     def _validation() -> dict[str, Any]:
@@ -643,6 +662,20 @@ class MockAdapter:
             return ResultEnvelope.fail(
                 ErrorCode.DOCUMENT_NOT_FOUND,
                 "The document does not exist.",
+                diagnostics=self._diag(),
+            )
+        if self.writes_files and request.target_format == "FCStd":
+            buffer = io.BytesIO()
+            with zipfile.ZipFile(buffer, "w") as archive:
+                history = self.documents[request.document.name].get("operations", [])
+                archive.writestr("Document.xml", f"<Document>{history}</Document>")
+            return ResultEnvelope.ok_result(
+                {
+                    "format": "FCStd",
+                    "file": self._write(
+                        f"{request.document.name}.FCStd", buffer.getvalue()
+                    ),
+                },
                 diagnostics=self._diag(),
             )
         return ResultEnvelope.ok_result(

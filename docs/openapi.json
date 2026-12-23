@@ -644,6 +644,33 @@
         "title": "Credentials",
         "type": "object"
       },
+      "CutSpec": {
+        "additionalProperties": false,
+        "description": "A section plane: its normal ``axis`` through the measured centre of ``feature``.",
+        "properties": {
+          "axis": {
+            "enum": [
+              "x",
+              "y",
+              "z"
+            ],
+            "title": "Axis",
+            "type": "string"
+          },
+          "feature": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Feature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "axis",
+          "feature"
+        ],
+        "title": "CutSpec",
+        "type": "object"
+      },
       "CylinderParameters": {
         "additionalProperties": false,
         "properties": {
@@ -811,6 +838,153 @@
           "confirmations"
         ],
         "title": "DrawingConfirmations",
+        "type": "object"
+      },
+      "DrawingSheetCreate": {
+        "additionalProperties": false,
+        "description": "A drawing of a part. The server fills in the source revision and its checksum (F33, CONTRACTS C22).",
+        "properties": {
+          "adapter_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adapter Id"
+          },
+          "drawing_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Default: `<part>_drw`.",
+            "title": "Drawing Name"
+          },
+          "layout": {
+            "additionalProperties": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "description": "View id to its centre on the sheet, mm. Views without one are placed by the app.",
+            "maxProperties": 12,
+            "title": "Layout",
+            "type": "object"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Notes",
+            "type": "array"
+          },
+          "projection": {
+            "enum": [
+              "first_angle",
+              "third_angle"
+            ],
+            "title": "Projection",
+            "type": "string"
+          },
+          "revision_id": {
+            "anyOf": [
+              {
+                "maxLength": 48,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Part revision; default: the head.",
+            "title": "Revision Id"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "const": "auto",
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "default": "auto",
+            "title": "Scale"
+          },
+          "sheet": {
+            "enum": [
+              "A4",
+              "A3",
+              "A2",
+              "A1",
+              "A0"
+            ],
+            "title": "Sheet",
+            "type": "string"
+          },
+          "standard": {
+            "enum": [
+              "ISO",
+              "ASME"
+            ],
+            "title": "Standard",
+            "type": "string"
+          },
+          "timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout Seconds"
+          },
+          "title_block": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "maxProperties": 20,
+            "title": "Title Block",
+            "type": "object"
+          },
+          "views": {
+            "items": {
+              "$ref": "#/components/schemas/ViewSpec"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Views",
+            "type": "array"
+          }
+        },
+        "required": [
+          "standard",
+          "projection",
+          "sheet",
+          "views"
+        ],
+        "title": "DrawingSheetCreate",
         "type": "object"
       },
       "EditBody": {
@@ -1630,6 +1804,127 @@
           "geometry_index"
         ],
         "title": "VerticalConstraint",
+        "type": "object"
+      },
+      "ViewSpec": {
+        "additionalProperties": false,
+        "description": "One requested view. Which fields are needed depends on ``kind`` (checked below).",
+        "properties": {
+          "anchor": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anchor"
+          },
+          "base_view": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base View"
+          },
+          "cut": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CutSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "front",
+                  "top",
+                  "right",
+                  "left",
+                  "isometric"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction"
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "orthographic",
+              "isometric",
+              "section",
+              "detail"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "radius_mm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radius Mm"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scale"
+          },
+          "show_hidden": {
+            "title": "Show Hidden",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "show_hidden"
+        ],
+        "title": "ViewSpec",
         "type": "object"
       },
       "WorkflowCreate": {
@@ -3564,6 +3859,209 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/documents/{name}/drawing-options": {
+      "get": {
+        "description": "Standards, projections, sheets and scales, and the views the app proposes for this part, with reasons.\nThe part is measured by the CAD adapter. `standard` and `sheet` only steer the proposal.",
+        "operationId": "drawing_options_api_v1_projects__project_id__documents__name__drawing_options_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A revision id; default: the head.",
+            "in": "query",
+            "name": "revision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 48,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A revision id; default: the head.",
+              "title": "Revision"
+            }
+          },
+          {
+            "in": "query",
+            "name": "adapter_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adapter Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "standard",
+            "required": false,
+            "schema": {
+              "default": "ISO",
+              "enum": [
+                "ISO",
+                "ASME"
+              ],
+              "title": "Standard",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sheet",
+            "required": false,
+            "schema": {
+              "default": "A3",
+              "enum": [
+                "A4",
+                "A3",
+                "A2",
+                "A1",
+                "A0"
+              ],
+              "title": "Sheet",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Drawing Options Api V1 Projects  Project Id  Documents  Name  Drawing Options Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drawing Options",
+        "tags": [
+          "Drawing sheets"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/documents/{name}/drawing-sheets": {
+      "post": {
+        "description": "Queue the build of a drawing of part `name`. The drawing is a new document, saved only when all its checks\npassed; follow the job for its progress. The part is never changed. The server records the part's revision\nand checksum.",
+        "operationId": "create_drawing_sheet_api_v1_projects__project_id__documents__name__drawing_sheets_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Makes a repeated POST return the same resource.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Makes a repeated POST return the same resource.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DrawingSheetCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Drawing Sheet Api V1 Projects  Project Id  Documents  Name  Drawing Sheets Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Drawing Sheet",
+        "tags": [
+          "Drawing sheets"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/documents/{name}/export": {
       "post": {
         "description": "Export a stored revision. `FCStd` describes a copy of the revision. `STEP`, `IGES` and `STL` run the adapter,\nre-read the file and return the round-trip report (bounding box, volume, solid count) and the format's limits.",
@@ -4166,6 +4664,146 @@
         "summary": "Rollback Revision",
         "tags": [
           "Documents"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/documents/{name}/sheet": {
+      "get": {
+        "description": "The drawing of a revision: views, dimensions with their sources, title block, notes, checks. `stale` is\ntrue when the part has changed since (`stale_reason`: `source_changed` or `source_missing`).",
+        "operationId": "get_sheet_api_v1_projects__project_id__documents__name__sheet_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A revision id; default: the head.",
+            "in": "query",
+            "name": "revision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 48,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A revision id; default: the head.",
+              "title": "Revision"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Sheet Api V1 Projects  Project Id  Documents  Name  Sheet Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Sheet",
+        "tags": [
+          "Drawing sheets"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/documents/{name}/sheet/preview.svg": {
+      "get": {
+        "description": "The stored preview of a drawing revision (checksum verified first). Show it in an `<img>`.",
+        "operationId": "sheet_preview_api_v1_projects__project_id__documents__name__sheet_preview_svg_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A revision id; default: the head.",
+            "in": "query",
+            "name": "revision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 48,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A revision id; default: the head.",
+              "title": "Revision"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/svg+xml": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sheet Preview",
+        "tags": [
+          "Drawing sheets"
         ]
       }
     },

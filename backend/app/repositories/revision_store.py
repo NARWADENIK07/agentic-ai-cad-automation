@@ -58,6 +58,21 @@ from storage.revisions.store import (
 DRAWING_OF = "drawing_of"
 
 
+def measured_type(report: dict[str, Any] | None) -> str:
+    """``part`` when the report measured exactly one solid, else ``unknown``. Never a guess (D-051).
+
+    ``exp_solid_count`` is measured on the finished document; without it the last ``solid_count`` counts.
+    """
+    found: dict[str, Any] = {}
+    for check in (report or {}).get("checks") or []:
+        if isinstance(check, dict) and check.get("id") in ("solid_count", "exp_solid_count"):  # fmt: skip
+            found[check["id"]] = check.get("measured")
+    solids = found.get("exp_solid_count", found.get("solid_count"))
+    if isinstance(solids, bool) or not isinstance(solids, (int, float)):
+        return "unknown"
+    return "part" if solids == 1 else "unknown"
+
+
 @dataclass(frozen=True)
 class DrawingSave:
     """What a drawing revision was made from. ``scale`` is the ratio drawn (``spec.scale`` may be ``auto``)."""
@@ -384,7 +399,9 @@ class DbRevisionStore:
                         id=new_id(IdPrefix.DOCUMENT),
                         name=document,
                         adapter_id=adapter_id,
-                        document_type="drawing" if drawing else "unknown",
+                        document_type="drawing"
+                        if drawing
+                        else measured_type(validation_report),
                     )
                 record, target = self._append(
                     session,
@@ -581,6 +598,12 @@ class DbRevisionStore:
             scope = self._scope(session, project)
             with document_lock(doc_dir / ".lock", self.stale_lock_seconds):
                 doc, manifest = self._manifest(session, scope, project, document)
+                if doc.document_type == "drawing":
+                    raise CADError(
+                        ErrorCode.INVALID_OPERATION,
+                        "A drawing cannot be rolled back yet. Make a new drawing from the part revision you want.",
+                        details={"reason": "drawing_needs_spec"},
+                    )
                 row = self._row(session, scope, doc, revision_id)
                 source = self._verified(row)
                 record, target = self._append(

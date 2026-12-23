@@ -1000,14 +1000,35 @@ A drawing with a check at `warn` is right but needs a look, so its file is writt
 
 ## D-051 Drawings in the database: document type, spec and link (migration 0009)
 
-**Status:** Step 4 part 4 with the owner's changes a to f is approved (owner, 2026-12-23). The points marked (d) were chosen while building; the owner has not reviewed them. Contracts 1.20 (C4, C22).
+**Status:** Accepted by the owner as built (2026-12-23), with two additions: rolling back a drawing is refused with a clear error (point 5), and `document_type` comes from the measured solid count (point 7). Contracts 1.20 (C4, C22); the additions are in 1.21.
 
 - **Type.** `cad_documents.document_type` is `part | drawing | assembly | unknown`. Every existing row becomes `unknown`: any `.FCStd` can be uploaded, so a stored document may be an assembly, and the rows do not say. This replaces the feature file's backfill `part`.
 - **One transaction.** `DbRevisionStore.init_document` and `promote` take `drawing=DrawingSave(spec, scale)`. Revision, spec row and link are committed together; a failure at any point leaves no row and no file.
 - **Ordinary saves are unchanged.** `tests/unit/test_revision_store_unchanged.py` was committed first (`dc15d2a`), green on the old store, and passes unedited on the new one.
-- (d) **No rebuild.** The column is added and dropped with plain SQL that SQLite (3.35 or newer) and PostgreSQL run in place. Alembic's batch mode would rebuild `cad_documents` while `cad_revisions` points at it.
-- (d) **A drawing is never without its spec.** A document of type `drawing` refuses a promote, an overwrite and, **until part 6 copies the spec and the link, a rollback** (`drawing_needs_spec`). No route makes drawings yet, so no one can meet this today.
-- (d) **A failed drawing cannot be saved with an override reason.** The override stays for parts.
-- (d) **`part` is not written yet.** The plan lets app code that built the part itself write `part`, but an agent plan can also build an assembly (C6 0.2), so it must look first. Until then such documents say `unknown`.
+- **No rebuild.** The column is added and dropped with plain SQL that SQLite (3.35 or newer) and PostgreSQL run in place. Alembic's batch mode would rebuild `cad_documents` while `cad_revisions` points at it.
+- **A drawing is never without its spec.** A document of type `drawing` refuses a promote, an overwrite and, until rollback copies the spec and the link, a rollback (`INVALID_OPERATION`, `drawing_needs_spec`): "A drawing cannot be rolled back yet. Make a new drawing from the part revision you want." No revision, row or file is created (`test_rolling_back_a_drawing_is_refused_and_creates_no_revision`).
+- **A failed drawing cannot be saved with an override reason.** The override stays for parts.
+- **`part` comes from a measurement (owner).** A new document is `part` when its report measured exactly one solid (`exp_solid_count`, else the last `solid_count`), and `unknown` otherwise: several solids, none, not measured. `assembly` is never written by a guess. This covers agent runs and STEP or IGES imports. An uploaded `.FCStd` is not measured on import, so it stays `unknown`. Existing documents keep their type.
 - **Downgrade** drops both tables and the column. Documents, revisions and files stay; drawings then look like ordinary documents, and after a new upgrade they are `unknown`.
 
+## D-052 The preview of a drawing needs `artifact.download`
+
+**Status:** Accepted by the owner (2026-12-23). Contracts 1.21 (C11, C22).
+
+- **Context.** The F33 feature file gave `GET /{drawing}/sheet/preview.svg` the permission `document.read`. The route returns the bytes of a stored file. The F17 rule (D-028, D-029) is that file bytes need project scope, a download permission, a path inside the workspace and a matching checksum.
+- **Decision.** The preview needs `artifact.download`, like every other stored preview. `GET /sheet`, which returns data and no file, stays `document.read`.
+- **How it is served.** The file is found by an id the server generated, never by a name from the request. Its SHA-256 is compared with the one in the revision's report before a byte is sent; a missing or changed file is `INTERNAL_ERROR` with reason `CHECKSUM_MISMATCH`. Headers: `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-cache`.
+- **Consequences.** Every role has both permissions today, so nobody loses access. If downloads are ever taken from a role, that role also stops seeing drawing previews.
+
+## D-053 Drawings are built by a job, `drawing_build`
+
+**Status:** Step 4 part 5 (permissions, job, four routes) is approved by the owner (2026-12-23). The points marked (d) were chosen while building; the owner has not reviewed them. Contracts 1.21 (C10, C11, C22).
+
+- **Permissions.** `drawing.create` and `drawing.edit` for engineer, admin and owner. `drawing.edit` has no route until part 6.
+- **Job.** Kind `drawing_build`, no agent and no approval pause. One `progress` event before each stage; cancel and timeout are looked at before each stage, and a running CAD process is killed. Nothing is retried.
+- **Nothing is saved early.** The build runs in an empty workspace of its own with its own adapter. Only a build whose checks are `pass` or `warn` reaches the store. The workspace is always removed, and so is a preview whose revision was not saved.
+- (d) **Checked before queueing.** Spec, title block, notes, drawing name, source and the adapter's capabilities are checked in the request, so a bad request gives 422, 404 or 409 and no job. What only the build can find (a view that does not fit, a failed check) is on the job.
+- (d) **Where the drawn data is.** Views, dimensions, positions and the preview's id and checksum are in the revision's stored report; the preview file is `artifacts/<project>/sheets/art_….svg`.
+- (d) **Options measure the part in the request**, with the 30 s limit per CAD call that change requests have. The result is kept in memory per revision and adapter, because a revision never changes.
+- **Queue fix.** The first job after a server start was submitted twice (by `recover` and by its caller). The second run could not claim the job but took away its cancel token, so a cancel did not stop the CAD process. Each run now adds and removes only its own token. This was so for every job kind, not only drawings.
+- **Test adapter.** `MockAdapter(writes_files=True)` writes its simulated files, so the job can be tested without FreeCAD. The default is unchanged.

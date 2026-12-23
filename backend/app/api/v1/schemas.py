@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from engineering.drawing_engine.models import Projection, SheetName, Standard
+from engineering.drawing_engine.spec import ViewSpec
 from engineering.drawing_intake import Confirmation
 
 
@@ -98,6 +100,31 @@ class Credentials(_Body):
 
 class RefreshBody(_Body):
     refresh_token: str = Field(min_length=1, max_length=256, repr=False)
+
+
+class DrawingSheetCreate(_Body):
+    """A drawing of a part. The server fills in the source revision and its checksum (F33, CONTRACTS C22)."""
+
+    drawing_name: str | None = Field(
+        default=None, max_length=80, description="Default: `<part>_drw`."
+    )
+    revision_id: str | None = Field(
+        default=None, max_length=48, description="Part revision; default: the head."
+    )
+    adapter_id: str | None = Field(default=None, max_length=64)
+    timeout_seconds: float | None = None
+    standard: Standard
+    projection: Projection
+    sheet: SheetName
+    scale: Literal["auto"] | float = "auto"
+    views: list[ViewSpec] = Field(min_length=1, max_length=12)
+    title_block: dict[str, str] = Field(default_factory=dict, max_length=20)
+    notes: list[str] = Field(default_factory=list, max_length=20)
+    layout: dict[str, tuple[float, float]] = Field(
+        default_factory=dict,
+        max_length=12,
+        description="View id to its centre on the sheet, mm. Views without one are placed by the app.",
+    )
 
 
 class RollbackBody(_Body):

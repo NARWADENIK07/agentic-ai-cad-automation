@@ -55,6 +55,19 @@ def fill(path: str, project: str) -> str:
 
 BODIES = {
     "/requests": {"text": "x"},
+    "/drawing-sheets": {
+        "standard": "ISO",
+        "projection": "first_angle",
+        "sheet": "A3",
+        "views": [
+            {
+                "id": "top",
+                "kind": "orthographic",
+                "direction": "top",
+                "show_hidden": False,
+            }
+        ],
+    },
     "/jobs": {"text": "x"},
     "/clarifications": {"answers": {}},
     "/drawing-confirmations": {"confirmations": None},

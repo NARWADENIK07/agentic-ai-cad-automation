@@ -253,3 +253,37 @@ def test_the_spec_is_stored_as_json_with_its_own_values(w) -> None:
     with w.factory() as s:
         raw = s.execute(text("SELECT spec FROM drawing_specs")).scalar_one()
     assert json.loads(raw)["title_block"] == {"title": "Plate Ø8"}
+
+
+def _solids(*measured, key="solid_count") -> dict:
+    return {"status": "pass", "checks": [{"id": key, "status": "pass", "measured": m} for m in measured]}  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("report", "expected"),
+    [
+        (_solids(1), "part"),
+        (_solids(1.0), "part"),
+        (_solids(1, key="exp_solid_count"), "part"),
+        (_solids(2, 1), "part"),  # the last step measured the finished document
+        (_solids(1, 2), "unknown"),
+        (_solids(3), "unknown"),  # several solids: maybe an assembly, never a guess
+        (_solids(0), "unknown"),
+        (_solids(None), "unknown"),  # unmeasured
+        (_solids(True), "unknown"),
+        (_solids("1"), "unknown"),
+        (PASS, "unknown"),
+        (None, "unknown"),
+        ({"checks": [*_solids(1)["checks"], *_solids(2, key="exp_solid_count")["checks"]]}, "unknown"),
+    ],
+)  # fmt: skip
+def test_a_new_document_is_a_part_only_with_one_measured_solid(
+    w, report, expected
+) -> None:
+    source = fcstd(w.tmp, "x", b"x")
+    w.store.init_document(
+        w.project, "fresh", source, actor="ann", validation_report=report
+    )
+    with w.factory() as s:
+        found = DocumentRepository(s, w.scope).by_name("fresh").document_type
+    assert found == expected

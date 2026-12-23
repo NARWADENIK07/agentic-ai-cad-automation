@@ -80,6 +80,7 @@ class DocumentService:
         return {
             "id": doc.id,
             "name": doc.name,
+            "document_type": doc.document_type,
             "adapter_id": doc.adapter_id,
             "head_revision_id": doc.head_revision_id,
             "revision_count": revisions,

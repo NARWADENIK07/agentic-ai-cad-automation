@@ -785,51 +785,55 @@ def run(
             "The drawing does not match the part: "
             + ", ".join(c["id"] for c in checks if c["status"] == "fail")[:200],
         )
-    return {
-        "operation": "export_drawing",
-        "format": fmt,
-        "file": None,
-        "size_bytes": len(payload),
-        "sha256": hashlib.sha256(payload).hexdigest(),
-        "validation": {"status": status, "checks": checks},
-        "report": {
-            "geometry_only": True,
-            "scale": model.scale,
-            "sheet": model.sheet,
-            "standard": model.standard,
-            "projection": model.projection,
-            "views": [view_report(v) for v in model.views],
-            "dimensions": [
-                {
-                    "id": d.id,
-                    "view": d.view,
-                    "kind": d.kind,
-                    "value_mm": d.value_mm,
-                    "source": d.source,
-                    "text": d.text,
-                }
-                for d in model.dimensions
-            ],
-            "skipped": [s.model_dump() for s in model.skipped],
-            **(
-                {"dxf_omitted": dxf_omissions(model), "dxf_title_block": False}
-                if fmt == "DXF"
-                else {}
-            ),
-            **(
-                {"dxf_omitted_center_marks": dxf_center_mark_omissions(model)}
-                if fmt == "DXF" and marked
-                else {}
-            ),
-            **(
-                {"titleblock_unfilled": unfilled_fields(model.title_block)}
-                if model.title_block
-                else {}
-            ),
+    return (
+        {
+            "operation": "export_drawing",
+            "format": fmt,
+            "file": None,
+            "size_bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+            "validation": {"status": status, "checks": checks},
+            "report": {
+                "geometry_only": True,
+                "scale": model.scale,
+                "sheet": model.sheet,
+                "standard": model.standard,
+                "projection": model.projection,
+                "views": [view_report(v) for v in model.views],
+                "dimensions": [
+                    {
+                        "id": d.id,
+                        "view": d.view,
+                        "kind": d.kind,
+                        "value_mm": d.value_mm,
+                        "source": d.source,
+                        "text": d.text,
+                    }
+                    for d in model.dimensions
+                ],
+                "skipped": [s.model_dump() for s in model.skipped],
+                **(
+                    {"dxf_omitted": dxf_omissions(model), "dxf_title_block": False}
+                    if fmt == "DXF"
+                    else {}
+                ),
+                **(
+                    {"dxf_omitted_center_marks": dxf_center_mark_omissions(model)}
+                    if fmt == "DXF" and marked
+                    else {}
+                ),
+                **(
+                    {"titleblock_unfilled": unfilled_fields(model.title_block)}
+                    if model.title_block
+                    else {}
+                ),
+            },
+            **({"hole_warning": hole_skip_warning(model)} if hole_skips(model) else {}),
+            "simulated": True,
+            "payload": payload,  # taken out by the adapter; written only when it writes files
         },
-        **({"hole_warning": hole_skip_warning(model)} if hole_skips(model) else {}),
-        "simulated": True,
-    }, None
+        None,
+    )
 
 
 def _bounds(

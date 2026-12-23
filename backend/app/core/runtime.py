@@ -97,6 +97,9 @@ class ApiRuntime:
         None  # F26: an ``Embedder``; None builds one from the environment on first use
     )
     knowledge_store: Any = None  # F26: a ``VectorStore``; None builds Chroma (or an in-memory store without the package)
+    measured_shapes: dict[tuple[str, str], dict[str, Any]] = field(
+        default_factory=dict
+    )  # F33: (revision id, adapter id) -> ``inspect_shape`` data; revisions never change
     _knowledge_ready: set[tuple[str, str, str]] = field(
         default_factory=set
     )  # (project, embedder, document) known indexed
@@ -287,6 +290,21 @@ class ApiRuntime:
                 )
             self._connected[adapter_id] = adapter
             return adapter
+
+    def isolated_adapter(self, adapter_id: str, workspace: Path) -> CADAdapter:
+        """A new adapter connected to ``workspace`` only (F33: each drawing build has its own)."""
+        adapter = self.adapters.create(adapter_id)
+        result = adapter.connect(
+            AdapterConfig(workspace_root=str(workspace), timeout_seconds=120)
+        )
+        if not result.ok:
+            error = result.error
+            raise CADError(
+                ErrorCode(error.code) if error else ErrorCode.SESSION_UNAVAILABLE,
+                error.message if error else "The CAD adapter could not connect.",
+                retryable=error.retryable if error else None,
+            )
+        return adapter
 
 
 def builtin_registry() -> AdapterRegistry:

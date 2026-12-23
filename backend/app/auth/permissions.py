@@ -52,6 +52,9 @@ class Action(StrEnum):
         "batch.confirm"  # F27 (D-038 D-2): confirm a batch; engineers do not have it
     )
 
+    DRAWING_CREATE = "drawing.create"  # F33: make a drawing document from a part
+    DRAWING_EDIT = "drawing.edit"  # F33: change a drawing's layout and texts
+
 
 _READ = frozenset(
     {
@@ -87,6 +90,8 @@ _ENGINEER = (_REVIEW - {Action.BATCH_CONFIRM}) | {
     Action.KNOWLEDGE_WRITE,
     Action.WORKFLOW_WRITE,
     Action.WORKFLOW_RUN,
+    Action.DRAWING_CREATE,
+    Action.DRAWING_EDIT,
 }
 
 # Reviewer: reads and decides (approve / reject), changes nothing. Viewer: reads only.
