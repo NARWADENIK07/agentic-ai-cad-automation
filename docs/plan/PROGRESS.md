@@ -128,14 +128,15 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 
 **What F33 still needs before `/finish-feature`:**
 1. Done: part 7 and D-054 (e) accepted by the owner.
-2. F33-GROUPED-CALLOUTS, with its own ADR (gate set by the owner).
+2. F33-GROUPED-CALLOUTS: **in progress**, D-056 accepted by the owner (2026-12-23). Steps: 1 DXF test (done: the prefix is kept) · 2 operation and data · 3 runtime and mock · 4 planner · 5 export · 6 sheet and labels · 7 checks · 8 layout room · 9 flagship images in `output/f33_callouts/` · 10 documents and gate.
 3. F33-K2, ISO first-angle default: before and after drawings shown first, then the F24 fixtures and flagship SVG.
 4. Step 7, the web: wizard, preview, layout editor, document page; Vitest, Playwright, axe, new baselines.
 5. Two real-FreeCAD tests of the feature file, section 6, that do not exist: an ASME third-angle sheet, and a drawing of a STEP-imported plate.
 6. F33-SYMBOL: the feature file asks for the graphic projection symbol; the sheet has text. The owner checks the symbol against the standard or accepts the text for F33.
 7. `examples/mounting_plate` with the API server up; the 14-step workflow shown on real FreeCAD with the PDF opened, recorded here.
 8. The Windows lines of the Definition of done: deferred by the owner; confirm that F33 may close without them.
-9. Close-out: old open issue rows (F33-WIRE is out of date), Handoff section, full gate, tag `F33-done`.
+9. Holes on side faces (F33-SIDE-HOLES), a separate step after the grouped callouts.
+10. Close-out: old open issue rows (F33-WIRE is out of date), Handoff section, full gate, tag `F33-done`.
 
 Not part of F33: chore CH-4 (proposed, before F34) and chore CH-2 (F33-HOLE-MERGE) before F38 and F39.
 
@@ -259,6 +260,8 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | F19-HELLO | `cad_bridge/client.py` opens the connection, then starts FreeCAD to read its version, and only then sends `hello`. The server closes with 1008 after `hello_timeout` (5 s; 0.5 s in the bridge tests). `tests/bridge/test_bridge_freecad.py` failed once in the full FreeCAD run of 2026-12-23 beside three other shards, and passed 3 of 3 alone. The machine load as the reason is inferred, not measured. | low | Run that file alone; as its own chore, measure the CAD before connecting |
 | F33-WIRE | The 2d to 2f rules are pure functions. Nothing calls them yet: no runtime op draws grouped callouts, side holes, depth, the title block, notes, hidden lines, sections or details. The adapters and runtime do this in Step 3. | high | F33 Step 3 |
 | CH-4 | **Proposed chore, not started (recorded on the owner's request, 2026-12-23).** `run_once` (`backend/app/services/idempotency.py`) saves the `Idempotency-Key` after the work is done. A crash between the two, or two calls with one key at the same moment, can do the work twice (read in the code, not reproduced). Every action with a key is concerned | medium | CH-4, before F34: reserve first. Write the key as `running` before the work, then store the answer; a second call meanwhile gets a clear answer, and a reservation left by a crash needs a rule. To decide in its ADR: that rule, and whether a new column (migration) is needed |
+| F33-DXF-CODEPAGE | TechDraw writes the DXF as UTF-8 but declares R14 with `$DWGCODEPAGE ANSI_1252`, so a program that trusts the header shows `⌀8` as `âŒ€8`, and a note with `°`, `±` or `µ` wrongly too. Measured on FreeCAD 1.1.4 (2026-12-23), not looked at in another CAD program. Grouped callouts use ASCII codes and are not affected (D-056). | medium | Small step: write every text of the DXF with ASCII codes, or correct the header; look at the file in a second CAD program |
+| F33-SIDE-HOLES | The feature file asks for dimensions of holes on ±X and ±Y faces; the drawings dimension holes along Z only (others are listed as skipped). | medium | Separate step on the F33 close-out list (owner, 2026-12-23) |
 | F33-TIMED-FLOWS | The two timed FreeCAD flows (`tests/api/test_drawing_layout_freecad.py`, `tests/api/test_drawing_flow_freecad.py`) take 19 to 28 s against a limit of 30 s, so they fail on a loaded machine (46 and 72 s were seen beside other test parts and other programs). **The limit does not change (owner, 2026-12-23).** | medium | Run them alone; the final gate of F33 runs on a quiet machine |
 | F00 | `CADExecutor.run_macro` returns no `log_file`; `create_box` error says `Check log: None` | low | F02 |
 | F00 | `ConeParameters` / `CreateConeOperation` lack `strict=True`, unlike other creation schemas | low | F01 or F02 |
