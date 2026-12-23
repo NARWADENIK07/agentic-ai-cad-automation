@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from typing import Any
 
 from engineering.drawing_engine.models import (
     NOTES_FIRST_MM,
@@ -511,30 +512,45 @@ def place_callouts_outside(
         _replace(out.texts, group, [Text(group, found.x, found.y, label, anchor=found.anchor)])  # fmt: skip
 
 
-def callout_places(model: DrawingModel) -> dict[str, dict[str, list]]:
-    """Text and lines of every hole callout as the sheet shows them, for the DXF that TechDraw writes (D-060).
+def dxf_places(model: DrawingModel) -> dict[str, dict[str, Any]]:
+    """Where the sheet has its dimensions, for the DXF that TechDraw writes (D-060, D-061).
 
-    Sheet mm from the center of the callout's view: ``text`` is the middle of the baseline, ``lines`` are segments.
+    Sheet mm from the center of the dimension's view. ``text`` is the middle of the baseline. A hole callout has
+    ``lines``, the segments of its leader. With layout rules 3 the sizes and depths are there too; each has ``line``,
+    the Y (axis x) or X (axis y) of its dimension line. Position dimensions are not in a DXF (D-048 addendum 1).
     """
     out = build_primitives(model)
     views = {v.id: v for v in model.views}
-    places: dict[str, dict[str, list]] = {}
+    places: dict[str, dict[str, Any]] = {}
     for d in model.dimensions:
-        if d.kind != "diameter" or d.view not in views:
+        if d.kind == "position" or d.view not in views:
+            continue
+        if d.kind != "diameter" and model.layout_rules < 3:
             continue
         cx, cy = views[d.view].center_mm
         text = next(t for t in out.texts if t.group == f"dim_{d.id}")
         box = _box_of(text)
         places[d.id] = {
             "text": [round((box[0] + box[2]) / 2 - cx, 4), round(text.y - cy, 4)],
-            "lines": [
-                [[round(x - cx, 4), round(y - cy, 4)] for x, y in pair]
-                for ln in out.lines
-                if ln.group == f"dim_{d.id}"
-                for pair in zip(ln.points, ln.points[1:])
-            ],
         }
+        if d.kind != "diameter":
+            level = 1 if d.axis == "x" else 0
+            places[d.id]["line"] = round(
+                _dimension_line(out, f"dim_{d.id}")[0][level] - (cx, cy)[level], 4
+            )
+            continue
+        places[d.id]["lines"] = [
+            [[round(x - cx, 4), round(y - cy, 4)] for x, y in pair]
+            for ln in out.lines
+            if ln.group == f"dim_{d.id}"
+            for pair in zip(ln.points, ln.points[1:])
+        ]
     return places
+
+
+def _dimension_line(out: Primitives, group: str) -> tuple[Point, ...]:
+    """The dimension line of a size: ``_linear`` draws it third, after the two extension lines."""
+    return [ln for ln in out.lines if ln.group == group][2].points
 
 
 def _replace(items: list, group: str, new: list) -> None:

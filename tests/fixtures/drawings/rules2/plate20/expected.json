@@ -1,0 +1,536 @@
+{
+ "spec_hash": "86c3268f4f7904bf4a5da30c6329c519ac87927129c16f857897593dc6230a54",
+ "sha256": {
+  "SVG": "3b599d131eebd47256374356e766f198836e936a4226a3735e91066edd0b4953",
+  "PDF": "dfd4b78d466b0616d9ed8cd51a25d01bfb875e9ee68c60689d810060115ef74a",
+  "DXF": "f18e7ac5613573cccc31c723e10a1828f1bed30fead0642517373543e2f418f1"
+ },
+ "report": {
+  "geometry_only": true,
+  "scale": 1.0,
+  "sheet": "A3",
+  "standard": "ISO",
+  "projection": "first_angle",
+  "views": [
+   {
+    "id": "front",
+    "direction": "front",
+    "edge_count": 4,
+    "hidden_edge_count": 0
+   },
+   {
+    "id": "top",
+    "direction": "top",
+    "edge_count": 24,
+    "hidden_edge_count": 0
+   },
+   {
+    "id": "left",
+    "direction": "left",
+    "edge_count": 4,
+    "hidden_edge_count": 0
+   },
+   {
+    "id": "isometric",
+    "direction": "isometric",
+    "edge_count": 69,
+    "hidden_edge_count": 0
+   }
+  ],
+  "dimensions": [
+   {
+    "id": "overall_x",
+    "view": "top",
+    "kind": "length",
+    "value_mm": 120.0,
+    "source": "measured",
+    "text": "120.00"
+   },
+   {
+    "id": "overall_y",
+    "view": "top",
+    "kind": "length",
+    "value_mm": 80.0,
+    "source": "measured",
+    "text": "80.00"
+   },
+   {
+    "id": "overall_z",
+    "view": "front",
+    "kind": "length",
+    "value_mm": 10.0,
+    "source": "measured",
+    "text": "10.00"
+   },
+   {
+    "id": "hole_group_0_d",
+    "view": "top",
+    "kind": "diameter",
+    "value_mm": 8.0,
+    "source": "measured",
+    "text": "20× Ø8",
+    "hole_indexes": [
+     19,
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "count": 20
+   },
+   {
+    "id": "hole_0_x",
+    "view": "top",
+    "kind": "position",
+    "value_mm": 10.0,
+    "source": "derived",
+    "text": "10.00",
+    "hole_indexes": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "count": 4
+   },
+   {
+    "id": "hole_0_y",
+    "view": "top",
+    "kind": "position",
+    "value_mm": 10.0,
+    "source": "derived",
+    "text": "10.00",
+    "hole_indexes": [
+     0,
+     4,
+     8,
+     12,
+     16
+    ],
+    "count": 5
+   },
+   {
+    "id": "hole_1_y",
+    "view": "top",
+    "kind": "position",
+    "value_mm": 30.0,
+    "source": "derived",
+    "text": "30.00",
+    "hole_indexes": [
+     1,
+     5,
+     9,
+     13,
+     17
+    ],
+    "count": 5
+   },
+   {
+    "id": "hole_2_y",
+    "view": "top",
+    "kind": "position",
+    "value_mm": 50.0,
+    "source": "derived",
+    "text": "50.00",
+    "hole_indexes": [
+     2,
+     6,
+     10,
+     14,
+     18
+    ],
+    "count": 5
+   },
+   {
+    "id": "hole_3_y",
+    "view": "top",
+    "kind": "position",
+    "value_mm": 70.0,
+    "source": "derived",
+    "text": "70.00",
+    "hole_indexes": [
+     3,
+     7,
+     11,
+     15,
+     19
+    ],
+    "count": 5
+   },
+   {
+    "id": "hole_4_x",
+    "view": "top",
+    "kind": "position",
+    "value_mm": 35.0,
+    "source": "derived",
+    "text": "35.00",
+    "hole_indexes": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "count": 4
+   },
+   {
+    "id": "hole_8_x",
+    "view": "top",
+    "kind": "position",
+    "value_mm": 60.0,
+    "source": "derived",
+    "text": "60.00",
+    "hole_indexes": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "count": 4
+   },
+   {
+    "id": "hole_12_x",
+    "view": "top",
+    "kind": "position",
+    "value_mm": 85.0,
+    "source": "derived",
+    "text": "85.00",
+    "hole_indexes": [
+     12,
+     13,
+     14,
+     15
+    ],
+    "count": 4
+   },
+   {
+    "id": "hole_16_x",
+    "view": "top",
+    "kind": "position",
+    "value_mm": 110.0,
+    "source": "derived",
+    "text": "110.00",
+    "hole_indexes": [
+     16,
+     17,
+     18,
+     19
+    ],
+    "count": 4
+   }
+  ],
+  "skipped": [],
+  "titleblock_unfilled": [
+   "approved_by"
+  ]
+ },
+ "checks": [
+  [
+   "drawing_present",
+   "pass"
+  ],
+  [
+   "view_count",
+   "pass"
+  ],
+  [
+   "view_front_scale",
+   "pass"
+  ],
+  [
+   "view_front_visible_edges",
+   "pass"
+  ],
+  [
+   "sheet_fit_front",
+   "pass"
+  ],
+  [
+   "view_top_scale",
+   "pass"
+  ],
+  [
+   "view_top_visible_edges",
+   "pass"
+  ],
+  [
+   "sheet_fit_top",
+   "pass"
+  ],
+  [
+   "view_left_scale",
+   "pass"
+  ],
+  [
+   "view_left_visible_edges",
+   "pass"
+  ],
+  [
+   "sheet_fit_left",
+   "pass"
+  ],
+  [
+   "view_isometric_scale",
+   "pass"
+  ],
+  [
+   "view_isometric_visible_edges",
+   "pass"
+  ],
+  [
+   "sheet_fit_isometric",
+   "pass"
+  ],
+  [
+   "dimension_present_overall_x",
+   "pass"
+  ],
+  [
+   "dimension_value_overall_x",
+   "pass"
+  ],
+  [
+   "dimension_geometry_overall_x",
+   "pass"
+  ],
+  [
+   "dimension_present_overall_y",
+   "pass"
+  ],
+  [
+   "dimension_value_overall_y",
+   "pass"
+  ],
+  [
+   "dimension_geometry_overall_y",
+   "pass"
+  ],
+  [
+   "dimension_present_overall_z",
+   "pass"
+  ],
+  [
+   "dimension_value_overall_z",
+   "pass"
+  ],
+  [
+   "dimension_geometry_overall_z",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_group_0_d",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_group_0_d",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_group_0_d",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_group_0_d",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_0_x",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_0_x",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_0_x",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_0_x",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_0_y",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_0_y",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_0_y",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_0_y",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_1_y",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_1_y",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_1_y",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_1_y",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_2_y",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_2_y",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_2_y",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_2_y",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_3_y",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_3_y",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_3_y",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_3_y",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_4_x",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_4_x",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_4_x",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_4_x",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_8_x",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_8_x",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_8_x",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_8_x",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_12_x",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_12_x",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_12_x",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_12_x",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_16_x",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_16_x",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_16_x",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_16_x",
+   "pass"
+  ],
+  [
+   "export_nonempty",
+   "pass"
+  ],
+  [
+   "export_reread",
+   "pass"
+  ],
+  [
+   "view_top_center_marks",
+   "pass"
+  ],
+  [
+   "callout_count_hole_group_0_d",
+   "pass"
+  ],
+  [
+   "dimension_labels_clear",
+   "pass"
+  ],
+  [
+   "projection_arrangement",
+   "pass"
+  ],
+  [
+   "projection_symbol_present",
+   "pass"
+  ],
+  [
+   "views_inside_sheet",
+   "pass"
+  ],
+  [
+   "views_no_overlap",
+   "pass"
+  ],
+  [
+   "titleblock_fields",
+   "pass"
+  ]
+ ],
+ "warnings": []
+}

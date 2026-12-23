@@ -487,7 +487,7 @@ def test_a_layout_edit_keeps_the_limit_of_an_old_drawing(tmp_path, monkeypatch) 
             specs = [r.spec for r in session.scalars(select(DrawingSpecRow))]
         limits = [s.get("hole_limit") for s in specs]
         rules = [s.get("layout_rules") for s in specs]
-        assert sorted(map(str, rules)) == ["1", "2", "None"]
+        assert sorted(map(str, rules)) == ["1", "3", "None"]
         assert sorted(map(str, limits)) == [
             "16",
             "32",

@@ -4293,17 +4293,29 @@ def _op_add_dimension(App, doc, params, ctx):
     }
 
 
-def _place_callouts(App, doc, places, scale):
-    """Move the callouts and draw their leaders, only in memory: an export never saves the drawing (D-060).
+# TechDraw's DXF writer draws a dimension line this far from the point ``X``, ``Y`` (fixed in its code).
+_DXF_LINE_GAP_MM = 5.0
+
+
+def _place_dimensions(App, doc, places, scale):
+    """Move the dimensions and draw the leaders, only in memory: an export never saves the drawing (D-060, D-061).
 
     ``places``: dimension id -> ``text`` (middle of the baseline) and ``lines`` (segments), sheet mm from the center
-    of the view. TechDraw writes no leader for a diameter, so each one is drawn as cosmetic lines of the view.
+    of the view; a size or depth has ``line`` instead, the place of its dimension line. TechDraw writes no leader for a diameter, so each one is drawn as cosmetic lines of the view.
     """
     views = {rec["id"]: rec["view"] for rec in _meta_json(doc, "cadstudio_dimensions")}
     touched = {}
     for did, place in places.items():
         dim = doc.getObject("dim_" + did)
         dim.X, dim.Y = place["text"]
+        if "line" in place:
+            # The side of the gap depends on the order of the two measured points.
+            a, b = dim.getLinearPoints()
+            if dim.Type == "DistanceX":
+                dim.Y = place["line"] + math.copysign(_DXF_LINE_GAP_MM, b.x - a.x)
+            else:
+                dim.X = place["line"] - math.copysign(_DXF_LINE_GAP_MM, b.y - a.y)
+            continue
         view = touched.setdefault(views[did], _view_object(doc, views[did]))
         for (ax, ay), (bx, by) in place["lines"]:
             view.makeCosmeticLine(
@@ -4464,18 +4476,22 @@ def _op_export_drawing(App, doc, params, ctx):
                 "message": "The part document changed after this drawing was made; the drawing shows the earlier shape.",
             }
         )
-    # D-060: with layout rules 2 the app decides where a callout stands, from what this call returns. It then calls
-    # again with ``callout_places``, and only that call writes the DXF.
+    # D-060, D-061: with layout rules 2 the app decides where a callout stands, with 3 also a size or depth, from what
+    # this call returns. It then calls again with ``dxf_places``, and only that call writes the DXF.
     layout_rules = int(_meta_get(doc, "cadstudio_layout_rules", "1"))
     dxf_path = None
     if params.get("format") == "DXF":
-        places = params.get("callout_places")
+        places = params.get("dxf_places")
         if places is not None:
-            _place_callouts(App, doc, places, scale)
+            _place_dimensions(App, doc, places, scale)
         if (
             places is not None
             or layout_rules < 2
-            or not any(d["kind"] == "diameter" for d in dims)
+            or not any(
+                d["kind"] == "diameter"
+                or (layout_rules >= 3 and d["kind"] != "position")
+                for d in dims
+            )
         ):
             dxf_path = _write_dxf(page, params, ctx)
     # D-059: a drawing without a record was made with 16, and is measured as it was then.

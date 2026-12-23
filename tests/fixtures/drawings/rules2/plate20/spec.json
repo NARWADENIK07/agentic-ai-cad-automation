@@ -1,0 +1,76 @@
+{
+ "drawing_spec_version": "1",
+ "source_document": "perforated",
+ "source_revision_id": "rev_sample",
+ "source_sha256": "4abec0937fe123351e2f96c0e052a66e731ce1e9baab2f5ac9e92539489c9515",
+ "standard": "ISO",
+ "projection": "first_angle",
+ "sheet": "A3",
+ "scale": 1.0,
+ "views": [
+  {
+   "id": "front",
+   "kind": "orthographic",
+   "show_hidden": false,
+   "direction": "front",
+   "base_view": null,
+   "cut": null,
+   "anchor": null,
+   "radius_mm": null,
+   "scale": null,
+   "label": null
+  },
+  {
+   "id": "top",
+   "kind": "orthographic",
+   "show_hidden": false,
+   "direction": "top",
+   "base_view": null,
+   "cut": null,
+   "anchor": null,
+   "radius_mm": null,
+   "scale": null,
+   "label": null
+  },
+  {
+   "id": "left",
+   "kind": "orthographic",
+   "show_hidden": false,
+   "direction": "left",
+   "base_view": null,
+   "cut": null,
+   "anchor": null,
+   "radius_mm": null,
+   "scale": null,
+   "label": null
+  },
+  {
+   "id": "isometric",
+   "kind": "isometric",
+   "show_hidden": false,
+   "direction": "isometric",
+   "base_view": null,
+   "cut": null,
+   "anchor": null,
+   "radius_mm": null,
+   "scale": null,
+   "label": null
+  }
+ ],
+ "title_block": {
+  "title": "Mounting plate",
+  "drawing_number": "SAMPLE-001",
+  "revision": "A",
+  "legal_owner": "Sample organization",
+  "creator": "Sample user",
+  "document_type": "Part drawing",
+  "date_of_issue": "2026-12-23",
+  "source_revision": "sample"
+ },
+ "notes": [
+  "Remove burrs and sharp edges."
+ ],
+ "layout": {},
+ "hole_limit": 32,
+ "layout_rules": 2
+}

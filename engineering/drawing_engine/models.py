@@ -66,8 +66,9 @@ MAX_HOLES_DIMENSIONED = 32  # of a new drawing (D-059)
 # A drawing without a stored limit was made with this one. It is planned, checked and exported with it for ever.
 HOLE_LIMIT_NOT_STORED = 16
 # How the app draws a sheet (D-060). 1: as before D-060, also for a drawing that stores none. 2: hole callouts stand
-# outside the part, and the label check also looks at the part's edges. A new look gets the next number.
-LAYOUT_RULES = 2
+# outside the part, and the label check also looks at the part's edges. 3: in the DXF every dimension and note stands
+# where the sheet has it (D-061). A new look gets the next number.
+LAYOUT_RULES = 3
 LAYOUT_RULES_NOT_STORED = 1
 SCALE_TOLERANCE = 1e-6
 # F33 D-S7 naming guard. Every TechDraw object is named ``view_<id>``; the id part must match this

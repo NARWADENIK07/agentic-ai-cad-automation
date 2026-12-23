@@ -27,7 +27,7 @@ from engineering.drawing_engine.plan import (
     within_hole_limit,
     x_levels,
 )
-from engineering.drawing_engine.dxf import read_dxf, render_dxf
+from engineering.drawing_engine.dxf import place_texts, read_dxf, render_dxf
 from engineering.drawing_engine.svg import render_svg
 from engineering.drawing_engine.titleblock import build_title_block, unfilled_fields
 from engineering.drawing_engine.verify import (
@@ -51,6 +51,7 @@ from engineering.drawing_engine.verify import (
     sheet_checks,
     vector_checks,
     dxf_checks,
+    dxf_place_checks,
     dxf_omission_warning,
     dxf_omissions,
     export_checks,
@@ -88,6 +89,8 @@ __all__ = [
     "hole_skip_warning",
     "hole_skips",
     "dxf_checks",
+    "dxf_place_checks",
+    "place_texts",
     "sheet_checks",
     "unfilled_fields",
     "vector_checks",

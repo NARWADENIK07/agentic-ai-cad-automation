@@ -33,10 +33,11 @@ from engineering.drawing_engine.plan import (
     over_limit_reason,
 )
 from engineering.drawing_engine.proposals import hidden_from
-from engineering.drawing_engine.dxf import plain_text, read_dxf
+from engineering.drawing_engine.dxf import plain_text, read_dxf, read_texts, text_places
 from engineering.drawing_engine.primitives import (
     FIELD_LABELS,
     build_primitives,
+    dxf_places,
     is_f33,
     is_v2,
 )
@@ -1055,6 +1056,45 @@ def dxf_checks(data: bytes, model: DrawingModel) -> list[dict[str, Any]]:
             "every planned dimension is in the file except the declared omissions (D-048 addendum 1)",
         )
     ]
+
+
+def dxf_place_checks(data: bytes, model: DrawingModel) -> list[dict[str, Any]]:
+    """``dxf_text_places`` (D-061): in the saved DXF every dimension text, dimension line and note stands where the
+    sheet has it. For a file of TechDraw and layout rules 3. ``warn``: the values are right either way.
+    """
+    texts, points = read_texts(data)
+    centers = {v.id: v.center_mm for v in model.views}
+    lines = dxf_places(model)
+    off = set()
+    for layer, place in text_places(model).items():
+        near = [
+            t
+            for t in texts
+            if t.layer == layer
+            and max(abs(t.x - place.x), abs(t.y - place.y)) <= LINEAR_TOL_MM
+        ]
+        if len(near) != 1 or len([t for t in texts if t.layer == layer]) != 1:
+            off.add(layer)
+    for d in model.dimensions:
+        if "line" in lines.get(d.id, {}):
+            level = 1 if d.axis == "x" else 0
+            at = points.get(f"dim_{d.id}")
+            want = centers[d.view][level] + lines[d.id]["line"]
+            if at is None or abs(at[level] - want) > LINEAR_TOL_MM:
+                off.add(f"dim_{d.id}")
+    check = _check(
+        "dxf_text_places",
+        "export",
+        [],
+        sorted(off),
+        LINEAR_TOL_MM,
+        "mm",
+        not off,
+        "" if not off else "Some texts of the DXF are not where the sheet has them.",
+    )
+    if off:
+        check["status"] = "warn"
+    return [check]
 
 
 DXF_OMISSION_CODE = "DXF_OMITS_DIMENSIONS"

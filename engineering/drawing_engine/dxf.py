@@ -4,6 +4,9 @@ Two producers use this module's reader: the FreeCAD runtime (TechDraw's own writ
 and the mock adapter (``render_dxf``, a simple writer of the same model, so the mock can run the same
 check). Units: mm, Y up, as DXF has it.
 
+With layout rules 3 the app also moves the texts of TechDraw's file to their places on the sheet (``place_texts``,
+D-061). Values, lines and entities stay as TechDraw wrote them.
+
 The reader is only strong enough to check what was written: entity counts, the text of TEXT and MTEXT
 entities, and the text and measurement (group 42) of DIMENSION entities. It is not a general DXF parser.
 """
@@ -11,6 +14,7 @@ entities, and the text and measurement (group 42) of DIMENSION entities. It is n
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 from engineering.drawing_engine.models import DrawingModel
@@ -18,10 +22,12 @@ from engineering.drawing_engine.primitives import (
     Primitives,
     build_primitives,
     center_mark_group,
+    dxf_places,
 )
 
 _CONTROL = {"SECTION", "ENDSEC", "EOF", "TABLE", "ENDTAB"}
 TEXT_HEIGHT_MM = 3.5
+CAPITAL = 0.72  # height of a capital, of the font size (Helvetica). A DXF text height is that of a capital.
 
 
 @dataclass
@@ -184,3 +190,117 @@ def _finish(facts: DxfFacts, name: str, codes: list[tuple[int, str]]) -> None:
                 facts.texts.append(value)
             if code == 42:
                 facts.numbers.append(float(value))
+
+
+@dataclass(frozen=True)
+class TextPlace:
+    """One text of the DXF, sheet mm: a point of its baseline (middle, or start for a note) and capital height."""
+
+    x: float
+    y: float
+    height: float
+
+
+def text_places(model: DrawingModel) -> dict[str, TextPlace]:
+    """Layer of the DXF -> where the sheet has that text: ``dim_<id>`` and ``note_<number>``."""
+    centers = {v.id: v.center_mm for v in model.views}
+    out, found = build_primitives(model), dxf_places(model)
+    sizes = {t.group: t.size_mm for t in out.texts}
+    places = {}
+    for d in model.dimensions:
+        if place := found.get(d.id):
+            (cx, cy), (x, y) = centers[d.view], place["text"]
+            layer = f"dim_{d.id}"
+            places[layer] = TextPlace(cx + x, cy + y, sizes[layer] * CAPITAL)
+    notes = [t for t in out.texts if t.group == "notes"][1:]  # the first is the heading
+    for number, t in enumerate(notes, start=1):
+        places[f"note_{number}"] = TextPlace(t.x, t.y, t.size_mm * CAPITAL)
+    return places
+
+
+def _groups(lines: list[bytes]) -> Iterator[tuple[str, str, dict[int, int]]]:
+    """``(section, kind, {group code: line of its first value})`` of every entity, in file order."""
+    section, kind, codes = "", "", {}
+    for i in range(0, len(lines) - 1, 2):
+        code, value = int(lines[i]), lines[i + 1].strip().decode("latin-1")
+        if code == 0:
+            yield section, kind, codes
+            kind, codes = value, {}
+            section = "" if value == "ENDSEC" else section
+        else:
+            codes.setdefault(code, i + 1)
+            if kind == "SECTION" and code == 2:
+                section = value
+    yield section, kind, codes
+
+
+def place_texts(data: bytes, model: DrawingModel) -> bytes:
+    """TechDraw's DXF with every dimension text and note where the sheet has it, and as large as there (D-061).
+
+    Only coordinates, text heights and alignments change. TechDraw writes the visible text of a dimension into a
+    block, on its dimension line, and a second point into the DIMENSION, which a CAD program uses when it draws the
+    dimension again; both are set, with the flag for a text placed by hand.
+    """
+    places = text_places(model)
+    lines = data.splitlines(keepends=True)
+
+    def put(codes: dict[int, int], values: dict[int, float | int]) -> None:
+        for code, value in values.items():
+            if code in codes:
+                old = lines[codes[code]]
+                end = old[len(old.rstrip(b"\r\n")) :]
+                text = str(value) if isinstance(value, int) else _f(value)
+                lines[codes[code]] = text.encode("ascii") + end
+
+    for section, kind, codes in list(_groups(lines)):
+        layer = lines[codes[8]].strip().decode("latin-1") if 8 in codes else ""
+        place = places.get(layer)
+        if place is None or kind not in ("TEXT", "DIMENSION"):
+            continue
+        x, y = place.x, place.y
+        if kind == "DIMENSION":
+            flags = int(lines[codes[70]]) | 128
+            put(codes, {11: x, 21: y + place.height / 2, 70: flags})
+            continue
+        put(codes, {10: x, 20: y, 11: x, 21: y, 40: place.height})
+        if layer.startswith("note_"):
+            put(codes, {72: 0})
+    return b"".join(lines)
+
+
+@dataclass(frozen=True)
+class DrawnText:
+    """A text as the file shows it. ``x`` is the middle or the start of the baseline, as ``anchor`` says."""
+
+    layer: str
+    text: str
+    x: float
+    y: float
+    height: float
+    anchor: str
+
+
+def read_texts(data: bytes) -> tuple[list[DrawnText], dict[str, tuple[float, float]]]:
+    """Every visible text of a TechDraw DXF, and layer -> a point of the dimension line of each DIMENSION."""
+    lines = data.splitlines()
+    texts, points = [], {}
+    for section, kind, codes in _groups(lines):
+        value = {
+            c: lines[i].strip().decode("utf-8", "replace") for c, i in codes.items()
+        }
+        if kind == "TEXT" and section in ("BLOCKS", "ENTITIES"):
+            middle = int(value.get(72, "0")) == 1
+            x, y = (11, 21) if middle else (10, 20)
+            texts.append(
+                DrawnText(
+                    value.get(8, ""),
+                    plain_text(value.get(1, "")),
+                    float(value[x]),
+                    float(value[y]),
+                    float(value[40]),
+                    "middle" if middle else "start",
+                )
+            )
+        elif kind == "DIMENSION" and section == "ENTITIES":
+            points[value.get(8, "")] = (float(value[10]), float(value[20]))
+    return texts, points

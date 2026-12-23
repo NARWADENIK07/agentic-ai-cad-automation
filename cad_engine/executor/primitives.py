@@ -51,6 +51,8 @@ from engineering.drawing_engine import (
     DrawingModel,
     drawing_checks,
     dxf_checks,
+    dxf_place_checks,
+    place_texts,
     dxf_omission_warning,
     dxf_omissions,
     export_checks,
@@ -83,7 +85,7 @@ from engineering.drawing_engine import (
     section_checks,
     view_report,
 )
-from engineering.drawing_engine.primitives import callout_places
+from engineering.drawing_engine.primitives import dxf_places
 from cad_engine.schemas.drawing import (
     DRAWING_NEW_DOCUMENT,
     DRAWING_OPERATIONS,
@@ -332,7 +334,7 @@ class PrimitiveExecutor:
                         write_dxf=lambda places: self._run(
                             op_id,
                             operation,
-                            {**clean, "callout_places": places},
+                            {**clean, "dxf_places": places},
                             document_path,
                             diag,
                             source_path,
@@ -396,7 +398,7 @@ class PrimitiveExecutor:
         The runtime returns the drawing model and the part's own measurements. The plan is rebuilt from
         those measurements, every dimension is compared with it, the file is written (never over an
         existing one) and read back from disk. Any failed check deletes the file and fails the call.
-        ``write_dxf`` runs the export again with the places of the callouts (D-060); it is called only for a DXF
+        ``write_dxf`` runs the export again with the places of the dimensions (D-060, D-061); it is called only for a DXF
         that the first run left out for that reason.
         """
         if not envelope.ok or envelope.data is None:
@@ -495,13 +497,22 @@ class PrimitiveExecutor:
         if fmt == "DXF":
             staged = envelope.data.get("dxf_path")
             if staged is None and model.layout_rules >= 2 and write_dxf is not None:
-                written = write_dxf(callout_places(model))
+                written = write_dxf(dxf_places(model))
                 if not written.ok or written.data is None:
                     return written
                 staged = written.data.get("dxf_path")
             payload = self._take_staged_dxf(staged, diag)
             if isinstance(payload, ResultEnvelope):
                 return payload
+            if model.layout_rules >= 3:
+                try:
+                    payload = place_texts(payload, model)
+                except (ValueError, KeyError):
+                    return ResultEnvelope.fail(
+                        ErrorCode.CAD_PROCESS_FAILED,
+                        "FreeCAD wrote a DXF that cannot be read.",
+                        diagnostics=diag(),
+                    )
         else:
             payload = (
                 render_svg(model).encode("utf-8") if fmt == "SVG" else render_pdf(model)
@@ -510,6 +521,8 @@ class PrimitiveExecutor:
         target.write_bytes(payload)
         if fmt == "DXF":
             checks += dxf_checks(target.read_bytes(), model)
+            if model.layout_rules >= 3:
+                checks += dxf_place_checks(target.read_bytes(), model)
         else:
             checks += export_checks(fmt, target.read_bytes(), model)
         # Measured in the saved SVG. A PDF or DXF of the same drawing is measured on its SVG form.
@@ -524,7 +537,8 @@ class PrimitiveExecutor:
         )
         checks += callout_checks(svg, model, source_model)
         checks += hidden_hole_checks(svg, model, source_model)
-        if fmt != "DXF":  # TechDraw places the text of the DXF itself
+        # Before layout rules 3 TechDraw placed the texts of a DXF itself.
+        if fmt != "DXF" or model.layout_rules >= 3:
             checks += label_checks(svg, model)
         if model.title_block:
             checks += sheet_checks(model)

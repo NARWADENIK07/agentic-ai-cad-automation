@@ -17,7 +17,7 @@ from engineering.drawing_engine.build import build_drawing
 from engineering.drawing_engine.callouts import place_outside
 from engineering.drawing_engine.labels import box_hits_line, boxes_meet, text_box
 from engineering.drawing_engine.models import DrawingModel
-from engineering.drawing_engine.primitives import build_primitives, callout_places
+from engineering.drawing_engine.primitives import build_primitives, dxf_places
 from engineering.drawing_engine.spec import DrawingSpec
 from engineering.drawing_engine.verify import label_checks
 from tests.unit.test_drawing_build import _adapter, flagship_spec
@@ -192,7 +192,7 @@ def test_what_stores_no_layout_rules_means_the_old_look() -> None:
         assert spec.model_copy(update={"layout_rules": 2}).spec_hash != spec.spec_hash
 
 
-@pytest.mark.parametrize("rules", [0, 3, 1.5, "new"])
+@pytest.mark.parametrize("rules", [0, 4, 1.5, "new"])
 def test_unknown_layout_rules_are_refused(rules) -> None:
     old = json.loads((RULES1 / "plate20" / "spec.json").read_text("utf-8"))
     with pytest.raises(ValidationError):
@@ -204,7 +204,7 @@ def test_unknown_layout_rules_are_refused(rules) -> None:
 
 def test_the_places_for_the_dxf_are_those_of_the_sheet(draw) -> None:
     _, model = draw()
-    (place,) = callout_places(model).values()
+    (place,) = dxf_places(model).values()
     out = build_primitives(model)
     (text,) = [t for t in out.texts if t.group == "dim_hole_group_0_d"]
     top = next(v for v in model.views if v.direction == "top")
