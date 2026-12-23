@@ -3,7 +3,7 @@
 The field set follows ISO 7200 (title block data). Every field has one source:
 
 * **Required from the caller** (a person or the project): ``title``, ``drawing_number``, ``revision``,
-  ``legal_owner``, ``creator``, ``date_of_issue`` (``YYYY-MM-DD``, the drawing revision's UTC date),
+  ``legal_owner``, ``creator``, ``document_type``, ``date_of_issue`` (``YYYY-MM-DD``, the drawing revision's UTC date),
   ``source_part``, ``source_revision`` and ``source_sha256`` (64 hex; the sheet shows the first 12).
   A missing one is ``ValueError`` with the field name. Nothing is filled in for it.
 * **Computed** from the spec or the model: ``scale`` (ratio label), ``sheet`` (``1/1``), ``projection``
@@ -30,6 +30,7 @@ REQUIRED_FIELDS: tuple[str, ...] = (
     "revision",
     "legal_owner",
     "creator",
+    "document_type",
     "date_of_issue",
     "source_part",
     "source_revision",
@@ -52,6 +53,44 @@ _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
+# What to type instead of a character the PDF font does not have.
+_ALTERNATIVES = {
+    "\u2300": "Ø",
+    "\u2205": "Ø",
+    "\u2264": "<=",
+    "\u2265": ">=",
+    "\u2212": "-",
+    "\u2260": "<>",
+    "\u2033": '"',
+    "\u2032": "'",
+}
+_WORKS = "Latin letters, digits, and signs such as Ø ± ° × µ"
+
+
+class UnsupportedCharacter(ValueError):
+    """A character the PDF font (Windows-1252) cannot show. The PDF writer would print ``?`` for it."""
+
+
+def check_characters(text: str) -> str:
+    """Return ``text`` if the PDF can show all of it; else name the character and what works instead."""
+    for index, ch in enumerate(text, start=1):
+        if _CONTROL.search(ch):
+            continue  # reported by the callers' own rule
+        try:
+            ch.encode("cp1252")
+        except UnicodeEncodeError:
+            instead = _ALTERNATIVES.get(ch)
+            hint = f"Use {instead} instead. " if instead else ""
+            shown = (
+                f"{ch!r} (U+{ord(ch):04X})" if ch.isprintable() else f"U+{ord(ch):04X}"
+            )
+            raise UnsupportedCharacter(
+                f"The character {shown} at position {index} cannot be printed in the PDF. "
+                f"{hint}Characters that work: {_WORKS}."
+            ) from None
+    return text
+
+
 def _clean(name: str, value: str) -> str:
     if not isinstance(value, str):
         raise ValueError(f"{name} must be text")
@@ -62,7 +101,7 @@ def _clean(name: str, value: str) -> str:
         raise ValueError(f"{name} is longer than {MAX_FIELD_LENGTH} characters")
     if _CONTROL.search(text):
         raise ValueError(f"{name} contains a control character")
-    return text
+    return check_characters(text)
 
 
 def build_title_block(
@@ -102,6 +141,7 @@ def build_title_block(
         "revision": fields["revision"],
         "legal_owner": fields["legal_owner"],
         "creator": fields["creator"],
+        "document_type": fields["document_type"],
         "approved_by": _clean("approved_by", approved_by)
         if approved_by.strip()
         else "",
@@ -112,13 +152,22 @@ def build_title_block(
         "standard": standard,
         "units": "mm",
         "general_tolerance": general_tolerance,
-        "material": material if material.strip() else NOT_SPECIFIED,
+        "material": _clean("material", material) if material.strip() else NOT_SPECIFIED,
         "source_part": fields["source_part"],
         "source_revision": fields["source_revision"],
         "source_sha256_short": fields["source_sha256"][:12],
         "footer": FOOTER,
     }
     return out
+
+
+def unfilled_fields(title_block: Mapping[str, str]) -> list[str]:
+    """Fields a person still has to fill in (the approval), for the export report."""
+    return [
+        name
+        for name in ("approved_by",)
+        if name in title_block and not title_block[name]
+    ]
 
 
 def validate_notes(notes: list[str]) -> list[str]:
@@ -136,5 +185,5 @@ def validate_notes(notes: list[str]) -> list[str]:
             )
         if _CONTROL.search(text):
             raise ValueError(f"note {index + 1} contains a control character")
-        out.append(text)
+        out.append(check_characters(text))
     return out

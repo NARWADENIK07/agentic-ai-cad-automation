@@ -11,6 +11,7 @@ import math
 from typing import Any
 
 from engineering.drawing_engine.models import DimensionModel, DrawingModel, ViewModel
+from engineering.drawing_engine.layout import view_point
 from engineering.drawing_engine.plan import VIEW_AXES, PlannedDimension, plan_dimensions
 from engineering.drawing_engine.regions import cell_points
 
@@ -190,7 +191,7 @@ def hidden_edges(
     lo, hi = box["min"], box["max"]
     ax, ay = VIEW_AXES[direction]
     ia, ib = _AXIS_INDEX[ax], _AXIS_INDEX[ay]
-    mid_a, mid_b = (lo[ia] + hi[ia]) / 2, (lo[ib] + hi[ib]) / 2
+    mid = [(a + b) / 2 for a, b in zip(lo, hi)]
     out: list[list[tuple[float, float]]] = []
     for hole in inspection["body"].get("holes", []):
         axis = hole["axis"]
@@ -210,7 +211,7 @@ def hidden_edges(
                 q = [0.0, 0.0, 0.0]
                 q[along] = s_along
                 q[across] = c[across] + side
-                ends.append((q[ia] - mid_a, q[ib] - mid_b))
+                ends.append(view_point(direction, [a - m for a, m in zip(q, mid)]))
             out.append(ends)
     return out
 
@@ -287,6 +288,8 @@ def section_fields(
     if n == bb:
         ends, arrows = ((-half_w, at), (half_w, at)), (0.0, sight)
     else:
+        side = view_point(base_direction, [1.0, 1.0, 1.0])[0]  # -1 in the left view
+        at, sight = at * side, sight * side
         ends, arrows = ((at, -half_h), (at, half_h)), (sight, 0.0)
     return {
         "direction": direction,

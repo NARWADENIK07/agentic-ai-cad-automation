@@ -17,6 +17,7 @@ GIVEN = {
     "revision": "A",
     "legal_owner": "Example Works",
     "creator": "J. Doe",
+    "document_type": "Part drawing",
     "date_of_issue": "2026-12-22",
     "source_part": "plate",
     "source_revision": "rev_1",
@@ -44,6 +45,7 @@ def test_all_fields_are_present_with_hand_written_values() -> None:
         "revision": "A",
         "legal_owner": "Example Works",
         "creator": "J. Doe",
+        "document_type": "Part drawing",
         "approved_by": "",
         "date_of_issue": "2026-12-22",
         "scale": "1:1",
@@ -80,7 +82,9 @@ def test_projection_label_follows_the_projection_given() -> None:
     assert _block(projection="third_angle")["projection"] == "THIRD ANGLE PROJECTION"
 
 
-@pytest.mark.parametrize("missing", ["title", "creator", "source_sha256"])
+@pytest.mark.parametrize(
+    "missing", ["title", "creator", "document_type", "source_sha256"]
+)
 def test_a_missing_required_field_is_refused_by_name(missing: str) -> None:
     values = {k: v for k, v in GIVEN.items() if k != missing}
     with pytest.raises(ValueError, match=missing):

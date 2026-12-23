@@ -50,6 +50,7 @@ C5_NAMES = {
     "create_drawing", "add_view", "add_dimension", "export_drawing",
     # F33 stage b (ADR D-048)
     "inspect_shape", "add_section_view", "add_detail_view",
+    "add_annotation", "set_title_block",
 }  # fmt: skip
 
 

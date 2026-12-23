@@ -781,7 +781,7 @@ Status: Accepted (engine-internal; no contract change). Feature: F33.
 
 ### D-048 addendum 4 (2026-12-23): center marks, title block and notes (F33 stage d)
 
-**Status:** proposed. Approval pending for every point. No code is written.
+**Status:** accepted by the owner (2026-12-23), points 1 to 11. The owner approved the points as summarized in chat, and then, one by one, the details the summary had left out: point 2 (`report.dxf_omitted_center_marks`), point 4 (0.05 sheet mm), point 6 (no center lines on a view with center marks), point 9 (later views are refused too; notes are drawn without a generated title block) and point 10 (`source_part` and `source_sha256` only from the drawing document).
 
 **Evidence, S6 (FreeCAD 1.1.4 headless, `output/spike_f33/d/`, git-ignored).**
 
@@ -802,11 +802,11 @@ Status: Accepted (engine-internal; no contract change). Feature: F33.
    - Placed from: `_measure_holes`, projected by the runtime.
    - Checked against: the F22 recognizer's hole centers, projected by the app. The mark positions are read back from the saved SVG.
    - Pass: every mark matches one recognized hole within 0.05 sheet mm, and every recognized hole that the view shows as a circle has a mark.
-   - Shared input that remains: both rules read the same solid.
+   - Shared input that remains: **both methods read the same solid. The check proves that the marks are drawn at the measured centers, not that the measurement is right.**
 5. **A hole the recognizer does not report gets no mark.** It is listed in `skipped` with the reason. Example: a counterbore is two holes for `_measure_holes` and none for the recognizer. An unverified mark is never drawn.
 6. **A view with center marks draws no center lines** (D-046 addendum 3 point 2), so a hole never has both.
 7. **`add_annotation` parameters:** `{kind: "note", text}` or `{kind: "center_marks", view_id}`.
-8. **Notes:** 1 to 200 characters, at most 10 notes. **Only characters the PDF font can show (Windows-1252) are accepted.** Others are refused with the character and its position. Today the PDF writer silently turns them into `?` (found now: `Ra <= 3.2` typed with the single "less or equal" sign prints as `Ra ? 3.2`). The same rule applies to title block fields.
+8. **Notes:** 1 to 200 characters, at most 10 notes. **Only characters the PDF font can show (Windows-1252) are accepted.** Others are refused with the character, its position and what works instead (for example `Ø`). Today the PDF writer silently turns them into `?` (found now: `Ra <= 3.2` typed with the single "less or equal" sign prints as `Ra ? 3.2`). The same rule applies to title block fields.
 9. **Notes never overlap views:** `add_annotation` and the views added later are refused (reason `note_overlaps_view`) when a view reaches into the strip kept for the notes. Notes are drawn also on a sheet without a generated title block; today they would be left out silently.
 10. **`set_title_block` parameters:** `{fields}`. `source_part` and `source_sha256` come from the drawing document and are refused from the caller. Scale, sheet, projection, standard and units are computed. Everything else comes from the caller. A missing required field is refused by name. `general_tolerance` and `material` stay `Not specified` unless given.
 11. **ISO 7200:2004 field check** (read in IS 11665, the identical Indian adoption):
@@ -878,6 +878,8 @@ The layout keeps a full-width strip at the top of the frame free when the drawin
 | `_hole_in_view` | diameter and position dimensions, detail views | was center only; now center and radius |
 | `_bore_wall` | depth dimensions | no circle: end points of the bore wall, which include the radius. Unchanged |
 | `_section_plane`, `_section_data` | section views | no circle: the measured hole axis. Unchanged |
+| `_marks_of_view` (stage d) | center marks | center and radius, the same tolerance |
+| `center_mark_checks` (app, stage d) | check of the center marks | center within 0.05 sheet mm and radius within 1 % or 0.01 sheet mm, in the saved SVG |
 | `detail_checks` (app) | check of a detail view | center and radius in the saved SVG, radius within 0.5 % or 0.01 sheet mm. Unchanged |
 
 **Effect.** A bore that the view does not show (a counterbore cut from the far side) used to borrow the circle of the hole in front of it for its position dimensions. It is now refused. The dimension plan still asks for that hole, so such a view still cannot be exported: open issue F33-HIDDEN-HOLE.

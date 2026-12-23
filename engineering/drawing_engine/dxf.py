@@ -13,7 +13,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from engineering.drawing_engine.models import DrawingModel
-from engineering.drawing_engine.primitives import Primitives, build_primitives
+from engineering.drawing_engine.primitives import (
+    Primitives,
+    build_primitives,
+    center_mark_group,
+)
 
 _CONTROL = {"SECTION", "ENDSEC", "EOF", "TABLE", "ENDTAB"}
 TEXT_HEIGHT_MM = 3.5
@@ -105,6 +109,11 @@ def render_dxf(model: DrawingModel) -> bytes:
     Hole position dimensions are left out, as TechDraw's headless writer leaves them out (D-048 addendum 1).
     """
     skip = {f"dim_{d.id}" for d in model.dimensions if d.kind == "position"}
+    skip |= {
+        center_mark_group(v.id, m.hole_index)
+        for v in model.views
+        for m in v.center_marks
+    }
     body = [
         "0",
         "SECTION",

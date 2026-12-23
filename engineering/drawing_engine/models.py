@@ -47,6 +47,7 @@ NOTES_HEAD_MM = 5.0
 NOTES_FIRST_MM = 9.0
 NOTES_STEP_MM = 4.0
 NOTES_CLEAR_MM = 2.0  # below the last baseline
+CAPTION_MM = 6.0  # a view's own caption reaches this far above its box
 # Standard drawing scales (ISO 5455), largest first. Only these are ever chosen automatically.
 STANDARD_SCALES: tuple[float, ...] = (
     10.0,
@@ -132,6 +133,15 @@ class DetailCircle(BaseModel):
     ratio: DetailRatio
 
 
+class CenterMark(BaseModel):
+    """A cross at the center of a hole seen as a circle (D-048 addendum 4), in view units."""
+
+    model_config = _STRICT
+    center: tuple[float, float]
+    radius_mm: float = Field(gt=0)
+    hole_index: int = Field(ge=0)
+
+
 class ViewModel(BaseModel):
     """One projected view. ``edges`` are polylines of visible edges (view units, discretized)."""
 
@@ -156,6 +166,8 @@ class ViewModel(BaseModel):
     cut_material_points: list[tuple[float, float]] = Field(default_factory=list)
     # F33 stage c (ADR D-047). Carried by the base view, not by the detail view; optional on read.
     detail_circle: DetailCircle | None = None
+    # F33 stage d (D-048 addendum 4). Drawn by the app; optional on read.
+    center_marks: list[CenterMark] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _section_fields(self) -> ViewModel:
@@ -171,6 +183,8 @@ class ViewModel(BaseModel):
             raise ValueError("only a section view has cut data")
         if self.detail_circle is not None and self.kind != "orthographic":
             raise ValueError("only an orthographic view carries a detail circle")
+        if self.center_marks and self.kind != "orthographic":
+            raise ValueError("only an orthographic view carries center marks")
         return self
 
     def caption(self, ratio: float | None = None) -> str:

@@ -46,6 +46,7 @@ from cad_engine.schemas.assembly import (
     normalize_assembly_params,
 )
 from engineering.drawing_engine import (
+    SkippedItem,
     DrawingModel,
     drawing_checks,
     dxf_checks,
@@ -57,8 +58,16 @@ from engineering.drawing_engine import (
     render_pdf,
     render_svg,
     PlannedDimension,
+    build_title_block,
+    center_mark_checks,
     detail_checks,
     detail_target,
+    dxf_center_mark_omissions,
+    dxf_center_mark_warning,
+    scale_label,
+    sheet_checks,
+    unfilled_fields,
+    vector_checks,
     section_checks,
     view_report,
 )
@@ -162,15 +171,18 @@ def _invalid_params(exc: ValidationError, depth: int) -> CADError:
     """Convert a pydantic error into a safe CADError listing parameter paths."""
     problems = [
         {"parameter": ".".join(str(p) for p in e["loc"][depth:]), "reason": e["type"]}
+        # The user needs to know which character, and what to type instead.
+        | ({"message": e["msg"]} if e["type"] == "unsupported_character" else {})
         for e in exc.errors()
     ]
+    named = next((p["message"] for p in problems if "message" in p), None)
     code = (
         ErrorCode.MISSING_REQUIRED_PARAMETER
         if any(e["type"] == "missing" for e in exc.errors())
         else ErrorCode.INVALID_PARAMETERS
     )
     return CADError(
-        code, "Parameters failed validation.", details={"problems": problems}
+        code, named or "Parameters failed validation.", details={"problems": problems}
     )
 
 
@@ -370,7 +382,37 @@ class PrimitiveExecutor:
             v.direction for v in model.views if v.kind not in ("section", "detail")
         ]
         plan = plan_dimensions(source_model, directions)
-        model.skipped = plan.skipped
+        try:
+            model.skipped = [
+                *plan.skipped,
+                *(
+                    SkippedItem.model_validate(s)
+                    for s in envelope.data.get("center_marks_skipped", [])
+                ),
+            ]
+            fields = envelope.data.get("title_fields")
+            if fields:
+                model.title_block = build_title_block(
+                    {
+                        **fields,
+                        "source_part": model.source_document,
+                        "source_sha256": model.source_sha256,
+                    },
+                    projection=model.projection,
+                    standard=model.standard,
+                    scale_label=scale_label(model.scale),
+                    **{
+                        k: fields[k]
+                        for k in ("general_tolerance", "material", "approved_by")
+                        if k in fields
+                    },
+                )
+        except ValueError:
+            return ResultEnvelope.fail(
+                ErrorCode.CAD_PROCESS_FAILED,
+                "FreeCAD returned a title block that is not valid.",
+                diagnostics=diag(),
+            )
         try:
             depths = [
                 PlannedDimension.model_validate(d)
@@ -427,6 +469,17 @@ class PrimitiveExecutor:
         # Measured in the saved SVG. A PDF or DXF of the same drawing is measured on its SVG form.
         svg = target.read_bytes() if fmt == "SVG" else render_svg(model).encode("utf-8")
         checks += section_checks(svg, model) + detail_checks(svg, model, targets)
+        checks += center_mark_checks(
+            svg,
+            model,
+            list(envelope.data.get("center_mark_views", [])),
+            source_model,
+            list(envelope.data.get("recognized_holes", [])),
+        )
+        if model.title_block:
+            checks += sheet_checks(model)
+            if fmt == "PDF":
+                checks += vector_checks(target.read_bytes())
         status = overall_status(checks)
         if status != "pass":
             target.unlink(missing_ok=True)
@@ -466,6 +519,11 @@ class PrimitiveExecutor:
                     for d in model.dimensions
                 ],
                 "skipped": [s.model_dump() for s in model.skipped],
+                **(
+                    {"titleblock_unfilled": unfilled_fields(model.title_block)}
+                    if model.title_block
+                    else {}
+                ),
             },
         }
         warnings = list(envelope.warnings)
@@ -474,6 +532,10 @@ class PrimitiveExecutor:
             data["report"]["dxf_omitted"] = omitted
             if omitted:
                 warnings.append(dxf_omission_warning(omitted))
+            unmarked = dxf_center_mark_omissions(model)
+            if unmarked:
+                data["report"]["dxf_omitted_center_marks"] = unmarked
+                warnings.append(dxf_center_mark_warning(unmarked))
         return ResultEnvelope.ok_result(data, warnings=warnings, diagnostics=diag())
 
     def probe_runtime(self) -> ResultEnvelope[dict[str, Any]]:

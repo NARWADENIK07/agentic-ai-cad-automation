@@ -144,8 +144,8 @@ def test_f24_era_drawing_still_loads_after_the_left_amendment() -> None:
     assert model.projection == "third_angle"
 
 
-def test_runtime_add_view_refuses_left_until_step_3_maps_it() -> None:
-    # C13 runtime protocol keeps the F24 literal: a request with ``left`` is refused before FreeCAD runs.
+def test_runtime_add_view_accepts_left_and_refuses_unknown_directions() -> None:
+    # ``left`` joined the C13 protocol when the FreeCAD runtime mapped it (F33 stage d).
     from pydantic import ValidationError as PydanticValidationError
 
     from cad_engine.schemas.drawing import AddViewParams
@@ -159,5 +159,6 @@ def test_runtime_add_view_refuses_left_until_step_3_maps_it() -> None:
         },
     }
     AddViewParams.model_validate({**base, "direction": "right"})
+    AddViewParams.model_validate({**base, "direction": "left"})
     with pytest.raises(PydanticValidationError):
-        AddViewParams.model_validate({**base, "direction": "left"})
+        AddViewParams.model_validate({**base, "direction": "bottom"})

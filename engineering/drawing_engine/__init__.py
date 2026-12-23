@@ -26,11 +26,17 @@ from engineering.drawing_engine.plan import (
 )
 from engineering.drawing_engine.dxf import read_dxf, render_dxf
 from engineering.drawing_engine.svg import render_svg
+from engineering.drawing_engine.titleblock import build_title_block, unfilled_fields
 from engineering.drawing_engine.verify import (
     DetailTarget,
+    center_mark_checks,
     detail_checks,
     detail_target,
     drawing_checks,
+    dxf_center_mark_omissions,
+    dxf_center_mark_warning,
+    sheet_checks,
+    vector_checks,
     dxf_checks,
     dxf_omission_warning,
     dxf_omissions,
@@ -51,10 +57,17 @@ __all__ = [
     "SkippedItem",
     "ViewModel",
     "auto_scale",
+    "build_title_block",
+    "center_mark_checks",
     "detail_checks",
     "detail_target",
     "drawing_checks",
+    "dxf_center_mark_omissions",
+    "dxf_center_mark_warning",
     "dxf_checks",
+    "sheet_checks",
+    "unfilled_fields",
+    "vector_checks",
     "dxf_omission_warning",
     "dxf_omissions",
     "export_checks",

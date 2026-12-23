@@ -31,6 +31,7 @@ def _title_block(projection: str = "first_angle", **over: str) -> dict[str, str]
         "revision": "A",
         "legal_owner": "Example Owner",
         "creator": "Test User",
+        "document_type": "Part drawing",
         "date_of_issue": "2026-12-23",
         "source_part": "plate",
         "source_revision": "3",

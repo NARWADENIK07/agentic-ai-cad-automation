@@ -165,6 +165,8 @@ def test_view_position_and_dimension_shape_rules():
         "inspect_shape",  # F33 stage b (D-048)
         "add_section_view",  # F33 stage b (D-048)
         "add_detail_view",  # F33 stage c (D-048)
+        "add_annotation",  # F33 stage d (D-048)
+        "set_title_block",  # F33 stage d (D-048)
     }
 
 

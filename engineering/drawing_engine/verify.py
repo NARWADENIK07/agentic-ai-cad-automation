@@ -24,6 +24,7 @@ from engineering.drawing_engine.models import (
     usable_rect,
 )
 from engineering.drawing_engine.pdf import pdf_text, read_pdf
+from engineering.drawing_engine.layout import view_point
 from engineering.drawing_engine.plan import VIEW_AXES, PlannedDimension
 from engineering.drawing_engine.dxf import read_dxf
 from engineering.drawing_engine.primitives import (
@@ -115,7 +116,7 @@ def drawing_checks(
             else f"Expected views {expected_views}, found {[v.direction for v in model.views]}.",
         )
     )
-    ux0, uy0, ux1, uy1 = usable_rect(model.sheet)
+    ux0, uy0, ux1, uy1 = usable_rect(model.sheet, len(model.notes))
     bases = detail_bases(model.views)
     for v in model.views:
         # A detail view has its own declared ratio; every other view is at the sheet scale.
@@ -360,7 +361,7 @@ def sheet_checks(model: DrawingModel) -> list[dict[str, Any]]:
     them), ``projection_symbol_present`` (the projection text label is drawn), ``views_inside_sheet`` and
     ``views_no_overlap`` (view boxes without their dimension stacks, against the usable sheet area),
     ``titleblock_fields`` (every field of the F33 2e set is present). The layout reserves the room for
-    the notes block (D-046 addendum 5); it is not checked here. A sheet without v2 data fails ``titleblock_fields``: F24 data
+    the notes block (D-046 addendum 5), and views may not reach into it. A sheet without v2 data fails ``titleblock_fields``: F24 data
     has no generated title block.
     """
     checks: list[dict[str, Any]] = []
@@ -412,7 +413,7 @@ def sheet_checks(model: DrawingModel) -> list[dict[str, Any]]:
             "text label only (F33-SYMBOL)",
         )
     )
-    usable = usable_rect(model.sheet)
+    usable = usable_rect(model.sheet, len(model.notes))
     boxes = {v.id: v.sheet_bounds() for v in model.views}
     outside = sorted(v for v, b in boxes.items() if not _inside(b, usable))
     checks.append(
@@ -558,9 +559,9 @@ def detail_target(
     body = source_model["body"]
     lo, hi = body["bounding_box_mm"]["min"], body["bounding_box_mm"]["max"]
     hole = body["holes"][hole_index]
-    at = ["xyz".index(a) for a in VIEW_AXES[direction]]
-    x, y = (float(hole["center_mm"][i]) - (lo[i] + hi[i]) / 2 for i in at)
-    return DetailTarget(hole_index, (x, y), float(hole["diameter_mm"]))
+    offset = [float(c) - (a + b) / 2 for c, a, b in zip(hole["center_mm"], lo, hi)]
+    center = view_point(direction, offset)
+    return DetailTarget(hole_index, center, float(hole["diameter_mm"]))
 
 
 def _fit_circle(
@@ -721,6 +722,120 @@ def detail_checks(
     return checks
 
 
+CENTER_MARK_TOL_MM = 0.05  # sheet mm
+
+
+def center_mark_checks(
+    svg: bytes,
+    model: DrawingModel,
+    marked_views: list[str],
+    source_model: dict[str, Any],
+    recognized: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """``view_<id>_center_marks`` for every view that was asked to have marks (D-048 addendum 4).
+
+    Placed from: ``_measure_holes``, projected by the runtime. Checked against: ``recognized``, the hole
+    centers of the F22 recognizer (a separate rule), projected here. The marks are read from the SVG file.
+    Every recognized hole that the view shows as a circle needs one mark, and every mark needs such a hole.
+
+    Both rules read the same solid. The check proves that the marks are drawn at the measured centers, not
+    that the measurement is right.
+    """
+    if not marked_views:
+        return []
+    root = ET.fromstring(svg)
+    height = float((root.get("viewBox") or "0 0 0 0").split()[3])
+    box = source_model["body"]["bounding_box_mm"]
+    mid = [(a + b) / 2 for a, b in zip(box["min"], box["max"])]
+    views = {v.id: v for v in model.views}
+    checks = []
+    for vid in marked_views:
+        v = views[vid]
+        circles = [
+            f for f in map(_fit_circle, _svg_polylines(root, f"view_{vid}")) if f
+        ]
+        wanted: list[tuple[float, float]] = []
+        for hole in recognized:
+            if any(
+                abs(hole["axis"]["xyz".index(a)]) > 1e-6 for a in VIEW_AXES[v.direction]
+            ):
+                continue  # not seen as a circle in this view
+            x, y = view_point(
+                v.direction, [c - m for c, m in zip(hole["center_mm"], mid)]
+            )
+            at = (
+                v.center_mm[0] + x * v.scale,
+                height - (v.center_mm[1] + y * v.scale),
+            )
+            radius = hole["diameter_mm"] / 2 * v.scale
+            shown = any(
+                math.dist(c, at) <= CENTER_MARK_TOL_MM
+                and abs(r - radius) <= max(0.01 * radius, _ROUNDING_GAP_MM)
+                for c, r in circles
+            )
+            # Two bores on one axis are one circle in the view, and get one mark.
+            if shown and not any(
+                math.dist(at, w) <= CENTER_MARK_TOL_MM for w in wanted
+            ):
+                wanted.append(at)
+        prefix = f"centermark_{vid}-"
+        marks: list[list[tuple[float, float]]] = []
+        for g in root.iter(f"{_SVG}g"):
+            if (g.get("id") or "").startswith(prefix):
+                lines = _svg_polylines(root, g.get("id") or "")
+                marks.append(
+                    [
+                        ((p[0][0] + p[-1][0]) / 2, (p[0][1] + p[-1][1]) / 2)
+                        for p in lines
+                    ]
+                )
+        free = list(wanted)
+        misplaced, worst = 0, 0.0
+        for lines_at in marks:
+            near = min(
+                free,
+                key=lambda w: max(
+                    (math.dist(p, w) for p in lines_at), default=math.inf
+                ),
+                default=None,
+            )
+            off = (
+                math.inf
+                if near is None or len(lines_at) != 2
+                else max(math.dist(p, near) for p in lines_at)
+            )
+            if off > CENTER_MARK_TOL_MM:
+                misplaced += 1
+            else:
+                worst = max(worst, off)
+                free.remove(near)
+        why = []
+        if misplaced:
+            why.append(f"{misplaced} center marks are not on a recognized hole")
+        if free:
+            why.append(f"{len(free)} recognized holes have no center mark")
+        if not wanted:
+            why.append("the view shows no recognized hole")
+        checks.append(
+            _check(
+                f"view_{vid}_center_marks",
+                "drawing",
+                {"marks": len(wanted)},
+                {
+                    "marks": len(marks),
+                    "misplaced": misplaced,
+                    "missing": len(free),
+                    "largest_offset_mm": round(worst, 4),
+                },
+                CENTER_MARK_TOL_MM,
+                "mm",
+                not why,
+                "; ".join(why),
+            )
+        )
+    return checks
+
+
 def view_report(v: ViewModel) -> dict[str, Any]:
     """One entry of ``report.views`` (C15). Section views add their own keys; others are as in F24."""
     out: dict[str, Any] = {
@@ -792,7 +907,11 @@ def dxf_checks(data: bytes, model: DrawingModel) -> list[dict[str, Any]]:
             _check("dxf_reread", "export", "readable DXF", str(exc), None, "", False)
         ]
     numbers = list(facts.numbers)
+    # A number inside a note must not stand in for a missing dimension.
+    notes = {f"{i}. {note}" for i, note in enumerate(model.notes, start=1)}
     for text in facts.texts:
+        if text.replace("%%C", "Ø").replace("%%c", "Ø") in notes:
+            continue
         numbers += [float(m) for m in _NUMBER.findall(text)]
     declared = dxf_omissions(model)
     # Each number in the file can satisfy one dimension. Dimensions that are not declared omissions
@@ -842,6 +961,26 @@ def dxf_omission_warning(omitted: list[str]) -> dict[str, str]:
         "code": DXF_OMISSION_CODE,
         "message": (
             "The DXF omits hole position dimensions (TechDraw cannot write circle centres headless): "
+            + ", ".join(omitted)
+            + ". They are in the SVG and PDF."
+        ),
+    }
+
+
+DXF_CENTER_MARK_CODE = "DXF_OMITS_CENTER_MARKS"
+
+
+def dxf_center_mark_omissions(model: DrawingModel) -> list[str]:
+    """``<view>:hole_<k>`` of every center mark. The app draws them, TechDraw writes the DXF without them."""
+    return [f"{v.id}:hole_{m.hole_index}" for v in model.views for m in v.center_marks]
+
+
+def dxf_center_mark_warning(omitted: list[str]) -> dict[str, str]:
+    """The export warning for a DXF of a drawing with center marks (D-048 addendum 4)."""
+    return {
+        "code": DXF_CENTER_MARK_CODE,
+        "message": (
+            "The DXF has no center marks; TechDraw writes it and the app draws the marks. Missing: "
             + ", ".join(omitted)
             + ". They are in the SVG and PDF."
         ),

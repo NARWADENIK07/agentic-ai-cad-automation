@@ -1,6 +1,6 @@
 """Parameter schemas for the drawing operations (CONTRACTS C5, C13, C15; ADR D-035).
 
-``create_drawing`` · ``add_view`` · ``add_section_view`` · ``add_detail_view`` · ``add_dimension`` · ``export_drawing`` · ``inspect_shape``.
+``create_drawing`` · ``add_view`` · ``add_section_view`` · ``add_detail_view`` · ``add_annotation`` · ``set_title_block`` · ``add_dimension`` · ``export_drawing`` · ``inspect_shape``.
 
 Nothing is defaulted: a missing sheet, standard, scale, view position or dimension kind is
 rejected (CLAUDE.md rule 5). ``scale`` is a positive ratio (``0.5`` is 1:2) or the word ``auto``,
@@ -12,6 +12,7 @@ hole index of the source inspection), never by a CAD object name.
 from __future__ import annotations
 
 import re
+from datetime import date
 from typing import Annotated, Any, Literal
 
 from pydantic import (
@@ -34,12 +35,17 @@ from engineering.drawing_engine.models import (
     SheetName,
     Standard,
 )
+from engineering.drawing_engine.titleblock import (
+    MAX_FIELD_LENGTH,
+    MAX_NOTE_LENGTH,
+    UnsupportedCharacter,
+    check_characters,
+)
 
 _STRICT = ConfigDict(extra="forbid", allow_inf_nan=False)
 MAX_SCALE = 100.0
-# C13 runtime protocol. Kept at the F24 values: ``left`` joins it only when the FreeCAD runtime maps it
-# (F33 Step 3 acceptance). Until then a request with ``left`` is refused here, not inside FreeCAD.
-RuntimeViewDirection = Literal["front", "top", "right", "isometric"]
+# C13 runtime protocol. ``left`` joined it in F33 stage d, when the FreeCAD runtime mapped it.
+RuntimeViewDirection = Literal["front", "top", "right", "left", "isometric"]
 
 
 def _object_name(value: str) -> str:
@@ -53,6 +59,52 @@ def _object_name(value: str) -> str:
 
 
 ViewId = Annotated[str, AfterValidator(_object_name)]
+
+
+def _sheet_text(value: str) -> str:
+    """Text typed for the sheet: every character must be one the PDF can show (D-048 addendum 4)."""
+    try:
+        return check_characters(value)
+    except UnsupportedCharacter as exc:
+        raise PydanticCustomError(
+            "unsupported_character", "{text}", {"text": str(exc)}
+        ) from exc
+
+
+def _typed_text(value: str, limit: int) -> str:
+    """Stripped text: not empty, within ``limit``, no control characters, characters the PDF can show."""
+    text = value.strip()
+    if not text:
+        raise PydanticCustomError("empty_text", "The text is empty.")
+    if len(text) > limit:
+        raise PydanticCustomError(
+            "text_too_long", "Longer than {limit} characters.", {"limit": limit}
+        )
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in text):
+        raise PydanticCustomError(
+            "control_character", "Control characters are refused."
+        )
+    return _sheet_text(text)
+
+
+def _field_text(value: str) -> str:
+    return _typed_text(value, MAX_FIELD_LENGTH)
+
+
+def _note_text(value: str) -> str:
+    return _typed_text(value, MAX_NOTE_LENGTH)
+
+
+def _iso_date(value: str) -> str:
+    try:
+        if date.fromisoformat(value).isoformat() == value:
+            return value
+    except ValueError:
+        pass
+    raise PydanticCustomError("bad_date", "The date must be a real date, YYYY-MM-DD.")
+
+
+FieldText = Annotated[str, AfterValidator(_field_text)]
 
 
 class SheetPoint(BaseModel):
@@ -79,7 +131,9 @@ class CreateDrawingParams(BaseModel):
     # ASME is third-angle only (D-046).
     projection: Literal["first_angle", "third_angle"]
     views: list[RuntimeViewDirection] | None = None
-    title: str | None = Field(default=None, max_length=120)
+    title: Annotated[str, AfterValidator(_sheet_text)] | None = Field(
+        default=None, max_length=120
+    )
 
     @model_validator(mode="after")
     def _projection_rules(self) -> CreateDrawingParams:
@@ -191,6 +245,60 @@ class AddDimensionParams(BaseModel):
         return self
 
 
+class AddAnnotationParams(BaseModel):
+    """``add_annotation`` (F33 stage d, D-048 addendum 4).
+
+    * ``note``: one line of ``text`` for the notes block, typed by a person.
+    * ``center_marks``: a mark on every hole that ``view_id`` shows as a circle.
+    """
+
+    model_config = _STRICT
+    kind: Literal["note", "center_marks"]
+    text: Annotated[str, AfterValidator(_note_text)] | None = None
+    view_id: ViewId | None = None
+
+    @model_validator(mode="after")
+    def _kind_rules(self) -> AddAnnotationParams:
+        if self.kind == "note" and (self.text is None or self.view_id is not None):
+            raise ValueError("a note needs a text and no view_id")
+        if self.kind == "center_marks" and (
+            self.view_id is None or self.text is not None
+        ):
+            raise ValueError("center marks need a view_id and no text")
+        return self
+
+
+class TitleBlockFields(BaseModel):
+    """The fields a person or the project gives. Nothing is defaulted here except by leaving it out.
+
+    ``source_part`` and ``source_sha256`` are not accepted: they come from the drawing document. Scale, sheet,
+    projection, standard and units are computed.
+    """
+
+    model_config = _STRICT
+    title: FieldText
+    drawing_number: FieldText
+    revision: FieldText
+    legal_owner: FieldText
+    creator: FieldText
+    document_type: FieldText
+    date_of_issue: Annotated[str, AfterValidator(_iso_date)]
+    source_revision: FieldText
+    general_tolerance: (
+        Literal["ISO 2768-f", "ISO 2768-m", "ISO 2768-c", "ISO 2768-v", "Not specified"]
+        | None
+    ) = None
+    material: FieldText | None = None
+    approved_by: FieldText | None = None
+
+
+class SetTitleBlockParams(BaseModel):
+    """``set_title_block`` (F33 stage d): the generated title block. A second call replaces the first."""
+
+    model_config = _STRICT
+    fields: TitleBlockFields
+
+
 class InspectShapeParams(BaseModel):
     """``inspect_shape``: read-only measurements of the source document's one solid. Takes no parameters."""
 
@@ -214,6 +322,8 @@ DRAWING_PARAMS: dict[str, type[BaseModel]] = {
     "add_view": AddViewParams,
     "add_section_view": AddSectionViewParams,
     "add_detail_view": AddDetailViewParams,
+    "add_annotation": AddAnnotationParams,
+    "set_title_block": SetTitleBlockParams,
     "add_dimension": AddDimensionParams,
     "export_drawing": ExportDrawingParams,
     "inspect_shape": InspectShapeParams,
@@ -246,6 +356,7 @@ __all__ = [
     "DRAWING_PARAMS",
     "DRAWING_READ_ONLY",
     "STANDARD_SCALES",
+    "AddAnnotationParams",
     "AddDetailViewParams",
     "AddDimensionParams",
     "AddSectionViewParams",
@@ -255,6 +366,8 @@ __all__ = [
     "CreateDrawingParams",
     "ExportDrawingParams",
     "InspectShapeParams",
+    "SetTitleBlockParams",
     "SheetPoint",
+    "TitleBlockFields",
     "normalize_drawing_params",
 ]

@@ -17,10 +17,17 @@ from engineering.drawing_engine import (
     PlannedDimension,
     auto_scale,
     x_levels,
+    build_title_block,
+    center_mark_checks,
     detail_checks,
     detail_target,
     drawing_checks,
+    dxf_center_mark_omissions,
     dxf_checks,
+    scale_label,
+    sheet_checks,
+    unfilled_fields,
+    vector_checks,
     dxf_omissions,
     export_checks,
     overall_status,
@@ -41,7 +48,15 @@ from engineering.drawing_engine.synth import (
     section_fields,
     view_edges,
 )
-from engineering.drawing_engine.models import DimensionModel, ViewModel
+from engineering.drawing_engine.layout import view_point
+from engineering.drawing_engine.models import (
+    CAPTION_MM,
+    DimensionModel,
+    SkippedItem,
+    ViewModel,
+    usable_rect,
+)
+from engineering.drawing_engine.titleblock import MAX_NOTES
 
 LINEAR_TOL_MM = 0.01
 
@@ -277,6 +292,147 @@ def _detail_model(insp: dict[str, Any], state: dict[str, Any], vid: str) -> View
     )
 
 
+def _recognized(insp: dict[str, Any]) -> list[dict[str, Any]]:
+    """The recognizer's holes: scripted under ``recognized``, else the body's own hole list."""
+    if "recognized" in insp:
+        return [f for f in insp["recognized"]["features"] if f["type"] == "hole"]
+    return list(insp["body"].get("holes") or [])
+
+
+def _center_marks(
+    insp: dict[str, Any], vid: str, v: dict[str, Any]
+) -> tuple[list[dict[str, Any]], list[SkippedItem]]:
+    """Simulated ``_marks_of_view``. The simulated part shows its holes only in the top view."""
+    if v["direction"] != "top":
+        return [], []
+    box = insp["body"]["bounding_box_mm"]
+    mid = [(a + b) / 2 for a, b in zip(box["min"], box["max"])]
+    marks, skipped = [], []
+    for k, hole in enumerate(insp["body"].get("holes") or []):
+        if _principal(hole["axis"]) != 2:
+            continue
+        c = hole["center_mm"]
+        if any(
+            abs(h["diameter_mm"] - hole["diameter_mm"]) <= 0.01
+            and max(abs(h["center_mm"][i] - c[i]) for i in (0, 1)) <= 0.01
+            for h in _recognized(insp)
+        ):
+            at = view_point("top", [p - m for p, m in zip(c, mid)])
+            marks.append(
+                {"center": at, "radius_mm": hole["diameter_mm"] / 2, "hole_index": k}
+            )
+        else:
+            skipped.append(
+                SkippedItem(
+                    id=f"{vid}_hole_{k}_center_mark",
+                    reason="no center mark: the feature recognizer does not confirm this hole "
+                    "(for example a counterbore)",
+                )
+            )
+    return marks, skipped
+
+
+def _require_notes_clear(
+    insp: dict[str, Any], state: dict[str, Any], count: int
+) -> None:
+    """Refuse when a view, with its caption, reaches into the strip kept for ``count`` notes."""
+    if not count:
+        return
+    floor = usable_rect(state["sheet"], count)[3]
+    blocked = [
+        vid
+        for vid in state["views"]
+        if _view_model(insp, state, vid).sheet_bounds().max[1] + CAPTION_MM
+        > floor + 1e-6
+    ]
+    if blocked:
+        raise _refuse(
+            ErrorCode.INVALID_OPERATION,
+            "The notes need the top of the sheet; move these views down: "
+            + ", ".join(blocked),
+            "note_overlaps_view",
+            views=blocked,
+        )
+
+
+def _annotate(
+    insp: dict[str, Any], state: dict[str, Any], params: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Simulated ``add_annotation``: the same refusals and reasons as the FreeCAD runtime."""
+    passed = {"status": "pass", "checks": [_pass("recompute_ok")]}
+    if params["kind"] == "note":
+        notes = [*state["notes"], params["text"]]
+        if len(notes) > MAX_NOTES:
+            raise _refuse(
+                ErrorCode.INVALID_OPERATION,
+                f"A drawing has at most {MAX_NOTES} notes.",
+                "too_many_notes",
+            )
+        _require_notes_clear(insp, state, len(notes))
+        return {
+            "validation": passed,
+            "annotation": {
+                "kind": "note",
+                "number": len(notes),
+                "text": params["text"],
+            },
+            "simulated": True,
+        }, {**state, "notes": notes}
+    vid = params["view_id"]
+    v = state["views"].get(vid)
+    if v is None:
+        raise CADError(ErrorCode.NOT_FOUND, f"View {vid!r} is not in the drawing.")
+    if v.get("kind") in ("section", "detail") or v["direction"] == "isometric":
+        raise _refuse(
+            ErrorCode.INVALID_PARAMETERS,
+            "Center marks go on a plain view.",
+            "view_not_plain",
+        )
+    if v.get("center_marks"):
+        raise _refuse(
+            ErrorCode.INVALID_OPERATION,
+            f"View {vid!r} already has center marks.",
+            "already_marked",
+        )
+    marks, skipped = _center_marks(insp, vid, v)
+    if not marks:
+        raise _refuse(
+            ErrorCode.INVALID_OPERATION,
+            f"View {vid!r} shows no hole that can be marked.",
+            "no_holes_to_mark",
+        )
+    new = {**state, "views": {**state["views"], vid: {**v, "center_marks": True}}}
+    return {
+        "validation": passed,
+        "annotation": {
+            "kind": "center_marks",
+            "view": vid,
+            "holes": [m["hole_index"] for m in marks],
+            "skipped": [s.model_dump() for s in skipped],
+        },
+        "simulated": True,
+    }, new
+
+
+def _view_model(insp: dict[str, Any], state: dict[str, Any], vid: str) -> ViewModel:
+    v = state["views"][vid]
+    if v.get("kind") == "section":
+        return _section_model(insp, state, vid)
+    if v.get("kind") == "detail":
+        return _detail_model(insp, state, vid)
+    return ViewModel(
+        id=vid,
+        direction=v["direction"],
+        scale=state["scale"],
+        center_mm=v["center"],
+        bounds=_bounds(insp, v["direction"], state["scale"]),
+        edges=view_edges(insp, v["direction"], state["scale"])[0],
+        hidden_edges=hidden_edges(insp, v["direction"]) if v["show_hidden"] else [],
+        detail_circle=_circle_on(insp, state, vid),
+        center_marks=_center_marks(insp, vid, v)[0] if v.get("center_marks") else [],
+    )
+
+
 def _circle_on(
     insp: dict[str, Any], state: dict[str, Any], vid: str
 ) -> dict[str, Any] | None:
@@ -389,6 +545,8 @@ def run(
             "title": params.get("title") or src,
             "views": {},
             "dims": {},
+            "notes": [],
+            "title_fields": None,
             "sha": hashlib.sha256(src.encode()).hexdigest(),
         }
         return {
@@ -424,6 +582,7 @@ def run(
                 },
             },
         }
+        _require_notes_clear(insp, new, len(state["notes"]))
         edges, _ = view_edges(insp, params["direction"], state["scale"])
         return {
             "validation": {
@@ -438,9 +597,21 @@ def run(
             "simulated": True,
         }, new
     if name == "add_section_view":
-        return _add_section(insp, state, params)
+        data, new = _add_section(insp, state, params)
+        _require_notes_clear(insp, new, len(state["notes"]))
+        return data, new
     if name == "add_detail_view":
-        return _add_detail(insp, state, params)
+        data, new = _add_detail(insp, state, params)
+        _require_notes_clear(insp, new, len(state["notes"]))
+        return data, new
+    if name == "add_annotation":
+        return _annotate(insp, state, params)
+    if name == "set_title_block":
+        return {
+            "validation": {"status": "pass", "checks": [_pass("titleblock_fields")]},
+            "title_block": {"fields": sorted(params["fields"])},
+            "simulated": True,
+        }, {**state, "title_fields": params["fields"]}
     if name == "add_dimension":
         view = state["views"].get(params["view_id"])
         if view is None:
@@ -502,23 +673,7 @@ def run(
             "simulated": True,
         }, new
     # export_drawing (read-only)
-    views = [
-        _section_model(insp, state, vid)
-        if v.get("kind") == "section"
-        else _detail_model(insp, state, vid)
-        if v.get("kind") == "detail"
-        else ViewModel(
-            id=vid,
-            direction=v["direction"],
-            scale=state["scale"],
-            center_mm=v["center"],
-            bounds=_bounds(insp, v["direction"], state["scale"]),
-            edges=view_edges(insp, v["direction"], state["scale"])[0],
-            hidden_edges=hidden_edges(insp, v["direction"]) if v["show_hidden"] else [],
-            detail_circle=_circle_on(insp, state, vid),
-        )
-        for vid, v in state["views"].items()
-    ]
+    marked = [vid for vid, v in state["views"].items() if v.get("center_marks")]
     dims: list[DimensionModel] = []
     for d in state["dims"].values():
         p = PlannedDimension.model_validate(d)
@@ -556,10 +711,31 @@ def run(
         standard=state["standard"],
         projection=state["projection"],
         scale=state["scale"],
-        views=views,
+        views=[_view_model(insp, state, vid) for vid in state["views"]],
         dimensions=dims,
-        skipped=plan.skipped,
+        skipped=[
+            *plan.skipped,
+            *(
+                s
+                for vid in marked
+                for s in _center_marks(insp, vid, state["views"][vid])[1]
+            ),
+        ],
+        notes=state["notes"],
     )
+    if state["title_fields"]:
+        fields = state["title_fields"]
+        model.title_block = build_title_block(
+            {**fields, "source_part": state["source"], "source_sha256": state["sha"]},
+            projection=model.projection,
+            standard=model.standard,
+            scale_label=scale_label(model.scale),
+            **{
+                k: fields[k]
+                for k in ("general_tolerance", "material", "approved_by")
+                if k in fields
+            },
+        )
     # The plan's ids are the plan's, the drawing's are the caller's: compare by what each dimension measures.
     stored = [PlannedDimension.model_validate(d) for d in state["dims"].values()]
     by_key = {
@@ -589,6 +765,11 @@ def run(
         if v.get("kind") == "detail"
     }
     checks += section_checks(svg, model) + detail_checks(svg, model, targets)
+    checks += center_mark_checks(svg, model, marked, insp, _recognized(insp))
+    if model.title_block:
+        checks += sheet_checks(model)
+        if fmt == "PDF":
+            checks += vector_checks(payload)
     status = overall_status(checks)
     if status != "pass":
         raise _fail(
@@ -623,6 +804,16 @@ def run(
             ],
             "skipped": [s.model_dump() for s in model.skipped],
             **({"dxf_omitted": dxf_omissions(model)} if fmt == "DXF" else {}),
+            **(
+                {"dxf_omitted_center_marks": dxf_center_mark_omissions(model)}
+                if fmt == "DXF" and marked
+                else {}
+            ),
+            **(
+                {"titleblock_unfilled": unfilled_fields(model.title_block)}
+                if model.title_block
+                else {}
+            ),
         },
         "simulated": True,
     }, None

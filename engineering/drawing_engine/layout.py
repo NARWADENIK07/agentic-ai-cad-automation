@@ -33,7 +33,17 @@ VIEW_AXES: dict[str, tuple[str, str]] = {
     "right": ("y", "z"),
     "left": ("y", "z"),
 }
+# Views whose X axis runs against the model axis (seen from -X, +Y points to the left).
+_MIRRORED = {"left"}
 _EPS = 1e-9
+
+
+def view_point(direction: str, offset: Sequence[float]) -> tuple[float, float]:
+    """View coordinates of a model offset ``(x, y, z)`` from the part's center, in a plain view."""
+    a, b = ("xyz".index(axis) for axis in VIEW_AXES[direction])
+    sign = -1.0 if direction in _MIRRORED else 1.0
+    return sign * float(offset[a]), float(offset[b])
+
 
 LayoutReason = Literal[
     "views_do_not_fit", "view_outside_sheet", "views_overlap", "unknown_view"

@@ -45,6 +45,7 @@ FIELD_LABELS: dict[str, str] = {
     "revision": "Revision",
     "legal_owner": "Owner",
     "creator": "Created by",
+    "document_type": "Document",
     "approved_by": "Approved by",
     "date_of_issue": "Date",
     "scale": "Scale",
@@ -212,9 +213,11 @@ def build_primitives(model: DrawingModel) -> Primitives:
         if v is None:
             continue
         _dimension(d, v, stack, out)
+    for v in model.views:
+        _center_marks(v, out)
     if is_v2(model):
         _center_lines(model, views, out)
-        _notes(model, out, x0, y1)
+    _notes(model, out, x0, y1)
     return out
 
 
@@ -380,6 +383,21 @@ def _title_block_v2(
         out.texts.append(Text("titleblock", x1 - 3, y0 + 1.5, footer, 2.2, "end"))
 
 
+def center_mark_group(view_id: str, hole_index: int) -> str:
+    """Group id of one mark. ``-`` cannot occur in a view id, so ids never run into each other."""
+    return f"centermark_{view_id}-{hole_index}"
+
+
+def _center_marks(v: ViewModel, out: Primitives) -> None:
+    """A cross over each marked hole, reaching past its rim."""
+    for mark in v.center_marks:
+        x, y = _to_sheet(v, mark.center)
+        reach = mark.radius_mm * v.scale + CENTER_OVERRUN_MM
+        group = center_mark_group(v.id, mark.hole_index)
+        out.lines.append(Line(group, ((x - reach, y), (x + reach, y)), 0.18))
+        out.lines.append(Line(group, ((x, y - reach), (x, y + reach)), 0.18))
+
+
 def _center_lines(
     model: DrawingModel, views: dict[str, ViewModel], out: Primitives
 ) -> None:
@@ -389,8 +407,8 @@ def _center_lines(
     """
     for d in model.dimensions:
         v = views.get(d.view)
-        if v is None or d.kind != "diameter":
-            continue
+        if v is None or d.kind != "diameter" or v.center_marks:
+            continue  # a view with center marks draws no center lines (D-048 addendum 4)
         c = _to_sheet(v, d.p1)
         rim = _to_sheet(v, d.p2)
         reach = math.dist(c, rim) + CENTER_OVERRUN_MM

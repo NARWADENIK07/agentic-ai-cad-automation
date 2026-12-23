@@ -53,7 +53,7 @@ from cad_engine.schemas.drawing import (
 from engineering.assembly_engine import assess_interference
 from cad_engine.schemas.features import normalize_params
 from cad_engine.validators.operation_validator import validate_operation
-from engineering.drawing_engine import dxf_omission_warning
+from engineering.drawing_engine import dxf_center_mark_warning, dxf_omission_warning
 from common.errors import CADError, ErrorCode
 from common.ids import IdPrefix, new_id
 from common.results import Diagnostics, ResultEnvelope
@@ -560,6 +560,9 @@ class MockAdapter:
         )
         if omitted:
             warnings.append(dxf_omission_warning(omitted))
+        unmarked = data.get("report", {}).get("dxf_omitted_center_marks")
+        if unmarked:
+            warnings.append(dxf_center_mark_warning(unmarked))
         return ResultEnvelope.ok_result(
             data, warnings=warnings, diagnostics=diagnostics
         )
