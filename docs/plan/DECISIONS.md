@@ -663,7 +663,7 @@ Status: Accepted (engine-internal; no contract change). Feature: F33.
 
 ### D-047 addendum 1 (2026-12-23): section views, independent cut-face check
 
-**Status:** PROPOSED. Points 1, 2 and 6 change C15 or C5 beyond D-047 and D-048. No section code is written until the owner approves.
+**Status:** accepted; the owner told the work to continue after seeing point 1 in full (2026-12-23). Points 1, 2 and 6 change C15 or C5 beyond D-047 and D-048.
 
 **Context.** D-047 puts `cut_line` on the section view, with points in the base view's units, but no field names the base view, so a renderer cannot place the line. The owner also requires the expected and the checked cut-face areas to come from different methods.
 
@@ -671,7 +671,11 @@ Status: Accepted (engine-internal; no contract change). Feature: F33.
 
 **Decision (proposed).**
 
-1. **New C15 field `ViewModel.base_view`**: `null` or a view id. Required on kind `section`, refused on other kinds until stage (c) allows it on `detail`. The id must exist in the drawing.
+1. **New C15 field `ViewModel.base_view`**: `str | None`, default `None`, pattern `^[a-z][a-z0-9_]{0,63}$` (as `ViewModel.id`).
+   - On the view: `cut_line` and `base_view` come together; both are refused unless `kind` is `section` (stage (c) may allow `base_view` on `detail`).
+   - On the drawing: it must name another view of the same drawing, of kind `orthographic`.
+   - On the operation: `add_section_view.base_view` is required, and that view must show the cut plane edge-on.
+   - Old data: a missing key loads as `None` and the rules apply only when one of the two is present, so a section view saved by 2a to 2g without them still loads. Older code refuses data that has the new keys (`extra="forbid"`).
 2. **New C15 field `ViewModel.cut_material_points`**: list of points in the section view's units, default empty, allowed only on kind `section`. The runtime takes one interior point in each region enclosed by the TechDraw section edges and keeps the points where `Shape.isInside` says the solid has material.
 3. **`cut_line.arrows` type** (named but not typed in D-047): the viewing direction as a unit vector `(x, y)` in base view units.
 4. **Three areas, by method:**

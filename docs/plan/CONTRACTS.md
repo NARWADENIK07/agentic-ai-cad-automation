@@ -152,7 +152,22 @@ F17 (D-028): the report's `features` gains `preview_mesh` (bool). A true value m
 
 Details fixed in F07 (D-018): `CapabilityReport` adds `reasons` (operation -> why it is not native; required for every `limited` or `unsupported` operation). Levels are `native | translated | limited | unsupported`. FreeCAD fills the report from the runtime probe, never from constants.
 
-F33 (D-048, planned until implemented and tested): `drawing_hidden_lines` implemented in stage a2 (advertised by both adapters when TechDraw is present; FreeCAD read-back tests in `tests/adapters/test_drawing_stage_a_freecad.py`); `drawing_dxf` implemented in stage a3 (both adapters, once the real FreeCAD DXF test passed under D-048 addendum 1; limit: DXF omits hole position dimensions, reported as `report.dxf_omitted` and warning `DXF_OMITS_DIMENSIONS`; tests `tests/adapters/test_drawing_stage_a_freecad.py`, `tests/unit/test_drawing_dxf.py`), and `formats.drawing_export` (`SVG`, `PDF`, `DXF`; empty without TechDraw) implemented in both adapters in stage b; `drawing_sections` planned (stage b); `drawing_details` planned (stage c); `add_section_view` planned (stage b); `add_detail_view` planned (stage c); `add_annotation` and `set_title_block` planned (stage d); `inspect_shape` implemented in stage b (tests `tests/unit/test_inspect_shape.py`, `tests/adapters/test_inspect_shape_freecad.py`). An adapter advertises a row or feature only when that stage is implemented and tested; the mock and FreeCAD adapters must agree (conformance tests). Stage a1 (done): `create_drawing.projection` and `add_view.show_hidden` are required parameters on both adapters.
+F33 (D-048): status of the drawing rows. An adapter advertises an item only when its stage is implemented and tested. `tests/unit/test_contract_c8_drawing.py` reads this table and compares it with what the mock and FreeCAD adapters report (FreeCAD with TechDraw present; without it every item is false, empty or `unsupported`).
+
+| C8 item | Status | Stage |
+|---|---|---|
+| `features.drawing_hidden_lines` | implemented | a2 |
+| `features.drawing_dxf` | implemented | a3 |
+| `features.drawing_sections` | planned | b |
+| `features.drawing_details` | planned | c |
+| `formats.drawing_export` = `SVG`, `PDF`, `DXF` | implemented | b |
+| `operations.inspect_shape` | implemented | b |
+| `operations.add_section_view` | planned | b |
+| `operations.add_detail_view` | planned | c |
+| `operations.add_annotation` | planned | d |
+| `operations.set_title_block` | planned | d |
+
+DXF limit (D-048 addendum 1): the file omits hole position dimensions, reported as `report.dxf_omitted` and warning `DXF_OMITS_DIMENSIONS`. `create_drawing.projection` and `add_view.show_hidden` are required parameters on both adapters (stage a1).
 
 ## C9 Agent request lifecycle
 

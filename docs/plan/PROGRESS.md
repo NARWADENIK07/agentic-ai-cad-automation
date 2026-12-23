@@ -81,7 +81,7 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 ### F33 (IN_PROGRESS, started 2026-12-22)
 
 - **Branch:** `feature/F33-drawing-workspace`. **Last code commit:** `b9532f1` (stage b, first part). **Checkpoint commit:** the `wip(F33)` commit that follows it.
-- **Phase:** Step 3, stage (b), **stopped for owner approval of D-047 addendum 1** (new C15 fields `base_view` and `cut_material_points`, `add_dimension` kind `depth`). Stages a1 `a2049aa`, a2 `47fac62`, a3 `b517939` are done.
+- **Phase:** Step 3, stage (b), **stopped: real FreeCAD test failure caused by F33-HOLE-Z** (see Open issues). D-047 addendum 1 is accepted. The section view code (schema, runtime, pure code, renderer, check, 5 FreeCAD tests) is **uncommitted in the working tree**; the mock adapter does not have it yet.
 
 **Done in stage (b):**
 - `inspect_shape` in the runtime and both adapters (D-048 addendum 2). Holes come from `_measure_holes`; no second hole rule.
@@ -99,13 +99,13 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 - Failing tests: none. The 6 skips are optional packages.
 
 **Next steps, in order (start here):**
-1. Owner approves or changes D-047 addendum 1.
+1. Owner decides F33-HOLE-Z. If approved: in `_measure_holes`, `base = centre.dot(axis)`; `lo, hi = (base - v1, base - v0) if flipped else (base + v0, base + v1)`, plus a FreeCAD test of the hole's lower end. Then finish the mock, unit tests, contract rows and the stage gate (steps 2 to 4 are otherwise written, uncommitted).
 2. Fields with their compatibility tests; pure region code (regions enclosed by view edges, area of those holding a material point); renderers for cut line and hatch; `section_<id>_hatch_area`.
 3. Runtime `_op_add_section_view`. `_op_export_drawing` reads only `TechDraw::DrawViewPart` objects today; section views have TypeId `TechDraw::DrawViewSection`.
 4. Real FreeCAD tests read back from saved output: a section through a blind and a through hole, and a wrong hatch that must fail. Then `drawing_sections` true in both adapters, stage gate, commit.
 5. Stages (c) detail view, (d) annotation, title block, center marks, (e) S9 timing and flagship run. Also open: naming guard test 6a on FreeCAD, `left` view acceptance.
 
-**Questions for the owner:** only D-047 addendum 1. Settled 2026-12-23 without a contract change: F33-INSP-1 and F33-INSP-2 stay deferred to F38 (Q4 option C); F33-SYMBOL keeps the text label until the graphic is checked against the standard; F33-K2 stays its own step after Step 3 (Q5); notes use reserved room (Q7).
+**Questions for the owner:** only F33-HOLE-Z. Settled 2026-12-23 without a contract change: F33-INSP-1 and F33-INSP-2 stay deferred to F38 (Q4 option C); F33-SYMBOL keeps the text label until the graphic is checked against the standard; F33-K2 stays its own step after Step 3 (Q5); notes use reserved room (Q7).
 
 **Commands to resume:**
 - Non-FreeCAD suite (run the folders in parallel): `python -m pytest -q -m "not freecad and not integration" tests/unit` and the same for `tests/adapters`, `tests/agent`, `tests/api`
@@ -188,6 +188,7 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | F33-INSP-1 | `inspect_document` (Body path) silently drops counterbores, countersinks and stepped bores (`_measure_holes` ignores them). 2d reports them as `needs_input` for any part with holes. Fix needs a C15 addition (ADR) or the F22 recognizer on the Body path. | medium | Owner decision; ADR before the inspection changes |
 | F33-INSP-2 | `inspect_document` does not return pocket position or profile. Pocket sections are `needs_input` (`pocket_position`). | medium | Owner decision; C15 addition with ADR |
 | F33-DEPTH-MODEL | `DimensionModel` does not accept kind `depth`, and its axis rule needs an axis for non-diameter kinds. Planned depth dimensions cannot reach the adapters until this changes. | medium | Kind approved in D-047 point 2; the `add_dimension` parameters are proposed in D-047 addendum 1 point 6 |
+| F33-HOLE-Z | `_measure_holes` (F04, used by `inspect_document` and `inspect_shape`) returns a wrong position along the hole axis: it leaves out where the cylinder starts. Flagship plate (z 0 to 10): through holes reported at z = -10, should be 0. Diameter, depth, axis and the position across the axis are right. Stage (b) needs the right value for sections and depths. Two-line fix tried on a copy: all section tests pass. | high | Owner decision: it changes values `inspect_document` returns |
 | F33-DXF-POSDIM | The DXF omits hole position dimensions: TechDraw's headless writer cannot write circle centres, so the app does not draw them into the DXF (D-048 addendum 1). The SVG and PDF carry them. Reported as `report.dxf_omitted` and warning `DXF_OMITS_DIMENSIONS`. | low | Revisit when a headless TechDraw can write position dimensions, or when the app can draw them as text (needs an ADR) |
 | F33-WIRE | The 2d to 2f rules are pure functions. Nothing calls them yet: no runtime op draws grouped callouts, side holes, depth, the title block, notes, hidden lines, sections or details. The adapters and runtime do this in Step 3. | high | F33 Step 3 |
 | F00 | `CADExecutor.run_macro` returns no `log_file`; `create_box` error says `Check log: None` | low | F02 |
