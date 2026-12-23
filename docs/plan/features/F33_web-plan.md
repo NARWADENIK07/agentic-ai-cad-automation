@@ -71,7 +71,7 @@ All API paths start with `/api/v1/projects/{id}/documents/{name}`.
 ## 5. Order
 Each step ends with tests, a commit and `/checkpoint`. Push only the F33 branch.
 1. **Built, 2026-12-23.** First run of the existing Playwright suite; A and B with ADR D-058 and contracts 1.26.
-2. **Built, 2026-12-23; waits for the owner's look.** The Playwright test server learns drawings. Sheet preview: safe loading, stale flag, warnings, checks, tables; type chip and part links. **Stop: the owner looks at a screenshot of the preview (stale flag, warnings, checks) in `output/f33_web/` and at the security test results.**
+2. **Built, 2026-12-23; pictures accepted by the owner (2026-12-23), no baselines yet.** The Playwright test server learns drawings. Sheet preview: safe loading, stale flag, warnings, checks, tables; type chip and part links. **Stop: the owner looks at a screenshot of the preview (stale flag, warnings, checks) in `output/f33_web/` and at the security test results.**
 3. Export menu.
 4. Drawing options and create wizard with progress. **Stop: you look at the pictures.**
 5. Layout editor.

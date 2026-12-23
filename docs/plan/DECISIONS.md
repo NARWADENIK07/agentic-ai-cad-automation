@@ -1134,3 +1134,4 @@ Decision:
 3. **Proof.** A Playwright test draws a sheet with markup in the title and in a note. A second one serves a preview with a live script, an `onload`, an outside image and a frame; its control puts the same file inline into a page, where it does run and does load. In the drawing page nothing runs, nothing is requested, no tab opens.
 4. **Exports (step 3)** are fetched as bytes and saved as a file; an SVG is never opened in a tab.
 5. (d) **The drawing page is read only and the same for every role.** An older revision can be shown. A part's page lists its drawings; the STEP, IGES and STL panel is not shown for a drawing.
+6. **The step 2 pictures are accepted by the owner** (2026-12-23). They are not baselines yet.
