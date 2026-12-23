@@ -81,7 +81,21 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 ### F33 (IN_PROGRESS, started 2026-12-22)
 
 - **Branch:** `feature/F33-drawing-workspace` (local only, not pushed). **Last code commit:** `e704977` (stage b, part 2). **Checkpoint commit:** the `wip(F33)` commit that follows it.
-- **Phase:** Step 3. Stages (a) and (b) are done. **Stopped before stage (c)**, as the owner asked.
+- **Phase:** Step 3, stage (c), **stopped on a failed real FreeCAD test** (owner rule: stop and show). `/checkpoint` has not been completed for stage (c).
+- **Pushed 2026-12-23:** `feature/F33-drawing-workspace` at `8e7aa10` and `plan/v2-blueprint` at `85b1932`. Later commits are local.
+
+**Stage (c), uncommitted in the working tree:** `add_detail_view` in schema, runtime, executor and mock; `detail_circle`; `detail_checks`; renderer; `drawing_details` true in both adapters; the C8 rows; `tests/unit/test_drawing_detail.py`; `tests/adapters/test_drawing_detail_freecad.py`. D-048 addendum 3 (proposed) describes it.
+
+**The failure:** `test_a_small_hole_at_1_2_is_drawn_at_5_1`: x-width of the drawn hole is 7.481 mm, the test wants 7.5 +/- 0.01. The other 9 real detail tests pass, wrong feature and wrong ratio included.
+**Cause (measured):** the test's method, not the drawing. TechDraw returns the hole as a 31-sided polygon. The x-width of a polygon with an odd number of sides is less than its diameter (theory 7.481). All its points lie on a circle of 7.4996 to 7.5005 mm.
+**Proposed fix, not applied:** measure the diameter as twice the distance of the points from the detail's center, with the same 0.01 mm tolerance.
+
+**Then, for stage (c):**
+1. `test_a_ratio_not_larger_than_the_sheet_scale_is_refused` (unit) fails in its own setup: the two views of the helper do not fit an A3 sheet at 2:1. Use one view.
+2. Ruff F811 in the new FreeCAD test file (imported fixture `ex`; the other files use `# noqa: F811`).
+3. CONTRACTS C5, C14, C15 text and CODEMAP for `add_detail_view`; stage gate; commit; `/checkpoint`.
+
+**Owner approvals pending:** D-047 addendum 1 points 2, 3, 6 and 7; D-048 addendum 2 points 2 to 5; D-048 addendum 3; D-049 (order and depth kept).
 
 **Done in stage (b):**
 - `4ad2015` fix: hole position along the axis (F33-HOLE-Z closed, ADR D-049 with consumers and stored values). List order and depth kept on purpose.
@@ -96,13 +110,13 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 - Failing tests: none.
 
 **Next steps, in order (start here after the owner's go-ahead):**
-1. Stage (c) `add_detail_view`: `detail_circle` on the base view, `detail_<id>_scale_measured`, params `view_id, base_view, anchor, radius_mm, ratio (2, 5, 10), label, position` (D-048 point 1). Compatibility tests in the same commit as the field. Set `drawing_details` and the C8 row to implemented only when both adapters pass.
+1. Finish stage (c), see above. `add_detail_view`: `detail_circle` on the base view, `detail_<id>_scale_measured`, params `view_id, base_view, anchor, radius_mm, ratio (2, 5, 10), label, position` (D-048 point 1). Compatibility tests in the same commit as the field. Set `drawing_details` and the C8 row to implemented only when both adapters pass.
 2. Stage (d) `add_annotation`, `set_title_block`, center marks (S6 acceptance first).
 3. Stage (e) S9 timing and the flagship run. Also open: naming guard test 6a on FreeCAD, `left` view acceptance.
 4. After Step 3, on its own: ISO first-angle default (F33-K2), with before and after flagship drawings shown to the owner before merging.
 - Step 4 note: `auto_scale` does not take the note count; the build service must pass it.
 
-**Questions for the owner:** F33-HOLE-MERGE (two bores of one diameter on one axis are reported as one hole with a wrong depth). Splitting them changes hole counts and `hole_index`, so saved drawings could point to another hole. Not needed for stage (c). Settled earlier: F33-INSP-1, F33-INSP-2 and counterbore or pocket sections wait for F38; F33-SYMBOL keeps the text label.
+**Questions for the owner:** the test fix and the pending approvals above. F33-HOLE-MERGE is settled as chore CH-2. Settled earlier: F33-INSP-1, F33-INSP-2 and counterbore or pocket sections wait for F38; F33-SYMBOL keeps the text label.
 
 **Commands to resume:**
 - Non-FreeCAD (run the folders in parallel): `python -m pytest -q -m "not freecad and not integration" tests/unit`, and the same for `tests/adapters`, `tests/agent`, `tests/api`
@@ -187,7 +201,8 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | F33-INSP-2 | `inspect_document` does not return pocket position or profile. Pocket sections are `needs_input` (`pocket_position`). | medium | Owner decision; C15 addition with ADR |
 | F33-DEPTH-MODEL | `DimensionModel` does not accept kind `depth`, and its axis rule needs an axis for non-diameter kinds. Planned depth dimensions cannot reach the adapters until this changes. | medium | Kind approved in D-047 point 2; the `add_dimension` parameters are proposed in D-047 addendum 1 point 6 |
 | F33-HOLE-Z | **CLOSED 2026-12-23.** `_measure_holes` (F04; `inspect_document`, `inspect_shape`) gave a wrong hole position, along the axis only: it left out where the cylinder starts. Flagship plate (z 0 to 10): z = -10, now 0; blind hole from the top, 6 deep: 0, now 4. List order and depth are kept on purpose (saved drawings use `hole_index`). Consumers and stored values: DECISIONS D-049. | high | Closed; `tests/adapters/test_hole_position_freecad.py` |
-| F33-HOLE-MERGE | `_measure_holes` reports two separate bores of the same diameter on one axis (for example in two flanges) as one hole: the lower one's position with the longer one's depth (flanges bored 5 and 10 deep give 10, from the bottom). The F22 recognizer reports both. Found while closing F33-HOLE-Z; not changed. A depth dimension on such a hole is refused (`hole_not_visible`), but `inspect_document` and `inspect_shape` still report the wrong depth. | medium | Owner decision: it changes hole counts and `hole_index` |
+| F33-HOLE-MERGE | `_measure_holes` reports two separate bores of the same diameter on one axis (for example in two flanges) as one hole: the lower one's position with the longer one's depth (flanges bored 5 and 10 deep give 10, from the bottom). The F22 recognizer reports both. Found while closing F33-HOLE-Z; not changed. A depth dimension on such a hole is refused (`hole_not_visible`), but `inspect_document` and `inspect_shape` still report the wrong depth. | medium | **Chore CH-2, with its own ADR** (owner, 2026-12-23). To be done before F38 and F39, because the agent also reads these depths. It changes hole counts and `hole_index` |
+| F33-DELIVERED | `section_<id>_hatch_area` (and `detail_<id>_scale_measured` when stage c lands) are measured on the SVG form of the drawing, not on the delivered PDF or DXF file. An error made only by the PDF or DXF writer is not caught by them. | medium | Follow-up: read the areas and the detail ratio back from the delivered PDF and DXF. Limit to settle first: TechDraw, not the app, writes the DXF, so it may not carry the app's hatch |
 | F33-DXF-POSDIM | The DXF omits hole position dimensions: TechDraw's headless writer cannot write circle centres, so the app does not draw them into the DXF (D-048 addendum 1). The SVG and PDF carry them. Reported as `report.dxf_omitted` and warning `DXF_OMITS_DIMENSIONS`. | low | Revisit when a headless TechDraw can write position dimensions, or when the app can draw them as text (needs an ADR) |
 | F33-WIRE | The 2d to 2f rules are pure functions. Nothing calls them yet: no runtime op draws grouped callouts, side holes, depth, the title block, notes, hidden lines, sections or details. The adapters and runtime do this in Step 3. | high | F33 Step 3 |
 | F00 | `CADExecutor.run_macro` returns no `log_file`; `create_box` error says `Check log: None` | low | F02 |

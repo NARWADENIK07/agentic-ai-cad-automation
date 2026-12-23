@@ -270,6 +270,7 @@ Preview SVG served with the restrictive CSP and `nosniff`; title fields and note
 - Every test in section 6 passes. Existing tests do not regress (compare collected ids with `F32-done` or the latest tag).
 - The 14-step workflow is demonstrated on **real FreeCAD on Windows** (CH-1 machine; deferred: Linux-only for now, see PROGRESS Open issues; Linux acceptance is mandatory), with the PDF opened and the dimension values read off it, and recorded in PROGRESS.
 - The PDF is vector only; no part of the drawing comes from a screenshot or a mesh.
+- The `examples/mounting_plate` example is run with the API server up (`python examples/mounting_plate/run.py --base-url ...`) and its result recorded in PROGRESS, before `/finish-feature` (owner condition, 2026-12-23).
 - `ruff check .`, `ruff format --check .`, `tsc --noEmit` clean; `openapi.json`, `api-schema.ts` and the capability matrix regenerated.
 - ADR, CONTRACTS (version bump, C22 new), CODEMAP, PROGRESS, user guide and known limitations updated. Committed and tagged `F33-done`.
 

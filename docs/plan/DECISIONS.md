@@ -1,5 +1,7 @@
 # DECISIONS — architecture decision records
 
+A decision is marked "accepted by the owner" only when the owner approved that exact decision in chat (owner rule, 2026-12-23). Anything else says what was approved and what was not.
+
 Append only. To change a decision, add a new ADR that supersedes the old one and mark the old one `Superseded by D-xxx`.
 
 Template:
@@ -640,7 +642,7 @@ Status: Accepted (engine-internal; no contract change). Feature: F33.
 
 ## D-047 Drawing data v3 (C15) and depth dimensions (F33 Step 3)
 
-**Status:** accepted by the owner with five conditions (2026-12-23). Written before any code, per the owner's order. Addendum 1 below is proposed.
+**Status:** accepted by the owner with five conditions (2026-12-23). Written before any code, per the owner's order. Addendum 1 below has its own status.
 
 **Context.** Step 3 draws section views, detail views and hatching, and depth dimensions on sections. The v2 model (D-046) has no place for a cut line, a detail circle, the hatch geometry or the expected cut-face area, and `DimensionModel` cannot carry a depth. Owner answers (2026-12-23): Q1 option A (fields on `ViewModel`), Q3 option A (depth kind with an axis rule; depth is verified by reading the saved sheet back).
 
@@ -663,7 +665,7 @@ Status: Accepted (engine-internal; no contract change). Feature: F33.
 
 ### D-047 addendum 1 (2026-12-23): section views, independent cut-face check
 
-**Status:** accepted; the owner told the work to continue after seeing point 1 in full (2026-12-23). Points 1, 2 and 6 change C15 or C5 beyond D-047 and D-048.
+**Status:** corrected 2026-12-23. Point 1 (`base_view`) is accepted by the owner. Points 4 and 5 implement the owner's stage (b) condition on independence. **Points 2 (`cut_material_points`, C15), 3 (`arrows` type, C15), 6 (`add_dimension` kind `depth`, C5) and 7 (`cut` as `{hole_index, axis}`, C5) are implemented but were not put to the owner one by one: approval pending.** Points 1, 2 and 6 change C15 or C5 beyond D-047 and D-048.
 
 **Context.** D-047 puts `cut_line` on the section view, with points in the base view's units, but no field names the base view, so a renderer cannot place the line. The owner also requires the expected and the checked cut-face areas to come from different methods.
 
@@ -752,13 +754,30 @@ Status: Accepted (engine-internal; no contract change). Feature: F33.
 
 ### D-048 addendum 2 (2026-12-23): `inspect_shape` details
 
-**Status:** accepted (owner condition 5 and the stage (b) instruction, 2026-12-23).
+**Status:** corrected 2026-12-23. Point 1 follows the owner's condition (`inspect_shape` calls `_measure_holes`). Points 2 to 5 are implementation details that were not approved separately: approval pending.
 
 1. Holes come from `_measure_holes`, the function `inspect_document` uses, not from the F22 recognizer as D-048 point 1 said. There is one hole rule.
 2. The source is the operation's source document, as for `inspect_document`; `params` is empty.
 3. The response has the C15 `body` block (`id`, `solid_count`, `volume_mm3`, `bounding_box_mm`, `holes`), so the planners read it unchanged, plus `validation`.
 4. No solid is `INVALID_OPERATION`, reason `no_solid`. More than one is `INVALID_PARAMETERS`, reason `multi_solid`.
 5. `create_drawing` with `scale: "auto"` falls back to it for a part without a Body, so primitives can be drawn with an automatic scale.
+
+### D-048 addendum 3 (2026-12-23): `add_detail_view` details and the independent ratio check
+
+**Status:** proposed. Approval pending. No new C14 id and no C15 field beyond D-047 (`detail_circle`).
+
+1. **Parameters (C5).** `{view_id, base_view, anchor: {hole_index}, radius_mm, ratio, label, position}`, all required. `ratio` is 2, 5 or 10, relative to the real part (ISO 5455, `628268d`). `radius_mm` is a number in part mm.
+2. **How the view is placed.** TechDraw's `Scale` is set to the declared ratio. `AnchorPoint` is set to the hole's position in base view 2D coordinates: part mm, Y up, origin at the center of the base view (S2, confirmed again on FreeCAD 1.1.4).
+3. **How `detail_<id>_scale_measured` checks it.** Neither property is read. The circles drawn in the saved SVG are measured:
+   - `ratio_from_part`: the hole's drawn diameter in the detail, divided by its diameter in the part;
+   - `ratio_from_base`: the same circle in the detail against the base view, times the sheet scale;
+   - both must be within 1 % of the declared ratio, and the declared ratio must be printed at the view;
+   - the detail circle on the base view must be within 0.05 sheet mm of the hole's position in the part;
+   - everything drawn in the detail must also be drawn there in the base view.
+4. **Shared input that remains.** The hole's position and diameter come from `_measure_holes` for the placement and for the check. A wrong hole measurement is not caught here. As for sections, a PDF or DXF is checked on its SVG form (Open issue F33-DELIVERED).
+5. **The circle comes from the saved view's `AnchorPoint` and `Radius`,** not from the request, so a view that points elsewhere draws its circle elsewhere and fails.
+6. **TechDraw's own border arcs** (1.01 x `Radius`) are left out of the view's edges; the app draws the border.
+7. **Limits.** One detail per base view, because D-047 gives a view one `detail_circle`. The anchor is a hole seen as a circle. A detail view takes no dimensions. Refusal reasons: `label_used`, `base_view_not_plain`, `base_view_has_detail`, `ratio_not_larger`, `hole_not_circle_in_view`, `hole_not_visible`, `radius_too_small`.
 
 ### D-046 addendum 5 (2026-12-23): room for the notes
 
@@ -768,7 +787,7 @@ The layout keeps a full-width strip at the top of the frame free when the drawin
 
 ## D-049 Hole position along the axis corrected (F04 defect F33-HOLE-Z)
 
-**Status:** accepted by the owner, 2026-12-23.
+**Status:** corrected 2026-12-23. The position fix is accepted by the owner. **Keeping the old list order and the old depth was the implementer's choice, reported to the owner after the commit: approval pending.**
 
 **Decision.** `_measure_holes` adds the cylinder's own start position, so `center_mm` is the axis point at the lower end, as C15 always said. Nothing else in the result changes:
 
