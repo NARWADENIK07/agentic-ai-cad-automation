@@ -13,6 +13,8 @@ from cad_adapters.freecad.adapter import FreeCADAdapter
 from cad_engine.executor.primitives import PrimitiveExecutor
 from common.errors import CADError, ErrorCode
 from engineering.drawing_engine.build import build_drawing
+from engineering.drawing_engine.spec import DrawingSpec
+from scripts import flagship_drawing
 from scripts.flagship_drawing import LIMIT_S, _workspace, build_part, flagship_spec
 
 pytestmark = pytest.mark.freecad
@@ -92,3 +94,61 @@ def test_a_refused_view_gives_no_drawing_files(stored, adapter) -> None:
     assert err.value.details["reason"] == "cut_not_along_hole"
     assert err.value.details["stage"] == "sections"
     assert not list(folder.rglob("*.svg"))
+
+
+@pytest.fixture(scope="module")
+def crowded():
+    """A drawing with a real warning: two holes in a row, so two equal ``10.00`` labels overlap."""
+    with _workspace() as parts, _workspace() as folder:
+        ex = PrimitiveExecutor(parts, timeout_seconds=180)
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(flagship_drawing, "CORNERS", ((10, 10), (50, 10)))
+            part = build_part(ex)
+        source = ex.workspace_root / "documents" / f"{part}.FCStd"
+        top = {"id": "top", "kind": "orthographic", "direction": "top", "show_hidden": False}  # fmt: skip
+        spec = DrawingSpec.model_validate(
+            {
+                "drawing_spec_version": "1",
+                "source_document": "plate",
+                "source_revision_id": "rev_sample",
+                "source_sha256": _sha(source),
+                "standard": "ISO",
+                "projection": "first_angle",
+                "sheet": "A3",
+                "scale": 1.0,
+                "views": [top],
+                "title_block": flagship_drawing.FIELDS,
+            }
+        )
+        cad = FreeCADAdapter(executor=PrimitiveExecutor(folder, timeout_seconds=60))
+        assert cad.connect(AdapterConfig(workspace_root=folder)).ok
+        yield cad, build_drawing(spec, cad, source), Path(folder)
+
+
+def test_export_with_a_warning_is_written(crowded) -> None:
+    cad, result, _ = crowded
+    assert result.validation["status"] == "warn"
+    assert _sha(Path(str(result.preview_file))) == result.preview_sha256
+    out = cad._executor.execute(
+        "export_drawing",
+        {"format": "PDF", "name": "warned"},
+        source_document=result.document,
+    )
+    assert out.ok, out.error
+    assert out.data["validation"]["status"] == "warn"
+    assert _sha(Path(out.data["file"])) == out.data["sha256"]
+
+
+def test_export_with_a_failed_check_leaves_no_file(crowded, monkeypatch) -> None:
+    from cad_engine.executor import primitives
+
+    cad, result, folder = crowded
+    broken = [{"id": "broken", "status": "fail"}]
+    monkeypatch.setattr(primitives, "sheet_checks", lambda *_: broken)
+    out = cad._executor.execute(
+        "export_drawing",
+        {"format": "SVG", "name": "refused"},
+        source_document=result.document,
+    )
+    assert out.error.code == ErrorCode.GEOMETRY_VALIDATION_FAILED
+    assert not list(folder.rglob("refused*"))
