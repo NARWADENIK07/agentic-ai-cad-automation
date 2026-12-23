@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import random
 import re
 from pathlib import Path
 
@@ -11,7 +12,18 @@ from pydantic import ValidationError
 
 from cad_adapters.mock import drawing as mock_drawing
 from cad_engine.schemas.drawing import AddDimensionParams, normalize_drawing_params
-from engineering.drawing_engine import drawing_checks, read_pdf, render_pdf, render_svg
+from engineering.drawing_engine import (
+    callout_checks,
+    drawing_checks,
+    label_checks,
+    primitives,
+    read_pdf,
+    render_pdf,
+    render_svg,
+)
+from engineering.drawing_engine.labels import box_hits_line, text_box
+from engineering.drawing_engine.models import frame_rect
+from engineering.drawing_engine.primitives import _fits, build_primitives, column_mm
 from engineering.drawing_engine.dxf import plain_text, read_dxf, render_dxf
 from engineering.drawing_engine.models import DimensionModel, DrawingModel
 from engineering.drawing_engine.pdf import pdf_text
@@ -25,6 +37,7 @@ from engineering.drawing_engine.verify import dxf_checks
 from engineering.drawing_intake.parse import _DIM
 from tests.unit.test_adapters import mock
 from tests.unit.test_drawing_adapters import call, make
+from tests.unit.test_drawing_build import VIEWS as SHEET_VIEWS
 from tests.unit.test_drawing_build import (
     _adapter,
     _plate,
@@ -326,3 +339,87 @@ def test_the_count_in_a_dxf_never_stands_for_a_dimension(source, monkeypatch) ->
         changed = re.sub(rb"4\\U\+00D7 %%[cC]8", lambda _: wrong, data)
         assert changed != data
         assert dxf_checks(changed, model)[0]["status"] == "fail"
+
+
+# ---- step 6 and 8: the sheet ----------------------------------------------------------------
+def _boxes(model):
+    prim = build_primitives(model)
+    return prim, {
+        t.group: text_box(t.x, t.y, t.text, t.size_mm, t.anchor)
+        for t in prim.texts
+        if t.group.startswith("dim_")
+    }
+
+
+def test_no_dimension_line_crosses_a_text_on_the_flagship(source, monkeypatch) -> None:
+    result, model = _flagship(monkeypatch, source)
+    checks = {c["id"]: c for c in result.validation["checks"]}
+    assert checks["dimension_labels_clear"]["status"] == "pass"
+    prim, boxes = _boxes(model)
+    for line in prim.lines:
+        if line.group.startswith("dim_"):
+            hit = [g for g, b in boxes.items() if g != line.group and box_hits_line(b, line.points)]  # fmt: skip
+            assert hit == [], line
+    # The shortest lies next to the part: 10, 70, then the overall 80.
+    left = sorted((d for d in model.dimensions if d.axis == "y" and d.view == "v_top"), key=lambda d: d.value_mm)  # fmt: skip
+    assert [d.value_mm for d in left] == [10, 70, 80]
+    right_ends = [boxes[f"dim_{d.id}"][2] for d in left]
+    assert right_ends == sorted(right_ends, reverse=True)
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_a_sheet_with_scattered_holes_is_readable_or_says_so(
+    source, monkeypatch, seed
+) -> None:
+    """Random holes: every dimension text stays on the sheet and clear of every other dimension."""
+    rnd = random.Random(seed)
+    spots = rnd.sample([(x, y) for x in range(8, 113, 7) for y in range(8, 73, 7)], 6)
+    part = _part(
+        *((x, y, rnd.choice((4.0, 5.0, 6.5)), 10.0, THROUGH) for x, y in spots)
+    )
+    views = [v for v in SHEET_VIEWS if v["kind"] in ("orthographic", "isometric")]
+    result, model = _flagship(monkeypatch, source, part, views=views, sheet="A2")
+    x0, y0, x1, y1 = frame_rect("A2")
+    _, boxes = _boxes(model)
+    linear = [g for g in boxes if not g.endswith("_d")]
+    for g, b in boxes.items():
+        assert x0 < b[0] and b[2] < x1 and y0 < b[1] and b[3] < y1, g
+    (check,) = [c for c in result.validation["checks"] if c["id"] == "dimension_labels_clear"]  # fmt: skip
+    clashes = [c for c in check["measured"] if c[0] in linear and c[1] in linear]
+    assert clashes == []
+
+
+def test_a_short_line_has_its_text_beside_it() -> None:
+    assert _fits("10.00", "x", 12) and not _fits("10.00", "x", 10)
+    assert _fits("3.00", "y", 10) and not _fits("3.00", "y", 3)
+    assert column_mm(120) == 15.0 and column_mm(1200) > 15.0
+
+
+# ---- step 7: the checks ---------------------------------------------------------------------
+def test_the_printed_count_is_compared_with_the_circles(source, monkeypatch) -> None:
+    result, model = _flagship(monkeypatch, source)
+    ids = {c["id"]: c["status"] for c in result.validation["checks"]}
+    assert ids["callout_count_hole_group_0_d"] == "pass"
+    svg = render_svg(model)
+    for wrong in ("3× Ø8", "5× Ø8", "Ø8"):
+        (check,) = callout_checks(svg.replace("4× Ø8", wrong).encode(), model, _plate())
+        assert check["status"] == "fail", wrong
+    # A circle that is not on the sheet: the fourth hole is declared elsewhere.
+    part = _plate()
+    part["body"]["holes"][3]["center_mm"][0] -= 20
+    (check,) = callout_checks(svg.encode(), model, part)
+    assert (check["status"], check["expected"], check["measured"]) == ("fail", 4, 3)
+    old = DrawingModel.model_validate_json(OLD.read_text(encoding="utf-8"))
+    assert callout_checks(render_svg(old).encode(), old, _plate()) == []
+
+
+def test_a_line_through_a_text_is_a_warning_on_a_grouped_sheet(
+    source, monkeypatch
+) -> None:
+    _, model = _flagship(monkeypatch, source)
+    good = render_svg(model).encode()
+    assert label_checks(good, model)[0]["status"] == "pass"
+    # Put the vertical lines 7 mm apart again, as they were.
+    monkeypatch.setattr(primitives, "column_mm", lambda _: 7.0)
+    (check,) = label_checks(render_svg(model).encode(), model)
+    assert check["status"] == "warn" and check["measured"]

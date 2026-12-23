@@ -24,6 +24,7 @@ from engineering.drawing_engine import (
     drawing_checks,
     dxf_center_mark_omissions,
     dxf_checks,
+    callout_checks,
     hidden_hole_checks,
     label_checks,
     hole_skip_warning,
@@ -782,6 +783,7 @@ def run(
     }
     checks += section_checks(svg, model) + detail_checks(svg, model, targets)
     checks += center_mark_checks(svg, model, marked, insp, _recognized(insp))
+    checks += callout_checks(svg, model, insp)
     checks += hidden_hole_checks(svg, model, insp)
     if fmt != "DXF":  # TechDraw places the text of the DXF itself
         checks += label_checks(svg, model)

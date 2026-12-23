@@ -65,6 +65,7 @@ from engineering.drawing_engine import (
     dxf_center_mark_omissions,
     dxf_center_mark_warning,
     dxf_title_block_warning,
+    callout_checks,
     hidden_hole_checks,
     label_checks,
     hole_skip_warning,
@@ -481,6 +482,7 @@ class PrimitiveExecutor:
             source_model,
             list(envelope.data.get("recognized_holes", [])),
         )
+        checks += callout_checks(svg, model, source_model)
         checks += hidden_hole_checks(svg, model, source_model)
         if fmt != "DXF":  # TechDraw places the text of the DXF itself
             checks += label_checks(svg, model)

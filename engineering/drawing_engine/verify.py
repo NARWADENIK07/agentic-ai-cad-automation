@@ -1106,6 +1106,67 @@ def hidden_hole_checks(
     return checks
 
 
+def callout_checks(
+    svg: bytes, model: DrawingModel, source_model: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """``callout_count_<id>``: the count printed on the sheet is the number of circles the view shows (D-056).
+
+    ``expected`` is read from the text in the saved SVG, ``measured`` counts the drawn circles of that diameter
+    at the centers of the callout's holes. The holes come from the same inspection the planner used, so the
+    check is **not fully independent**: it finds a wrong text or a missing circle, not a hole the inspection
+    did not see.
+    """
+    callouts = [d for d in model.dimensions if d.kind == "diameter" and d.hole_indexes]
+    if not callouts:
+        return []
+    root = ET.fromstring(svg)
+    height = float((root.get("viewBox") or "0 0 0 0").split()[3])
+    holes = source_model["body"].get("holes") or []
+    box = source_model["body"]["bounding_box_mm"]
+    mid = [(a + b) / 2 for a, b in zip(box["min"], box["max"])]
+    views = {v.id: v for v in model.views}
+    groups = {g.get("id"): g for g in root.iter(f"{_SVG}g")}
+    checks = []
+    for d in callouts:
+        v, group = views[d.view], groups.get(f"dim_{d.id}")
+        texts = [t.text or "" for t in group.iter(f"{_SVG}text")] if group is not None else []  # fmt: skip
+        found = _CALLOUT.fullmatch(texts[0]) if len(texts) == 1 else None
+        printed = int(found[1]) if found else 1 if texts else 0
+        fits = [f for p in _svg_polylines(root, f"view_{v.id}") if (f := _fit_circle(p))]  # fmt: skip
+        radius = d.value_mm / 2 * v.scale
+        drawn = 0
+        for k in d.hole_indexes or []:
+            if k >= len(holes):
+                continue
+            center = [c - m for c, m in zip(holes[k]["center_mm"], mid)]
+            x, y = view_point(v.direction, center)
+            at = (
+                v.center_mm[0] + x * v.scale,
+                height - (v.center_mm[1] + y * v.scale),
+            )
+            drawn += any(
+                math.dist(f[0], at) <= CENTER_MARK_TOL_MM
+                and abs(f[1] - radius) <= max(0.01 * radius, _ROUNDING_GAP_MM)
+                for f in fits
+            )
+        ok = printed == drawn > 0
+        checks.append(
+            _check(
+                f"callout_count_{d.id}",
+                "drawing",
+                printed,
+                drawn,
+                None,
+                "",
+                ok,
+                ""
+                if ok
+                else f"The sheet says {printed} hole(s), but the view shows {drawn} such circle(s).",
+            )
+        )
+    return checks
+
+
 LABELS_CHECK_ID = "dimension_labels_clear"
 
 
@@ -1114,7 +1175,8 @@ def label_checks(svg: bytes, model: DrawingModel) -> list[dict[str, Any]]:
 
     ``measured`` lists ``[dimension group, other group]`` for each label box that meets a cutting-plane line, its
     arrows or letter, a detail circle's letter, or another dimension label. A clash is ``warn``, never
-    ``fail``: the drawing is right but hard to read. Text widths are estimates (``labels.text_box``).
+    ``fail``: the drawing is right but hard to read. With grouped callouts (D-056) it also lists a label that
+    another dimension's line passes through. Text widths are estimates (``labels.text_box``).
     """
     if not is_f33(model):
         return []
@@ -1137,13 +1199,15 @@ def label_checks(svg: bytes, model: DrawingModel) -> list[dict[str, Any]]:
             labels += [(gid, b) for b in boxes]
         elif gid.startswith(("cutline_", "detailcircle_")):
             letters += [(gid, b) for b in boxes]
-        if gid.startswith("cutline_"):
+        if gid.startswith("cutline_") or (model.grouped and gid.startswith("dim_")):
             lines += [(gid, [(x, -y) for x, y in p]) for p in _svg_polylines(root, gid)]
     clashes = set()
     for i, (gid, box) in enumerate(labels):
         clashes |= {(gid, o) for o, b in labels[i + 1 :] if boxes_meet(box, b)}
         clashes |= {(gid, o) for o, b in letters if boxes_meet(box, b)}
-        clashes |= {(gid, o) for o, pts in lines if box_hits_line(box, pts)}
+        clashes |= {
+            (gid, o) for o, pts in lines if o != gid and box_hits_line(box, pts)
+        }
     check = _check(
         LABELS_CHECK_ID,
         "drawing",

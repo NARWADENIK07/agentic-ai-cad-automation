@@ -36,11 +36,13 @@ from engineering.drawing_engine.models import (
     usable_rect,
 )
 from engineering.drawing_engine.primitives import (
+    COLUMN_MM,
     CUT_ARROW_MM,
     CUT_OVERRUN_MM,
     DIM_OFFSET_MM,
     DIM_STEP_MM,
     TEXT_MM,
+    column_mm,
 )
 from engineering.drawing_engine.standards import arrangement
 
@@ -105,11 +107,14 @@ def isometric_extent(size_mm: Sequence[float]) -> Point:
 
 
 def dimension_room(
-    views: Sequence[SheetView], dimensions: Iterable[tuple[str, str, str | None]]
+    views: Sequence[SheetView],
+    dimensions: Iterable[tuple[str, str, str | None]],
+    column: float = COLUMN_MM,
 ) -> dict[str, Room]:
     """The room of each view. ``dimensions`` holds ``(view id, kind, axis)`` for every planned dimension.
 
-    Horizontal dimensions stack below a view and vertical ones to its left, as ``primitives`` draws them.
+    Horizontal dimensions stack below a view and vertical ones to its left, as ``primitives`` draws them;
+    ``column`` is the distance between two vertical ones (``primitives.column_mm``).
     """
     stacks = {v.id: {"x": 0, "y": 0, "diameter": 0} for v in views}
     for view_id, kind, axis in dimensions:
@@ -120,7 +125,7 @@ def dimension_room(
         n = stacks[v.id]
         room = {"left": EDGE_MM, "bottom": EDGE_MM, "right": EDGE_MM, "top": CAPTION_MM}
         if n["y"]:
-            room["left"] = DIM_OFFSET_MM + DIM_STEP_MM * (n["y"] - 1) + LABEL_MM
+            room["left"] = DIM_OFFSET_MM + column * (n["y"] - 1) + LABEL_MM
         if n["x"]:
             room["bottom"] = DIM_OFFSET_MM + DIM_STEP_MM * (n["x"] - 1) + EDGE_MM
         if n["diameter"]:
@@ -466,7 +471,7 @@ def layout_sheet(
     unknown = sorted(set(fixed) - ids)
     if unknown:
         raise LayoutError("unknown_view", unknown)
-    rooms = dimension_room(views, dimensions)
+    rooms = dimension_room(views, dimensions, column_mm(max(size_mm)))
     area = usable_rect(sheet, note_count)
     failure: LayoutError | None = None
     ratios = (

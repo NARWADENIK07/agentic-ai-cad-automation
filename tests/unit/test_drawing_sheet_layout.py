@@ -160,7 +160,8 @@ def test_the_same_input_gives_the_same_layout() -> None:
 def test_room_by_hand() -> None:
     rooms = dimension_room([TOP, SECTION], DIMS)
     # Top: 5 horizontal and 5 vertical dimensions, diameters, and the cut arrows pointing up.
-    assert rooms["top"] == Room(left=51.0, bottom=39.0, right=15.0, top=13.0)
+    # Vertical dimensions are 15 mm apart (D-056): 8 + 4 x 15 + 15 for the outermost text.
+    assert rooms["top"] == Room(left=83.0, bottom=39.0, right=15.0, top=13.0)
     assert rooms["sec_a"] == Room(left=23.0, bottom=3.0, right=3.0, top=6.0)
 
 

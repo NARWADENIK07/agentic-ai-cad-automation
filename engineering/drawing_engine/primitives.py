@@ -29,6 +29,7 @@ from engineering.drawing_engine.regions import hatch_lines
 
 DIM_OFFSET_MM = 8.0  # first dimension line distance from the view
 DIM_STEP_MM = 7.0  # distance between stacked dimension lines
+COLUMN_MM = 15.0  # the same for vertical dimensions with grouped callouts: wide enough for ``120.00`` (D-056)
 TEXT_MM = 3.5
 ARROW_MM = 2.5
 NOTE = "Geometry only. Not a compliance, fit or manufacturability check."
@@ -119,8 +120,13 @@ def _linear(
     offset_from: float,
     label: str,
     out: Primitives,
+    beside: bool = False,
 ) -> None:
-    """Dimension line between sheet points ``a`` and ``b`` along ``axis`` at ``offset_from``."""
+    """Dimension line between sheet points ``a`` and ``b`` along ``axis`` at ``offset_from``.
+
+    ``beside`` puts the text next to the line's lower or left end, for a line too short to carry it. No other
+    dimension passes there: all of them start at the part's lower left edges.
+    """
     if axis == "x":
         ya = offset_from
         p1, p2 = (a[0], ya), (b[0], ya)
@@ -135,7 +141,9 @@ def _linear(
             )
         )
         out.texts.append(
-            Text(group, (p1[0] + p2[0]) / 2, ya + 1.2, label, anchor="middle")
+            Text(group, min(a[0], b[0]) - 1.2, ya - TEXT_MM / 3, label, anchor="end")
+            if beside
+            else Text(group, (p1[0] + p2[0]) / 2, ya + 1.2, label, anchor="middle")
         )
     else:
         xa = offset_from
@@ -151,7 +159,9 @@ def _linear(
             )
         )
         out.texts.append(
-            Text(group, xa - 1.2, (p1[1] + p2[1]) / 2, label, anchor="end")
+            Text(group, xa, min(a[1], b[1]) - 1.2 - TEXT_MM, label, anchor="middle")
+            if beside
+            else Text(group, xa - 1.2, (p1[1] + p2[1]) / 2, label, anchor="end")
         )
     out.lines.append(Line(group, (p1, p2), 0.2))
     length = math.dist(p1, p2) or 1.0
@@ -209,11 +219,20 @@ def build_primitives(model: DrawingModel) -> Primitives:
         if base is not None and circle is not None:
             _detail(v, base, circle, out)
     stack: dict[tuple[str, str], int] = {}
+    places = _places(model) if model.grouped else {}
     for d in model.dimensions:
         v = views.get(d.view)
         if v is None:
             continue
-        _dimension(d, v, stack, out, d.text_for(model.standard))
+        label = d.text_for(model.standard)
+        if d.id in places:
+            a, b = _to_sheet(v, d.p1), _to_sheet(v, d.p2)
+            axis, sb = d.axis or "x", v.sheet_bounds()
+            edge = sb.min[1] if axis == "x" else sb.min[0]
+            beside = not _fits(label, axis, math.dist(a, b))
+            _linear(f"dim_{d.id}", a, b, axis, edge - places[d.id], label, out, beside)
+            continue
+        _dimension(d, v, stack, out, label)
     for v in model.views:
         _center_marks(v, out)
     if is_v2(model):
@@ -269,6 +288,39 @@ def _title_block_f24(
             "end",
         )
     )
+
+
+def column_mm(longest_mm: float) -> float:
+    """Distance between vertical dimension lines whose texts are at most as long as ``longest_mm`` written out."""
+    x0, _, x1, _ = text_box(0, 0, f"{longest_mm:.2f}", TEXT_MM, "start")
+    return max(COLUMN_MM, x1 - x0 + 2.4)
+
+
+def _places(model: DrawingModel) -> dict[str, float]:
+    """Distance from the view to each linear dimension of a sheet with grouped callouts (D-056 point 6).
+
+    The shortest lies next to the part and an overall size outside an equal position, so no dimension line
+    crosses the text of another one.
+    """
+    stacks: dict[tuple[str, str], list[DimensionModel]] = {}
+    for d in model.dimensions:
+        if d.kind != "diameter":
+            stacks.setdefault((d.view, d.axis or "x"), []).append(d)
+    places: dict[str, float] = {}
+    for (_, axis), dims in stacks.items():
+        step = DIM_STEP_MM if axis == "x" else column_mm(max(d.value_mm for d in dims))
+        dims.sort(key=lambda d: (round(d.value_mm, 2), d.kind != "position", d.id))
+        for level, d in enumerate(dims):
+            places[d.id] = DIM_OFFSET_MM + step * level
+    return places
+
+
+def _fits(label: str, axis: str, length: float) -> bool:
+    """Whether a dimension line of ``length`` sheet mm can carry its text without touching its own ends."""
+    x0, y0, x1, y1 = text_box(0, 0, label, TEXT_MM, "start")
+    if axis == "x":
+        return length >= x1 - x0 + 1.0
+    return length >= 2 * max(y1, -y0) + 1.0  # the text stands on the middle of the line
 
 
 def _dimension(
