@@ -80,55 +80,37 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 
 ### F33 (IN_PROGRESS, started 2026-12-22)
 
-- **Branch:** `feature/F33-drawing-workspace`. **Last code commit:** `b517939` (stage a3, DXF). **Checkpoint commit:** the `wip(F33)` commit that follows it.
-- **Phase:** Step 3 (runtime and adapter). Stages a1, a2, a3 done. Stages b to e not started. The owner approved D-047 and D-048 with five conditions (see D-048 addenda; condition 5: `inspect_shape` calls `_measure_holes`, no second copy).
+- **Branch:** `feature/F33-drawing-workspace`. **Last code commit:** `b9532f1` (stage b, first part). **Checkpoint commit:** the `wip(F33)` commit that follows it.
+- **Phase:** Step 3, stage (b), **stopped for owner approval of D-047 addendum 1** (new C15 fields `base_view` and `cut_material_points`, `add_dimension` kind `depth`). Stages a1 `a2049aa`, a2 `47fac62`, a3 `b517939` are done.
 
-**Done, in commit order (Step 2 and earlier as before; new here):**
-- `2d9330a` 2g renderers and sheet checks; `ea34869` naming guard (D-S7, `bad_object_name` in `details.problems[].reason`).
-- `a2049aa` stage a1: `create_drawing.projection` (required, no default; ASME allows only third angle) and `add_view.show_hidden` (required, `StrictBool`). Every caller passes the F24 values, so F24 output is byte-identical. Tests: `tests/unit/test_drawing_params_v3.py` (15).
-- `47fac62` stage a2: hidden lines. FreeCAD sets `HardHidden`, reads `getHiddenEdges`, and the saved SVG is read back (`tests/adapters/test_drawing_stage_a_freecad.py`, 2). Mock: `synth.hidden_edges`. Tests: `tests/unit/test_drawing_hidden_lines.py` (8).
-- `b517939` stage a3: DXF export. `engineering/drawing_engine/dxf.py` (`render_dxf`, `read_dxf`). `dxf_checks` (`dxf_reread`). TechDraw writes into `staging/`, the app copies to `exports/` and deletes the staged copy. D-048 addendum 1: TechDraw's headless DXF omits hole position dimensions; the derived omission set is reported as `report.dxf_omitted` and warning `DXF_OMITS_DIMENSIONS`. `drawing_dxf` true in both adapters (FreeCAD only after its real DXF test passed). Tests: `tests/unit/test_drawing_dxf.py` (9, incl. mock/FreeCAD omission conformance), FreeCAD DXF test in `test_drawing_stage_a_freecad.py`.
+**Done in stage (b):**
+- `inspect_shape` in the runtime and both adapters (D-048 addendum 2). Holes come from `_measure_holes`; no second hole rule.
+- Automatic scale works for a part without a Body (a primitive).
+- The layout keeps room for the notes: `note_count` on `place_views` and `check_layout` (D-046 addendum 5). No C14 id. `auto_scale` does not take the note count yet: the Step 4 build service must pass it, or a scale can be chosen that `place_views` then refuses.
+- `formats.drawing_export` in both adapters. CONTRACTS had listed it as done in stage a3; it was not.
+- Spike on real FreeCAD (`output/spike_f33/b/sec.py`, git-ignored): the regions enclosed by a reopened section view's edges are 822 + 270 mm2 material, equal to the `Part` slice and to hand calculation (1092). Numbers are in D-047 addendum 1.
 
-**Tests at `b517939` (run on the committed code):**
-- `python -m pytest -q -m "not freecad and not integration" tests/unit tests/adapters tests/agent tests/api` : **1367 passed, 6 skipped, 136 deselected** (138.9 s).
-- `python -m pytest -q -m freecad tests/adapters/test_drawing_freecad.py tests/adapters/test_drawing_stage_a_freecad.py` : **12 passed** (FreeCAD 1.1.4, Linux, 58.5 s).
-- `python -m ruff check .` : clean. `python -m ruff format --check .` : 523 files already formatted.
-- F24 mock baseline: SVG `c6317748555bd313e1a09c31e834b5c651bcc87f6c58792cf337490e5d7dd980` (16462 bytes), PDF `57f530201530943b2e3e29308dc95764b4ddcc1746336c93803747bac58626a3` (8996 bytes). Both match.
-- **Failing tests: none.**
+**Not started (waits for the approval):** `add_section_view`, cut line, hatch, depth, the cut-face check and its negative test, `drawing_sections` (still false in both adapters).
 
-**Not done (Step 3 remainder):**
-- Stage (b): `add_section_view` with an independent cut-face check (expected area from a `Part` slice, compared with the hatch polygon area read back from the saved SVG, 1 % tolerance; stop if they share a source); `inspect_shape` calling `_measure_holes`; `drawing_sections`; C15 ViewModel optional fields (ADR addendum, next step 2 below).
-- Stage (c): `add_detail_view`, `drawing_details`. Stage (d): `add_annotation`, `set_title_block`, center marks (S6). Stage (e): S9 timing and flagship run.
-- Naming guard test 6a FreeCAD half (saved `view_<id>` names reopened in a fresh process) not written.
-- Web UI does not show the DXF omission warning yet (F33 step 7).
-- Section hatch, cutting-plane line and detail circle are not drawn (F33-HATCH).
+**Tests at `b9532f1`:**
+- Non-FreeCAD suite: **1378 passed, 6 skipped, 141 deselected**.
+- FreeCAD drawing and inspect_shape tests: **17 passed** (FreeCAD 1.1.4, Linux, 61 s).
+- `ruff check` and `ruff format --check` clean (525 files). F24 mock hashes unchanged: SVG `c6317748555bd313e1a09c31e834b5c651bcc87f6c58792cf337490e5d7dd980`, PDF `57f530201530943b2e3e29308dc95764b4ddcc1746336c93803747bac58626a3`.
+- Failing tests: none. The 6 skips are optional packages.
 
 **Next steps, in order (start here):**
-1. Stop and show the owner the stage (a3) summary before stage (b).
-2. ADR addendum for C15: optional `ViewModel` fields for the section cut line, detail circle and hatch polygons (default empty, so F24 and 2g data load unchanged). Needed before stage (b) draws anything.
-3. Stage (b) per the owner's conditions: schemas (`add_section_view`), runtime (`_op_add_section_view`, section hatch in the saved SVG), independent cut-face check, `inspect_shape` via `_measure_holes`, FreeCAD read-back tests, compatibility tests in the same commit.
-4. Stages (c), (d), (e) in order after (b). Each: full non-FreeCAD suite, FreeCAD drawing tests, lint and format, commit, checkpoint.
+1. Owner approves or changes D-047 addendum 1.
+2. Fields with their compatibility tests; pure region code (regions enclosed by view edges, area of those holding a material point); renderers for cut line and hatch; `section_<id>_hatch_area`.
+3. Runtime `_op_add_section_view`. `_op_export_drawing` reads only `TechDraw::DrawViewPart` objects today; section views have TypeId `TechDraw::DrawViewSection`.
+4. Real FreeCAD tests read back from saved output: a section through a blind and a through hole, and a wrong hatch that must fail. Then `drawing_sections` true in both adapters, stage gate, commit.
+5. Stages (c) detail view, (d) annotation, title block, center marks, (e) S9 timing and flagship run. Also open: naming guard test 6a on FreeCAD, `left` view acceptance.
 
-**Failing or skipped tests and suspected cause:** no failing tests. 6 skipped are optional packages (unchanged from before F33).
-
-**Decisions made, not yet in DECISIONS.md:** none. D-048 addendum 1 (DXF omissions) is written.
-
-**Questions still open for the owner:**
-1. F33-INSP-1 and F33-INSP-2: may `inspect_document` gain counterbore, countersink, stepped bore and pocket fields? C15 change, needs an ADR. Blocks: counterbore and pocket sections.
-2. F33-SYMBOL: confirm the ISO 5456-2 (or IS/SP 46) graphic projection symbol orientation. Blocks: the graphic symbol only.
-3. F33-DEPTH-MODEL: approve an ADR amendment so `DimensionModel` can carry kind `depth`. Blocks: depth dimensions on the sheet.
-4. F33-K2: approve the timing of the ISO first-angle flip (visible output change), after Step 3, with before and after flagship drawings.
-5. Notes-versus-view clearance: C14 check id (needs ADR), or layout reserves space for notes?
-
-**Open issues still open (PROGRESS, Open issues):** F33-INSP-1, F33-INSP-2, F33-DEPTH-MODEL, F33-WIRE, F33-SYMBOL, F33-K2, F33-2D, F33-HATCH, F33-NOTES-LAYOUT, F33-DXF-POSDIM (new, low).
+**Questions for the owner:** only D-047 addendum 1. Settled 2026-12-23 without a contract change: F33-INSP-1 and F33-INSP-2 stay deferred to F38 (Q4 option C); F33-SYMBOL keeps the text label until the graphic is checked against the standard; F33-K2 stays its own step after Step 3 (Q5); notes use reserved room (Q7).
 
 **Commands to resume:**
-- Drawing unit tests (about 6 s): `python -m pytest -q tests/unit/test_drawing_*.py`
-- Full non-FreeCAD suite (about 140 s; run with timeout 600000): `python -m pytest -q -m "not freecad and not integration" tests/unit tests/adapters tests/agent tests/api`
-- FreeCAD drawing tests (about 60 s): `python -m pytest -q -m freecad tests/adapters/test_drawing_freecad.py tests/adapters/test_drawing_stage_a_freecad.py`
-- Lint and format gate: `python -m ruff check .` and `python -m ruff format --check .`
-- F24 baseline hashes: `python /tmp/claude-1000/s/736821401343/scratchpad/baseline_f24.py` (from the repo root; the scratchpad is session-specific, recreate it if missing)
-- FreeCAD binary: `/snap/bin/freecad.cmd`.
+- Non-FreeCAD suite (run the folders in parallel): `python -m pytest -q -m "not freecad and not integration" tests/unit` and the same for `tests/adapters`, `tests/agent`, `tests/api`
+- FreeCAD: `python -m pytest -q -m freecad tests/adapters/test_drawing_freecad.py tests/adapters/test_drawing_stage_a_freecad.py tests/adapters/test_inspect_shape_freecad.py`
+- `python -m ruff check .` and `python -m ruff format --check .`
 
 ## Environment facts
 
@@ -203,10 +185,9 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | F33-2D | Section and detail **proposals** are done in 2d (`proposals.py`). Their **placement on the sheet** (beside the base view along the cut; near the anchor) is not done: `place_views` does not place sections or details yet. | medium | Step 2g or Step 3, decided at that step's start |
 | F33-DETAIL-SCALE | RESOLVED 2026-12-22: the detail ratio is absolute, relative to the real part (ISO 5455). Ø1.5 at 1:2 gives 5:1 and draws 7.5 mm, as the spec's test 4 says. The code had multiplied the sheet scale in (label 10:1); fixed in `proposals.py`, with hand tests for label and drawn size. | — | Closed |
 | F33-HATCH | Section hatch (45 degrees), cutting-plane line with arrows and detail circle are not drawn. The model has no cut-face, cut-line or detail-circle data (C15). Needs an ADR addendum for optional fields on `ViewModel` and the runtime data (Step 3). | medium | F33 Step 3, after the ADR addendum (next steps 1 and 2 in the WIP block) |
-| F33-NOTES-LAYOUT | The notes block is drawn top left but neither the layout (`layout.py`) nor a check reserves room for it. A notes-versus-view clearance check would need a new C14 id (ADR). | medium | Owner decision (WIP question 6); else layout reserves notes space |
 | F33-INSP-1 | `inspect_document` (Body path) silently drops counterbores, countersinks and stepped bores (`_measure_holes` ignores them). 2d reports them as `needs_input` for any part with holes. Fix needs a C15 addition (ADR) or the F22 recognizer on the Body path. | medium | Owner decision; ADR before the inspection changes |
 | F33-INSP-2 | `inspect_document` does not return pocket position or profile. Pocket sections are `needs_input` (`pocket_position`). | medium | Owner decision; C15 addition with ADR |
-| F33-DEPTH-MODEL | `DimensionModel` does not accept kind `depth`, and its axis rule needs an axis for non-diameter kinds. Planned depth dimensions cannot reach the adapters until this changes. | medium | ADR amendment in F33 Step 3, before any adapter draws depth |
+| F33-DEPTH-MODEL | `DimensionModel` does not accept kind `depth`, and its axis rule needs an axis for non-diameter kinds. Planned depth dimensions cannot reach the adapters until this changes. | medium | Kind approved in D-047 point 2; the `add_dimension` parameters are proposed in D-047 addendum 1 point 6 |
 | F33-DXF-POSDIM | The DXF omits hole position dimensions: TechDraw's headless writer cannot write circle centres, so the app does not draw them into the DXF (D-048 addendum 1). The SVG and PDF carry them. Reported as `report.dxf_omitted` and warning `DXF_OMITS_DIMENSIONS`. | low | Revisit when a headless TechDraw can write position dimensions, or when the app can draw them as text (needs an ADR) |
 | F33-WIRE | The 2d to 2f rules are pure functions. Nothing calls them yet: no runtime op draws grouped callouts, side holes, depth, the title block, notes, hidden lines, sections or details. The adapters and runtime do this in Step 3. | high | F33 Step 3 |
 | F00 | `CADExecutor.run_macro` returns no `log_file`; `create_box` error says `Check log: None` | low | F02 |
