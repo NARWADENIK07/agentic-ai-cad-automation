@@ -1178,6 +1178,24 @@ def dxf_view_graphics_warning(omitted: list[str]) -> dict[str, str]:
     }
 
 
+DXF_HIDDEN_EDGES_CODE = "DXF_HIDDEN_EDGES_SOLID"
+
+
+def dxf_solid_hidden_edges(model: DrawingModel) -> list[str]:
+    """Ids of the views with hidden edges: TechDraw writes those edges in the DXF as solid lines."""
+    return [v.id for v in model.views if v.hidden_edges]
+
+
+def dxf_hidden_edges_warning(views: list[str]) -> dict[str, str]:
+    """The export warning for hidden edges that look like visible ones in the DXF (D-063)."""
+    return {
+        "code": DXF_HIDDEN_EDGES_CODE,
+        "message": "The DXF draws hidden edges as solid lines, so they look like visible edges. Views: "
+        + ", ".join(views)
+        + ". In the SVG and PDF they are dashed.",
+    }
+
+
 _HOLE_SKIP = re.compile(r"hole_(?:group_)?\d+")
 _HOLE_NUMBER = re.compile(r"hole_(\d+)")
 HOLE_SKIP_CODE = "DRAWING_OMITS_HOLES"

@@ -61,6 +61,7 @@ from engineering.drawing_engine import (
     dxf_omission_warning,
     dxf_projection_warning,
     dxf_title_block_warning,
+    dxf_hidden_edges_warning,
     dxf_view_graphics_warning,
 )
 from common.errors import CADError, ErrorCode
@@ -595,6 +596,9 @@ class MockAdapter:
         undrawn = data.get("report", {}).get("dxf_omitted_view_graphics")
         if undrawn:
             warnings.append(dxf_view_graphics_warning(undrawn))
+        solid = data.get("report", {}).get("dxf_solid_hidden_edges")
+        if solid:
+            warnings.append(dxf_hidden_edges_warning(solid))
         return ResultEnvelope.ok_result(
             data, warnings=warnings, diagnostics=diagnostics
         )

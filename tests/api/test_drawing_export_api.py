@@ -21,7 +21,7 @@ from tests.unit.test_drawing_build import FIELDS
 
 SVG = "{http://www.w3.org/2000/svg}"
 FORMATS = ["PDF", "SVG", "DXF", "FCStd"]
-DXF_WARNINGS = {"DXF_OMITS_DIMENSIONS", "DXF_OMITS_TITLE_BLOCK", "DXF_OMITS_CENTER_MARKS", "DXF_OMITS_VIEW_GRAPHICS"}  # fmt: skip
+DXF_WARNINGS = {"DXF_OMITS_DIMENSIONS", "DXF_OMITS_TITLE_BLOCK", "DXF_OMITS_CENTER_MARKS", "DXF_OMITS_VIEW_GRAPHICS", "DXF_HIDDEN_EDGES_SOLID"}  # fmt: skip
 EVIL = "<script>alert(1)</script>"
 BREAK = "x) Tj ET Q /JS (app.alert\\(1\\)) (<b>&amp;"
 

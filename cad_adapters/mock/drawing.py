@@ -23,6 +23,7 @@ from engineering.drawing_engine import (
     detail_target,
     drawing_checks,
     dxf_center_mark_omissions,
+    dxf_solid_hidden_edges,
     dxf_view_graphics_omissions,
     dxf_checks,
     callout_checks,
@@ -849,6 +850,11 @@ def run(
                         "dxf_omitted_view_graphics": dxf_view_graphics_omissions(model),
                     }
                     if fmt == "DXF"
+                    else {}
+                ),
+                **(
+                    {"dxf_solid_hidden_edges": dxf_solid_hidden_edges(model)}
+                    if fmt == "DXF" and dxf_solid_hidden_edges(model)
                     else {}
                 ),
                 **(

@@ -72,6 +72,8 @@ from engineering.drawing_engine import (
     dxf_omits_projection,
     dxf_projection_warning,
     dxf_title_block_warning,
+    dxf_hidden_edges_warning,
+    dxf_solid_hidden_edges,
     dxf_view_graphics_omissions,
     dxf_view_graphics_warning,
     export_refusal,
@@ -620,6 +622,10 @@ class PrimitiveExecutor:
             if undrawn:
                 data["report"]["dxf_omitted_view_graphics"] = undrawn
                 warnings.append(dxf_view_graphics_warning(undrawn))
+            solid = dxf_solid_hidden_edges(model)
+            if solid:
+                data["report"]["dxf_solid_hidden_edges"] = solid
+                warnings.append(dxf_hidden_edges_warning(solid))
         return ResultEnvelope.ok_result(data, warnings=warnings, diagnostics=diag())
 
     def probe_runtime(self) -> ResultEnvelope[dict[str, Any]]:

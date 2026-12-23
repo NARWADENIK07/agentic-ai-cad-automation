@@ -130,12 +130,15 @@ def test_the_dxf_warnings_name_everything_the_file_lacks(cad, name) -> None:  # 
     out = _export(cad, result.document, "DXF")
     svg = Path(_export(cad, result.document, "SVG").data["file"]).read_text("utf-8")
     messages = {w.code: w.message for w in out.warnings}
-    assert {
+    expected = {
         "DXF_OMITS_DIMENSIONS",
         "DXF_OMITS_TITLE_BLOCK",
         "DXF_OMITS_CENTER_MARKS",
         "DXF_OMITS_VIEW_GRAPHICS",
-    } == set(messages)
+    }
+    if name == "flagship":  # its front and left views show hidden edges
+        expected.add("DXF_HIDDEN_EDGES_SOLID")
+    assert expected == set(messages)
     said = messages["DXF_OMITS_VIEW_GRAPHICS"]
     omitted = out.data["report"]["dxf_omitted_view_graphics"]
 
@@ -158,3 +161,44 @@ def test_the_dxf_warnings_name_everything_the_file_lacks(cad, name) -> None:  # 
     assert "view labels" in said
     for words in ("section hatch", "cutting-plane line", "detail circle"):
         assert (words in said) == (name == "flagship"), words
+
+
+@pytest.mark.parametrize(
+    ("shown_in", "solid"),
+    [
+        (("front", "left"), ["front", "left"]),
+        ((), []),
+        (("front",), ["front"]),  # only the view that has them is named
+    ],
+)
+def test_the_dxf_warns_of_hidden_edges(cad, shown_in, solid) -> None:  # noqa: F811
+    """D-063. The number of lines in the saved DXF is compared with the same view without hidden edges."""
+    spec = {**_json("flagship", "spec.json"), "layout_rules": 3, "layout": {}}
+    views = [v for v in spec["views"] if v["kind"] == "orthographic"]
+    assert {v["id"] for v in views} == {"front", "top", "left"}
+    spec["views"] = [{**v, "show_hidden": v["id"] in shown_in} for v in views]
+    result = build_drawing(DrawingSpec.model_validate(spec), cad, RULES2 / "flagship" / "part.FCStd")  # fmt: skip
+    out = _export(cad, result.document, "DXF")
+    svg = Path(_export(cad, result.document, "SVG").data["file"]).read_text("utf-8")
+    assert sorted(re.findall(r'<g id="view_([a-z]+)_hidden"', svg)) == solid
+    said = [w.message for w in out.warnings if w.code == "DXF_HIDDEN_EDGES_SOLID"]
+    assert out.data["report"].get("dxf_solid_hidden_edges", []) == solid
+    assert len(said) == (1 if solid else 0)
+    if said:
+        assert f"Views: {', '.join(solid)}." in said[0]
+    entities = _entities(Path(out.data["file"]).read_bytes())
+    # What the warning says: the lines are there, and the file has no dashed line type to tell them apart.
+    types = {e[2].upper() for e in entities if e[0] == "LTYPE"}
+    assert types <= {"BYBLOCK", "BYLAYER", "CONTINUOUS"}
+    front = [e for e in entities if e.get(8) == "view_front" and e[0] in ("LINE", "SPLINE")]  # fmt: skip
+    inside = [
+        e for e in front
+        if e[0] == "LINE" and e[10] == e[11] and float(e[10]) not in _ends(front)
+    ]  # fmt: skip
+    assert bool(inside) == ("front" in solid)
+
+
+def _ends(lines: list[dict[int, str]]) -> set[float]:
+    """The left and right end of a view: x of its outline."""
+    xs = [float(e[c]) for e in lines if e[0] == "LINE" for c in (10, 11)]
+    return {min(xs), max(xs)}

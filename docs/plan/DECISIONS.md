@@ -1204,3 +1204,13 @@ Decision:
 3. The file does not change, for old and new drawings. The warning is about the file, so the export of an old drawing has it too; its bytes are as before (`tests/fixtures/drawings/rules2`, by hash).
 
 **Logged, not built** (they need another file): thin arrowheads outside the span, and hidden edges drawn as solid lines (F33-DXF-ARROWS, F33-DXF-HIDDEN).
+
+## D-063 The DXF export warns that hidden edges are solid (F33-DXF-HIDDEN)
+
+**Status:** decided by the owner (2026-12-24): a warning now, no change to the DXF; dashed lines stay a logged issue. The names of the code and the report field are details of the build. Contracts 1.31, additive.
+
+**Context.** TechDraw writes the hidden edges of a view on the same layer as the visible ones, and the file defines only the line type CONTINUOUS. A person reading the DXF takes them for visible edges.
+
+1. A DXF export of a drawing with hidden edges has the warning `DXF_HIDDEN_EDGES_SOLID` and `report.dxf_solid_hidden_edges` (the view ids), in both adapters. Without hidden edges there is neither.
+2. A view counts when the drawing has hidden edges in it, not when they were only asked for. FreeCAD also reports the lower outline of a plate as hidden in its top view; the SVG has those lines too, so the warning names that view.
+3. The file does not change. As in D-062, the export of an old drawing has the warning, and its bytes are as before.
