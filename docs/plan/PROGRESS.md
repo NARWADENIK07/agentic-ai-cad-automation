@@ -59,7 +59,11 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 - **Done:** D-055. `backend/app/services/idempotency.py` (`OldScope`, length check), `backend/app/services/documents.py` (`rollback`), `tests/api/test_idempotency_scope.py`.
 - **Every place that gives `run_once` a scope:** `rollback:<name>` was the only one built from a name; fixed. Already fixed words on `main`: `request`, `batch`, `change.create`, `knowledge.add`, `rules.add`, `workflow_run`, `workflow`. On the F33 branch only: `export`, `drawing_sheet`, `drawing_layout`.
 - **Before and after on postgres:16** (first call, then the retry): 23 characters 201 and 200, 3 revisions, both times. 24, 40 and 80 characters: before 500 and 500 with 3, then 4 revisions; after 201 and 200 with 3 revisions. SQLite: 201 and 200 with 3 revisions, before and after.
-- **Tests:** @@TESTS@@
+- **Tests:** Linux, FreeCAD 1.1.4.
+  - This branch: without FreeCAD **1807 passed, 6 skipped** (`main`: 1803 collected, plus 10 new); FreeCAD **151 passed, 1 skipped** (152 collected on `main` too). `main` has neither F32 nor F33, so the totals are lower than on F33.
+  - Local trial merge with F33 (thrown away, not pushed): without FreeCAD **2537 passed, 6 skipped** (2526, plus 1 new on F33 and 10 of CH-3); FreeCAD **241 passed, 1 skipped**, the same as F33. In a first run there the two timed drawing flows took 46 and 72 s (limit 30 s) beside the other parts and the user's own programs; alone 19 to 28 s. Run them alone.
+  - PostgreSQL 16: 8 passed here, and in the trial merge together with the migration tests 10 passed. The container is removed.
+  - `ruff check`, `ruff format --check` and `openapi.json` clean. Not run: Vitest and Playwright (no web change), Windows, live Onshape.
 - **When F33 and this branch meet:** delete `tests/api/test_idempotency_postgres.py` of F33 (its strict `xfail` marks fail once the fix is there; `test_idempotency_scope.py` replaces it) and close its open issue F33-IDEMPOTENCY-SCOPE. The code merges without a conflict; the documents under `docs/plan` conflict.
 - **Next:** nothing is approved. F33 goes on on its own branch (`feature/F33-drawing-workspace`); its PROGRESS there says what is left.
 - **PostgreSQL test:** `docker run -d --name <own name> --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD=... -p 127.0.0.1::5432 postgres:16`, then `CADSTUDIO_TEST_POSTGRES_URL=postgresql+psycopg://... .venv/bin/python -m pytest -m integration tests/api/test_idempotency_scope.py`, then remove only that container.
