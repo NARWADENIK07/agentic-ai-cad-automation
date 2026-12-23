@@ -1088,7 +1088,7 @@ Decision:
 
 ## D-057 First-angle for ISO drawings, and every new sheet states its projection (K-2)
 
-**Status:** accepted by the owner (2026-12-23), with the label on plain sheets, the refusal of a mismatch and six additions. Closes F33-K2. Contracts 1.25. **Replacing `tests/fixtures/drawings/flagship_plate.svg` waits for the owner**, who asked to see the before and after first.
+**Status:** accepted by the owner (2026-12-23), with the label on plain sheets, the refusal of a mismatch and six additions. Closes F33-K2. Contracts 1.25. The reference `tests/fixtures/drawings/flagship_plate.svg` was replaced by the first-angle sheet on 2026-12-23, after the owner looked at the before and after.
 
 **Context.** Audit K-2: an ISO sheet was laid out third-angle and did not say so. Drawings made in the app were already right (stated, suggested, checked). What was left: `layout_views` drew third-angle whatever was asked, plain sheets (without a title block) printed no projection, and a plain sheet that stated first-angle but was drawn third-angle was exported with `pass` (reproduced on FreeCAD).
 
@@ -1108,6 +1108,6 @@ Decision:
 **Changes by design:**
 - A plain sheet that records its projection: the label is added. In a FreeCAD test this line is the only difference from the same sheet without a record.
 - `examples/drawing_roundtrip`: first-angle, so its views change places and it has the label.
-- `flagship_plate.svg`, when the owner agrees. No test reads it. Third-angle, today's code draws it the same except for the file checksum and the label.
+- `tests/fixtures/drawings/flagship_plate.svg`: replaced, now first-angle with the label (made by FreeCAD). No test reads it. Asked for third-angle, today's code draws the old one the same except for the file checksum and the label.
 
 **Stored drawings.** No migration, no file rewritten, revisions keep their stored previews. A plain drawing with a record gets the label at its next export, and is refused there when its views do not match.

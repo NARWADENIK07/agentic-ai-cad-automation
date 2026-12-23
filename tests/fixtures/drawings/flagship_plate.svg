@@ -8,135 +8,136 @@
 <g id="titleblock">
   <polyline points="10,267 410,267" fill="none" stroke="#000" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round"/>
   <text x="13" y="275" font-size="5" font-family="Helvetica, Arial, sans-serif" text-anchor="start">Mounting plate</text>
-  <text x="13" y="281" font-size="2.8" font-family="Helvetica, Arial, sans-serif" text-anchor="start">Source: holed  sha256 da7041025cd6</text>
+  <text x="13" y="281" font-size="2.8" font-family="Helvetica, Arial, sans-serif" text-anchor="start">Source: holed  sha256 ab34746a5218</text>
   <text x="13" y="285" font-size="2.4" font-family="Helvetica, Arial, sans-serif" text-anchor="start">Geometry only. Not a compliance, fit or manufacturability check.</text>
   <text x="407" y="275" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="end">Scale 1:1</text>
   <text x="407" y="281" font-size="3" font-family="Helvetica, Arial, sans-serif" text-anchor="end">A3 ISO  units mm</text>
+  <text x="368.5" y="285" font-size="2.5" font-family="Helvetica, Arial, sans-serif" text-anchor="start">FIRST ANGLE PROJECTION</text>
 </g>
 <g id="view_front">
-  <polyline points="150,213.5 150,203.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="270,213.5 270,203.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="150,213.5 270,213.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="150,203.5 270,203.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="210" y="200.5" font-size="3" font-family="Helvetica, Arial, sans-serif" text-anchor="middle">FRONT</text>
+  <polyline points="150,73.5 150,63.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="270,73.5 270,63.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="150,73.5 270,73.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="150,63.5 270,63.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="210" y="60.5" font-size="3" font-family="Helvetica, Arial, sans-serif" text-anchor="middle">FRONT</text>
 </g>
 <g id="view_top">
-  <polyline points="150,143.5 270,143.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="150,63.5 150,143.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="270,143.5 270,63.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="270,63.5 150,63.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="164,133.5 163.923,132.72 163.696,131.969 163.326,131.278 162.828,130.672 162.222,130.174 161.531,129.804 160.78,129.577 160,129.5 159.22,129.577 158.469,129.804 157.778,130.174 157.172,130.672 156.674,131.278 156.304,131.969 156.077,132.72 156,133.5 156.077,134.28 156.304,135.031 156.674,135.722 157.172,136.328 157.778,136.826 158.469,137.196 159.22,137.423 160,137.5 160.78,137.423 161.531,137.196 162.222,136.826 162.828,136.328 163.326,135.722 163.696,135.031 163.923,134.28 164,133.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="264,133.5 263.923,132.72 263.695,131.969 263.326,131.278 262.828,130.672 262.222,130.174 261.531,129.804 260.78,129.577 260,129.5 259.22,129.577 258.469,129.804 257.778,130.174 257.172,130.672 256.674,131.278 256.305,131.969 256.077,132.72 256,133.5 256.077,134.28 256.305,135.031 256.674,135.722 257.172,136.328 257.778,136.826 258.469,137.196 259.22,137.423 260,137.5 260.78,137.423 261.531,137.196 262.222,136.826 262.828,136.328 263.326,135.722 263.695,135.031 263.923,134.28 264,133.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="164,73.5 163.923,72.72 163.696,71.969 163.326,71.278 162.828,70.672 162.222,70.174 161.531,69.804 160.78,69.577 160,69.5 159.22,69.577 158.469,69.804 157.778,70.174 157.172,70.672 156.674,71.278 156.304,71.969 156.077,72.72 156,73.5 156.077,74.28 156.304,75.031 156.674,75.722 157.172,76.328 157.778,76.826 158.469,77.196 159.22,77.423 160,77.5 160.78,77.423 161.531,77.196 162.222,76.826 162.828,76.328 163.326,75.722 163.696,75.031 163.923,74.28 164,73.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="264,73.5 263.923,72.72 263.695,71.969 263.326,71.278 262.828,70.672 262.222,70.174 261.531,69.804 260.78,69.577 260,69.5 259.22,69.577 258.469,69.804 257.778,70.174 257.172,70.672 256.674,71.278 256.305,71.969 256.077,72.72 256,73.5 256.077,74.28 256.305,75.031 256.674,75.722 257.172,76.328 257.778,76.826 258.469,77.196 259.22,77.423 260,77.5 260.78,77.423 261.531,77.196 262.222,76.826 262.828,76.328 263.326,75.722 263.695,75.031 263.923,74.28 264,73.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="210" y="60.5" font-size="3" font-family="Helvetica, Arial, sans-serif" text-anchor="middle">TOP</text>
+  <polyline points="150,213.5 270,213.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="150,133.5 150,213.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="270,213.5 270,133.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="270,133.5 150,133.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="164,203.5 163.923,202.72 163.696,201.969 163.326,201.278 162.828,200.672 162.222,200.174 161.531,199.805 160.78,199.577 160,199.5 159.22,199.577 158.469,199.805 157.778,200.174 157.172,200.672 156.674,201.278 156.304,201.969 156.077,202.72 156,203.5 156.077,204.28 156.304,205.031 156.674,205.722 157.172,206.328 157.778,206.826 158.469,207.196 159.22,207.423 160,207.5 160.78,207.423 161.531,207.196 162.222,206.826 162.828,206.328 163.326,205.722 163.696,205.031 163.923,204.28 164,203.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="264,203.5 263.923,202.72 263.695,201.969 263.326,201.278 262.828,200.672 262.222,200.174 261.531,199.805 260.78,199.577 260,199.5 259.22,199.577 258.469,199.805 257.778,200.174 257.172,200.672 256.674,201.278 256.305,201.969 256.077,202.72 256,203.5 256.077,204.28 256.305,205.031 256.674,205.722 257.172,206.328 257.778,206.826 258.469,207.196 259.22,207.423 260,207.5 260.78,207.423 261.531,207.196 262.222,206.826 262.828,206.328 263.326,205.722 263.695,205.031 263.923,204.28 264,203.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="164,143.5 163.923,142.72 163.696,141.969 163.326,141.278 162.828,140.672 162.222,140.174 161.531,139.804 160.78,139.577 160,139.5 159.22,139.577 158.469,139.804 157.778,140.174 157.172,140.672 156.674,141.278 156.304,141.969 156.077,142.72 156,143.5 156.077,144.28 156.304,145.031 156.674,145.722 157.172,146.328 157.778,146.826 158.469,147.196 159.22,147.423 160,147.5 160.78,147.423 161.531,147.196 162.222,146.826 162.828,146.328 163.326,145.722 163.696,145.031 163.923,144.28 164,143.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="264,143.5 263.923,142.72 263.695,141.969 263.326,141.278 262.828,140.672 262.222,140.174 261.531,139.804 260.78,139.577 260,139.5 259.22,139.577 258.469,139.804 257.778,140.174 257.172,140.672 256.674,141.278 256.305,141.969 256.077,142.72 256,143.5 256.077,144.28 256.305,145.031 256.674,145.722 257.172,146.328 257.778,146.826 258.469,147.196 259.22,147.423 260,147.5 260.78,147.423 261.531,147.196 262.222,146.826 262.828,146.328 263.326,145.722 263.695,145.031 263.923,144.28 264,143.5" fill="none" stroke="#000" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="210" y="130.5" font-size="3" font-family="Helvetica, Arial, sans-serif" text-anchor="middle">TOP</text>
 </g>
 <g id="dim_overall_x" data-value-mm="120">
-  <polyline points="150,143.5 150,150" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="270,143.5 270,150" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="150,151.5 270,151.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="152.5,152.333 150,151.5 152.5,150.667" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="267.5,150.667 270,151.5 267.5,152.333" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="210" y="150.3" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="middle">120.00</text>
+  <polyline points="150,213.5 150,220" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="270,213.5 270,220" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="150,221.5 270,221.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="152.5,222.333 150,221.5 152.5,220.667" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="267.5,220.667 270,221.5 267.5,222.333" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="210" y="220.3" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="middle">120.00</text>
 </g>
 <g id="dim_overall_y" data-value-mm="80">
-  <polyline points="150,143.5 143.5,143.5" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="150,63.5 143.5,63.5" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="142,143.5 142,63.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="142.833,141 142,143.5 141.167,141" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="141.167,66 142,63.5 142.833,66" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="140.8" y="103.5" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="end">80.00</text>
+  <polyline points="150,213.5 143.5,213.5" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="150,133.5 143.5,133.5" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="142,213.5 142,133.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="142.833,211 142,213.5 141.167,211" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="141.167,136 142,133.5 142.833,136" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="140.8" y="173.5" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="end">80.00</text>
 </g>
 <g id="dim_overall_z" data-value-mm="10">
-  <polyline points="150,213.5 143.5,213.5" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="150,203.5 143.5,203.5" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="142,213.5 142,203.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="142.833,211 142,213.5 141.167,211" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="141.167,206 142,203.5 142.833,206" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="140.8" y="208.5" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="end">10.00</text>
+  <polyline points="150,73.5 143.5,73.5" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="150,63.5 143.5,63.5" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="142,73.5 142,63.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="142.833,71 142,73.5 141.167,71" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="141.167,66 142,63.5 142.833,66" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="140.8" y="68.5" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="end">10.00</text>
 </g>
 <g id="dim_hole_0_d" data-value-mm="8">
-  <polyline points="160,133.5 170,133.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="161.5,132.667 164,133.5 161.5,134.333" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="171" y="133.5" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="start">Ø8.00</text>
+  <polyline points="160,203.5 170,203.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="161.5,202.667 164,203.5 161.5,204.333" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="171" y="203.5" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="start">Ø8.00</text>
 </g>
 <g id="dim_hole_0_x" data-value-mm="10">
-  <polyline points="150,143.5 150,157" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="160,143.5 160,157" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="150,158.5 160,158.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="152.5,159.333 150,158.5 152.5,157.667" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="157.5,157.667 160,158.5 157.5,159.333" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="155" y="157.3" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="middle">10.00</text>
+  <polyline points="150,213.5 150,227" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="160,213.5 160,227" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="150,228.5 160,228.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="152.5,229.333 150,228.5 152.5,227.667" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="157.5,227.667 160,228.5 157.5,229.333" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="155" y="227.3" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="middle">10.00</text>
 </g>
 <g id="dim_hole_0_y" data-value-mm="10">
-  <polyline points="150,143.5 136.5,143.5" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="150,133.5 136.5,133.5" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="135,143.5 135,133.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="135.833,141 135,143.5 134.167,141" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="134.167,136 135,133.5 135.833,136" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="133.8" y="138.5" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="end">10.00</text>
+  <polyline points="150,213.5 136.5,213.5" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="150,203.5 136.5,203.5" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="135,213.5 135,203.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="135.833,211 135,213.5 134.167,211" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="134.167,206 135,203.5 135.833,206" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="133.8" y="208.5" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="end">10.00</text>
 </g>
 <g id="dim_hole_1_d" data-value-mm="8">
-  <polyline points="160,73.5 170,73.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="161.5,72.667 164,73.5 161.5,74.333" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="171" y="73.5" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="start">Ø8.00</text>
+  <polyline points="160,143.5 170,143.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="161.5,142.667 164,143.5 161.5,144.333" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="171" y="143.5" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="start">Ø8.00</text>
 </g>
 <g id="dim_hole_1_x" data-value-mm="10">
-  <polyline points="150,143.5 150,164" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="160,143.5 160,164" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="150,165.5 160,165.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="152.5,166.333 150,165.5 152.5,164.667" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="157.5,164.667 160,165.5 157.5,166.333" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="155" y="164.3" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="middle">10.00</text>
+  <polyline points="150,213.5 150,234" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="160,213.5 160,234" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="150,235.5 160,235.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="152.5,236.333 150,235.5 152.5,234.667" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="157.5,234.667 160,235.5 157.5,236.333" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="155" y="234.3" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="middle">10.00</text>
 </g>
 <g id="dim_hole_1_y" data-value-mm="70">
+  <polyline points="150,213.5 129.5,213.5" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
   <polyline points="150,143.5 129.5,143.5" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="150,73.5 129.5,73.5" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="128,143.5 128,73.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="128.833,141 128,143.5 127.167,141" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="127.167,76 128,73.5 128.833,76" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="126.8" y="108.5" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="end">70.00</text>
+  <polyline points="128,213.5 128,143.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="128.833,211 128,213.5 127.167,211" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="127.167,146 128,143.5 128.833,146" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="126.8" y="178.5" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="end">70.00</text>
 </g>
 <g id="dim_hole_2_d" data-value-mm="8">
-  <polyline points="260,133.5 270,133.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="261.5,132.667 264,133.5 261.5,134.333" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="271" y="133.5" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="start">Ø8.00</text>
+  <polyline points="260,203.5 270,203.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="261.5,202.667 264,203.5 261.5,204.333" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="271" y="203.5" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="start">Ø8.00</text>
 </g>
 <g id="dim_hole_2_x" data-value-mm="110">
-  <polyline points="150,143.5 150,171" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="260,143.5 260,171" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="150,172.5 260,172.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="152.5,173.333 150,172.5 152.5,171.667" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="257.5,171.667 260,172.5 257.5,173.333" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="205" y="171.3" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="middle">110.00</text>
+  <polyline points="150,213.5 150,241" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="260,213.5 260,241" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="150,242.5 260,242.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="152.5,243.333 150,242.5 152.5,241.667" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="257.5,241.667 260,242.5 257.5,243.333" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="205" y="241.3" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="middle">110.00</text>
 </g>
 <g id="dim_hole_2_y" data-value-mm="10">
-  <polyline points="150,143.5 122.5,143.5" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="150,133.5 122.5,133.5" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="121,143.5 121,133.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="121.833,141 121,143.5 120.167,141" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="120.167,136 121,133.5 121.833,136" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="119.8" y="138.5" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="end">10.00</text>
+  <polyline points="150,213.5 122.5,213.5" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="150,203.5 122.5,203.5" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="121,213.5 121,203.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="121.833,211 121,213.5 120.167,211" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="120.167,206 121,203.5 121.833,206" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="119.8" y="208.5" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="end">10.00</text>
 </g>
 <g id="dim_hole_3_d" data-value-mm="8">
-  <polyline points="260,73.5 270,73.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="261.5,72.667 264,73.5 261.5,74.333" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="271" y="73.5" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="start">Ø8.00</text>
+  <polyline points="260,143.5 270,143.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="261.5,142.667 264,143.5 261.5,144.333" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="271" y="143.5" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="start">Ø8.00</text>
 </g>
 <g id="dim_hole_3_x" data-value-mm="110">
-  <polyline points="150,143.5 150,178" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="260,143.5 260,178" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="150,179.5 260,179.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="152.5,180.333 150,179.5 152.5,178.667" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="257.5,178.667 260,179.5 257.5,180.333" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="205" y="178.3" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="middle">110.00</text>
+  <polyline points="150,213.5 150,248" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="260,213.5 260,248" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="150,249.5 260,249.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="152.5,250.333 150,249.5 152.5,248.667" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="257.5,248.667 260,249.5 257.5,250.333" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="205" y="248.3" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="middle">110.00</text>
 </g>
 <g id="dim_hole_3_y" data-value-mm="70">
+  <polyline points="150,213.5 115.5,213.5" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
   <polyline points="150,143.5 115.5,143.5" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="150,73.5 115.5,73.5" fill="none" stroke="#000" stroke-width="0.15" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="114,143.5 114,73.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="114.833,141 114,143.5 113.167,141" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <polyline points="113.167,76 114,73.5 114.833,76" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="112.8" y="108.5" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="end">70.00</text>
+  <polyline points="114,213.5 114,143.5" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="114.833,211 114,213.5 113.167,211" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="113.167,146 114,143.5 114.833,146" fill="none" stroke="#000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="112.8" y="178.5" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="end">70.00</text>
 </g>
 </svg>
