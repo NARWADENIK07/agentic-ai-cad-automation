@@ -926,6 +926,21 @@ Cause, inferred from these results: TechDraw still works on the detail view in t
 - **Failure paths.** Timeout: `EXECUTION_TIMEOUT`, reason `techdraw_wait_timeout`, nothing saved. No PySide6 or no `waitForDone`: `CAPABILITY_UNSUPPORTED`, reason `techdraw_wait_unavailable`, nothing saved, also when adding the first detail; a sheet without a detail still works. After either, the document is not closed and the process ends by `os._exit(1)`, because closing would crash.
 - **Cost** (median of 30, one at a time): 34 ms per dimension, 32 ms per note, 50 ms per SVG export on a sheet with a detail; 0 ms without one. Flagship build without exports: 9.4 s (detail first), 8.6 s (detail last), 3 runs each. This is not the official S9 number.
 
+### D-048 addendum 7 (2026-12-23): the runtime waits for TechDraw's workers (fix of F33-DETAIL-CRASH)
+
+**Status:** accepted by the owner (2026-12-23), including the 10 s limit. Replaces the 0.5 s wait proposed in addendum 6, which was never built.
+
+1. **Rule.** For a document with a `TechDraw::DrawViewDetail`, the runtime calls Qt's `QThreadPool.globalInstance().waitForDone(10000)` after every open, before saving and before every close. All opens and closes go through `_open_document` and `_close_document`; a test refuses any other call. Other documents are not waited for and do not need PySide6.
+2. **It is a real signal, not a sleep:** the call returns when no worker of the pool is running. It was proven without the PySide6 import, which would have hidden a delay (addendum 6, step 4).
+3. **Fail closed.** Limit reached: `EXECUTION_TIMEOUT`, reason `techdraw_wait_timeout`. No PySide6 or no `waitForDone`: `CAPABILITY_UNSUPPORTED`, reason `techdraw_wait_unavailable`. Files written by the process are removed, the error is written, and the process ends without closing the document, because closing is what crashes.
+4. **Trigger, corrected.** It depends on the **number of objects** in the document. The earlier claims, that the order "detail first" or an existing hole dimension causes it, were wrong. Detail added first: 13 to 28 objects before the step crash. Detail added last: 13 and 29 crash. Adding details last was never safe.
+5. **Cause: still inferred.** The numbers fit a hash table that grows and reverses its order, so that the base view is deleted before the detail while the worker still uses it. FreeCAD's source was not read or debugged.
+6. **Reach.** 16 of 19 operations tried on such sheets crashed at least sometimes, among them STEP export and preview, and a refused step could lose its real reason. After the change: none.
+7. **Cost:** 32 to 50 ms per operation on a sheet with a detail view, none otherwise.
+8. **Proof.** `tests/adapters/test_techdraw_wait_freecad.py`: exact object counts 12, 13, 14, 20, 28, 29, detail first and last. With the old runtime 9 of its 16 step cases fail, every 13-object case among them. Stress, outside the test set: `python scripts/stress_techdraw_wait.py` (30 runs on each of 3 sheets, 0 failed).
+
+**Limits.** Linux and FreeCAD 1.1.4 only; Windows is not verified. The wait looks at the Qt that PySide6 uses, which must be the one TechDraw uses, as it is in this build.
+
 ## D-050 A hole the chosen views cannot show is a declared skip (F33-HIDDEN-HOLE)
 
 **Status:** accepted by the owner (2026-12-23): a declared skip with a reason in the plan, the export report and a warning; the app proposes the view that would show the hole; only declared skips pass, any other missing dimension fails. The points marked (d), chosen while building, were also accepted by the owner (2026-12-23).

@@ -32,6 +32,8 @@ Each code has a fixed HTTP status (table lives in `common/errors.py`, tested) an
 
 Implemented in `common/errors.py`: `ErrorCode`, `HTTP_STATUS`, `RETRYABLE_BY_DEFAULT`, `CADError`. The HTTP values are chosen in ADR D-011.
 
+F33 (D-048 addendum 7), any runtime operation that opens or creates a drawing with a detail view: `EXECUTION_TIMEOUT` with `details.reason = techdraw_wait_timeout` and `details.timeout_ms` (TechDraw did not finish the detail view in 10 s); `CAPABILITY_UNSUPPORTED` with `details.reason = techdraw_wait_unavailable` and `details.missing` (this FreeCAD has no PySide6 or no `waitForDone`). Nothing is saved in either case.
+
 F10 (D-021): `APPROVAL_REQUIRED` is returned by `execute` when the plan in the state is not exactly the approved plan (hash mismatch). `CAPABILITY_UNSUPPORTED` also covers an intent the agent cannot execute and an adapter that lacks a planned operation; `VALIDATION_FAILED` ends a run whose measured result differs from the plan (no revision is saved).
 
 F08 (D-019): `LLM_UNAVAILABLE` = provider unreachable, rejected or not configured (`retryable=true` only for transient causes; `details.reason` e.g. `not_configured`). `LLM_OUTPUT_INVALID` = no schema-valid answer after one repair attempt (`retryable=false`, `details.attempts`, `details.problems`). A non-local provider refused by project policy fails with `PERMISSION_DENIED` (`details.reason=external_transfer_not_allowed`).

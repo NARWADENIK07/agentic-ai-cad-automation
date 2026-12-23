@@ -218,6 +218,75 @@ class _Failure(Exception):
         self.details = details or {}
 
 
+# ------------------------------------------- waiting for TechDraw (F33-DETAIL-CRASH)
+# TechDraw cuts a detail view on a Qt worker thread. Closing the document while that worker runs crashes
+# FreeCAD (D-048 addendum 6), so a document with a detail view is waited for after it is opened, before it is
+# saved and before it is closed. The wait ends when Qt's thread pool has no running worker; it is not a sleep.
+
+TECHDRAW_WAIT_MS = 10000
+_techdraw_failure = (
+    None  # set once the wait has failed; nothing may be closed after that
+)
+_written_files = []  # files this process wrote; removed if the wait fails
+
+
+def _wait_for_techdraw(doc):
+    """Return when TechDraw has no running worker, or raise ``_Failure``. Does nothing without a detail view."""
+    global _techdraw_failure
+    if _techdraw_failure is not None:
+        raise _techdraw_failure
+    if not any(o.TypeId == "TechDraw::DrawViewDetail" for o in doc.Objects):
+        return
+    try:
+        from PySide6.QtCore import QThreadPool
+
+        wait = QThreadPool.globalInstance().waitForDone
+    except (ImportError, AttributeError) as exc:
+        _techdraw_failure = _Failure(
+            "CAPABILITY_UNSUPPORTED",
+            "This FreeCAD cannot tell when TechDraw has finished a detail view, "
+            "so a drawing with a detail view is refused.",
+            {"reason": "techdraw_wait_unavailable", "missing": str(exc)[:200]},
+        )
+        raise _techdraw_failure
+    if not wait(TECHDRAW_WAIT_MS):
+        _techdraw_failure = _Failure(
+            "EXECUTION_TIMEOUT",
+            "TechDraw did not finish a detail view within the time limit of %g s."
+            % (TECHDRAW_WAIT_MS / 1000.0),
+            {"reason": "techdraw_wait_timeout", "timeout_ms": TECHDRAW_WAIT_MS},
+        )
+        raise _techdraw_failure
+
+
+def _open_document(App, path):
+    """Open a document. Opening one with a detail view starts a TechDraw worker, which is waited for."""
+    doc = App.openDocument(path)
+    _wait_for_techdraw(doc)
+    return doc
+
+
+def _close_document(App, name):
+    """Close a document once TechDraw is done with it. After a failed wait it stays open on purpose."""
+    if _techdraw_failure is None:
+        _wait_for_techdraw(App.getDocument(name))
+        App.closeDocument(name)
+
+
+def _end_after_failed_wait(response_path):
+    """Refuse, remove what this process wrote, and end the process with the document still open."""
+    for path in _written_files:
+        if os.path.exists(path):
+            os.remove(path)
+    failure = _techdraw_failure
+    _write_response(
+        response_path, _failure(failure.code, failure.message, failure.details)
+    )
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(1)  # a normal exit would destroy the document under the running worker
+
+
 def _get_body(doc, create=False):
     body = doc.getObject(BODY_NAME)
     if body is None:
@@ -2438,7 +2507,7 @@ def _op_insert_component(App, doc, params, ctx):
             {"component_id": cid},
         )
     path = _part_path(ctx, params["source_document"])
-    source = App.openDocument(path)
+    source = _open_document(App, path)
     if any(o.TypeId == "Assembly::AssemblyObject" for o in source.Objects):
         raise _Failure(
             "INVALID_OPERATION",
@@ -3025,13 +3094,13 @@ def _op_create_drawing(App, doc, params, ctx):
     scale = float(params["scale"])
     path = _part_path(ctx, params["source_document"])
     sha = _sha256_file(path)
-    part = App.openDocument(path)
+    part = _open_document(App, path)
     try:
         root = _component_root(part)
         shape = root.Shape.copy()
     finally:
         try:
-            App.closeDocument(part.Name)
+            _close_document(App, part.Name)
         except Exception:
             pass
     if shape.isNull() or not shape.Solids:
@@ -4147,6 +4216,7 @@ def _write_dxf(page, params, ctx):
     staging = os.path.join(ctx["workspace"], "staging")
     os.makedirs(staging, exist_ok=True)
     path = os.path.join(staging, "%s.%s.dxf" % (params["name"], os.urandom(8).hex()))
+    _written_files.append(path)
     TechDraw.writeDXFPage(page, path)
     if not os.path.isfile(path):
         raise _Failure(
@@ -4383,11 +4453,13 @@ def _run_modeling(App, request, response_path):
         "linear_tol": float(tol.get("linear_mm", DEFAULT_LINEAR_TOL_MM)),
         "volume_rel": float(tol.get("volume_relative", DEFAULT_VOLUME_REL_TOL)),
     }
-    doc = App.openDocument(source) if source else App.newDocument("Part")
+    doc = _open_document(App, source) if source else App.newDocument("Part")
     try:
         data = MODEL_HANDLERS[operation](App, doc, request["params"], ctx)
+        _wait_for_techdraw(doc)
         if not read_only:
             os.makedirs(os.path.dirname(document_path), exist_ok=True)
+            _written_files.append(document_path)
             doc.saveAs(document_path)
             data["file"] = document_path
             data["object_count"] = len(doc.Objects)
@@ -4405,7 +4477,7 @@ def _run_modeling(App, request, response_path):
         )
     finally:
         try:
-            App.closeDocument(doc.Name)
+            _close_document(App, doc.Name)
         except Exception:
             pass
 
@@ -4636,7 +4708,7 @@ def _export_geometry(App, request, response_path):
                 )
             ),
         )
-    doc = App.openDocument(source)
+    doc = _open_document(App, source)
     written = False
     try:
         body = doc.getObject(BODY_NAME)
@@ -4658,6 +4730,7 @@ def _export_geometry(App, request, response_path):
             raise _Failure("EXPORT_FAILED", "The document holds no solid to export.")
         os.makedirs(os.path.dirname(target), exist_ok=True)
         written = True
+        _written_files.append(target)
         warnings = []
         if mesh:
             import Mesh
@@ -4762,7 +4835,7 @@ def _export_geometry(App, request, response_path):
         raise
     finally:
         try:
-            App.closeDocument(doc.Name)
+            _close_document(App, doc.Name)
         except Exception:
             pass
 
@@ -4935,7 +5008,7 @@ def _import_geometry(App, request, response_path):
         )
     finally:
         try:
-            App.closeDocument(doc.Name)
+            _close_document(App, doc.Name)
         except Exception:
             pass
 
@@ -5041,7 +5114,7 @@ def _export_preview(App, request, response_path):
         raise _Failure(
             "CONFLICT", "Export file already exists; it is never overwritten."
         )
-    doc = App.openDocument(source)
+    doc = _open_document(App, source)
     try:
         body = doc.getObject(BODY_NAME)
         if body is not None:
@@ -5076,6 +5149,7 @@ def _export_preview(App, request, response_path):
         highs = [max(p[axis] for p in xyz) for axis in range(3)]
         blob = _glb_bytes(triangles, lows, highs)
         os.makedirs(os.path.dirname(target), exist_ok=True)
+        _written_files.append(target)
         with open(target, "wb") as handle:
             handle.write(blob)
         data = {
@@ -5103,7 +5177,7 @@ def _export_preview(App, request, response_path):
         )
     finally:
         try:
-            App.closeDocument(doc.Name)
+            _close_document(App, doc.Name)
         except Exception:
             pass
 
@@ -5226,7 +5300,7 @@ def run(request_path):
             try:
                 import FreeCAD as App
 
-                App.closeDocument(doc.Name)
+                _close_document(App, doc.Name)
             except Exception:
                 pass
 
@@ -5235,4 +5309,9 @@ def run(request_path):
 # to open every command-line argument as a document. A plain import (unit
 # tests) has no variable set and therefore runs nothing.
 if os.environ.get("CADSTUDIO_REQUEST_FILE"):
-    run(os.path.abspath(os.environ["CADSTUDIO_REQUEST_FILE"]))
+    _request_file = os.path.abspath(os.environ["CADSTUDIO_REQUEST_FILE"])
+    run(_request_file)
+    if _techdraw_failure is not None:
+        _end_after_failed_wait(
+            os.path.join(os.path.dirname(_request_file), "response.json")
+        )
