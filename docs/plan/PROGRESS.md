@@ -4,7 +4,7 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: **F33 IN_PROGRESS** (CAD-to-Drawing workspace, branch `feature/F33-drawing-workspace`). Steps 1 to 3 are done; Step 4 is in progress (parts 1 and 2 of 7 done). See Work in progress. Precondition: chore CH-1L (Linux baseline with FreeCAD 1.1.x, BLUEPRINT §8.3) is recorded under Environment facts (2026-12-22). Windows is deferred, not blocked (Open issues).
+- Feature: **F33 IN_PROGRESS** (CAD-to-Drawing workspace, branch `feature/F33-drawing-workspace`). Steps 1 to 3 are done; Step 4: parts 1 and 2 of 7 are built, the plan waits for the owner's review. See Work in progress. Precondition: chore CH-1L (Linux baseline with FreeCAD 1.1.x, BLUEPRINT §8.3) is recorded under Environment facts (2026-12-22). Windows is deferred, not blocked (Open issues).
 - F32 closed on 2026-12-16. F31 closed on 2026-12-16 (Milestone M7 reached with caveats; tag `v0.1.0-beta.1`). F30 closed on 2026-12-16. F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
 - Next up: F33 (precondition CH-1L met on 2026-12-22; v2 roadmap F33–F56 proposed, ADR D-045, awaiting approval of BLUEPRINT §4). F29 is SKIPPED. Open work is in Open issues: CI coverage, a Windows session, a live Onshape account, a real-model run.
 - **Gate before F27: cleared 2026-12-15** by the timing chore on branch `chore/flaky-api-timing` (see the row at the end of Open issues for the cause and the evidence). F27 may start.
@@ -80,36 +80,37 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 
 ### F33 (IN_PROGRESS, started 2026-12-22)
 
-- **Branch:** `feature/F33-drawing-workspace`. On origin up to `3e0f669` (pushed 2026-12-23); later commits are local. `plan/v2-blueprint` on origin at `85b1932`.
-- **Phase:** Steps 1 to 3 are done. **The owner's Step 4 is in progress**; it covers Steps 4, 5 and 6 of the feature file (build service, migration 0009, API), not the web and not the K-2 flip. The owner approved the plan on 2026-12-23.
+- **Branch:** `feature/F33-drawing-workspace`. On origin up to `b304d4a` (pushed 2026-12-23); later commits are local. `plan/v2-blueprint` on origin at `85b1932`.
+- **Phase:** Steps 1 to 3 are done. **The owner's Step 4 is in progress**; it covers Steps 4, 5 and 6 of the feature file (build service, migration 0009, API), not the web and not the K-2 flip. **The plan is not approved yet:** the owner has not reviewed it (their message of 2026-12-23). Parts 1 and 2 were built before that review and wait for it too. Until the owner answers, part 3 is only the section-proposal fix. **Migration 0009 and the API routes must not start without the owner's approval of the plan.**
 
-**Approved plan, in seven steps (tests, commit and `/checkpoint` after each):**
-1. **DONE.** Diameter label placement and the check `dimension_labels_clear` (D-048 addendum 8).
-2. **DONE.** `sheet_layout.layout_sheet` places every view and chooses the scale (D-046 addendum: Step 4 layout). `scripts/flagship_drawing.py` uses it: 1:1 on A3. `place_views` and `auto_scale` are unchanged.
-3. **NEXT.** `engineering/drawing_engine/build.py` (no database import, saves nothing), on the mock and on FreeCAD; flagship made from a `DrawingSpec`, limit 30 s.
+**Proposed plan, in seven steps (tests, commit and `/checkpoint` after each):**
+1. **BUILT, approval pending.** Diameter label placement and the check `dimension_labels_clear` (D-048 addendum 8).
+2. **BUILT, approval pending.** `sheet_layout.layout_sheet` places every view and chooses the scale (D-046 addendum: Step 4 layout). `scripts/flagship_drawing.py` uses it: 1:1 on A3. `place_views` and `auto_scale` are unchanged.
+3. **WAITS FOR THE OWNER** (only the fix below is done). `engineering/drawing_engine/build.py` (no database import, saves nothing), on the mock and on FreeCAD; flagship made from a `DrawingSpec`, limit 30 s.
    - Give `layout_sheet` the planned dimensions as `(view id, kind, axis)`, `toward` from the cut axis and the base view's direction (as `_section_data` does: arrows are the cut normal reversed), `anchor_mm` from `layout.view_point`, and `detail_mm = 2 * radius * ratio`. Pass the number it returns as `scale`, never `auto`.
-   - **Fix first:** `propose_views` names `front` as the base view of a section cut along y. The runtime refuses it (`base_view_not_edge_on`): the base must show the cut edge-on. It also always cuts along y, which is refused for a hole that runs along y. Proposed: base = the view that shows the hole round (`HOLE_VIEW_BY_AXIS`); cut along y, or along x for a hole along y. `tests/unit/test_drawing_proposals.py:54` expects `front` and changes with it.
+   - **DONE:** `propose_views` proposed sections that the runtime refuses: base view `front` for a cut along y (`base_view_not_edge_on`), and a cut along y through a hole that runs along y (`cut_not_along_hole`). Now `section_cut` picks the cut along the hole and a base view that shows it edge-on. Real FreeCAD: `tests/adapters/test_drawing_proposals_freecad.py` (8).
    - Start from `build_drawing` in `scripts/flagship_drawing.py`; add details before dimensions, as there.
 4. Migration `0009_drawing_sheets` (columns: feature file Step 5), models, `drw_` prefix; `DbRevisionStore` extended so that revision, spec row and link are saved in one transaction. SQLite up, down, up **with rows** (`foreign_keys=ON`, batch rebuild of `cad_documents` is the main risk). PostgreSQL: throwaway `postgres:16` container on a spare port with `CADSTUDIO_TEST_POSTGRES_URL`, the same test with rows, then remove only that container.
 5. `drawing.create`, `drawing.edit` (engineer, admin, owner), job kind `drawing_build`, routes for options, create, sheet and preview.
 6. Layout edit (`LayoutPatch`, base revision checked on request and on save), drawing exports in the existing export route (STEP, IGES, STL give `EXPORT_UNSUPPORTED`), rollback of a drawing copies its spec row and link.
 7. Security tests, full flow on FreeCAD, OpenAPI, `api-schema.ts`, contracts, docs, full gate.
 
-**Decided with the plan:** `dimension_labels_clear` is `warn`; the preview SVG needs `artifact.download`, not the feature file's `document.read` (write the ADR in step 5); grouped callouts (`4× Ø8`) need a count field in `add_dimension` and get their own ADR after Step 4 but **before F33 closes**.
+**Proposed in the plan, the owner decides:** `dimension_labels_clear` is `warn`; the preview SVG needs `artifact.download`, not the feature file's `document.read` (write the ADR in step 5); grouped callouts (`4× Ø8`) need a count field in `add_dimension` and get their own ADR after Step 4 but **before F33 closes**.
 
 **Tests at this checkpoint (Linux, FreeCAD 1.1.4):**
-- Without FreeCAD (`not freecad and not integration and not ollama and not onshape`): **2224 passed, 5 skipped, 0 failed** (56 new in parts 1 and 2).
-- FreeCAD: **224 passed, 1 skipped, 0 failed** after part 1. Not repeated after part 2, which changes no product path (only the flagship script calls the new layout). `ruff check` and `ruff format --check` clean.
+- Without FreeCAD (`not freecad and not integration and not ollama and not onshape`): **2231 passed, 5 skipped, 0 failed** (7 new with the proposal fix).
+- FreeCAD, full suite at `b304d4a` (after the layout change): **224 passed, 1 skipped, 0 failed**, the same as before. The 8 new tests of the proposal fix passed on their own; the full suite was not repeated after that fix.
+- `ruff check` and `ruff format --check` clean.
 - F24 sheet with two clashing labels: same SVG and PDF hash as the code at `3e0f669`.
 - Flagship with the automatic layout: 12.26 s; SVG 79, PDF 80, DXF 77 checks, all pass. Files in `output/flagship_f33/`; images `before_step4.png` and `after_step4.png` are there too (git-ignored).
 - Not run: integration, Ollama, Onshape, Vitest, Playwright, Windows.
 
 **Later, each on its own:** ISO first-angle default (F33-K2) after Step 4, with before and after drawings shown first; `examples/mounting_plate` with the API server up before `/finish-feature`; chore CH-2 (F33-HOLE-MERGE) before F38 and F39.
 
-**Resume:** `/start-feature`, then part 3. Tests: `.venv/bin/python -m pytest -q tests/unit -k drawing`; flagship: `.venv/bin/python scripts/flagship_drawing.py`.
+**Resume:** `/start-feature`; part 3 (build service) only after the owner has approved the plan. Tests: `.venv/bin/python -m pytest -q tests/unit -k drawing`; flagship: `.venv/bin/python scripts/flagship_drawing.py`.
 Run `tests/api/test_batches_freecad.py` alone when other FreeCAD tests run in parallel: it watches for FreeCAD processes by the runtime script's path.
 
-**Questions for the owner:** none open.
+**Questions for the owner:** the Step 4 plan as a whole, and its three decisions above. The plan text was shown in the chat on 2026-12-23.
 
 ## Environment facts
 
