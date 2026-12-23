@@ -629,3 +629,11 @@ Status: Accepted (engine-internal; no contract change). Feature: F33.
 4. **Verify ids are the agreed set only.** Step 2g adds `projection_arrangement`, `projection_symbol_present`, `views_inside_sheet`, `views_no_overlap`, `titleblock_fields` (`sheet_checks`) and `pdf_vector_only` (`vector_checks`). No other C14 id was added. A notes-versus-view check was written, found to be a new C14 id, and removed until an ADR allows it (F33-NOTES-LAYOUT).
 5. **Inside and overlap use raw view boxes.** They exclude dimension stacks and the layout GAP. This is a deliberate, stated difference from `layout.check_layout`, which inflates boxes for stacks.
 6. **Section hatch, cutting-plane line and detail circle move to Step 3.** They need cut-face, cut-line and detail data that the model does not carry yet. This is a proposal, awaiting owner confirmation (WIP question 5).
+
+### D-046 addendum 4 (2026-12-23): naming guard for TechDraw view objects (F33 Step 3 item 6)
+
+1. **Rule.** Every TechDraw view object is named `view_<id>` (D-S7). The `add_view` id must match `^[a-z][a-z0-9_]{0,31}$` (`models.VIEW_ID_PATTERN`), so the object name matches `^view_[a-z][a-z0-9_]{0,31}$`. Ids such as `detA` and `dA` are refused, because a saved TechDraw object with those names crashed FreeCAD on reopen (Open issue F33-S7).
+2. **Where it runs.** In the schema (`AddViewParams.view_id`), so `validate_params` refuses the call before any process starts. The mock adapter calls the same normalizer and inherits the guard.
+3. **Reason location.** The reason `bad_object_name` is reported in `details.problems[].reason`, the convention used for every parameter error. The F33 spec table said `details.reason`; the convention wins, and this addendum records the difference.
+4. **No C5 change.** The guard is an engine check, not a request field, so no CONTRACTS version bump is needed (D-S7, F33 spec section 3 step 6).
+5. **Scope.** Only view ids. Dimension ids (`dim_<id>`) are not TechDraw objects and keep the existing `Ident` rule.

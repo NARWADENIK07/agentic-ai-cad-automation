@@ -80,7 +80,7 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 
 ### F33 (IN_PROGRESS, started 2026-12-22)
 
-- **Branch:** `feature/F33-drawing-workspace`. **Last code commit:** `2d9330a` (2g renderers and sheet checks). **Checkpoint commit:** the `wip(F33)` commit that follows it.
+- **Branch:** `feature/F33-drawing-workspace`. **Last code commit:** `ea34869` (Step 3 item 6, naming guard). **Checkpoint commit:** the `wip(F33)` commit that follows it.
 - **Phase:** Step 2 (drawing model v2, pure code in `engineering/drawing_engine/`) is complete except the Step 2g items deferred below. Step 3 (runtime and adapter) has not started.
 
 **Done (files, operations, tests), in commit order:**
@@ -98,12 +98,13 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
   - `svg.py`, `pdf.py`: honour `Line.dash` (SVG `stroke-dasharray`; PDF `[..] 0 d` in points, reset after each dashed line).
   - `verify.py`: `sheet_checks(model)` returns `projection_arrangement`, `projection_symbol_present`, `views_inside_sheet`, `views_no_overlap`, `titleblock_fields` (`SHEET_CHECK_IDS`). `vector_checks(pdf)` returns `pdf_vector_only`.
   - Tests: `tests/unit/test_drawing_render_v2.py` (7), `tests/unit/test_drawing_sheet_checks.py` (14).
+- `ea34869` Step 3 item 6: naming guard (D-S7). `models.VIEW_ID_PATTERN` = `^[a-z][a-z0-9_]{0,31}$`; `AddViewParams.view_id` refuses other ids with reason `bad_object_name` in `details.problems`, before any process (`validate_params`; `execute` tested with a launcher that fails if called). Mock adapter inherits it. Tests: `tests/unit/test_drawing_names.py` (16).
 
-**Tests at `2d9330a` (run in this checkpoint, on the committed code):**
-- `python -m pytest -q tests/unit/test_drawing_*.py` : **230 passed** (0 failed, 0 skipped).
-- `python -m pytest -q -m "not freecad and not integration" tests/unit tests/adapters tests/agent tests/api` : **1318 passed, 6 skipped, 133 deselected** (139.8 s). Baseline before 2g was 1299 passed, so +19 new and no regression.
-- `python -m pytest -q -m freecad tests/adapters/test_drawing_freecad.py` : **9 passed** (FreeCAD 1.1.4, Linux, 41.5 s).
-- `python -m ruff check .` : clean. `python -m ruff format --check .` : 517 files already formatted.
+**Tests at `ea34869` (run before the commit, on the committed code):**
+- `python -m pytest -q tests/unit/test_drawing_*.py` : **246 passed** (0 failed, 0 skipped).
+- `python -m pytest -q -m "not freecad and not integration" tests/unit tests/adapters tests/agent tests/api` : **1334 passed, 6 skipped, 133 deselected** (138.9 s). Baseline before F33 was 1299 passed.
+- `python -m pytest -q -m freecad tests/adapters/test_drawing_freecad.py` : **9 passed** (FreeCAD 1.1.4, Linux, 41.6 s).
+- `python -m ruff check .` : clean. `python -m ruff format --check .` : 518 files already formatted.
 - **Failing tests: none.**
 
 **Not done in Step 2g (deferred, recorded as Open issues F33-HATCH and F33-NOTES-LAYOUT):**
@@ -119,12 +120,12 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 1. Owner decision (blocks Step 3 start): confirm that the 2g remainder (hatch, cutting plane, detail circle, `view_<id>_from_brep`, `dxf_reread`) moves into Step 3. Recommended yes. Record the answer in DECISIONS (an addendum to D-046).
 2. ADR addendum for C15: fields for section cut line, detail circle and hatch polygons on `ViewModel` (all optional, default empty, so F24 and 2g data load unchanged). Needed before Step 3 item 2 draws anything.
 3. Step 3 item 1: schemas in `cad_engine/schemas/drawing.py` (`add_section_view`, `add_detail_view`, `add_annotation`, `set_title_block`, `create_drawing.projection`, `add_view.show_hidden`, `export_drawing` DXF). C5 names to update in `tests/adapters/conformance.py`.
-4. Step 3 item 6: naming guard `^view_[a-z][a-z0-9_]{0,31}$` in the engine, before any FreeCAD process starts. Test first (tests 6a and 6b in the spec).
+4. DONE in `ea34869` (Step 3 item 6). Still open for item 6: the FreeCAD half of test 6a (a saved file with `view_<id>` names reopened in a fresh process and read back) is not written yet.
 5. Then Step 3 items 2 to 5, 7 to 9 in the spec order. Each step gets its own commit with tests.
 
 **Failing or skipped tests and suspected cause:** no failing tests. 6 skipped are optional packages (unchanged from before F33). No F33 FreeCAD test exists for hidden edges, center lines or the title block yet (the FreeCAD drawing tests cover F24 only). That is Step 3.
 
-**Decisions made, not yet in DECISIONS.md:** none. All were written as D-046 addendum 3 in this checkpoint.
+**Decisions made, not yet in DECISIONS.md:** none. Written as D-046 addendum 3 (2g) and addendum 4 (naming guard) in this checkpoint.
 
 **Questions still open for the owner (each blocks a named step):**
 1. F33-INSP-1 and F33-INSP-2: may `inspect_document` gain counterbore, countersink, stepped bore and pocket fields? C15 change, needs an ADR. Blocks: counterbore and pocket sections.
