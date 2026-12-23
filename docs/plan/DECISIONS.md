@@ -1124,3 +1124,13 @@ Decision:
 4. **B, source part.** Each document in the list, and `GET /{name}`, has `source_document`: the part's name for a drawing, else `null`. It is read from the drawing spec of the current revision, inside the project's scope, so another organization's documents cannot appear (tested with equal names, and with the other's revision id).
 5. **C, projection as text.** The wizard shows `First-angle` or `Third-angle` as text. The graphic symbol stays open (F33-SYMBOL).
 6. **Preview, required by the owner for step 2.** The web shows a preview only in an `<img>` from a `data:` address, never as inline SVG, `<object>` or `<iframe>`. A Playwright test with markup in a title and in a note must prove that nothing runs.
+
+### D-058 addendum 1: the web plan, and how the preview is shown
+
+**Status:** the web plan is accepted by the owner (2026-12-23) with eight changes, all in `features/F33_web-plan.md`; steps 1 and 2 are approved to build, steps 3 to 6 are not. The points marked (d) are details of the build.
+
+1. **Where the image comes from.** The page fetches the preview with the sign-in token, and shows the bytes in an `<img>` from a `data:` address. Not `blob:`: opened in its own tab, such an image runs with the app's origin. The route's own CSP does not cover bytes the page fetched.
+2. **The checksum** finds bytes damaged on the way. It does not protect against a lying server, which sends both the file and the checksum. (d) Where the browser cannot compute it (no HTTPS, not this computer) the image is shown with a note.
+3. **Proof.** A Playwright test draws a sheet with markup in the title and in a note. A second one serves a preview with a live script, an `onload`, an outside image and a frame; its control puts the same file inline into a page, where it does run and does load. In the drawing page nothing runs, nothing is requested, no tab opens.
+4. **Exports (step 3)** are fetched as bytes and saved as a file; an SVG is never opened in a tab.
+5. (d) **The drawing page is read only and the same for every role.** An older revision can be shown. A part's page lists its drawings; the STEP, IGES and STL panel is not shown for a drawing.

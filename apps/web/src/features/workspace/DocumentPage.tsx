@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { Button } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
 import { Dialog } from "../../components/ui/Dialog";
@@ -8,6 +8,7 @@ import { CheckIcon, CrossIcon, DashIcon, WarnIcon } from "../../components/ui/ic
 import { ApiError, requestBytes } from "../../services/api";
 import { adminApi, type Diff, type Rev } from "../../services/admin-api";
 import { ConversionPanel } from "../conversion/ConversionPanel";
+import { DrawingSheet } from "../drawings/DrawingSheet";
 import { ImpactReportView } from "../changes/ImpactReport";
 import { STATUS_LABEL } from "../changes/model";
 import { formatSize, revisionTag } from "../artifacts/model";
@@ -127,7 +128,10 @@ export function DocumentPage() {
   const project = useProject(projectId);
   const doc = useLoad(() => adminApi.document(projectId, name), `doc:${projectId}:${name}`);
   const revs = useLoad(() => adminApi.revisions(projectId, name), `revs:${projectId}:${name}`);
-  const inspect = useLoad(() => adminApi.inspect(projectId, name), `inspect:${projectId}:${name}:${doc.data?.head_revision_id ?? ""}`);
+  const isDrawing = doc.data?.document_type === "drawing";
+  const inspect = useLoad(() => (isDrawing ? Promise.resolve(null) : adminApi.inspect(projectId, name)), `inspect:${projectId}:${name}:${isDrawing}:${doc.data?.head_revision_id ?? ""}`);
+  const siblings = useLoad(() => adminApi.documents(projectId), `siblings:${projectId}:${name}`);
+  const drawings = (siblings.data ?? []).filter((d) => d.source_document === name);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [rollback, setRollback] = useState<Rev | null>(null);
@@ -160,12 +164,22 @@ export function DocumentPage() {
 
   return (
     <Page title={name} back={{ to: `/projects/${projectId}`, label: project.data?.name ?? "Project" }} wide>
+      {isDrawing && revs.data && <DrawingSheet projectId={projectId} name={name} revisions={rows} head={head} />}
+      {drawings.length > 0 && (
+        <section aria-labelledby="part-drawings">
+          <h2 id="part-drawings" className="section">Drawings of this part</h2>
+          <ul className="plain-list">
+            {drawings.map((d) => <li key={d.id}><Link to={`/projects/${projectId}/documents/${encodeURIComponent(d.name)}`} className="mono">{d.name}</Link></li>)}
+          </ul>
+        </section>
+      )}
       <Async state={revs}>
         {() =>
           rows.length === 0 ? (
             <Empty>This document has no revisions yet.</Empty>
           ) : (
             <>
+              {isDrawing && <h2 className="section">Revisions</h2>}
               <p className="muted">Revisions are read-only. The current revision is the latest saved state; promotion to a new revision happens when you approve a change in a chat.</p>
               <table className="table" aria-label="Revisions">
                 <thead><tr><th scope="col">Revision</th><th scope="col">How it was made</th><th scope="col">Validation</th><th scope="col">Size</th><th scope="col">By</th><th scope="col">When</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
@@ -188,7 +202,7 @@ export function DocumentPage() {
                 </tbody>
               </table>
 
-              <ConversionPanel projectId={projectId} doc={name} inspect={inspect.data} onSave={(url, file) => save(url, file)} />
+              {doc.data && !isDrawing && <ConversionPanel projectId={projectId} doc={name} inspect={inspect.data} onSave={(url, file) => save(url, file)} />}
 
               <h2 className="section">Compare revisions</h2>
               {rows.length < 2 ? (

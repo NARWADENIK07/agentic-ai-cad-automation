@@ -1,0 +1,218 @@
+import AxeBuilder from "@axe-core/playwright";
+import { createHash } from "node:crypto";
+import { resolve } from "node:path";
+import { expect, test, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
+import { fcstd } from "./fcstd";
+import { fontsReady } from "./support";
+
+// F33 web step 2: the drawing page on the real API (tests/e2e/web_backend.py). The CAD adapter is the mock: the sheets
+// are real files, the geometry is not FreeCAD's. Set CADSTUDIO_SHOTS to a folder to write pictures for a person.
+test.use({ reducedMotion: "reduce" });
+
+const API = "http://127.0.0.1:8765";
+const PASSWORD = "correct horse battery";
+const SCRIPT = '<script>window.__ran="title"</script>';
+const IMAGE = '"><image href="http://evil.test/note.png" onload="window.__ran=\'note\'"/>';
+const FIELDS = { title: "Mounting plate", drawing_number: "SAMPLE-001", revision: "A", legal_owner: "Sample organization", creator: "Sample user", document_type: "Part drawing", date_of_issue: "2026-12-23" };
+const VIEWS = ["front", "top", "left", "isometric"].map((d) => ({ id: d, kind: d === "isometric" ? "isometric" : "orthographic", direction: d, show_hidden: false }));
+let n = 0;
+
+interface World { project: string; owner: string; viewer: string }
+let world: World;
+
+async function account(request: APIRequestContext, name: string) {
+  const email = `${name}${Date.now()}${n++}@example.com`;
+  await request.post("/api/v1/auth/register", { data: { email, password: PASSWORD, display_name: name } });
+  const login = await (await request.post("/api/v1/auth/login", { data: { email, password: PASSWORD } })).json();
+  return { email, headers: { Authorization: `Bearer ${login.access_token}` } };
+}
+
+async function draw(request: APIRequestContext, headers: Record<string, string>, project: string, part: string, body: object = {}) {
+  const base = `/api/v1/projects/${project}`;
+  const made = await request.post(`${base}/documents/${part}/drawing-sheets`, {
+    headers, data: { standard: "ISO", projection: "first_angle", sheet: "A3", views: VIEWS, title_block: FIELDS, notes: ["Remove burrs and sharp edges."], ...body },
+  });
+  expect(made.status(), await made.text()).toBe(202);
+  const { job_id } = await made.json();
+  await expect.poll(async () => (await (await request.get(`${base}/jobs/${job_id}`, { headers })).json()).status, { timeout: 20_000 }).toBe("completed");
+}
+
+test.beforeAll(async ({ playwright }) => {
+  const request = await playwright.request.newContext({ baseURL: "http://127.0.0.1:4173" });
+  const owner = await account(request, "ada");
+  const viewer = await account(request, "vic");
+  const project = (await (await request.post("/api/v1/projects", { data: { name: "Plates" }, headers: owner.headers })).json()).id as string;
+  for (const part of ["plate", "perforated"]) {
+    const out = await request.post(`/api/v1/projects/${project}/documents/${part}/import`, { data: fcstd(), headers: { ...owner.headers, "Content-Type": "application/octet-stream" } });
+    expect(out.status(), await out.text()).toBe(201);
+  }
+  await draw(request, owner.headers, project, "plate");
+  await draw(request, owner.headers, project, "plate", { drawing_name: "evil_drw", title_block: { ...FIELDS, title: SCRIPT }, notes: [IMAGE] });
+  await draw(request, owner.headers, project, "perforated");
+  const changed = await request.post(`${API}/__test/revise`, { data: { project, document: "perforated", change: true } });
+  expect(changed.status(), await changed.text()).toBe(200);
+  const added = await request.post("/api/v1/organization/members", { data: { email: viewer.email, role: "viewer" }, headers: owner.headers });
+  expect(added.status()).toBe(201);
+  world = { project, owner: owner.email, viewer: viewer.email };
+  await request.dispose();
+});
+
+async function signIn(page: Page, email: string) {
+  const login = await (await page.request.post("/api/v1/auth/login", { data: { email, password: PASSWORD } })).json();
+  await page.addInitScript((refresh) => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("cadstudio.refresh", refresh); sessionStorage.setItem("seeded", "1"); } }, login.refresh_token as string);
+}
+const open = (page: Page, name: string) => page.goto(`/projects/${world.project}/documents/${name}`);
+const preview = (page: Page) => page.getByRole("img", { name: /^Drawing / });
+
+/** Everything the page or its image asks for that is not our own server, every dialog, and every new tab. */
+function watch(page: Page, context: BrowserContext) {
+  const seen: string[] = [];
+  context.on("request", (r) => { if (!/^(http:\/\/127\.0\.0\.1:4173\/|data:|blob:)/.test(r.url())) seen.push(`request ${r.url()}`); });
+  context.on("page", () => seen.push("new tab"));
+  page.on("dialog", (d) => { seen.push(`dialog ${d.message()}`); void d.dismiss(); });
+  return seen;
+}
+const ran = (page: Page) => page.evaluate(() => (window as unknown as { __ran?: string }).__ran ?? null);
+
+/** A picture for a person, from the top of the page, with the passed checks closed. */
+async function shot(page: Page, name: string, height: number) {
+  if (!process.env.CADSTUDIO_SHOTS) return;
+  const passed = page.locator("details").filter({ hasText: "Show passed checks" });
+  await passed.evaluate((el) => { (el as HTMLDetailsElement).open = false; });
+  await page.setViewportSize({ width: page.viewportSize()!.width, height });
+  await page.getByRole("heading", { level: 1 }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: resolve(process.env.CADSTUDIO_SHOTS, `${name}.png`) });
+  await passed.evaluate((el) => { (el as HTMLDetailsElement).open = true; });
+}
+
+async function shownSafely(page: Page) {
+  await expect(preview(page)).toBeVisible();
+  const facts = await preview(page).evaluate((el) => ({ tag: el.tagName, src: (el as HTMLImageElement).src.slice(0, 26), width: (el as HTMLImageElement).naturalWidth }));
+  expect(facts).toMatchObject({ tag: "IMG", src: "data:image/svg+xml;base64," });
+  expect(facts.width).toBeGreaterThan(100); // the browser really drew it
+  expect(await page.locator("object, iframe, embed").count()).toBe(0);
+  expect(await page.locator("svg text, svg image, svg script, svg foreignObject").count()).toBe(0); // no drawing inline, only our icons
+}
+
+test("a drawing: list, part link, preview, checks, tables", async ({ page }) => {
+  await signIn(page, world.owner);
+  await page.goto(`/projects/${world.project}`);
+  const row = page.getByRole("row", { name: /plate_drw/ });
+  await expect(row).toContainText("Drawing of plate");
+  await row.getByRole("link", { name: "plate_drw" }).click();
+  await shownSafely(page);
+  await expect(page.getByTestId("no-warnings")).toBeVisible();
+  await expect(page.getByTestId("stale")).toHaveCount(0);
+  await expect(page.getByTestId("check-summary")).toHaveText(/^(\d+) of \1 checks passed\.$/);
+  await expect(page.getByRole("table", { name: "Dimensions" })).toContainText("4× Ø8");
+  await expect(page.getByRole("table", { name: "Title block" })).toContainText("SAMPLE-001");
+  await expect(page.getByRole("button", { name: /Export as/ })).toHaveCount(0); // the part's exports do not belong here
+  await page.getByRole("listitem").filter({ hasText: "Made from" }).getByRole("link", { name: "plate" }).click();
+  await expect(page.getByRole("region", { name: "Drawings of this part" }).getByRole("link")).toHaveText(["evil_drw", "plate_drw"]);
+});
+
+test("keyboard: zoom, move and fit", async ({ page }) => {
+  await signIn(page, world.owner);
+  await open(page, "plate_drw");
+  await expect(preview(page)).toBeVisible();
+  const frame = page.getByRole("group", { name: /Drawing preview/ });
+  await frame.focus();
+  await page.keyboard.press("+");
+  await page.keyboard.press("+");
+  await expect(page.getByText("Zoom 156 %")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(preview(page)).toHaveAttribute("style", /translate\(-40px, 0px\)/);
+  await page.keyboard.press("f");
+  await expect(page.getByText("Zoom 100 %")).toBeVisible();
+});
+
+test("security: markup in the title and in a note runs nothing and loads nothing", async ({ page, context }) => {
+  const seen = watch(page, context);
+  await signIn(page, world.owner);
+  await open(page, "evil_drw");
+  await shownSafely(page);
+  await expect(page.getByRole("table", { name: "Title block" })).toContainText(SCRIPT);
+  await expect(page.getByRole("list", { name: "Notes" })).toContainText(IMAGE);
+  await page.waitForTimeout(500);
+  expect(await ran(page)).toBeNull();
+  expect(seen).toEqual([]);
+});
+
+// Our own writer escapes such text, so this file is made by hand: what if a stored preview did hold live markup?
+const LIVE = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="420mm" height="297mm" viewBox="0 0 420 297" onload="window.__ran='onload'">
+<style>@import url("http://evil.test/style.css");</style>
+<script>window.__ran="script";(window.top||window).__ran="script";fetch("http://evil.test/fetch")</script>
+<image href="http://evil.test/image.png" xlink:href="http://evil.test/image.png" width="10" height="10" onerror="window.__ran='onerror'"/>
+<foreignObject width="100" height="100"><iframe xmlns="http://www.w3.org/1999/xhtml" src="http://evil.test/frame"></iframe></foreignObject>
+<rect width="420" height="297" fill="#fff"/><text x="20" y="40">live</text></svg>`;
+
+test("security: a preview file with a live script runs nothing and loads nothing", async ({ page, context }) => {
+  // Control: the same file, put inline into a page, does run and does load. So the test can fail.
+  const control = await context.newPage();
+  const asked: string[] = [];
+  await context.route("http://evil.test/**", (route) => { asked.push(route.request().url()); return route.abort(); });
+  await control.setContent(LIVE);
+  await expect.poll(() => ran(control)).not.toBeNull();
+  await expect.poll(() => asked.length).toBeGreaterThan(0);
+  await control.close();
+  asked.length = 0;
+
+  const seen = watch(page, context);
+  await page.route("**/sheet/preview.svg*", (route) => route.fulfill({ status: 200, contentType: "image/svg+xml", headers: { "X-Preview-Sha256": createHash("sha256").update(LIVE).digest("hex") }, body: LIVE }));
+  await signIn(page, world.owner);
+  await open(page, "plate_drw");
+  await shownSafely(page);
+  await page.waitForTimeout(500);
+  expect(await ran(page)).toBeNull();
+  expect(asked).toEqual([]);
+  expect(seen).toEqual([]);
+});
+
+test("security: damaged bytes are not shown", async ({ page }) => {
+  await page.route("**/sheet/preview.svg*", (route) => route.fulfill({ status: 200, contentType: "image/svg+xml", headers: { "X-Preview-Sha256": "0".repeat(64) }, body: LIVE }));
+  await signIn(page, world.owner);
+  await open(page, "plate_drw");
+  await expect(page.getByRole("alert")).toContainText("damaged on the way and is not shown");
+  await expect(page.locator("img")).toHaveCount(0);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`stale flag, warnings and checks, seen by a viewer: axe, 1280 and 390 px, ${theme}`, async ({ page }) => {
+    await page.addInitScript((t) => localStorage.setItem("cadstudio.theme", t), theme);
+    await signIn(page, world.viewer);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await open(page, "perforated_drw");
+    await shownSafely(page);
+    await expect(page.getByTestId("stale")).toContainText("The part perforated changed after this drawing was made.");
+    await expect(page.getByRole("list", { name: "Warnings" })).toContainText("DRAWING_OMITS_HOLES");
+    await page.getByText(/^Show passed checks/).click();
+    await fontsReady(page);
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), `overflow at ${width}`).toBe(false);
+      const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+      expect(result.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+      await shot(page, `preview-${theme}-${width}`, width === 390 ? 1500 : 1300);
+    }
+  });
+}
+
+test("checks that did not pass are listed first and open (sample results put into the answer)", async ({ page }) => {
+  await page.route(/\/plate_drw\/sheet(\?|$)/, async (route) => {
+    const answer = await route.fetch();
+    const body = await answer.json();
+    const checks = body.validation.checks;
+    checks[3] = { ...checks[3], status: "unmeasured", measured: null, message: "Sample: the view has no edges to measure." };
+    checks[6] = { ...checks[6], status: "warn", message: "Sample: two labels are close to each other." };
+    await route.fulfill({ response: answer, json: body });
+  });
+  await signIn(page, world.owner);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page, "plate_drw");
+  await shownSafely(page);
+  const rows = page.getByRole("table", { name: "Checks to look at" }).getByRole("row");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(1)).toContainText("Warning");
+  await expect(rows.nth(2)).toContainText("Not measured");
+  await shot(page, "checks-sample-light-1280", 1500);
+});

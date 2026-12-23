@@ -177,7 +177,9 @@ export function DocumentsTable({ projectId, docs }: { projectId: string; docs: D
       <tbody>
         {docs.map((d) => (
           <tr key={d.id}>
-            <th scope="row"><Link to={`/projects/${projectId}/documents/${encodeURIComponent(d.name)}`} className="mono">{d.name}</Link></th>
+            <th scope="row"><Link to={`/projects/${projectId}/documents/${encodeURIComponent(d.name)}`} className="mono">{d.name}</Link>
+              {d.document_type === "drawing" && <> <Chip>Drawing</Chip>{d.source_document && <span className="muted"> of <Link to={`/projects/${projectId}/documents/${encodeURIComponent(d.source_document)}`} className="mono">{d.source_document}</Link></span>}</>}
+            </th>
             <td>{d.revision_count}</td>
             <td>{d.adapter_id ?? "—"}</td>
             <td>{formatWhen(d.created_at)}</td>

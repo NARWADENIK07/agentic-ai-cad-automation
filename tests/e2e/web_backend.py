@@ -76,6 +76,7 @@ class GeometryStubAdapter(MockAdapter):
         super().__init__(
             export_formats=["FCStd", "STEP", "IGES", "STL", "GLB"],
             import_formats=["STEP", "IGES"],
+            writes_files=True,  # F33: drawing sheets are real SVG and FCStd-like files
         )
         self.folder = folder
         self.modify_effect = lambda source, params: plate_inspection(
@@ -87,6 +88,13 @@ class GeometryStubAdapter(MockAdapter):
         result = super().import_document(name, file)
         if result.ok:
             self.inspections[name] = plate_inspection(8.0)
+            if name.startswith("perforated"):  # F33: more holes than a sheet dimensions
+                holes = self.inspections[name]["body"]["holes"]
+                holes[:] = [
+                    {**holes[0], "center_mm": [10.0 + 25 * i, 10.0 + 20 * j, 0.0]}
+                    for j in range(4)
+                    for i in range(5)
+                ]
         return result
 
     def import_geometry(
@@ -171,6 +179,8 @@ class GeometryStubAdapter(MockAdapter):
         return data
 
     def export_document(self, request) -> ResultEnvelope[dict[str, Any]]:  # noqa: ANN001
+        if request.document.name in self.drawings:
+            return super().export_document(request)
         if request.document.name not in self.documents or request.target_format not in (
             "FCStd",
             "STEP",
@@ -290,7 +300,8 @@ def build_runtime(folder: Path) -> ApiRuntime:
     url = f"sqlite:///{(folder / 'e2e.sqlite3').as_posix()}"
     upgrade(url)
     registry = AdapterRegistry()
-    registry.register_instance(GeometryStubAdapter(folder / "stub_exports"))
+    # F33: a drawing is built by a new adapter of its own (``registry.create``); everything else shares one.
+    registry.register("mock", lambda: GeometryStubAdapter(folder / "stub_exports"))
     return ApiRuntime(
         session_factory=make_session_factory(make_engine(url)),
         workspace=folder / "ws",
@@ -305,6 +316,8 @@ def build_runtime(folder: Path) -> ApiRuntime:
 def add_test_routes(app: Any, runtime: ApiRuntime) -> None:
     """Test-only door (F18): make a second revision of a document, optionally with a validation report.
 
+    ``change: true`` (F33) gives the revision other content, as a real edit does, so its drawings become stale.
+
     Real use creates revisions only through approved requests, which the stub adapter cannot repeat for one document.
     The route is outside ``/api/v1`` and exists only in this harness.
     """
@@ -318,6 +331,16 @@ def add_test_routes(app: Any, runtime: ApiRuntime) -> None:
         store = DbRevisionStore(
             runtime.session_factory, runtime.workspace / "store", "usr_harness"
         )
+        if payload.get("change"):
+            area = store.stage(payload["project"], payload["document"])
+            with open(area.working_path, "ab") as handle:
+                handle.write(b"changed")
+            changed = store.promote(
+                area,
+                actor="usr_harness",
+                validation_report={"status": "pass", "checks": []},
+            )
+            return {"revision_id": changed.revision_id, "number": changed.number}
         manifest = store.get_manifest(payload["project"], payload["document"])
         record = store.rollback_to(
             payload["project"],
