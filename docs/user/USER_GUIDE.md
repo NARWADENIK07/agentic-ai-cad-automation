@@ -47,7 +47,7 @@ drawing back (PDF with a text layer, or an image with OCR) always asks you to co
 No web screens yet; see `examples/two_part_assembly` and `examples/drawing_roundtrip`. Assemblies need FreeCAD 1.0 or newer
 and drawings 1.1 or newer; older versions are refused.
 
-## Make a drawing (API only)
+## Make a drawing
 
 All paths start with `/api/v1/projects/{project}/documents`. Making and changing a drawing needs the engineer role or above.
 
@@ -57,6 +57,8 @@ All paths start with `/api/v1/projects/{project}/documents`. Making and changing
    is no default. Nothing is saved when a check fails.
 3. `GET /{drawing}/sheet` shows the views, the dimensions with their sources and the checks; `GET /{drawing}/sheet/preview.svg`
    is the picture. `stale` means that the part has changed since the drawing was made.
+   On the web: open the part and choose "Create drawing" (engineer and above). Six steps; sections and details are proposed with their
+   reason and are never added by themselves. A detail needs the radius of the enlarged area from you.
 4. `PUT /{drawing}/layout` moves, hides or shows views and changes the scale, title fields or notes. It saves a new revision
    of the same part revision. A view you placed stays where you put it, also at a new scale; if it does not fit there, the
    change is refused and names the view. Send `null` as its position to let the app place it.

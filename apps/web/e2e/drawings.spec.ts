@@ -43,7 +43,7 @@ test.beforeAll(async ({ playwright }) => {
   const owner = await account(request, "ada");
   const viewer = await account(request, "vic");
   const project = (await (await request.post("/api/v1/projects", { data: { name: "Plates" }, headers: owner.headers })).json()).id as string;
-  for (const part of ["plate", "perforated"]) {
+  for (const part of ["plate", "perforated", "detailed", "two_solids"]) {
     const out = await request.post(`/api/v1/projects/${project}/documents/${part}/import`, { data: fcstd(), headers: { ...owner.headers, "Content-Type": "application/octet-stream" } });
     expect(out.status(), await out.text()).toBe(201);
   }
@@ -279,5 +279,136 @@ for (const theme of ["light", "dark"] as const) {
         await page.getByTestId("drawing-export").screenshot({ path: resolve(process.env.CADSTUDIO_SHOTS, `export-${theme}-${width}.png`) });
       }
     }
+  });
+}
+
+// ---- web step 4: the create wizard ----------------------------------------------------------------------------------
+const openWizard = (page: Page, part: string) => page.goto(`/projects/${world.project}/documents/${part}/drawing/new`);
+const stepTitle = (page: Page, n: number) => page.getByRole("heading", { name: new RegExp(`^Step ${n} of 6`) });
+async function nextStep(page: Page, n: number) {
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(stepTitle(page, n)).toBeFocused();
+}
+async function fillTexts(page: Page) {
+  for (const [label, value] of [["Title", "Mounting plate"], ["Drawing number", "SAMPLE-002"], ["Revision", "A"], ["Legal owner", "Sample organization"], ["Creator", "Sample user"], ["Document type", "Part drawing"], ["Date of issue", "2026-12-24"]] as const) await page.getByLabel(`${label} (required)`).fill(value);
+}
+
+test("wizard: from the part to the saved drawing, with a section and a detail; a double click makes one", async ({ page }) => {
+  const posts: { key?: string; body: { views: { id: string; radius_mm?: number }[] } }[] = [];
+  page.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/drawing-sheets")) posts.push({ key: r.headers()["idempotency-key"], body: r.postDataJSON() }); });
+  await signIn(page, world.owner);
+  await open(page, "detailed");
+  await page.getByRole("link", { name: "Create drawing" }).click();
+  await expect(page.getByRole("list", { name: "Measured on the part" })).toContainText("120 × 80 × 10 mm");
+  await nextStep(page, 2);
+  await expect(page.getByRole("radio", { name: "First-angle (suggested)" })).toBeChecked();
+  await nextStep(page, 3);
+  await nextStep(page, 4);
+  await page.getByRole("checkbox", { name: "Section of hole_1" }).check();
+  await page.getByRole("checkbox", { name: "Detail of hole_2" }).check();
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByLabel(/^Radius of the enlarged area/)).toBeFocused();
+  await page.keyboard.type("4");
+  await nextStep(page, 5);
+  await fillTexts(page);
+  await page.getByRole("button", { name: "Add a note" }).click();
+  await page.getByLabel("Note 1", { exact: true }).fill("Remove burrs and sharp edges.");
+  await nextStep(page, 6);
+  await page.getByRole("button", { name: "Create drawing" }).dblclick();
+  await expect(page).toHaveURL(/\/documents\/detailed_drw$/, { timeout: 20_000 });
+  await shownSafely(page);
+  await expect(page.getByRole("table", { name: "Title block" })).toContainText("SAMPLE-002");
+  await expect(preview(page)).toHaveAccessibleName(/section A, detail B/);
+  expect(posts).toHaveLength(1);
+  expect(posts[0]!.key).toBeTruthy();
+  expect(posts[0]!.body.views.map((v) => v.id)).toEqual(["front", "top", "left", "isometric", "sec_a", "det_b"]);
+  // The name is used now: the server's reason is shown, and the entries are kept.
+  await openWizard(page, "detailed");
+  for (const n of [2, 3, 4, 5]) await nextStep(page, n);
+  await fillTexts(page);
+  await nextStep(page, 6);
+  await page.getByRole("button", { name: "Create drawing" }).click();
+  await expect(page.getByRole("alert")).toContainText("A document named 'detailed_drw' already exists.");
+  await expect(page.getByRole("table", { name: "Summary" })).toContainText("SAMPLE-002");
+});
+
+test("wizard: a part the server refuses, a busy server and a slow measurement", async ({ page }) => {
+  await signIn(page, world.owner);
+  await openWizard(page, "two_solids");
+  await expect(page.getByTestId("options-error")).toHaveText("The document holds more than one solid; they are not merged.");
+  await expect(page.getByRole("button", { name: /Next|Create|Retry/ })).toHaveCount(0);
+  for (const [status, code, text] of [[429, "RATE_LIMITED", "Other parts are being measured right now."], [504, "EXECUTION_TIMEOUT", "Measuring the part took too long and was stopped."]] as const) {
+    let left = 1;
+    await page.route("**/drawing-options*", (route) => (left-- > 0 ? route.fulfill({ status, json: { error: { code, message: "Server text.", retryable: true } } }) : route.continue()));
+    await openWizard(page, "plate");
+    await expect(page.getByTestId("options-error")).toContainText(text);
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect(page.getByRole("list", { name: "Measured on the part" })).toBeVisible();
+    await page.unroute("**/drawing-options*");
+  }
+});
+
+test("wizard: a viewer has no button and no form", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (r) => { if (r.url().includes("/drawing-options")) asked.push(r.url()); });
+  await signIn(page, world.viewer);
+  await open(page, "plate");
+  await expect(page.getByRole("table", { name: "Revisions" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Create drawing" })).toHaveCount(0);
+  await openWizard(page, "plate");
+  await expect(page.getByText("Your role can look at drawings but not create them.")).toBeVisible();
+  expect(asked).toEqual([]);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`wizard: every step, axe, 1280 and 390 px, ${theme}`, async ({ page }) => {
+    await page.addInitScript((t) => localStorage.setItem("cadstudio.theme", t), theme);
+    await signIn(page, world.owner);
+    const check = async (name: string) => {
+      await fontsReady(page);
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), `${name}: overflow at ${width}`).toBe(false);
+        const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+        expect(result.violations.map((v) => `${name} ${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+        if (process.env.CADSTUDIO_SHOTS) {
+          await page.setViewportSize({ width, height: 2000 });
+          await page.locator(".page").screenshot({ path: resolve(process.env.CADSTUDIO_SHOTS, `wizard-${name}-${theme}-${width}.png`) });
+        }
+      }
+    };
+    await openWizard(page, "two_solids");
+    await expect(page.getByTestId("options-error")).toBeVisible();
+    await check("0-refused");
+    await openWizard(page, "perforated");
+    await expect(page.getByText("The part has 40 holes.")).toBeVisible();
+    await check("1-revision");
+    await openWizard(page, "detailed");
+    await nextStep(page, 2);
+    await check("2-standard");
+    await nextStep(page, 3);
+    await check("3-sheet");
+    await nextStep(page, 4);
+    await page.getByRole("checkbox", { name: "Section of hole_1" }).check();
+    await page.getByRole("checkbox", { name: "Detail of hole_2" }).check();
+    await page.getByRole("button", { name: "Next" }).click();
+    await check("4-views");
+    await page.getByLabel(/^Radius of the enlarged area/).fill("4");
+    await nextStep(page, 5);
+    await fillTexts(page);
+    await page.getByLabel("Creator (required)").fill("");
+    await page.getByRole("button", { name: "Add a note" }).click();
+    await page.getByLabel("Note 1", { exact: true }).fill("Remove burrs and sharp edges.");
+    await page.getByRole("button", { name: "Next" }).click();
+    await check("5-texts");
+    await page.getByLabel("Creator (required)").fill("Sample user");
+    await nextStep(page, 6);
+    // A job that stands still, so the progress can be looked at. The events are samples.
+    await page.route("**/drawing-sheets", (route) => route.fulfill({ status: 202, json: { job_id: "job_sample", drawing_name: "sample_drw" } }));
+    await page.routeWebSocket(/\/ws\/jobs\/job_sample/, (ws) => { ws.onMessage(() => ws.send(JSON.stringify({ job_id: "job_sample", sequence: 1, type: "progress", timestamp: "", payload: { node: "dimensions", status: "running", step: 7, steps: 11 } }))); });
+    await page.getByRole("button", { name: "Create drawing" }).click();
+    await expect(page.getByTestId("wizard-progress")).toContainText("Step 7 of 11: Adding the dimensions");
+    await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
+    await check("6-progress");
   });
 }

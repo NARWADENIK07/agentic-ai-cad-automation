@@ -97,6 +97,12 @@ class GeometryStubAdapter(MockAdapter):
                     for j in range(5)
                     for i in range(8)
                 ]
+            if name.startswith("detailed"):  # F33: a blind hole and a tiny one
+                holes = self.inspections[name]["body"]["holes"]
+                holes[1] |= {"diameter_mm": 6.0, "center_mm": [60.0, 40.0, 4.0], "depth_mm": 6.0}  # fmt: skip
+                holes[2]["diameter_mm"] = 1.5
+            if name.startswith("two_solids"):  # F33: a part the server refuses to draw
+                self.inspections[name]["body"]["solid_count"] = 2
         return result
 
     def import_geometry(

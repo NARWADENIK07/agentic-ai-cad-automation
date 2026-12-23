@@ -157,7 +157,8 @@ export function DocumentPage() {
   const option = (r: Rev) => <option key={r.id} value={r.id}>{revisionTag(r.number)}{r.id === head ? " (current)" : ""}</option>;
 
   return (
-    <Page title={name} back={{ to: `/projects/${projectId}`, label: project.data?.name ?? "Project" }} wide>
+    <Page title={name} back={{ to: `/projects/${projectId}`, label: project.data?.name ?? "Project" }} wide
+      actions={can(role, "create_drawing") && doc.data && !isDrawing && head ? <Link className="ui-button ui-button--secondary" to={`/projects/${projectId}/documents/${encodeURIComponent(name)}/drawing/new`}>Create drawing</Link> : undefined}>
       {isDrawing && revs.data && <DrawingSheet projectId={projectId} name={name} revisions={rows} head={head} />}
       {drawings.length > 0 && (
         <section aria-labelledby="part-drawings">
