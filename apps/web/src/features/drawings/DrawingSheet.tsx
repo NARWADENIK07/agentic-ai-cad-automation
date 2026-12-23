@@ -1,50 +1,15 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { CheckIcon, CrossIcon, DashIcon, WarnIcon } from "../../components/ui/icons";
+import { WarnIcon } from "../../components/ui/icons";
 import type { Rev } from "../../services/admin-api";
 import { drawingsApi, type Sheet, type SheetCheck } from "../../services/drawings-api";
 import { revisionTag } from "../artifacts/model";
 import { Async, useLoad } from "../workspace/ui";
+import { DrawingExport } from "./DrawingExport";
 import { DrawingPreview } from "./DrawingPreview";
-import { PROJECTION_LABEL, SOURCE_LABEL, checkSummary, fieldLabel, orderChecks, previewAlt, staleText, valueText } from "./model";
+import { PROJECTION_LABEL, SOURCE_LABEL, checkSummary, fieldLabel, orderChecks, previewAlt, staleText } from "./model";
+import { ChecksTable, Table, Warnings } from "./parts";
 import "./drawings.css";
-
-const STATUS: Record<string, [string, React.ReactNode]> = {
-  pass: ["Pass", <CheckIcon key="p" />],
-  fail: ["Fail", <CrossIcon key="f" />],
-  warn: ["Warning", <WarnIcon key="w" />],
-  unmeasured: ["Not measured", <DashIcon key="u" />],
-};
-
-/** A table that scrolls sideways on a narrow screen, also with the arrow keys. */
-function Table({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="sheet__scroll" role="group" aria-label={`${label}, scrolls sideways`} tabIndex={0}>
-      <table className="table" aria-label={label}>{children}</table>
-    </div>
-  );
-}
-
-function ChecksTable({ label, checks }: { label: string; checks: SheetCheck[] }) {
-  return (
-    <Table label={label}>
-      <thead><tr><th scope="col">Result</th><th scope="col">Check</th><th scope="col">Expected</th><th scope="col">Measured</th></tr></thead>
-      <tbody>
-        {checks.map((c) => {
-          const [text, icon] = STATUS[c.status] ?? [c.status, null];
-          return (
-            <tr key={c.id}>
-              <td><span className="status">{icon}{text}</span></td>
-              <th scope="row"><span className="mono">{c.id}</span>{c.message && <p className="muted">{c.message}</p>}</th>
-              <td className="mono">{valueText(c.expected, c.unit)}</td>
-              <td className="mono">{valueText(c.measured, c.unit)}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </Table>
-  );
-}
 
 function Checks({ checks }: { checks: SheetCheck[] }) {
   const ordered = orderChecks(checks);
@@ -58,17 +23,6 @@ function Checks({ checks }: { checks: SheetCheck[] }) {
       {passed.length > 0 && <details><summary>Show passed checks ({passed.length})</summary><ChecksTable label="Passed checks" checks={passed} /></details>}
       <p className="muted">Geometric checks only. This does not certify the drawing.</p>
     </section>
-  );
-}
-
-function Warnings({ warnings }: { warnings: Sheet["warnings"] }) {
-  if (warnings.length === 0) return <p className="muted" data-testid="no-warnings">No warnings.</p>;
-  return (
-    <ul className="plain-list" aria-label="Warnings">
-      {warnings.map((w, i) => (
-        <li key={`${w.code}-${i}`} className="note sheet__warning"><span className="status"><WarnIcon /><strong>Warning</strong> <span className="mono">{w.code}</span></span><p>{w.message}</p></li>
-      ))}
-    </ul>
   );
 }
 
@@ -93,6 +47,7 @@ function SheetBody({ projectId, sheet }: { projectId: string; sheet: Sheet }) {
         <li>{sheet.standard}, {PROJECTION_LABEL[sheet.projection] ?? sheet.projection} projection</li>
         <li>Sheet {sheet.sheet}, scale {sheet.scale.drawn}{sheet.scale.requested === "auto" ? " (chosen by the app)" : ""}</li>
       </ul>
+      <DrawingExport key={sheet.revision.id} projectId={projectId} sheet={sheet} />
       <Checks checks={sheet.validation.checks} />
       <section aria-labelledby="sheet-dims" className="sheet__section">
         <h3 id="sheet-dims" className="section">Dimensions</h3>
@@ -125,7 +80,7 @@ function SheetBody({ projectId, sheet }: { projectId: string; sheet: Sheet }) {
   );
 }
 
-/** The drawing of a document: preview, stale flag, warnings, checks and tables. Read only; every role sees it. */
+/** The drawing of a document: preview, stale flag, warnings, export, checks and tables. Changes nothing; every role sees it and may export. */
 export function DrawingSheet({ projectId, name, revisions, head }: { projectId: string; name: string; revisions: Rev[]; head: string | null }) {
   const [picked, setPicked] = useState("");
   const shown = picked || head || "";

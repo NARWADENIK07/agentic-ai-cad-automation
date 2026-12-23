@@ -48,9 +48,29 @@ export interface Sheet {
   preview_url: string;
 }
 
+export type DrawingFormat = "PDF" | "SVG" | "DXF" | "FCStd";
+
+export interface DrawingExportResult {
+  document: string;
+  revision_id: string;
+  format: DrawingFormat;
+  sha256: string;
+  size_bytes: number;
+  validation: { status: string; checks: SheetCheck[] };
+  limits: { loses: string[]; summary: string };
+  warnings: { code: string; message: string }[];
+  stale: boolean;
+  stale_reason: Sheet["stale_reason"];
+  download_url: string;
+}
+
 export const drawingsApi = {
   sheet: (project: string, name: string, revision?: string) =>
     request<Sheet>("GET", `/projects/${encodeURIComponent(project)}/documents/${encodeURIComponent(name)}/sheet${revision ? `?revision=${encodeURIComponent(revision)}` : ""}`),
+  /** Makes the file on the server. The same `key` gives the same export again. */
+  export: (project: string, name: string, format: DrawingFormat, revision: string, key: string) =>
+    request<DrawingExportResult>("POST", `/projects/${encodeURIComponent(project)}/documents/${encodeURIComponent(name)}/export`, { body: { format, revision_id: revision }, idempotencyKey: key }),
+  exportBytes: async (url: string) => (await requestBytes(url)).bytes,
   /** The stored preview's bytes and the checksum the server sent with them. */
   preview: async (url: string) => {
     const { bytes, headers } = await requestBytes(url);

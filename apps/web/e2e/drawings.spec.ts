@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
 import { fcstd } from "./fcstd";
@@ -216,3 +217,67 @@ test("checks that did not pass are listed first and open (sample results put int
   await expect(rows.nth(2)).toContainText("Not measured");
   await shot(page, "checks-sample-light-1280", 1500);
 });
+
+/** Exports and downloads one format. Returns the file name and the bytes. */
+async function save(page: Page, format: string) {
+  await page.getByRole("button", { name: `Export ${format}`, exact: true }).click();
+  const coming = page.waitForEvent("download");
+  await page.getByRole("button", { name: `Download ${format}`, exact: true }).click();
+  const file = await coming;
+  return { name: file.suggestedFilename(), bytes: readFileSync((await file.path())!) };
+}
+
+test("export: every format is saved as a file with its key, and nothing opens or navigates", async ({ page, context }) => {
+  const seen = watch(page, context);
+  const keys: (string | undefined)[] = [];
+  page.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/export")) keys.push(r.headers()["idempotency-key"]); });
+  await signIn(page, world.owner);
+  await open(page, "evil_drw"); // markup in its title and note
+  await shownSafely(page);
+  const at = page.url();
+  const moved: string[] = [];
+  page.on("framenavigated", (f) => moved.push(f.url()));
+  const starts: Record<string, string> = { PDF: "%PDF-", SVG: "<", DXF: "0\nSECTION", FCStd: "PK" };
+  for (const [format, start] of Object.entries(starts)) {
+    const file = await save(page, format);
+    expect(file.name).toBe(`evil_drw_r0001.${format === "FCStd" ? format : format.toLowerCase()}`);
+    expect(file.bytes.subarray(0, start.length).toString("latin1")).toBe(start);
+    await expect(page.getByTestId("export-status")).toHaveText(`Saved ${file.name}.`);
+  }
+  await page.waitForTimeout(300);
+  expect(keys).toHaveLength(4);
+  expect(new Set(keys).size).toBe(4);
+  expect(keys.every(Boolean)).toBe(true);
+  expect(moved).toEqual([]);
+  expect(page.url()).toBe(at);
+  expect(context.pages()).toHaveLength(1);
+  expect(await ran(page)).toBeNull();
+  expect(seen).toEqual([]);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`export: a viewer sees every DXF warning before the download: axe, 1280 and 390 px, ${theme}`, async ({ page }) => {
+    await page.addInitScript((t) => localStorage.setItem("cadstudio.theme", t), theme);
+    await signIn(page, world.viewer);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await open(page, "perforated_drw"); // its part has changed, and it has holes without dimensions
+    await shownSafely(page);
+    const [answer] = await Promise.all([page.waitForResponse((r) => r.url().endsWith("/export")), page.getByRole("button", { name: "Export DXF" }).click()]);
+    const sent = ((await answer.json()) as { warnings: { code: string; message: string }[] }).warnings;
+    const list = page.getByRole("list", { name: "Warnings for the DXF file" });
+    await expect(list.getByRole("listitem")).toHaveCount(sent.length);
+    for (const w of sent) await expect(list).toContainText(w.message);
+    for (const code of ["DXF_OMITS_VIEW_GRAPHICS", "DXF_OMITS_DIMENSIONS", "DXF_OMITS_TITLE_BLOCK", "DRAWING_OMITS_HOLES", "DRAWING_SOURCE_CHANGED"]) await expect(list).toContainText(code);
+    await fontsReady(page);
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), `overflow at ${width}`).toBe(false);
+      const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+      expect(result.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+      if (process.env.CADSTUDIO_SHOTS) {
+        await page.setViewportSize({ width, height: 3200 }); // the page scrolls inside itself
+        await page.getByTestId("drawing-export").screenshot({ path: resolve(process.env.CADSTUDIO_SHOTS, `export-${theme}-${width}.png`) });
+      }
+    }
+  });
+}

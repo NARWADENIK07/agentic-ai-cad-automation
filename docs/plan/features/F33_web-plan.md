@@ -1,6 +1,6 @@
 # F33 Step 7: drawings on the web
 
-Status: **plan accepted by the owner (2026-12-23), with the eight changes built into this text. Only steps 1 and 2 are approved to build;** steps 3 to 6 each wait for the owner. New code goes in `apps/web/src/features/drawings/`. No new dependencies.
+Status: **plan accepted by the owner (2026-12-23), with the eight changes built into this text. Steps 1 to 3 are approved to build;** steps 4 to 6 each wait for the owner. New code goes in `apps/web/src/features/drawings/`. No new dependencies.
 
 ## Decisions, accepted by the owner (2026-12-23)
 - **A. View frames.** `GET /sheet` gets the view sizes, so the editor can draw frames and check overlap. They come from the stored report, so a stale drawing has them too.
@@ -72,7 +72,7 @@ All API paths start with `/api/v1/projects/{id}/documents/{name}`.
 Each step ends with tests, a commit and `/checkpoint`. Push only the F33 branch.
 1. **Built, 2026-12-23.** First run of the existing Playwright suite; A and B with ADR D-058 and contracts 1.26.
 2. **Built, 2026-12-23; pictures accepted by the owner (2026-12-23), no baselines yet.** The Playwright test server learns drawings. Sheet preview: safe loading, stale flag, warnings, checks, tables; type chip and part links. **Stop: the owner looks at a screenshot of the preview (stale flag, warnings, checks) in `output/f33_web/` and at the security test results.**
-3. Export menu.
+3. **Built, 2026-12-23** (approved by the owner that day). Export menu on the drawing page: `DrawingExport.tsx`. The server makes the file and says what it lacks; then there is a Download button. Pictures in `output/f33_web/export-*`, not seen by the owner yet; no baselines.
 4. Drawing options and create wizard with progress. **Stop: you look at the pictures.**
 5. Layout editor.
 6. Full Playwright flow, axe, the FreeCAD run, all pictures. **Stop: you look.** Then baselines, user guide, and the full gate.

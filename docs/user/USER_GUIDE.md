@@ -64,6 +64,7 @@ All paths start with `/api/v1/projects/{project}/documents`. Making and changing
    dimensions until you change its layout; the answer then says so with `DIMENSIONS_REGROUPED`.
 5. `POST /{drawing}/export` gives PDF, SVG, DXF or FCStd. Read the `warnings`: the DXF has no hole position dimensions, title
    block, center marks, view labels, section hatch, cutting-plane lines or detail circles. The PDF and SVG have them all.
+   On the web: open the drawing, choose a format under "Export this drawing", read the warnings, then Download. Every role can export.
 
 ## Knowledge and rule packs (API only)
 

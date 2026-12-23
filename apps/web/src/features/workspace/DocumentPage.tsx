@@ -6,6 +6,7 @@ import { Dialog } from "../../components/ui/Dialog";
 import { useToast } from "../../components/ui/Toast";
 import { CheckIcon, CrossIcon, DashIcon, WarnIcon } from "../../components/ui/icons";
 import { ApiError, requestBytes } from "../../services/api";
+import { saveBytes } from "../../services/save-bytes";
 import { adminApi, type Diff, type Rev } from "../../services/admin-api";
 import { ConversionPanel } from "../conversion/ConversionPanel";
 import { DrawingSheet } from "../drawings/DrawingSheet";
@@ -30,14 +31,7 @@ function Status({ value }: { value: string | null | undefined }) {
 
 async function save(url: string, name: string) {
   const { bytes } = await requestBytes(url);
-  const href = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
-  const link = document.createElement("a");
-  link.href = href;
-  link.download = name;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(href), 1000);
+  saveBytes(bytes, name);
 }
 
 function RollbackDialog({ projectId, doc, target, onClose, onDone }: { projectId: string; doc: string; target: Rev | null; onClose: () => void; onDone: () => void }) {

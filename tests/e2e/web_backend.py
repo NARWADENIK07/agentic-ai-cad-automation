@@ -87,6 +87,8 @@ class GeometryStubAdapter(MockAdapter):
         """F21: an imported document is the 120 x 80 x 10 plate with four 8 mm holes, so a parameter change can be analyzed."""
         result = super().import_document(name, file)
         if result.ok:
+            # F33: an export loads the drawing alone, in a new adapter, and is checked against its part.
+            name = self.drawings.get(name, {}).get("source", name)
             self.inspections[name] = plate_inspection(8.0)
             if name.startswith("perforated"):  # F33: more holes than a sheet dimensions
                 holes = self.inspections[name]["body"]["holes"]

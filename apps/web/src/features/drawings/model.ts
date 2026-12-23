@@ -1,5 +1,6 @@
 /** Pure helpers for the drawing page (F33). No React, no network. */
-import type { Sheet, SheetCheck } from "../../services/drawings-api";
+import type { DrawingFormat, Sheet, SheetCheck } from "../../services/drawings-api";
+import { revisionTag } from "../artifacts/model";
 
 export const PROJECTION_LABEL: Record<string, string> = { first_angle: "First-angle", third_angle: "Third-angle" };
 export const SOURCE_LABEL: Record<string, string> = { measured: "Measured on the part", feature_parameter: "Feature parameter", derived: "Derived" };
@@ -32,6 +33,17 @@ export function valueText(value: unknown, unit: string | null): string {
   else text = String(value);
   return unit ? `${text} ${unit}` : text;
 }
+
+export const EXPORT_FORMATS: { format: DrawingFormat; summary: string }[] = [
+  { format: "PDF", summary: "The whole sheet, to print or send." },
+  { format: "SVG", summary: "The whole sheet as a vector image." },
+  { format: "DXF", summary: "For other CAD programs. Parts of the sheet are missing in it." },
+  { format: "FCStd", summary: "The FreeCAD document of this drawing." },
+];
+
+/** `plate_drw_r0002.pdf`: the revision is in the name, because an older one can be exported too. */
+export const exportFileName = (sheet: Pick<Sheet, "document" | "revision">, format: DrawingFormat): string =>
+  `${sheet.document}_${revisionTag(sheet.revision.number)}.${format === "FCStd" ? "FCStd" : format.toLowerCase()}`;
 
 export function staleText(sheet: Pick<Sheet, "stale" | "stale_reason" | "source">): string | null {
   if (!sheet.stale) return null;
