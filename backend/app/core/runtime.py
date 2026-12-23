@@ -100,6 +100,12 @@ class ApiRuntime:
     measured_shapes: dict[tuple[str, str], dict[str, Any]] = field(
         default_factory=dict
     )  # F33: (revision id, adapter id) -> ``inspect_shape`` data; revisions never change
+    # F33 (D-053): how many parts are measured in requests at the same time, and how long another one waits.
+    measure_slots: threading.BoundedSemaphore = field(
+        default_factory=lambda: threading.BoundedSemaphore(2)
+    )
+    measure_wait_seconds: float = 5.0
+    measure_timeout_seconds: float = 30.0  # the whole measurement
     _knowledge_ready: set[tuple[str, str, str]] = field(
         default_factory=set
     )  # (project, embedder, document) known indexed

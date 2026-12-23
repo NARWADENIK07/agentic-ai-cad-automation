@@ -34,7 +34,7 @@ from cad_adapters.base import (
     DocumentRef,
     OperationRequest,
 )
-from common.cancellation import use_call_timeout
+from common.cancellation import CancelToken, use_token
 from common.errors import CADError, ErrorCode
 from common.ids import IdPrefix, new_id
 from engineering.drawing_engine.build import DETAIL_RATIOS, check_spec
@@ -67,6 +67,19 @@ FILLED_FIELDS = ("source_part", "source_sha256", "source_revision")
 MAX_MEASURED = 64  # measurements kept in memory; a revision never changes
 _NEEDED = ("inspect_shape", "create_drawing", "add_view", "add_dimension", "add_annotation", "set_title_block", "export_drawing")  # fmt: skip
 _BY_KIND = {"section": "add_section_view", "detail": "add_detail_view"}
+
+
+def envelope_data(result: Any) -> dict[str, Any]:
+    """The data of a successful adapter call; a failed one becomes a ``CADError`` with its own code."""
+    if result.ok and result.data is not None:
+        return result.data
+    error = result.error
+    raise CADError(
+        ErrorCode(error.code) if error else ErrorCode.EXECUTION_FAILED,
+        error.message if error else "The CAD adapter gave no result.",
+        details=dict(error.details) if error else None,
+        retryable=error.retryable if error else None,
+    )
 
 
 class DrawingSheetService:
@@ -145,44 +158,69 @@ class DrawingSheetService:
     def _measure(
         self, scope: Scope, source: dict[str, Any], adapter_id: str
     ) -> dict[str, Any]:
-        """``inspect_shape`` of the stored revision. Measured once per revision and adapter."""
+        """``inspect_shape`` of the stored revision. Measured once per revision and adapter.
+
+        Runs in the request, so it is limited: ``measure_slots`` at the same time (``RATE_LIMITED`` when none gets
+        free) and ``measure_timeout_seconds`` for all of it (``EXECUTION_TIMEOUT``; the CAD process is killed).
+        """
         key = (source["revision_id"], adapter_id)
         cache = self.runtime.measured_shapes
         if key in cache:
             return cache[key]
-        name = source["document"]
+        if not self.runtime.measure_slots.acquire(
+            timeout=self.runtime.measure_wait_seconds
+        ):
+            raise CADError(
+                ErrorCode.RATE_LIMITED,
+                "Other parts are being measured right now. Try again in a few seconds.",
+                details={"reason": "measuring_busy"},
+            )
+        try:
+            if key not in cache:  # another request may have measured it meanwhile
+                shape = self._measure_now(scope, source, adapter_id)
+                while len(cache) >= MAX_MEASURED:
+                    cache.pop(next(iter(cache)), None)
+                cache[key] = shape
+                return shape
+            return cache[key]
+        finally:
+            self.runtime.measure_slots.release()
+
+    def _measure_now(
+        self, scope: Scope, source: dict[str, Any], adapter_id: str
+    ) -> dict[str, Any]:
+        name, limit = source["document"], self.runtime.measure_timeout_seconds
         stored = self._files().revision_path(
             scope.project_id, name, source["revision_id"]
         )
-        with (
-            cad_workspace(self.runtime, adapter_id, new_id(IdPrefix.OPERATION)) as (
-                adapter,
-                folder,
-            ),
-            use_call_timeout(self.runtime.change_call_timeout_seconds),
-        ):
-            staged = folder / "source.FCStd"
-            shutil.copyfile(stored, staged)
-            for result in (
-                adapter.import_document(name, staged),  # type: ignore[attr-defined]
-                adapter.execute_operation(
-                    OperationRequest(
-                        operation="inspect_shape", source=DocumentRef(name=name)
-                    )
+        token = CancelToken(limit)
+        try:
+            with (
+                use_token(token),
+                cad_workspace(self.runtime, adapter_id, new_id(IdPrefix.OPERATION)) as (
+                    adapter,
+                    folder,
                 ),
             ):
-                if not result.ok or result.data is None:
-                    error = result.error
-                    raise CADError(
-                        ErrorCode(error.code) if error else ErrorCode.EXECUTION_FAILED,
-                        error.message if error else "The part could not be measured.",
-                        details=dict(error.details) if error else None,
+                staged = folder / "source.FCStd"
+                shutil.copyfile(stored, staged)
+                envelope_data(adapter.import_document(name, staged))  # type: ignore[attr-defined]
+                return envelope_data(
+                    adapter.execute_operation(
+                        OperationRequest(
+                            operation="inspect_shape", source=DocumentRef(name=name)
+                        )
                     )
-                shape = result.data
-        while len(cache) >= MAX_MEASURED:
-            cache.pop(next(iter(cache)), None)
-        cache[key] = shape
-        return shape
+                )
+        except CADError as exc:
+            # The killed process is reported in several ways (the connect probe too): say what happened.
+            if token.stop_reason() != "timeout":
+                raise
+            raise CADError(
+                ErrorCode.EXECUTION_TIMEOUT,
+                f"Measuring the part took longer than {limit:g} seconds and was stopped. Try again.",
+                details={"reason": "measure_timeout", "timeout_seconds": limit},
+            ) from exc
 
     # ---- options ----------------------------------------------------------------------
     def options(
