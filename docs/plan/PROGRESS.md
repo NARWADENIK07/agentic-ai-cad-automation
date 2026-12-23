@@ -94,8 +94,8 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 - The crash itself is not covered by a test yet.
 
 **Next steps, in order:**
-1. **F33-DETAIL-CRASH: investigate in the owner's order.** The owner refers to an investigation order in an earlier message, but it is not in the chat the assistant received: ask for it first. Do not build the 0.5 s wait. What is known is in D-048 addendum 6. Any fix needs the owner's approval, a real test (detail first, then dimensions, repeated) and its own commit.
-2. Flagship script: add the detail near the end, and move the views apart (`views_no_overlap` failed on the first layout). Then look at the rendered PDF.
+1. **F33-DETAIL-CRASH: steps 1 to 3 of the owner's order are done; findings in D-048 addendum 6. Wait for the owner before step 4 or any fix.** The owner's order: (1) reproduce, backtrace; (2) is TechDraw still working at close; (3) probe the Qt event loop and a setting that disables threads; stop and show; (4) look for a real "finished" signal; (5) only if none works, a timed wait as a mitigation, with a 30-run stress test with zero crashes, a real FreeCAD regression test with the detail added first and last, the crash still refused by read-back, an ADR addendum (cause inferred, wait is a margin) and an Open issue; (6) adding details last is not an acceptable fix on its own. A fixed sleep is not accepted as the fix.
+2. After the fix, flagship script: move the views apart (`views_no_overlap` failed on the first layout). Then look at the rendered PDF.
 3. S9, spec limit: **at most 30 s for the flagship drawing on Linux**. `python scripts/flagship_drawing.py --runs 3` (process launch: median of 10). Report the numbers with the machine (AMD Ryzen 5 9600X, 14 GB RAM). Over the limit: stop and show the owner.
 4. Flagship run: SVG, PDF and DXF in `output/flagship_f33/`, each read back; tell the owner the path. The title block values are samples.
 5. Full gate, commit, `/checkpoint`, summary. Do not start Step 4 or the K-2 flip.
@@ -103,7 +103,7 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 - Step 4 notes: `auto_scale` does not take the note count, so the build service must pass it; `place_views` does not place sections or details yet (F33-2D).
 
 **Questions for the owner:**
-- What is the investigation order for F33-DETAIL-CRASH? The message with it did not reach the assistant.
+- F33-DETAIL-CRASH: may step 4 (the thread pool signal, D-048 addendum 6) go ahead?
 - Was `bbafeba` meant to stay as it is? The assistant builds on top of it unless told otherwise.
 
 **Commands to resume:**
@@ -196,7 +196,7 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | F33-CENTER-DXF | S6: `makeCenterLine` refuses hole circles on FreeCAD 1.1.4 headless, so the app draws the center marks (D-048 addendum 4). The DXF and the native FreeCAD drawing have none; the DXF export warns with `DXF_OMITS_CENTER_MARKS`. | low | Accepted limit. Look again with a newer FreeCAD |
 | F33-DXF-TITLE | The DXF has the notes but not the title block (the app draws it, TechDraw writes the DXF), and no warning says so. Seen on real FreeCAD 2026-12-23. | Decided by the owner: warning `DXF_OMITS_TITLE_BLOCK` (D-048 addendum 5). **RESOLVED 2026-12-23** (`0e5a8ea`). Native title block text is not planned now |
 | F33-HIDDEN-HOLE | `plan_dimensions` asks for every hole along Z, also one the top view does not show (blind, or a counterbore, from the underside). `add_dimension` refuses it (`hole_not_visible`), so the drawing cannot be exported. Existing F24 limit, fail safe. | Decided by the owner: declared skip (D-050). **RESOLVED 2026-12-23** (`0e5a8ea`) |
-| F33-DETAIL-CRASH | FreeCAD crashes when dimensions are added to a sheet that already has a detail view (stage c code; the app refuses the step). Adding the detail after the dimensions avoids it. | high | Investigate in the owner's order. The 0.5 s wait (D-048 addendum 6) is not approved as written |
+| F33-DETAIL-CRASH | FreeCAD crashes at close on a sheet with a detail view and a hole dimension, when a length or diameter dimension, a note or a view is added (every time; the app refuses the step). TechDraw's detail worker thread is still running when the document closes. | high | Investigated, steps 1 to 3 (D-048 addendum 6). Owner decides on step 4. No fixed sleep; adding details last is not a fix on its own |
 | F33-DXF-POSDIM | The DXF omits hole position dimensions: TechDraw's headless writer cannot write circle centres, so the app does not draw them into the DXF (D-048 addendum 1). The SVG and PDF carry them. Reported as `report.dxf_omitted` and warning `DXF_OMITS_DIMENSIONS`. | low | Revisit when a headless TechDraw can write position dimensions, or when the app can draw them as text (needs an ADR) |
 | F33-WIRE | The 2d to 2f rules are pure functions. Nothing calls them yet: no runtime op draws grouped callouts, side holes, depth, the title block, notes, hidden lines, sections or details. The adapters and runtime do this in Step 3. | high | F33 Step 3 |
 | F00 | `CADExecutor.run_macro` returns no `log_file`; `create_box` error says `Check log: None` | low | F02 |
