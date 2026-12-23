@@ -128,7 +128,7 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 
 **What F33 still needs before `/finish-feature`:**
 1. Done: part 7 and D-054 (e) accepted by the owner.
-2. F33-GROUPED-CALLOUTS: **in progress**, D-056 accepted by the owner (2026-12-23). Steps: 1 DXF test (done: the prefix is kept) · 2 operation and data · 3 runtime and mock · 4 planner · 5 export · 6 sheet and labels · 7 checks · 8 layout room · 9 flagship images in `output/f33_callouts/` · 10 documents and gate.
+2. F33-GROUPED-CALLOUTS: **BUILT** (D-056, contracts 1.24), waits for the owner to look at the images in `output/f33_callouts/`. D-056 has an "As built" part that the owner has not accepted yet.
    **Callouts (D-056), done so far:**
    - step 1: DXF looked at on real FreeCAD: `4× Ø8` is kept; the file says ANSI_1252 but is UTF-8 (F33-DXF-CODEPAGE).
    - step 2: `hole_indexes` in `AddDimensionParams`, `hole_indexes`, `count` and `text_for` in the drawing data; `tests/unit/test_drawing_callouts.py`.
@@ -137,6 +137,8 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
    - step 5: the build, the exports and the drawing options use the grouped plan, a stored drawing its own (`plan_like`); `dimension_holes_<id>`; count checked in the DXF; `DIMENSIONS_REGROUPED` in the layout answer; old sheet pinned by hash.
    - step 6, 7 and 8: shortest dimension next to the part, vertical lines 15 mm apart with the room for them, text beside a short line; `callout_count_<id>`; `dimension_labels_clear` also sees a line through a text. One commit, because the wider lines need the room.
    - step 9: `output/f33_callouts/`: `before` (commit 8138b69), `after` and `after_asme` as PNG, SVG and PDF, and `after.dxf`; git-ignored. Contracts 1.24, code map, user guide.
+   - step 10, gate on `2b6021d` (Linux, FreeCAD 1.1.4): without FreeCAD **2599 passed, 6 skipped** (2537 before); FreeCAD **245 passed, 1 skipped** (241 before). In the full run `tests/bridge/test_hostile_bridge.py::test_a_bridge_that_never_answers_times_out_and_is_told_to_cancel` failed once (`SESSION_UNAVAILABLE` instead of `EXECUTION_TIMEOUT`); alone it passed 3 of 3, and the whole part it was in passed on a rerun (387). The test allows 0.3 s; load as the reason is inferred, like F19-HELLO. No bridge code was changed. F24 SVG and PDF hashes equal to `F32-done` on two sheets; `ruff`, format and `openapi.json` clean; the default database is unchanged. Not run: web tests (no web file and no `openapi.json` change), PostgreSQL, Windows.
+   - Also fixed: a third-angle sheet with an isometric view and notes was refused for a rounding of 0.001 mm (own commit).
 3. F33-K2, ISO first-angle default: before and after drawings shown first, then the F24 fixtures and flagship SVG.
 4. Step 7, the web: wizard, preview, layout editor, document page; Vitest, Playwright, axe, new baselines.
 5. Two real-FreeCAD tests of the feature file, section 6, that do not exist: an ASME third-angle sheet, and a drawing of a STEP-imported plate.
