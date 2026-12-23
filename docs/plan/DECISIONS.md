@@ -956,12 +956,31 @@ Cause, inferred from these results: TechDraw still works on the detail view in t
 
 ### D-048 addendum 8 (2026-12-23): diameter labels keep clear, and a check says so (F33-LABEL-OVERLAP)
 
-**Status:** **proposed, approval pending.** Built (`97b7309`) before the owner had reviewed the Step 4 plan. The rule, the check id and `warn` are in that plan; the points marked (d) were chosen while building.
+**Status:** **`warn` is accepted by the owner (2026-12-23).** Everything else here (the placement, the points marked (d)) is **proposed, approval pending** until the owner has looked at `before_step4.png` and `after_step4.png`. Built (`97b7309`) before the owner had reviewed the Step 4 plan.
 
 1. **Placement.** In an F33 drawing (one with a title block, a section or a detail) a diameter label that meets a cutting-plane line, its arrows or letter, a detail circle's letter or another dimension label is moved: other angles around the hole first, then longer leaders. A label that is clear is not moved. (d) Among the free places, one that is clear of every line and text is preferred. F24 output is unchanged.
 2. **Check, C14:** `dimension_labels_clear`, read from the saved SVG. `measured` lists the clashing group pairs. A clash is `warn`, never `fail`: the drawing is right but hard to read. Text widths are estimates (0.6 of the font size per character).
 3. (d) `overall_status` now returns `warn` when a check warns and none fails. An export is refused on `fail` only.
 4. **Limits.** The DXF has no such check: TechDraw places its text. Only diameter labels move. A label crossed by another **dimension's line** is not a clash under this rule: on the flagship sheet two vertical `10.00` labels are still crossed by the 70 mm dimension lines (F24 stacking; equal positions are dimensioned twice).
+
+### D-048 addendum 9 (2026-12-23): how a drawing is built from a spec (Step 4 part 3)
+
+**Status:** building it without a database is accepted by the owner (2026-12-23). The points below were chosen while building; the owner has not reviewed them.
+
+1. `build.build_drawing` runs the registered operations through a `CADAdapter` and returns a `DrawingResult`. It saves nothing. Any refusal or failed check raises `CADError` with `details.stage`.
+2. The source file's checksum is compared with the spec before and after the build; a difference is `CONFLICT` (`source_checksum`).
+3. The adapter's own verdict is not enough: an export with no checks, or with any check other than `pass` or `warn`, is refused.
+4. `auto` picks only scales below the smallest detail ratio, because a detail must be larger than the sheet scale.
+5. The title block's `source_revision` is the source revision's id unless the person gives a readable one. A missing required field is refused by name.
+6. A section always gets the depth dimension of the hole it was made for, compared with the part's measurement.
+7. The mock now draws the isometric view at FreeCAD's size (it was 22 % too large).
+
+### D-048 addendum 10 (2026-12-23): two Step 4 decisions
+
+**Status:** accepted by the owner (2026-12-23).
+
+1. The preview SVG of a drawing needs `artifact.download`, not the feature file's `document.read`. It gets its own ADR in step 5, when the route is built.
+2. Grouped callouts (`4× Ø8`) get their own ADR after Step 4 and before F33 closes (Open issue F33-GROUPED-CALLOUTS).
 
 ## D-050 A hole the chosen views cannot show is a declared skip (F33-HIDDEN-HOLE)
 

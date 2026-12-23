@@ -4,7 +4,7 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: **F33 IN_PROGRESS** (CAD-to-Drawing workspace, branch `feature/F33-drawing-workspace`). Steps 1 to 3 are done; Step 4: parts 1 and 2 of 7 are built, the plan waits for the owner's review. See Work in progress. Precondition: chore CH-1L (Linux baseline with FreeCAD 1.1.x, BLUEPRINT §8.3) is recorded under Environment facts (2026-12-22). Windows is deferred, not blocked (Open issues).
+- Feature: **F33 IN_PROGRESS** (CAD-to-Drawing workspace, branch `feature/F33-drawing-workspace`). Steps 1 to 3 are done; Step 4: parts 1 to 3 of 7 are built; parts 1 and 2 wait for the owner's look at the images, parts 4 to 7 are not approved. See Work in progress. Precondition: chore CH-1L (Linux baseline with FreeCAD 1.1.x, BLUEPRINT §8.3) is recorded under Environment facts (2026-12-22). Windows is deferred, not blocked (Open issues).
 - F32 closed on 2026-12-16. F31 closed on 2026-12-16 (Milestone M7 reached with caveats; tag `v0.1.0-beta.1`). F30 closed on 2026-12-16. F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
 - Next up: F33 (precondition CH-1L met on 2026-12-22; v2 roadmap F33–F56 proposed, ADR D-045, awaiting approval of BLUEPRINT §4). F29 is SKIPPED. Open work is in Open issues: CI coverage, a Windows session, a live Onshape account, a real-model run.
 - **Gate before F27: cleared 2026-12-15** by the timing chore on branch `chore/flaky-api-timing` (see the row at the end of Open issues for the cause and the evidence). F27 may start.
@@ -81,36 +81,41 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 ### F33 (IN_PROGRESS, started 2026-12-22)
 
 - **Branch:** `feature/F33-drawing-workspace`. On origin up to `b304d4a` (pushed 2026-12-23); later commits are local. `plan/v2-blueprint` on origin at `85b1932`.
-- **Phase:** Steps 1 to 3 are done. **The owner's Step 4 is in progress**; it covers Steps 4, 5 and 6 of the feature file (build service, migration 0009, API), not the web and not the K-2 flip. **The plan is not approved yet:** the owner has not reviewed it (their message of 2026-12-23). Parts 1 and 2 were built before that review and wait for it too. Until the owner answers, part 3 is only the section-proposal fix. **Migration 0009 and the API routes must not start without the owner's approval of the plan.**
+- **Phase:** Steps 1 to 3 are done. **The owner's Step 4 is in progress**; it covers Steps 4, 5 and 6 of the feature file (build service, migration 0009, API), not the web and not the K-2 flip.
+- **Approval (owner, 2026-12-23):** part 3 is approved. Parts 1 and 2 stay **approval pending** until the owner has looked at `output/flagship_f33/before_step4.png` and `after_step4.png`. **Parts 4 to 7 are not approved: no migration and no routes before that.**
 
-**Proposed plan, in seven steps (tests, commit and `/checkpoint` after each):**
+**Accepted by the owner (2026-12-23):** `dimension_labels_clear` is `warn`; the preview SVG needs `artifact.download`, with its own ADR in step 5; grouped callouts (`4× Ø8`) get their own ADR after Step 4 and before F33 closes.
+
+**Plan, in seven steps (tests, commit and `/checkpoint` after each). Four sessions: parts 1 to 3 · part 4 · parts 5 and 6 · part 7.**
 1. **BUILT, approval pending.** Diameter label placement and the check `dimension_labels_clear` (D-048 addendum 8).
-2. **BUILT, approval pending.** `sheet_layout.layout_sheet` places every view and chooses the scale (D-046 addendum: Step 4 layout). `scripts/flagship_drawing.py` uses it: 1:1 on A3. `place_views` and `auto_scale` are unchanged.
-3. **WAITS FOR THE OWNER** (only the fix below is done). `engineering/drawing_engine/build.py` (no database import, saves nothing), on the mock and on FreeCAD; flagship made from a `DrawingSpec`, limit 30 s.
-   - Give `layout_sheet` the planned dimensions as `(view id, kind, axis)`, `toward` from the cut axis and the base view's direction (as `_section_data` does: arrows are the cut normal reversed), `anchor_mm` from `layout.view_point`, and `detail_mm = 2 * radius * ratio`. Pass the number it returns as `scale`, never `auto`.
-   - **DONE:** `propose_views` proposed sections that the runtime refuses: base view `front` for a cut along y (`base_view_not_edge_on`), and a cut along y through a hole that runs along y (`cut_not_along_hole`). Now `section_cut` picks the cut along the hole and a base view that shows it edge-on. Real FreeCAD: `tests/adapters/test_drawing_proposals_freecad.py` (8).
-   - Start from `build_drawing` in `scripts/flagship_drawing.py`; add details before dimensions, as there.
-4. Migration `0009_drawing_sheets` (columns: feature file Step 5), models, `drw_` prefix; `DbRevisionStore` extended so that revision, spec row and link are saved in one transaction. SQLite up, down, up **with rows** (`foreign_keys=ON`, batch rebuild of `cad_documents` is the main risk). PostgreSQL: throwaway `postgres:16` container on a spare port with `CADSTUDIO_TEST_POSTGRES_URL`, the same test with rows, then remove only that container.
-5. `drawing.create`, `drawing.edit` (engineer, admin, owner), job kind `drawing_build`, routes for options, create, sheet and preview.
-6. Layout edit (`LayoutPatch`, base revision checked on request and on save), drawing exports in the existing export route (STEP, IGES, STL give `EXPORT_UNSUPPORTED`), rollback of a drawing copies its spec row and link.
-7. Security tests, full flow on FreeCAD, OpenAPI, `api-schema.ts`, contracts, docs, full gate.
+2. **BUILT, approval pending.** `sheet_layout.layout_sheet` places every view and chooses the scale (D-046 addendum: Step 4 layout).
+3. **DONE** (`ff29b6e`, `b9fd6b5`; D-048 addendum 9). `propose_views` proposes only sections FreeCAD can draw. `engineering/drawing_engine/build.py` builds a drawing from a `DrawingSpec`, on the mock and on FreeCAD.
+4. **NOT APPROVED.** Migration `0009_drawing_sheets` (columns: feature file Step 5), models, `drw_` prefix; revision, spec row and link saved in one transaction by `DbRevisionStore`.
+   - `document_type` is `part | drawing | assembly | unknown`; every existing row becomes `unknown`, because a `.FCStd` upload may hold an assembly. Only code that knows writes another value.
+   - First, before the store changes: `tests/unit/test_revision_store_unchanged.py`, recorded with today's code (see the plan's point c), then unchanged and green after it.
+   - First too: a C14/C13 entry in CONTRACTS that an export is refused on `fail` only, with `test_export_is_refused_only_on_fail` (mock) and `test_export_with_a_warning_is_written` (FreeCAD).
+   - SQLite up, down, up **with rows** (`foreign_keys=ON`, batch rebuild of `cad_documents` is the main risk). PostgreSQL: throwaway `postgres:16` container on a spare port with `CADSTUDIO_TEST_POSTGRES_URL`, the same test with rows, then remove only that container. The project's own stopped container `agentic-ai-cad-automation-postgres-1` and its volume are the owner's: do not touch them.
+5. **NOT APPROVED.** `drawing.create`, `drawing.edit` (engineer, admin, owner), job kind `drawing_build` (`on_stage` gives the progress events and may raise to cancel; one empty workspace per build), routes for options, create, sheet and preview. `GET /sheet` returns `stale` and `stale_reason`. `test_repeated_idempotency_key_with_another_body_is_a_conflict`.
+6. **NOT APPROVED.** Layout edit (`LayoutPatch`, base revision checked on request and on save), drawing exports in the existing export route (STEP, IGES, STL give `EXPORT_UNSUPPORTED`; a stale drawing exports with `stale: true` and a warning), rollback of a drawing copies its spec row and link.
+7. **NOT APPROVED.** Security tests, full flow on FreeCAD, OpenAPI, `api-schema.ts`, contracts, docs, full gate.
 
-**Proposed in the plan, the owner decides:** `dimension_labels_clear` is `warn`; the preview SVG needs `artifact.download`, not the feature file's `document.read` (write the ADR in step 5); grouped callouts (`4× Ø8`) need a count field in `add_dimension` and get their own ADR after Step 4 but **before F33 closes**.
-
-**Tests at this checkpoint (Linux, FreeCAD 1.1.4):**
-- Without FreeCAD (`not freecad and not integration and not ollama and not onshape`): **2231 passed, 5 skipped, 0 failed** (7 new with the proposal fix).
-- FreeCAD, full suite at `b304d4a` (after the layout change): **224 passed, 1 skipped, 0 failed**, the same as before. The 8 new tests of the proposal fix passed on their own; the full suite was not repeated after that fix.
+**Tests at this checkpoint (Linux, FreeCAD 1.1.4; code at `b9fd6b5`, only docs changed after it):**
+- Without FreeCAD (`not freecad and not integration and not ollama and not onshape`): **2268 passed, 5 skipped, 0 failed** (2231 at `ff29b6e`, plus 37 new in part 3).
+- FreeCAD, full suite: **234 passed, 1 skipped, 0 failed** (224 before, plus 8 for the proposal fix, plus 2 for part 3). At `ff29b6e`: 232 passed, 1 skipped.
 - `ruff check` and `ruff format --check` clean.
-- F24 sheet with two clashing labels: same SVG and PDF hash as the code at `3e0f669`.
-- Flagship with the automatic layout: 12.26 s; SVG 79, PDF 80, DXF 77 checks, all pass. Files in `output/flagship_f33/`; images `before_step4.png` and `after_step4.png` are there too (git-ignored).
-- Not run: integration, Ollama, Onshape, Vitest, Playwright, Windows.
+- Flagship from a `DrawingSpec`, SVG, PDF and DXF: 11.12, 11.22 and 11.23 s (limit 30 s); 79, 80 and 77 checks, all pass.
+- Not run: integration, PostgreSQL, Ollama, Onshape, Vitest, Playwright, Windows.
 
-**Later, each on its own:** ISO first-angle default (F33-K2) after Step 4, with before and after drawings shown first; `examples/mounting_plate` with the API server up before `/finish-feature`; chore CH-2 (F33-HOLE-MERGE) before F38 and F39.
+**Found while building part 3:**
+- Equal hole positions get one dimension each. When the holes are listed along a row, two equal `10.00` labels overlap and the sheet is `warn`; on the FreeCAD flagship the order is along a column and it passes. Part of F33-GROUPED-CALLOUTS.
+- Existing databases (checked read-only): `output/cadstudio.sqlite3` is at `0008` with 0 documents; `~/.local/share/CAD Studio` and `cadstudio-test` hold no database. **Not checked:** the project's PostgreSQL volume (its container is stopped).
 
-**Resume:** `/start-feature`; part 3 (build service) only after the owner has approved the plan. Tests: `.venv/bin/python -m pytest -q tests/unit -k drawing`; flagship: `.venv/bin/python scripts/flagship_drawing.py`.
+**Later, each on its own:** ISO first-angle default (F33-K2) after Step 4, with before and after drawings shown first; F33-GROUPED-CALLOUTS; `examples/mounting_plate` with the API server up before `/finish-feature`; chore CH-2 (F33-HOLE-MERGE) before F38 and F39.
+
+**Resume:** `/start-feature`; part 4 only after the owner has approved it. Tests: `.venv/bin/python -m pytest -q tests/unit -k drawing`; build: `.venv/bin/python -m pytest -q tests/adapters/test_drawing_build_freecad.py`; flagship: `.venv/bin/python scripts/flagship_drawing.py`.
 Run `tests/api/test_batches_freecad.py` alone when other FreeCAD tests run in parallel: it watches for FreeCAD processes by the runtime script's path.
 
-**Questions for the owner:** the Step 4 plan as a whole, and its three decisions above. The plan text was shown in the chat on 2026-12-23.
+**Questions for the owner:** parts 1 and 2 (after the two images); parts 4 to 7 with the plan changes a to f.
 
 ## Environment facts
 
@@ -205,7 +210,8 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | F33-CENTER-DXF | S6: `makeCenterLine` refuses hole circles on FreeCAD 1.1.4 headless, so the app draws the center marks (D-048 addendum 4). The DXF and the native FreeCAD drawing have none; the DXF export warns with `DXF_OMITS_CENTER_MARKS`. | low | Accepted limit. Look again with a newer FreeCAD |
 | F33-DXF-TITLE | The DXF has the notes but not the title block (the app draws it, TechDraw writes the DXF), and no warning says so. Seen on real FreeCAD 2026-12-23. | Decided by the owner: warning `DXF_OMITS_TITLE_BLOCK` (D-048 addendum 5). **RESOLVED 2026-12-23** (`0e5a8ea`). Native title block text is not planned now |
 | F33-HIDDEN-HOLE | `plan_dimensions` asks for every hole along Z, also one the top view does not show (blind, or a counterbore, from the underside). `add_dimension` refuses it (`hole_not_visible`), so the drawing cannot be exported. Existing F24 limit, fail safe. | Decided by the owner: declared skip (D-050). **RESOLVED 2026-12-23** (`0e5a8ea`) |
-| F33-LABEL-OVERLAP | **RESOLVED 2026-12-23** (D-048 addendum 8): clashing diameter labels move, and `dimension_labels_clear` reports what is left. **Still open:** two vertical `10.00` position labels on the flagship sheet are crossed by the 70 mm dimension lines, and equal hole positions are dimensioned twice (F24 stacking). | low | Look at it with the grouped callouts, before F33 closes |
+| F33-LABEL-OVERLAP | Built 2026-12-23 (D-048 addendum 8), **approval pending**: clashing diameter labels move, and `dimension_labels_clear` reports what is left as `warn` (`warn` accepted by the owner). What it does not solve is F33-GROUPED-CALLOUTS. | low | Owner looks at `before_step4.png` and `after_step4.png` |
+| F33-GROUPED-CALLOUTS | **Gate for `/finish-feature`: F33 does not close with this open** (owner, 2026-12-23). Equal holes are dimensioned one by one: four `Ø8.00` instead of `4× Ø8`, and equal positions twice. On the flagship sheet the **two vertical `10.00` labels** (`dim_hole_0_y`, `dim_hole_2_y`) are **crossed by the 70 mm dimension lines** (`dim_hole_1_y`, `dim_hole_3_y`); with another hole order equal labels even overlap (`warn`). The check does not count a dimension line crossing a label. `add_dimension` has no count field. | high | Own ADR after Step 4 and before F33 closes; done when the flagship shows `4× Ø8`, each equal position once, and no label crossed by a dimension line |
 | F33-DETAIL-CRASH | **RESOLVED 2026-12-23** (D-048 addendum 7): the runtime waits for TechDraw's workers before it closes a document with a detail view. Before, 16 of 19 operations could crash on such a sheet, depending on its number of objects, and a refused step could lose its real reason. **Remaining risk:** the cause is inferred, not proven; only Linux with FreeCAD 1.1.4 was tested. F33-S7 may be the same defect (not checked). | low | Run `python scripts/stress_techdraw_wait.py` after every FreeCAD update and on the first Windows session |
 | F33-DXF-POSDIM | The DXF omits hole position dimensions: TechDraw's headless writer cannot write circle centres, so the app does not draw them into the DXF (D-048 addendum 1). The SVG and PDF carry them. Reported as `report.dxf_omitted` and warning `DXF_OMITS_DIMENSIONS`. | low | Revisit when a headless TechDraw can write position dimensions, or when the app can draw them as text (needs an ADR) |
 | F33-WIRE | The 2d to 2f rules are pure functions. Nothing calls them yet: no runtime op draws grouped callouts, side holes, depth, the title block, notes, hidden lines, sections or details. The adapters and runtime do this in Step 3. | high | F33 Step 3 |
