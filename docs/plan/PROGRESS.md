@@ -80,34 +80,33 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 
 ### F33 (IN_PROGRESS, started 2026-12-22)
 
-- **Branch:** `feature/F33-drawing-workspace`. On origin up to `8e060dd` (pushed 2026-12-23, with `plan/v2-blueprint` at `85b1932`); later commits are local. **Last code commit:** `49c1eee` (stage c). **Checkpoint commit:** the `wip(F33)` commit that follows it.
-- **Phase:** Step 3. Stages (a), (b) and (c) are done. **Stage (d): S6 probe done, FAIL for `makeCenterLine`. Stopped for approval of D-048 addendum 4. No stage (d) code is written.**
+- **Branch:** `feature/F33-drawing-workspace`. On origin up to `8e060dd` (pushed 2026-12-23, with `plan/v2-blueprint` at `85b1932`); later commits are local. **Last code commit:** `574206f` (stage d). **Checkpoint commit:** the `wip(F33)` commit that follows it.
+- **Phase:** Step 3. Stages (a), (b), (c) and (d) are done. **Stopped before stage (e)**, as the owner asked.
 
-**Done in stage (c):**
-- `add_detail_view` in FreeCAD and mock, `detail_circle`, border and letter on the sheet, `detail_<id>_scale_measured`, `drawing_details` true in both adapters (D-047, D-048 addendum 3, both accepted).
-- Real negative tests change the saved `.FCStd`: circle on an identical hole, on another hole, 0.5 mm off, ratio 2 and 2.5 instead of 5. All fail the export and leave no file.
-- Parity test: `_measure_holes` and the F22 recognizer agree on position, diameter and axis for the detail and section test parts.
-- The first version of `test_a_small_hole_at_1_2_is_drawn_at_5_1` measured the x-width of a 31-sided polygon and failed (7.481). With the owner's approval it now fits a circle: diameter, points and center each within 0.01 mm.
+**Done in stage (d):**
+- `d9676f9`: `_hole_in_view` matches a hole's circle by center and radius (D-049 addendum 1). Found by a failing real test on a counterbore. On the old code 3 of the 5 new tests fail.
+- `574206f`: `add_annotation` (notes, center marks) and `set_title_block` in FreeCAD and mock, `document_type`, `unsupported_character`, `DXF_OMITS_CENTER_MARKS`, `titleblock_unfilled` (D-048 addendum 4, accepted).
+- Center marks are placed from `_measure_holes` and checked in the saved SVG against the F22 recognizer. Both read the same solid: the check proves the marks are drawn at the measured centers, not that the measurement is right.
+- Naming-guard test 6a on FreeCAD, and `left` mapped in the runtime with a fresh-process read-back.
 
-**Tests at `49c1eee` (all seen passing, real tree):**
-- `tests/unit`, `adapters`, `agent`, `api` without FreeCAD: **1486 passed, 6 skipped**. Other folders: **613 passed**.
-- FreeCAD 1.1.4, Linux: **182 passed, 1 skipped**, batch-cancel test included (run alone).
-- `ruff check` and `ruff format --check` clean (533 files). F24 mock hashes unchanged: SVG `c6317748555bd313e1a09c31e834b5c651bcc87f6c58792cf337490e5d7dd980`, PDF `57f530201530943b2e3e29308dc95764b4ddcc1746336c93803747bac58626a3`.
+**Tests at `574206f` (all seen passing, real tree):**
+- `tests/unit`, `adapters`, `agent`, `api` without FreeCAD: **1538 passed, 6 skipped**. Other folders: **613 passed**.
+- FreeCAD 1.1.4, Linux: **194 passed, 1 skipped** (182 before, 5 for the fix, 7 for stage d), batch-cancel test included (run alone).
+- `ruff check` and `ruff format --check` clean (536 files). F24 mock hashes unchanged: SVG `c6317748555bd313e1a09c31e834b5c651bcc87f6c58792cf337490e5d7dd980`, PDF `57f530201530943b2e3e29308dc95764b4ddcc1746336c93803747bac58626a3`.
 - Failing tests: none.
 
 **Next steps, in order (start here after the owner's go-ahead):**
-1. Stage (d), after D-048 addendum 4 is approved: center marks drawn by the app, `add_annotation`, `set_title_block`, in both adapters; negative tests (missing title field, mark on the wrong place, character the PDF cannot show). C8 rows to implemented only when both adapters pass. Also in this stage (owner condition 5, no approval needed): naming-guard test 6a on FreeCAD, and `left` mapped in the runtime with a fresh-process read-back.
-2. Stage (e) S9 timing and the flagship run.
-3. After Step 3, on its own: ISO first-angle default (F33-K2), with before and after flagship drawings shown to the owner before merging.
-4. Before `/finish-feature`: run `examples/mounting_plate` with the API server up (Definition of done).
+1. Stage (e) S9 timing and the flagship run.
+2. After Step 3, on its own: ISO first-angle default (F33-K2), with before and after flagship drawings shown to the owner before merging.
+3. Before `/finish-feature`: run `examples/mounting_plate` with the API server up (Definition of done).
 - Step 4 notes: `auto_scale` does not take the note count, so the build service must pass it; `place_views` does not place sections or details yet (F33-2D).
 - Separate chore CH-2 (F33-HOLE-MERGE), with its own ADR, before F38 and F39.
 
-**Questions for the owner:** D-048 addendum 4, points 1 to 11 (approval pending).
+**Questions for the owner** (neither blocks stage e; no approval is pending on built work): F33-DXF-TITLE (the DXF has no title block and no warning says so) and F33-HIDDEN-HOLE (a hole the top view does not show blocks the export).
 
 **Commands to resume:**
 - Non-FreeCAD (run the folders in parallel): `python -m pytest -q -m "not freecad and not integration" tests/unit`, and the same for `tests/adapters`, `tests/agent`, `tests/api`
-- FreeCAD drawing tests (run in parallel): `python -m pytest -q -m freecad` with `tests/adapters/test_drawing_freecad.py`, `test_drawing_stage_a_freecad.py`, `test_inspect_shape_freecad.py`, `test_drawing_section_freecad.py`, `test_drawing_detail_freecad.py`, `test_hole_position_freecad.py`
+- FreeCAD drawing tests (run in parallel): `python -m pytest -q -m freecad` with `tests/adapters/test_drawing_freecad.py`, `test_drawing_stage_a_freecad.py`, `test_inspect_shape_freecad.py`, `test_drawing_section_freecad.py`, `test_drawing_detail_freecad.py`, `test_drawing_annotations_freecad.py`, `test_drawing_concentric_freecad.py`, `test_hole_position_freecad.py`
 - Run `tests/api/test_batches_freecad.py` alone: it watches for FreeCAD processes by the runtime script's path.
 - `python -m ruff check .` and `python -m ruff format --check .`
 
