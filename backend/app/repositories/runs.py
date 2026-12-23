@@ -15,11 +15,13 @@ from backend.app.database.models import (
     CadRevision,
     ChangeRequest,
     Conversation,
+    DrawingSpecRow,
     ExecutionJob,
     ExecutionPlan,
     ImpactReport,
     JobEvent,
     Message,
+    RevisionLink,
     ValidationReport,
 )
 from backend.app.repositories.base import ScopedRepository, not_found
@@ -204,6 +206,38 @@ class RevisionRepository(ScopedRepository[CadRevision]):
 
     def add(self, **fields: Any) -> CadRevision:
         return self._add(**fields)
+
+
+class DrawingSpecRepository(ScopedRepository[DrawingSpecRow]):
+    """One row per drawing revision (F33). Written only by ``DbRevisionStore``."""
+
+    model = DrawingSpecRow
+
+    def add(self, **fields: Any) -> DrawingSpecRow:
+        return self._add(**fields)
+
+    def for_revision(self, revision_id: str) -> DrawingSpecRow | None:
+        return self.session.scalars(
+            self._select().where(DrawingSpecRow.revision_id == revision_id)
+        ).first()
+
+
+class RevisionLinkRepository(ScopedRepository[RevisionLink]):
+    """Which revision was made from which (F33). Written only by ``DbRevisionStore``."""
+
+    model = RevisionLink
+
+    def add(self, **fields: Any) -> RevisionLink:
+        return self._add(**fields)
+
+    def for_revision(self, revision_id: str) -> list[RevisionLink]:
+        return list(
+            self.session.scalars(
+                self._select()
+                .where(RevisionLink.revision_id == revision_id)
+                .order_by(RevisionLink.id)
+            )
+        )
 
 
 class JobRepository(ScopedRepository[ExecutionJob]):

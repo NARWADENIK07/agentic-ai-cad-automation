@@ -14,6 +14,7 @@ from typing import Any
 from sqlalchemy import (
     JSON,
     Boolean,
+    CheckConstraint,
     Float,
     ForeignKey,
     Index,
@@ -165,13 +166,23 @@ class Project(Base):
 
 
 # ---- documents and revisions ----------------------------------------------------------
+# ``unknown`` is the honest default: an uploaded file may hold a part, an assembly or a drawing (D-051).
+DOCUMENT_TYPES = ("part", "drawing", "assembly", "unknown")
+
+
 @_scoped
 class CadDocument(Base):
     __tablename__ = "cad_documents"
-    __table_args__ = (UniqueConstraint("project_id", "name"),)
+    __table_args__ = (
+        UniqueConstraint("project_id", "name"),
+        CheckConstraint(f"document_type IN {DOCUMENT_TYPES}", name="document_type"),
+    )
     id: Mapped[str] = mapped_column(String(48), primary_key=True)
     project_id: Mapped[str] = _project_fk()
     name: Mapped[str] = mapped_column(String(128))
+    document_type: Mapped[str] = mapped_column(
+        String(16), default="unknown", server_default="unknown"
+    )
     adapter_id: Mapped[str | None] = mapped_column(String(64), default=None)
     head_revision_id: Mapped[str | None] = mapped_column(
         String(48), default=None
@@ -208,6 +219,49 @@ class CadRevision(Base):
         String(48), default=None, index=True
     )  # F21
     actor: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+
+
+@_scoped
+class DrawingSpecRow(Base):
+    """The exact ``DrawingSpec`` (C22) that made one drawing revision (F33). Immutable, one per revision."""
+
+    __tablename__ = "drawing_specs"
+    __table_args__ = (
+        UniqueConstraint("revision_id"),
+        Index("ix_drawing_specs_project_source", "project_id", "source_document_id"),
+    )
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)
+    project_id: Mapped[str] = _project_fk()
+    document_id: Mapped[str] = mapped_column(ForeignKey("cad_documents.id"), index=True)
+    revision_id: Mapped[str] = mapped_column(ForeignKey("cad_revisions.id"))
+    source_document_id: Mapped[str] = mapped_column(ForeignKey("cad_documents.id"))
+    source_revision_id: Mapped[str] = mapped_column(ForeignKey("cad_revisions.id"))
+    source_sha256: Mapped[str] = mapped_column(String(64))
+    standard: Mapped[str] = mapped_column(String(8))
+    projection: Mapped[str] = mapped_column(String(16))
+    sheet: Mapped[str] = mapped_column(String(16))
+    scale_text: Mapped[str] = mapped_column(String(16))  # the scale drawn, e.g. "1:2"
+    spec: Mapped[dict[str, Any]] = mapped_column(JSON)
+    spec_hash: Mapped[str] = mapped_column(String(64))
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+
+
+@_scoped
+class RevisionLink(Base):
+    """``revision_id`` was made from ``target_revision_id`` (F33: ``drawing_of``). Immutable."""
+
+    __tablename__ = "revision_links"
+    __table_args__ = (UniqueConstraint("revision_id", "target_revision_id", "kind"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[str] = _project_fk()
+    revision_id: Mapped[str] = mapped_column(ForeignKey("cad_revisions.id"))
+    target_revision_id: Mapped[str] = mapped_column(
+        ForeignKey("cad_revisions.id"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(24))
+    target_sha256: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
 
 

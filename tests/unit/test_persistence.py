@@ -69,6 +69,8 @@ TABLES = {
     "workflows",
     "batch_runs",
     "batch_items",
+    "drawing_specs",
+    "revision_links",
 }
 PASS = {"status": "pass", "checks": []}
 
