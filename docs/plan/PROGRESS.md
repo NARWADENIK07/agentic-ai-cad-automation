@@ -97,7 +97,7 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
   - `primitives.py`: `Line.dash`; `is_v2(model)` (true when `title_block` is non-empty); v2 branch draws the generated 4x5 title block (`_title_block_v2`, `FIELD_LABELS`), the projection text label (`Projection: <label>`), dashed hidden edges (`view_<id>_hidden`, `HIDDEN_DASH_MM`), center lines through dimensioned holes (`center_<dim id>`, `CENTER_DASH_MM`), and the numbered notes block (`_notes`). F24 data takes the unchanged F24 title block path.
   - `svg.py`, `pdf.py`: honour `Line.dash` (SVG `stroke-dasharray`; PDF `[..] 0 d` in points, reset after each dashed line).
   - `verify.py`: `sheet_checks(model)` returns `projection_arrangement`, `projection_symbol_present`, `views_inside_sheet`, `views_no_overlap`, `titleblock_fields` (`SHEET_CHECK_IDS`). `vector_checks(pdf)` returns `pdf_vector_only`.
-  - Tests: `tests/unit/test_drawing_render_v2.py` (7), `tests/unit/test_drawing_sheet_checks.py` (14).
+  - Tests: `tests/unit/test_drawing_render_v2.py` (7), `tests/unit/test_drawing_sheet_checks.py` (12).
 - `ea34869` Step 3 item 6: naming guard (D-S7). `models.VIEW_ID_PATTERN` = `^[a-z][a-z0-9_]{0,31}$`; `AddViewParams.view_id` refuses other ids with reason `bad_object_name` in `details.problems`, before any process (`validate_params`; `execute` tested with a launcher that fails if called). Mock adapter inherits it. Tests: `tests/unit/test_drawing_names.py` (16).
 
 **Tests at `ea34869` (run before the commit, on the committed code):**
