@@ -8,6 +8,7 @@ current one here and once more when the job saves.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from backend.app.auth.permissions import Action
@@ -20,6 +21,27 @@ from common.errors import CADError, ErrorCode
 from engineering.drawing_engine.build import check_spec, plan_sheet
 from engineering.drawing_engine.layout_patch import LayoutPatch, apply_patch
 from engineering.drawing_engine.spec import DrawingSpec, ViewSpec
+
+
+def _regrouped(drawn: Mapping[str, Any]) -> list[dict[str, str]]:
+    """The warning when this change turns an older drawing into one with grouped callouts (D-056 point 8).
+
+    The one exception to D-054, "what the change does not name stays as drawn".
+    """
+    holes = [
+        d
+        for d in drawn.get("dimensions") or []
+        if d.get("kind") in ("diameter", "position")
+    ]
+    if not holes or any(d.get("hole_indexes") for d in holes):
+        return []
+    return [
+        {
+            "code": "DIMENSIONS_REGROUPED",
+            "message": "This drawing was made before grouped hole callouts. The new revision shows equal holes as "
+            "one callout, such as 4× Ø8, and each equal position once.",
+        }
+    ]
 
 
 _DOES_NOT_FIT = ("view_outside_sheet", "views_overlap", "views_do_not_fit")
@@ -155,6 +177,7 @@ def apply_layout(
             "base_revision_id": base,
             "spec_hash": spec.spec_hash,
             "placed_again": again,
+            "warnings": _regrouped(drawn),
         }
 
     return idempotency.run_once(

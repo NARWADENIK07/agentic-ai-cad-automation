@@ -13,7 +13,7 @@ from backend.app.auth.permissions import Role
 from backend.app.database.base import utc_now
 from backend.app.database.models import AuditLog, CadDocument
 from cad_adapters.mock import drawing as mock_drawing
-from tests.unit.test_drawing_build import FIELDS
+from tests.unit.test_drawing_build import FIELDS, ungrouped
 
 SVG = "{http://www.w3.org/2000/svg}"
 EVIL = "<script>alert(1)</script>"
@@ -85,8 +85,8 @@ def test_a_moved_view_is_a_new_revision_and_the_old_one_stays(shop) -> None:
     out = put(shop, patch)
     assert out.status_code == 202, out.text
     accepted = out.json()
-    assert set(accepted) == {"job_id", "drawing_name", "base_revision_id", "spec_hash", "placed_again"}  # fmt: skip
-    assert accepted["placed_again"] == []
+    assert set(accepted) == {"job_id", "drawing_name", "base_revision_id", "spec_hash", "placed_again", "warnings"}  # fmt: skip
+    assert accepted["placed_again"] == [] == accepted["warnings"]
     job = shop.finished(accepted["job_id"])
     assert (job["kind"], job["status"]) == ("drawing_build", "completed"), job
     new = sheet(shop)
@@ -160,7 +160,7 @@ def test_an_edit_draws_the_part_revision_of_the_drawing_not_the_new_one(shop) ->
 def test_more_notes_move_only_views_the_app_placed(shop) -> None:
     """More notes take room at the top, where the app put a view."""
     old = sheet(shop)
-    more = [f"Note {k}." for k in range(1, 5)]
+    more = [f"Note {k}." for k in range(1, 9)]
     out = put(shop, {"base_revision_id": old["revision"]["id"], "notes": more})
     assert out.status_code == 202, out.text
     (top,) = out.json()["placed_again"]
@@ -392,3 +392,50 @@ def test_markup_in_a_changed_title_and_note_is_text(shop) -> None:
     shown = [t.text or "" for t in root.iter(f"{SVG}text")]
     for typed in (EVIL, IMAGE):
         assert sum(typed in line for line in shown) == 2, typed  # title block and note
+
+
+def test_a_change_of_an_older_drawing_groups_its_callouts_and_says_so(
+    shop, monkeypatch
+) -> None:
+    """D-056 point 8: the one exception to "what the change does not name stays as drawn"."""
+    with monkeypatch.context() as before:
+        ungrouped(before)
+        shop.drawing(drawing_name="old_drw")
+    url = f"{shop.documents}/old_drw"
+
+    def read(revision: str = "") -> dict:
+        query = f"?revision={revision}" if revision else ""
+        return shop.client.get(f"{url}/sheet{query}").json()
+
+    old = read()
+    assert len(old["dimensions"]) == 16
+    assert not any("hole_indexes" in d for d in old["dimensions"])
+    old_svg = shop.client.get(old["preview_url"]).content
+    # Exports of the old revision are made and checked against the plan it was drawn with.
+    for fmt in ("SVG", "PDF", "DXF"):
+        out = shop.client.post(f"{url}/export", json={"format": fmt})
+        assert out.status_code == 200, out.text
+        assert out.json()["validation"]["status"] == "pass"
+
+    def edit() -> dict:
+        now = read()
+        x, y = now["layout"]["iso"]
+        patch = {"base_revision_id": now["revision"]["id"], "positions": {"iso": [x - 5, y]}}  # fmt: skip
+        out = put(shop, patch, name="old_drw")
+        assert out.status_code == 202, out.text
+        assert shop.finished(out.json()["job_id"])["status"] == "completed"
+        return out.json()
+
+    (warning,) = edit()["warnings"]
+    assert warning["code"] == "DIMENSIONS_REGROUPED" and "4× Ø8" in warning["message"]
+    new = read()
+    assert "4× Ø8" in [d["text"] for d in new["dimensions"]]
+    assert len(new["dimensions"]) == 9
+    assert edit()["warnings"] == []  # once only
+
+    # The first revision is untouched, and a rollback brings the ungrouped drawing back.
+    first = old["revision"]["id"]
+    assert shop.client.get(read(first)["preview_url"]).content == old_svg
+    out = shop.client.post(f"{url}/revisions/{first}/rollback", json={"confirm_name": "old_drw"})  # fmt: skip
+    assert out.status_code in (200, 201), out.text
+    assert len(read()["dimensions"]) == 16

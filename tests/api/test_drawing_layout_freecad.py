@@ -37,14 +37,14 @@ def full_run(world) -> dict:
     x, y = first["layout"]["det_a"]
     patch = {
         "base_revision_id": first["revision"]["id"],
-        "positions": {"det_a": [x + 10, y - 15]},
+        "positions": {"det_a": [x + 10, y + 3]},
         "visible": {"left": False},
         "title_block": {"revision": "B", "general_tolerance": "ISO 2768-m"},
         "notes": NOTES,
     }
     second = done(client.put(f"{drawing}/layout", json=patch))
     assert second["revision"]["number"] == 2
-    assert second["layout"]["det_a"] == [x + 10, y - 15]
+    assert second["layout"]["det_a"] == [x + 10, y + 3]
     kept = {k: v for k, v in first["layout"].items() if k in ("front", "top")}
     assert {k: second["layout"][k] for k in kept} == kept
     assert "left" not in {v["id"] for v in second["views"]}

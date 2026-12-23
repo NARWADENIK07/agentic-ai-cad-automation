@@ -12,6 +12,7 @@ from cad_adapters.base import OperationRequest
 from common.errors import CADError, ErrorCode
 from engineering.drawing_engine import build
 from engineering.drawing_engine.build import STAGES, build_drawing, plan_sheet
+from engineering.drawing_engine.plan import plan_dimensions
 from engineering.drawing_engine.spec import DrawingSpec
 from tests.unit.test_adapters import mock
 from tests.unit.test_drawing_engine import plate
@@ -84,6 +85,11 @@ def adapter():
     return _adapter()
 
 
+def ungrouped(monkeypatch) -> None:
+    """From here on drawings are built as before D-056: one diameter and two positions for every hole."""
+    monkeypatch.setattr(build, "plan_grouped_dimensions", plan_dimensions)
+
+
 def _operations(adapter) -> list[OperationRequest]:
     return [o for o in adapter.recorded if o.operation != "inspect_shape"]
 
@@ -112,7 +118,7 @@ def test_the_flagship_is_built_from_a_spec(source, adapter) -> None:
     } <= ids
     kinds = [d["kind"] for d in result.report["dimensions"]]
     assert {k: kinds.count(k) for k in set(kinds)} == {
-        "length": 3, "diameter": 4, "position": 8, "depth": 1,
+        "length": 3, "diameter": 1, "position": 4, "depth": 1,  # grouped since D-056
     }  # fmt: skip
 
 
@@ -124,7 +130,7 @@ def test_the_order_of_the_operations_is_the_specs(source, adapter) -> None:
         *["add_view"] * 4,
         "add_section_view",
         "add_detail_view",
-        *["add_dimension"] * 16,
+        *["add_dimension"] * 9,
         *["add_annotation"] * 3,  # center marks on the top view, two notes
         "set_title_block",
         "export_drawing",
@@ -258,9 +264,12 @@ def test_a_failed_step_stops_the_build_and_keeps_its_code(
     assert adapter.recorded[-1].operation == operation
 
 
-def test_a_check_that_warns_gives_a_result_with_status_warn(source) -> None:
-    # Holes along X first: the equal 10.00 (and 70.00) positions are drawn side by side and their texts overlap.
-    # Real until equal positions are grouped (Open issue F33-GROUPED-CALLOUTS).
+def test_a_check_that_warns_gives_a_result_with_status_warn(
+    source, monkeypatch
+) -> None:
+    # A drawing without grouped callouts, holes along X first: the equal 10.00 (and 70.00) positions are drawn
+    # side by side and their texts overlap.
+    ungrouped(monkeypatch)
     adapter = _adapter(_plate(order=(0, 1, 2, 3)))
     result = build_drawing(flagship_spec(source), adapter, source)
     assert result.validation["status"] == "warn"

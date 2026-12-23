@@ -22,6 +22,8 @@ from engineering.drawing_engine.plan import (
     auto_scale,
     layout_views,
     plan_dimensions,
+    plan_grouped_dimensions,
+    plan_like,
     x_levels,
 )
 from engineering.drawing_engine.dxf import read_dxf, render_dxf
@@ -86,6 +88,8 @@ __all__ = [
     "layout_views",
     "overall_status",
     "plan_dimensions",
+    "plan_grouped_dimensions",
+    "plan_like",
     "x_levels",
     "read_dxf",
     "read_pdf",

@@ -16,6 +16,7 @@ from backend.app.database.base import utc_now
 from backend.app.database.models import AuditLog, CadDocument
 from cad_adapters.mock import drawing as mock_drawing
 from engineering.drawing_engine import read_dxf, read_pdf
+from engineering.drawing_engine.dxf import plain_text
 from tests.unit.test_drawing_build import FIELDS
 
 SVG = "{http://www.w3.org/2000/svg}"
@@ -112,8 +113,10 @@ def test_the_dxf_says_what_it_leaves_out(shop) -> None:
     facts = read_dxf(download(shop, view))
     assert facts.entities
     drawn = shop.client.get(f"{shop.documents}/plate_drw/sheet").json()["dimensions"]
+    assert "4× Ø8" in [plain_text(t) for t in facts.texts]
+    assert all(t.isascii() for t in facts.texts)
     for d in drawn:
-        if d["kind"] != "position":
+        if d["kind"] not in ("position", "diameter"):
             assert any(str(f"{d['value_mm']:.2f}") in t for t in facts.texts) or any(
                 abs(n - d["value_mm"]) < 0.01 for n in facts.numbers
             ), d

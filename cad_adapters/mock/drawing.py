@@ -35,7 +35,7 @@ from engineering.drawing_engine import (
     dxf_omissions,
     export_checks,
     overall_status,
-    plan_dimensions,
+    plan_like,
     render_dxf,
     render_pdf,
     render_svg,
@@ -717,7 +717,8 @@ def run(
         for v in state["views"].values()
         if v.get("kind") not in ("section", "detail")
     ]
-    plan = plan_dimensions(insp, directions)
+    grouped = any(d.hole_indexes for d in dims)
+    plan = plan_like(insp, directions, grouped=grouped)
     model = DrawingModel(
         title=state["title"],
         source_document=state["source"],
@@ -817,7 +818,12 @@ def run(
                         "kind": d.kind,
                         "value_mm": d.value_mm,
                         "source": d.source,
-                        "text": d.text,
+                        "text": d.text_for(model.standard),
+                        **(
+                            {"hole_indexes": d.hole_indexes, "count": d.count}
+                            if d.hole_indexes
+                            else {}
+                        ),
                     }
                     for d in model.dimensions
                 ],

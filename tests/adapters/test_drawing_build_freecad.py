@@ -16,6 +16,7 @@ from engineering.drawing_engine.build import build_drawing
 from engineering.drawing_engine.spec import DrawingSpec
 from scripts import flagship_drawing
 from scripts.flagship_drawing import LIMIT_S, _workspace, build_part, flagship_spec
+from tests.unit.test_drawing_build import ungrouped
 
 pytestmark = pytest.mark.freecad
 
@@ -64,7 +65,7 @@ def test_the_flagship_is_built_from_a_spec_within_the_limit(stored, adapter) -> 
         "projection_arrangement",
     ):
         assert checks[wanted] == "pass"
-    assert len(result.report["dimensions"]) == 16
+    assert len(result.report["dimensions"]) == 9
     assert result.layout.scale == result.report["scale"] == 1.0
     # Read from disk, not from the answer: both files exist, and the SVG shows every view of the spec.
     assert Path(result.native_file).is_file()
@@ -98,8 +99,14 @@ def test_a_refused_view_gives_no_drawing_files(stored, adapter) -> None:
 
 @pytest.fixture(scope="module")
 def crowded():
-    """A drawing with a real warning: two holes in a row, so two equal ``10.00`` labels overlap."""
-    with _workspace() as parts, _workspace() as folder:
+    """A drawing made without grouped callouts (before D-056): two holes in a row, so two equal ``10.00`` labels
+    overlap, which is a real warning."""
+    with (
+        _workspace() as parts,
+        _workspace() as folder,
+        pytest.MonkeyPatch.context() as old,
+    ):
+        ungrouped(old)
         ex = PrimitiveExecutor(parts, timeout_seconds=180)
         with pytest.MonkeyPatch.context() as patch:
             patch.setattr(flagship_drawing, "CORNERS", ((10, 10), (50, 10)))

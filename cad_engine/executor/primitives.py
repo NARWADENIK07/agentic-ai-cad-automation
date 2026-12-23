@@ -54,7 +54,7 @@ from engineering.drawing_engine import (
     dxf_omissions,
     export_checks,
     overall_status,
-    plan_dimensions,
+    plan_like,
     render_pdf,
     render_svg,
     PlannedDimension,
@@ -386,7 +386,7 @@ class PrimitiveExecutor:
         directions = [
             v.direction for v in model.views if v.kind not in ("section", "detail")
         ]
-        plan = plan_dimensions(source_model, directions)
+        plan = plan_like(source_model, directions, grouped=model.grouped)
         try:
             model.skipped = [
                 *plan.skipped,
@@ -522,7 +522,12 @@ class PrimitiveExecutor:
                         "kind": d.kind,
                         "value_mm": d.value_mm,
                         "source": d.source,
-                        "text": d.text,
+                        "text": d.text_for(model.standard),
+                        **(
+                            {"hole_indexes": d.hole_indexes, "count": d.count}
+                            if d.hole_indexes
+                            else {}
+                        ),
                     }
                     for d in model.dimensions
                 ],

@@ -27,7 +27,7 @@ from engineering.drawing_engine.pdf import pdf_text, read_pdf
 from engineering.drawing_engine.layout import view_point
 from engineering.drawing_engine.plan import VIEW_AXES, PlannedDimension
 from engineering.drawing_engine.proposals import hidden_from
-from engineering.drawing_engine.dxf import read_dxf
+from engineering.drawing_engine.dxf import plain_text, read_dxf
 from engineering.drawing_engine.primitives import (
     FIELD_LABELS,
     build_primitives,
@@ -193,6 +193,23 @@ def drawing_checks(
         )
         if d is None:
             continue
+        if p.hole_indexes is not None:
+            # The holes themselves, not only how many: a callout that leaves out two holes also counts right.
+            same = sorted(d.hole_indexes or []) == sorted(p.hole_indexes)
+            checks.append(
+                _check(
+                    f"dimension_holes_{p.id}",
+                    "dimension",
+                    sorted(p.hole_indexes),
+                    sorted(d.hole_indexes or []),
+                    None,
+                    "",
+                    same,
+                    ""
+                    if same
+                    else f"Dimension {p.id!r} does not stand for the holes that are alike in the part.",
+                )
+            )
         ok = abs(d.value_mm - p.expected_mm) <= tolerance_mm
         checks.append(
             _check(
@@ -245,7 +262,7 @@ def export_checks(fmt: str, data: bytes, model: DrawingModel) -> list[dict[str, 
             "" if data else "The exported file is empty.",
         )
     ]
-    texts = [d.text for d in model.dimensions]
+    texts = [d.text_for(model.standard) for d in model.dimensions]
     if fmt == "SVG":
         try:
             root = ET.fromstring(data)
@@ -885,6 +902,7 @@ def vector_checks(pdf: bytes) -> list[dict[str, Any]]:
 
 
 _NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
+_CALLOUT = re.compile(r"(\d+)[×X] Ø(\d+(?:\.\d+)?)")
 
 
 def dxf_omissions(model: DrawingModel) -> list[str]:
@@ -913,8 +931,13 @@ def dxf_checks(data: bytes, model: DrawingModel) -> list[dict[str, Any]]:
     numbers = list(facts.numbers)
     # A number inside a note must not stand in for a missing dimension.
     notes = {f"{i}. {note}" for i, note in enumerate(model.notes, start=1)}
-    for text in facts.texts:
-        if text.replace("%%C", "Ø").replace("%%c", "Ø") in notes:
+    # A callout is found as a whole, count and diameter; its count never stands in for a dimension (D-056).
+    callouts: list[tuple[int, float]] = []
+    for text in map(plain_text, facts.texts):
+        if text in notes:
+            continue
+        if found := _CALLOUT.fullmatch(text):
+            callouts.append((int(found[1]), float(found[2])))
             continue
         numbers += [float(m) for m in _NUMBER.findall(text)]
     declared = dxf_omissions(model)
@@ -923,6 +946,20 @@ def dxf_checks(data: bytes, model: DrawingModel) -> list[dict[str, Any]]:
     order = sorted(model.dimensions, key=lambda d: (d.kind == "position", d.id))
     missing_list: list[str] = []
     for d in order:
+        if d.kind == "diameter" and (d.count or 1) > 1:
+            pair = next(
+                (
+                    c
+                    for c in callouts
+                    if c[0] == d.count and abs(c[1] - d.value_mm) <= LINEAR_TOL_MM
+                ),
+                None,
+            )
+            if pair is None:
+                missing_list.append(d.id)
+            else:
+                callouts.remove(pair)
+            continue
         hit = next(
             (i for i, n in enumerate(numbers) if abs(n - d.value_mm) <= LINEAR_TOL_MM),
             None,
@@ -991,7 +1028,7 @@ def dxf_center_mark_warning(omitted: list[str]) -> dict[str, str]:
     }
 
 
-_HOLE_SKIP = re.compile(r"hole_\d+")
+_HOLE_SKIP = re.compile(r"hole_(?:group_)?\d+")
 HOLE_SKIP_CODE = "DRAWING_OMITS_HOLES"
 
 

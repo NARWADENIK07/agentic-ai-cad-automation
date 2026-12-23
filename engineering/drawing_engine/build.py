@@ -30,7 +30,7 @@ from cad_adapters.base import (
 from common.errors import CADError, ErrorCode
 from engineering.drawing_engine.layout import VIEW_AXES, LayoutError, view_point
 from engineering.drawing_engine.models import scale_label
-from engineering.drawing_engine.plan import PlannedDimension, plan_dimensions
+from engineering.drawing_engine.plan import PlannedDimension, plan_grouped_dimensions
 from engineering.drawing_engine.proposals import HOLE_VIEW_BY_AXIS, axis_index, hidden_from  # fmt: skip
 from engineering.drawing_engine.sheet_layout import SheetLayout, SheetView, layout_sheet
 from engineering.drawing_engine.spec import DrawingSpec, ViewSpec
@@ -232,7 +232,7 @@ def plan_sheet(spec: DrawingSpec, shape: Mapping[str, Any]) -> _Plan:
     middle = [(float(a) + float(b)) / 2 for a, b in zip(low, high, strict=True)]
     by_id = {v.id: v for v in spec.views}
     id_of = {v.direction: v.id for v in spec.views if v.direction is not None}
-    planned = plan_dimensions(dict(shape), list(id_of))
+    planned = plan_grouped_dimensions(dict(shape), list(id_of))
     dimensions = [
         d.model_copy(update={"view": id_of[d.view]}) for d in planned.dimensions
     ]
@@ -482,7 +482,8 @@ def build_drawing(
             "view_id": d.view,
             "kind": d.kind,
             "axis": d.axis,
-            "hole_index": d.hole_index,
+            "hole_index": None if d.hole_indexes else d.hole_index,
+            "hole_indexes": d.hole_indexes,
             "expected_mm": d.expected_mm,
         }
         run.step("add_dimension", {k: x for k, x in params.items() if x is not None})

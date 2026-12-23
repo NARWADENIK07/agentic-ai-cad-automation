@@ -213,7 +213,7 @@ def build_primitives(model: DrawingModel) -> Primitives:
         v = views.get(d.view)
         if v is None:
             continue
-        _dimension(d, v, stack, out)
+        _dimension(d, v, stack, out, d.text_for(model.standard))
     for v in model.views:
         _center_marks(v, out)
     if is_v2(model):
@@ -272,7 +272,11 @@ def _title_block_f24(
 
 
 def _dimension(
-    d: DimensionModel, v: ViewModel, stack: dict[tuple[str, str], int], out: Primitives
+    d: DimensionModel,
+    v: ViewModel,
+    stack: dict[tuple[str, str], int],
+    out: Primitives,
+    label: str,
 ) -> None:
     group = f"dim_{d.id}"
     a, b = _to_sheet(v, d.p1), _to_sheet(v, d.p2)
@@ -284,16 +288,16 @@ def _dimension(
         end = (b[0] + dx / n * 6.0, b[1] + dy / n * 6.0)
         out.lines.append(Line(group, (a, end), 0.2))
         out.lines.append(_arrow(group, b, (dx / n, dy / n)))
-        out.texts.append(Text(group, end[0] + 1.0, end[1], d.text))
+        out.texts.append(Text(group, end[0] + 1.0, end[1], label))
         return
     key = (d.view, d.axis or "x")
     level = stack.get(key, 0)
     stack[key] = level + 1
     gap = DIM_OFFSET_MM + DIM_STEP_MM * level
     if d.axis == "x":
-        _linear(group, a, b, "x", sb.min[1] - gap, d.text, out)
+        _linear(group, a, b, "x", sb.min[1] - gap, label, out)
     else:
-        _linear(group, a, b, "y", sb.min[0] - gap, d.text, out)
+        _linear(group, a, b, "y", sb.min[0] - gap, label, out)
 
 
 # Where a diameter label may go when its first place is taken: turns from the first direction (degrees),
@@ -366,7 +370,12 @@ def place_diameter_labels(
         for leader in LABEL_LEADERS_MM:
             for turn in LABEL_TURNS_DEG:
                 lines, text = _diameter_at(
-                    group, a, radius, start + math.radians(turn), leader, d.text
+                    group,
+                    a,
+                    radius,
+                    start + math.radians(turn),
+                    leader,
+                    d.text_for(model.standard),
                 )
                 box = _box_of(text)
                 if (

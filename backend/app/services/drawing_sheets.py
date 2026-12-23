@@ -45,7 +45,7 @@ from engineering.drawing_engine.models import (
     STANDARD_SCALES,
     scale_label,
 )
-from engineering.drawing_engine.plan import plan_dimensions
+from engineering.drawing_engine.plan import plan_grouped_dimensions
 from engineering.drawing_engine.proposals import propose_views
 from engineering.drawing_engine.sheet_layout import SheetView, layout_sheet
 from engineering.drawing_engine.spec import DrawingSpec
@@ -307,7 +307,7 @@ class DrawingSheetService:
             SheetView(d, "isometric" if d == "isometric" else "orthographic", d)
             for d in BASE_VIEWS
         ]
-        dims = plan_dimensions(shape, list(BASE_VIEWS)).dimensions
+        dims = plan_grouped_dimensions(shape, list(BASE_VIEWS)).dimensions
         try:
             return layout_sheet(
                 sheet,

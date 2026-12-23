@@ -10,6 +10,7 @@ entities, and the text and measurement (group 42) of DIMENSION entities. It is n
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from engineering.drawing_engine.models import DrawingModel
@@ -99,8 +100,20 @@ def _entities(prim: Primitives, skip: set[str]) -> list[str]:
             out += _line(ln.group, x1, y1, x2, y2)
     for t in prim.texts:
         if t.group not in skip:
-            out += _text(t.group, t.x, t.y, t.text)
+            text = t.text
+            if t.group.startswith("dim_"):  # as the runtime writes a callout (D-056)
+                text = text.replace("×", "\\U+00D7")
+            out += _text(t.group, t.x, t.y, text)
     return out
+
+
+_CODE = re.compile(r"\\U\+([0-9A-Fa-f]{4})")
+
+
+def plain_text(text: str) -> str:
+    """A DXF text without its codes: ``4\\U+00D7 %%c8`` is ``4× Ø8``."""
+    text = _CODE.sub(lambda m: chr(int(m.group(1), 16)), text)
+    return text.replace("%%C", "Ø").replace("%%c", "Ø")
 
 
 def render_dxf(model: DrawingModel) -> bytes:

@@ -134,6 +134,7 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
    - step 2: `hole_indexes` in `AddDimensionParams`, `hole_indexes`, `count` and `text_for` in the drawing data; `tests/unit/test_drawing_callouts.py`.
    - step 3: runtime `_hole_group` and mock `_plan_group` measure every hole; `holes_truncated` in the inspections and in the drawing options; `tests/adapters/test_drawing_callouts_freecad.py`.
    - step 4: `plan_grouped_dimensions` and `plan_like` in `plan.py`; the unused `plan_feature_dimensions` groups with the same function. Not wired yet.
+   - step 5: the build, the exports and the drawing options use the grouped plan, a stored drawing its own (`plan_like`); `dimension_holes_<id>`; count checked in the DXF; `DIMENSIONS_REGROUPED` in the layout answer; old sheet pinned by hash.
 3. F33-K2, ISO first-angle default: before and after drawings shown first, then the F24 fixtures and flagship SVG.
 4. Step 7, the web: wizard, preview, layout editor, document page; Vitest, Playwright, axe, new baselines.
 5. Two real-FreeCAD tests of the feature file, section 6, that do not exist: an ASME third-angle sheet, and a drawing of a STEP-imported plate.

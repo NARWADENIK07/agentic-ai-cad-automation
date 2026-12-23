@@ -9,6 +9,7 @@ import time
 
 import pytest
 from drawing_support import Shop
+from tests.unit.test_drawing_build import ungrouped
 from jobs_support import SLEEPER, pid_alive
 
 from cad_adapters.mock import MockAdapter
@@ -194,7 +195,8 @@ def test_a_failed_check_discards_the_staged_drawing_and_saves_nothing(
     shop.drawing()  # the name is free again
 
 
-def test_a_warning_is_saved_and_shown(shop) -> None:
+def test_a_warning_is_saved_and_shown(shop, monkeypatch) -> None:
+    ungrouped(monkeypatch)  # an older drawing: labels of equal positions overlap
     holes = shop.part["body"]["holes"]
     shop.part["body"]["holes"] = [holes[k] for k in (0, 2, 1, 3)]  # along X
     job = shop.drawing()

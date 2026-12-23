@@ -2,21 +2,35 @@
 
 from __future__ import annotations
 
+import hashlib
+import re
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
+from cad_adapters.mock import drawing as mock_drawing
 from cad_engine.schemas.drawing import AddDimensionParams, normalize_drawing_params
-from engineering.drawing_engine.models import DimensionModel
+from engineering.drawing_engine import drawing_checks, read_pdf, render_pdf, render_svg
+from engineering.drawing_engine.dxf import plain_text, read_dxf, render_dxf
+from engineering.drawing_engine.models import DimensionModel, DrawingModel
+from engineering.drawing_engine.pdf import pdf_text
 from engineering.drawing_engine.plan import (
     plan_dimensions,
     plan_grouped_dimensions,
     plan_like,
 )
 from engineering.drawing_engine.standards import hole_callout
+from engineering.drawing_engine.verify import dxf_checks
 from engineering.drawing_intake.parse import _DIM
 from tests.unit.test_adapters import mock
 from tests.unit.test_drawing_adapters import call, make
-from tests.unit.test_drawing_build import _plate
+from tests.unit.test_drawing_build import (
+    _adapter,
+    _plate,
+    build_drawing,
+    flagship_spec,
+)
 
 
 # ---- step 2: operation and data ------------------------------------------------------------
@@ -234,3 +248,81 @@ def test_a_part_without_holes_has_the_same_plan_in_both_forms() -> None:
     part = _part()
     assert plan_grouped_dimensions(part, VIEWS) == plan_dimensions(part, VIEWS)
     assert plan_like(part, VIEWS, grouped=False) == plan_dimensions(part, VIEWS)
+
+
+# ---- step 5: the build, the exports and the drawings made before -----------------------------
+OLD = Path(__file__).parents[1] / "fixtures" / "drawings" / "flagship_sheet_ungrouped.drawing.json"  # fmt: skip
+
+
+def test_a_drawing_made_before_callouts_is_drawn_exactly_as_before() -> None:
+    """Data of the flagship sheet made by commit 8138b69, and the hashes of its SVG and PDF from that code."""
+    model = DrawingModel.model_validate_json(OLD.read_text(encoding="utf-8"))
+    assert not model.grouped and len(model.dimensions) == 16
+    svg, pdf = render_svg(model).encode(), render_pdf(model)
+    assert hashlib.sha256(svg).hexdigest() == "3e76e57dc5f479e6646e99bbaef1f1aae8c72e4fab78db8063013da20c640744"  # fmt: skip
+    assert hashlib.sha256(pdf).hexdigest() == "8a8ad3cb7266ef172946f8e7c435e576fa4a3628dd77c6ee62096391837bb45d"  # fmt: skip
+
+
+@pytest.fixture
+def source(tmp_path) -> Path:
+    path = tmp_path / "plate.FCStd"
+    path.write_bytes(b"the stored revision")
+    return path
+
+
+def _flagship(monkeypatch, source, part=None, **over):
+    """Build the flagship on the mock; returns ``(result, model)`` with the drawing data of the preview."""
+    seen = []
+    real = mock_drawing.render_svg
+    monkeypatch.setattr(mock_drawing, "render_svg", lambda model: (seen.append(model), real(model))[1])  # fmt: skip
+    result = build_drawing(flagship_spec(source, **over), _adapter(part), source)
+    return result, seen[-1]
+
+
+@pytest.mark.parametrize(("standard", "text"), [("ISO", "4× Ø8"), ("ASME", "4X Ø8")])
+def test_the_sheet_shows_the_callout_in_every_format(
+    source, monkeypatch, standard, text
+) -> None:
+    result, model = _flagship(
+        monkeypatch, source, standard=standard, projection="third_angle"
+    )
+    assert model.grouped and result.validation["status"] == "pass"
+    checks = {c["id"] for c in result.validation["checks"]}
+    assert "dimension_holes_hole_group_0_d" in checks
+    assert f">{text}<" in render_svg(model)
+    pdf = read_pdf(render_pdf(model))["text"]
+    assert pdf_text(text) in pdf
+    texts = read_dxf(render_dxf(model)).texts
+    assert text in [plain_text(t) for t in texts] and all(t.isascii() for t in texts)
+
+
+def test_a_callout_for_the_wrong_holes_fails_the_export(source, monkeypatch) -> None:
+    """The model says 3 of the 4 equal holes; count and text agree with each other, but not with the part."""
+    _, model = _flagship(monkeypatch, source)
+    part = _plate()
+    plan = plan_grouped_dimensions(part, ["front", "top"])
+    dims = [
+        d.model_copy(update={"hole_indexes": [0, 1, 2], "count": 3}) if d.kind == "diameter" else d
+        for d in model.dimensions
+    ]  # fmt: skip
+    for given, ok in ((model.dimensions, True), (dims, False)):
+        found = drawing_checks(
+            model.model_copy(update={"dimensions": given}), [], plan.dimensions
+        )
+        (check,) = [c for c in found if c["id"] == "dimension_holes_hole_group_0_d"]
+        assert (check["status"] == "pass") is ok, check
+
+
+def test_the_count_in_a_dxf_never_stands_for_a_dimension(source, monkeypatch) -> None:
+    _, model = _flagship(monkeypatch, source)
+    data = render_dxf(model)
+    assert dxf_checks(data, model)[0]["status"] == "pass"
+    # A dimension of 4 mm that the file does not have: the 4 of "4× Ø8" is not it.
+    four = model.dimensions[0].model_copy(update={"id": "four", "value_mm": 4.0})
+    more = model.model_copy(update={"dimensions": [*model.dimensions, four]})
+    assert dxf_checks(data, more)[0]["status"] == "fail"
+    # A file that lost the count, or has another one, is refused.
+    for wrong in (b"%%C8", b"3\\U+00D7 %%C8"):
+        changed = re.sub(rb"4\\U\+00D7 %%[cC]8", lambda _: wrong, data)
+        assert changed != data
+        assert dxf_checks(changed, model)[0]["status"] == "fail"

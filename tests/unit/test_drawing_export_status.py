@@ -7,14 +7,21 @@ import pytest
 from cad_adapters.base import DocumentRef, OperationRequest
 from cad_adapters.mock import drawing as mock_drawing
 from common.errors import ErrorCode
-from tests.unit.test_drawing_build import _adapter, _plate, build_drawing, flagship_spec
+from tests.unit.test_drawing_build import (
+    _adapter,
+    _plate,
+    build_drawing,
+    flagship_spec,
+    ungrouped,
+)
 from tests.unit.test_drawing_build import source  # noqa: F401
 
 
 @pytest.mark.parametrize("fmt", ["SVG", "PDF"])
 @pytest.mark.parametrize("status", ["pass", "warn", "fail"])
 def test_export_is_refused_only_on_fail(source, monkeypatch, status, fmt) -> None:  # noqa: F811
-    # Holes listed along X: two equal position labels overlap, which is a real warning.
+    # Ungrouped, with holes listed along X: two equal position labels overlap, which is a real warning.
+    ungrouped(monkeypatch)
     order = (0, 2, 1, 3) if status == "pass" else (0, 1, 2, 3)
     adapter = _adapter(_plate(order=order))
     drawing = build_drawing(flagship_spec(source), adapter, source).document
