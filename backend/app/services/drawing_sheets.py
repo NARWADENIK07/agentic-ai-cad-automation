@@ -255,7 +255,7 @@ class DrawingSheetService:
                 "size_mm": box.get("size"),
                 "solid_count": shape["body"].get("solid_count"),
                 "hole_count": len(shape["body"].get("holes") or []),
-                # D-056: a sheet dimensions at most this many holes; ``holes_truncated`` says what was not measured.
+                # D-059: a new drawing dimensions at most this many holes; ``holes_truncated`` says what was not measured.
                 "holes_dimensioned_max": MAX_HOLES_DIMENSIONED,
                 "holes_truncated": shape["body"].get("holes_truncated"),
             },
@@ -381,6 +381,7 @@ class DrawingSheetService:
                     "source_revision_id": source["revision_id"],
                     "source_sha256": source["sha256"],
                     **{k: body[k] for k in SPEC_FIELDS if k in body},
+                    "hole_limit": MAX_HOLES_DIMENSIONED,  # D-059: of a new drawing, not a choice
                 }
             )
         except ValidationError as exc:

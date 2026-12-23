@@ -206,6 +206,7 @@ def test_the_warning_covers_every_skipped_hole_but_no_other_skip() -> None:
     assert {s.id for s in plan.skipped} == {"hole_1", "overall_z"}
 
     class Model:
+        hole_limit = 32
         skipped = plan.skipped
 
     assert hole_skips(Model) == ["hole_1"]
@@ -215,7 +216,7 @@ def test_the_warning_covers_every_skipped_hole_but_no_other_skip() -> None:
 
 def _warning(skipped: list[tuple[str, str]]) -> str:
     class Model:
-        pass
+        hole_limit = 32
 
     Model.skipped = [SkippedItem(id=i, reason=why) for i, why in skipped]
     return hole_skip_warning(Model)["message"]
@@ -223,9 +224,10 @@ def _warning(skipped: list[tuple[str, str]]) -> str:
 
 def test_holes_over_the_limit_are_one_range_in_plain_words() -> None:
     holes = [_hole(8.0, (10 + 5 * k, 40, 0), 10.0) for k in range(20)]
-    plan = plan_grouped_dimensions(plate(holes), ["front", "top"])
+    plan = plan_grouped_dimensions(plate(holes), ["front", "top"], limit=16)
 
     class Model:
+        hole_limit = 16
         skipped = plan.skipped
 
     message = hole_skip_warning(Model)["message"]

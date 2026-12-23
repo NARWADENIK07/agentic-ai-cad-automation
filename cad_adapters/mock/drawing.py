@@ -46,7 +46,7 @@ from engineering.drawing_engine import (
     section_checks,
     view_report,
 )
-from engineering.drawing_engine.plan import VIEW_AXES
+from engineering.drawing_engine.plan import VIEW_AXES, within_hole_limit
 from engineering.drawing_engine.synth import (
     _dimension,
     _principal,
@@ -59,6 +59,7 @@ from engineering.drawing_engine.synth import (
 from engineering.drawing_engine.layout import view_point
 from engineering.drawing_engine.models import (
     CAPTION_MM,
+    HOLE_LIMIT_NOT_STORED,
     DimensionModel,
     SkippedItem,
     ViewModel,
@@ -553,6 +554,7 @@ def run(
             "projection": params["projection"],
             "scale": float(scale),
             "title": params.get("title") or src,
+            "hole_limit": params.get("hole_limit") or HOLE_LIMIT_NOT_STORED,
             "views": {},
             "dims": {},
             "notes": [],
@@ -723,7 +725,9 @@ def run(
         if v.get("kind") not in ("section", "detail")
     ]
     grouped = any(d.hole_indexes for d in dims)
-    plan = plan_like(insp, directions, grouped=grouped)
+    limit = state["hole_limit"]
+    insp = within_hole_limit(insp, limit)
+    plan = plan_like(insp, directions, grouped=grouped, limit=limit)
     model = DrawingModel(
         title=state["title"],
         source_document=state["source"],
@@ -732,6 +736,7 @@ def run(
         standard=state["standard"],
         projection=state["projection"],
         projection_stated=True,
+        hole_limit=limit,
         scale=state["scale"],
         views=[_view_model(insp, state, vid) for vid in state["views"]],
         dimensions=dims,

@@ -24,6 +24,7 @@ from engineering.drawing_engine.plan import (
     plan_dimensions,
     plan_grouped_dimensions,
     plan_like,
+    within_hole_limit,
     x_levels,
 )
 from engineering.drawing_engine.dxf import read_dxf, render_dxf
@@ -100,6 +101,7 @@ __all__ = [
     "plan_dimensions",
     "plan_grouped_dimensions",
     "plan_like",
+    "within_hole_limit",
     "x_levels",
     "read_dxf",
     "read_pdf",

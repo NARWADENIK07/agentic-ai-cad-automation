@@ -94,7 +94,7 @@ def test_options_measure_the_part_and_propose_views_with_reasons(shop) -> None:
     assert out["part"] == {
         "size_mm": [120, 80, 10],
         "solid_count": 1,
-        "holes_dimensioned_max": 16,
+        "holes_dimensioned_max": 32,
         "holes_truncated": None,
         "hole_count": 4,
     }
@@ -409,12 +409,12 @@ def test_stage_names_are_the_builds(shop) -> None:
 
 def test_the_options_say_when_the_inspection_was_cut_short(shop) -> None:
     """D-056: what was not measured stays unknown, and the person sees it."""
-    cut = {"field": "visible_from", "measured": 16, "total": 20}
+    cut = {"field": "visible_from", "measured": 32, "total": 40}
     hole = shop.part["body"]["holes"][0]
-    shop.part["body"].update(holes=[hole] * 20, holes_truncated=cut)
+    shop.part["body"].update(holes=[hole] * 40, holes_truncated=cut)
     url = f"{shop.documents}/plate/drawing-options"
     part = shop.client.get(url).json()["part"]
-    assert (part["hole_count"], part["holes_dimensioned_max"]) == (20, 16)
+    assert (part["hole_count"], part["holes_dimensioned_max"]) == (40, 32)
     assert part["holes_truncated"] == cut
 
 

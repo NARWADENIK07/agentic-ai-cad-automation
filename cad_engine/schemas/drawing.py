@@ -135,6 +135,8 @@ class CreateDrawingParams(BaseModel):
     title: Annotated[str, AfterValidator(_sheet_text)] | None = Field(
         default=None, max_length=120
     )
+    # D-059: stored in the drawing. Without it the drawing has no stored limit, which means 16.
+    hole_limit: int | None = Field(default=None, ge=1, le=MAX_HOLES_DIMENSIONED)
 
     @model_validator(mode="after")
     def _projection_rules(self) -> CreateDrawingParams:

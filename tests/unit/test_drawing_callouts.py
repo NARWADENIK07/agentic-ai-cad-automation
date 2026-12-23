@@ -64,7 +64,7 @@ def test_a_group_of_holes_is_accepted_for_a_diameter_and_a_position() -> None:
         {"hole_indexes": []},
         {"hole_indexes": [0, 0]},
         {"hole_indexes": [-1]},
-        {"hole_indexes": list(range(17))},  # above the limit of a sheet
+        {"hole_indexes": list(range(33))},  # above the limit of a sheet
         {"axis": "x"},  # a diameter has no axis
         {"kind": "position"},  # a position needs one
         {"kind": "length", "axis": "x"},
@@ -241,7 +241,7 @@ def test_twenty_holes_never_give_a_count_of_sixteen() -> None:
     grid = [(x, y, 4.0, 10.0) for x in range(10, 60, 10) for y in range(10, 50, 10)]
     holes = [(*h, THROUGH if k < 16 else None) for k, h in enumerate(grid)]
     holes[3] = (*grid[3][:2], 6.0, 10.0, THROUGH)  # one of its own diameter
-    plan = plan_grouped_dimensions(_part(*holes), VIEWS)
+    plan = plan_grouped_dimensions(_part(*holes), VIEWS, limit=16)
     assert _callouts(plan) == [(6.0, 1, [3])]
     skipped = {s.id: s.reason for s in plan.skipped}
     assert "4 more hole(s) like these 15" in skipped["hole_group_0"]
@@ -260,7 +260,9 @@ def test_a_hidden_hole_is_skipped_and_not_counted() -> None:
 def test_a_part_without_holes_has_the_same_plan_in_both_forms() -> None:
     part = _part()
     assert plan_grouped_dimensions(part, VIEWS) == plan_dimensions(part, VIEWS)
-    assert plan_like(part, VIEWS, grouped=False) == plan_dimensions(part, VIEWS)
+    assert plan_like(part, VIEWS, grouped=False, limit=16) == plan_dimensions(
+        part, VIEWS
+    )
 
 
 # ---- step 5: the build, the exports and the drawings made before -----------------------------

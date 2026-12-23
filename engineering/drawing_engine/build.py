@@ -30,7 +30,11 @@ from cad_adapters.base import (
 from common.errors import CADError, ErrorCode
 from engineering.drawing_engine.layout import VIEW_AXES, LayoutError, view_point
 from engineering.drawing_engine.models import scale_label
-from engineering.drawing_engine.plan import PlannedDimension, plan_grouped_dimensions
+from engineering.drawing_engine.plan import (
+    PlannedDimension,
+    plan_grouped_dimensions,
+    within_hole_limit,
+)
 from engineering.drawing_engine.proposals import HOLE_VIEW_BY_AXIS, axis_index, hidden_from  # fmt: skip
 from engineering.drawing_engine.sheet_layout import SheetLayout, SheetView, layout_sheet
 from engineering.drawing_engine.spec import DrawingSpec, ViewSpec
@@ -232,7 +236,7 @@ def plan_sheet(spec: DrawingSpec, shape: Mapping[str, Any]) -> _Plan:
     middle = [(float(a) + float(b)) / 2 for a, b in zip(low, high, strict=True)]
     by_id = {v.id: v for v in spec.views}
     id_of = {v.direction: v.id for v in spec.views if v.direction is not None}
-    planned = plan_grouped_dimensions(dict(shape), list(id_of))
+    planned = plan_grouped_dimensions(dict(shape), list(id_of), limit=spec.hole_limit)
     dimensions = [
         d.model_copy(update={"view": id_of[d.view]}) for d in planned.dimensions
     ]
@@ -416,6 +420,7 @@ def build_drawing(
     part = spec.source_document
     run.check(adapter.import_document(part, source_file), "import_document")
     shape = run.check(run.read("inspect_shape", {}, part), "inspect_shape")
+    shape = within_hole_limit(shape, spec.hole_limit)
 
     stage("layout")
     plan = plan_sheet(spec, shape)
@@ -431,6 +436,7 @@ def build_drawing(
             "projection": spec.projection,
             "scale": plan.layout.scale,
             "title": fields["title"],
+            "hole_limit": spec.hole_limit,
         },
     )
 

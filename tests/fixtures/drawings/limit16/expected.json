@@ -1,0 +1,476 @@
+{
+ "spec_hash": "8a1d6be9f5335a7d77a5ef5e9b75bac86df7ca0f844c53afac20593ded4839d9",
+ "sha256": {
+  "SVG": "e735ab8270692dfedbf2773c24acff6c181ff054162a681d2ac62e0e6581f08f",
+  "PDF": "396ad64d40da02cddddd82e854fbd913a9c27e0be4a218ce580294d73dad1c60",
+  "DXF": "32e7b814a58f49853a6e6cb775d6dad429359a8eaa60287c7663ba880cccc1d6"
+ },
+ "report": {
+  "geometry_only": true,
+  "scale": 1.0,
+  "sheet": "A3",
+  "standard": "ISO",
+  "projection": "first_angle",
+  "views": [
+   {
+    "id": "front",
+    "direction": "front",
+    "edge_count": 4,
+    "hidden_edge_count": 0
+   },
+   {
+    "id": "top",
+    "direction": "top",
+    "edge_count": 24,
+    "hidden_edge_count": 0
+   },
+   {
+    "id": "left",
+    "direction": "left",
+    "edge_count": 4,
+    "hidden_edge_count": 0
+   },
+   {
+    "id": "isometric",
+    "direction": "isometric",
+    "edge_count": 69,
+    "hidden_edge_count": 0
+   }
+  ],
+  "dimensions": [
+   {
+    "id": "overall_x",
+    "view": "top",
+    "kind": "length",
+    "value_mm": 120.0,
+    "source": "measured",
+    "text": "120.00"
+   },
+   {
+    "id": "overall_y",
+    "view": "top",
+    "kind": "length",
+    "value_mm": 80.0,
+    "source": "measured",
+    "text": "80.00"
+   },
+   {
+    "id": "overall_z",
+    "view": "front",
+    "kind": "length",
+    "value_mm": 10.0,
+    "source": "measured",
+    "text": "10.00"
+   },
+   {
+    "id": "hole_0_x",
+    "view": "top",
+    "kind": "position",
+    "value_mm": 10.0,
+    "source": "derived",
+    "text": "10.00",
+    "hole_indexes": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "count": 4
+   },
+   {
+    "id": "hole_0_y",
+    "view": "top",
+    "kind": "position",
+    "value_mm": 10.0,
+    "source": "derived",
+    "text": "10.00",
+    "hole_indexes": [
+     0,
+     4,
+     8,
+     12
+    ],
+    "count": 4
+   },
+   {
+    "id": "hole_1_y",
+    "view": "top",
+    "kind": "position",
+    "value_mm": 30.0,
+    "source": "derived",
+    "text": "30.00",
+    "hole_indexes": [
+     1,
+     5,
+     9,
+     13
+    ],
+    "count": 4
+   },
+   {
+    "id": "hole_2_y",
+    "view": "top",
+    "kind": "position",
+    "value_mm": 50.0,
+    "source": "derived",
+    "text": "50.00",
+    "hole_indexes": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "count": 4
+   },
+   {
+    "id": "hole_3_y",
+    "view": "top",
+    "kind": "position",
+    "value_mm": 70.0,
+    "source": "derived",
+    "text": "70.00",
+    "hole_indexes": [
+     3,
+     7,
+     11,
+     15
+    ],
+    "count": 4
+   },
+   {
+    "id": "hole_4_x",
+    "view": "top",
+    "kind": "position",
+    "value_mm": 35.0,
+    "source": "derived",
+    "text": "35.00",
+    "hole_indexes": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "count": 4
+   },
+   {
+    "id": "hole_8_x",
+    "view": "top",
+    "kind": "position",
+    "value_mm": 60.0,
+    "source": "derived",
+    "text": "60.00",
+    "hole_indexes": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "count": 4
+   },
+   {
+    "id": "hole_12_x",
+    "view": "top",
+    "kind": "position",
+    "value_mm": 85.0,
+    "source": "derived",
+    "text": "85.00",
+    "hole_indexes": [
+     12,
+     13,
+     14,
+     15
+    ],
+    "count": 4
+   }
+  ],
+  "skipped": [
+   {
+    "id": "hole_16",
+    "reason": "not_dimensioned: more than 16 holes"
+   },
+   {
+    "id": "hole_17",
+    "reason": "not_dimensioned: more than 16 holes"
+   },
+   {
+    "id": "hole_18",
+    "reason": "not_dimensioned: more than 16 holes"
+   },
+   {
+    "id": "hole_19",
+    "reason": "not_dimensioned: more than 16 holes"
+   },
+   {
+    "id": "hole_group_0",
+    "reason": "no callout: 4 more hole(s) like these 16 are beyond the 16 holes a sheet dimensions, so a count would be wrong"
+   }
+  ],
+  "titleblock_unfilled": [
+   "approved_by"
+  ]
+ },
+ "checks": [
+  [
+   "drawing_present",
+   "pass"
+  ],
+  [
+   "view_count",
+   "pass"
+  ],
+  [
+   "view_front_scale",
+   "pass"
+  ],
+  [
+   "view_front_visible_edges",
+   "pass"
+  ],
+  [
+   "sheet_fit_front",
+   "pass"
+  ],
+  [
+   "view_top_scale",
+   "pass"
+  ],
+  [
+   "view_top_visible_edges",
+   "pass"
+  ],
+  [
+   "sheet_fit_top",
+   "pass"
+  ],
+  [
+   "view_left_scale",
+   "pass"
+  ],
+  [
+   "view_left_visible_edges",
+   "pass"
+  ],
+  [
+   "sheet_fit_left",
+   "pass"
+  ],
+  [
+   "view_isometric_scale",
+   "pass"
+  ],
+  [
+   "view_isometric_visible_edges",
+   "pass"
+  ],
+  [
+   "sheet_fit_isometric",
+   "pass"
+  ],
+  [
+   "dimension_present_overall_x",
+   "pass"
+  ],
+  [
+   "dimension_value_overall_x",
+   "pass"
+  ],
+  [
+   "dimension_geometry_overall_x",
+   "pass"
+  ],
+  [
+   "dimension_present_overall_y",
+   "pass"
+  ],
+  [
+   "dimension_value_overall_y",
+   "pass"
+  ],
+  [
+   "dimension_geometry_overall_y",
+   "pass"
+  ],
+  [
+   "dimension_present_overall_z",
+   "pass"
+  ],
+  [
+   "dimension_value_overall_z",
+   "pass"
+  ],
+  [
+   "dimension_geometry_overall_z",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_0_x",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_0_x",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_0_x",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_0_x",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_0_y",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_0_y",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_0_y",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_0_y",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_1_y",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_1_y",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_1_y",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_1_y",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_2_y",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_2_y",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_2_y",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_2_y",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_3_y",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_3_y",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_3_y",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_3_y",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_4_x",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_4_x",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_4_x",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_4_x",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_8_x",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_8_x",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_8_x",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_8_x",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_12_x",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_12_x",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_12_x",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_12_x",
+   "pass"
+  ],
+  [
+   "export_nonempty",
+   "pass"
+  ],
+  [
+   "export_reread",
+   "pass"
+  ],
+  [
+   "view_top_center_marks",
+   "pass"
+  ],
+  [
+   "dimension_labels_clear",
+   "pass"
+  ],
+  [
+   "projection_arrangement",
+   "pass"
+  ],
+  [
+   "projection_symbol_present",
+   "pass"
+  ],
+  [
+   "views_inside_sheet",
+   "pass"
+  ],
+  [
+   "views_no_overlap",
+   "pass"
+  ],
+  [
+   "titleblock_fields",
+   "pass"
+  ]
+ ],
+ "warnings": [
+  {
+   "code": "DRAWING_OMITS_HOLES",
+   "message": "These holes have no dimensions on this drawing: hole_16 to hole_19 (a sheet dimensions at most 16 holes); hole_group_0 (no callout: 4 more hole(s) like these 16 are beyond the 16 holes a sheet dimensions, so a count would be wrong)"
+  }
+ ]
+}

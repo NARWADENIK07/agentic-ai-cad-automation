@@ -75,18 +75,18 @@ def test_a_group_is_measured_and_a_hole_that_does_not_belong_is_refused(ex) -> N
 
 
 def test_an_inspection_says_which_holes_were_not_fully_measured(ex) -> None:  # noqa: F811
-    """20 holes: all are listed; the side that sees a hole is measured for 16 of them."""
+    """40 holes: all are listed; the side that sees a hole is measured for 32 of them (D-059)."""
     grid = "".join(
-        f".cut(cyl(2, 10, V({x}, {y}, 0)))" for x in range(10, 60, 10) for y in range(10, 50, 10)
+        f".cut(cyl(2, 10, V({x}, {y}, 0)))" for x in range(10, 110, 10) for y in range(10, 50, 10)
     )  # fmt: skip
     holes = _solid(ex, "part", f"box(120, 80, 10){grid}")
-    assert len(holes) == 20 and all(h["depth_mm"] == 10 for h in holes)
-    assert [("visible_from" in h) for h in holes] == [True] * 16 + [False] * 4
+    assert len(holes) == 40 and all(h["depth_mm"] == 10 for h in holes)
+    assert [("visible_from" in h) for h in holes] == [True] * 32 + [False] * 8
     body = ex.execute("inspect_shape", {}, source_document="part").data["body"]
     assert body["holes_truncated"] == {
         "field": "visible_from",
-        "measured": 16,
-        "total": 20,
+        "measured": 32,
+        "total": 40,
     }
     _solid(ex, "few", MIXED)
     few = ex.execute("inspect_shape", {}, source_document="few").data["body"]

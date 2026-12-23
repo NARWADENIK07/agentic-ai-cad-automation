@@ -91,9 +91,9 @@ class GeometryStubAdapter(MockAdapter):
             if name.startswith("perforated"):  # F33: more holes than a sheet dimensions
                 holes = self.inspections[name]["body"]["holes"]
                 holes[:] = [
-                    {**holes[0], "center_mm": [10.0 + 25 * i, 10.0 + 20 * j, 0.0]}
-                    for j in range(4)
-                    for i in range(5)
+                    {**holes[0], "center_mm": [10.0 + 14 * i, 10.0 + 15 * j, 0.0]}
+                    for j in range(5)
+                    for i in range(8)
                 ]
         return result
 

@@ -441,3 +441,58 @@ def test_a_change_of_an_older_drawing_groups_its_callouts_and_says_so(
     out = shop.client.post(f"{url}/revisions/{first}/rollback", json={"confirm_name": "old_drw"})  # fmt: skip
     assert out.status_code in (200, 201), out.text
     assert len(read()["dimensions"]) == 16
+
+
+# ---- D-059: the hole limit a drawing was made with ----------------------------------------------
+def test_a_layout_edit_keeps_the_limit_of_an_old_drawing(tmp_path, monkeypatch) -> None:
+    """20 holes, drawn when the limit was 16 and no limit was stored. A new drawing of the part gets 32."""
+    from sqlalchemy import select
+
+    from backend.app.database.models import DrawingSpecRow
+    from backend.app.services import drawing_sheets
+    from tests.unit.test_drawing_hole_limit import grid
+
+    shop = Shop(tmp_path)
+    try:
+        shop.part = grid(5, 4)
+        with monkeypatch.context() as before:
+            before.setattr(drawing_sheets, "MAX_HOLES_DIMENSIONED", 16)
+            shop.drawing(notes=[])
+        with shop.api.runtime.session_factory() as session:
+            (row,) = session.scalars(select(DrawingSpecRow))
+            spec = {k: v for k, v in row.spec.items() if k != "hole_limit"}
+            assert len(spec) == len(row.spec) - 1
+            row.spec = spec  # as it was stored before D-059
+            session.commit()
+
+        def omitted(name: str) -> list[str]:
+            out = shop.client.get(f"{shop.documents}/{name}/sheet").json()
+            return [w["message"] for w in out["warnings"] if w["code"] == "DRAWING_OMITS_HOLES"]  # fmt: skip
+
+        first = sheet(shop)
+        assert "at most 16 holes" in omitted("plate_drw")[0]
+        apply(shop, moved(shop))
+        second = sheet(shop)
+        assert second["revision"]["id"] != first["revision"]["id"]
+        assert second["dimensions"] == first["dimensions"]
+        assert second["skipped"] == first["skipped"]
+        assert "at most 16 holes" in omitted("plate_drw")[0]
+
+        shop.drawing(drawing_name="new_drw", notes=[])
+        assert omitted("new_drw") == []
+        new = shop.client.get(f"{shop.documents}/new_drw/sheet").json()
+        assert "20× Ø8" in [d["text"] for d in new["dimensions"]]
+        with shop.api.runtime.session_factory() as session:
+            limits = [r.spec.get("hole_limit") for r in session.scalars(select(DrawingSpecRow))]  # fmt: skip
+        assert sorted(map(str, limits)) == [
+            "16",
+            "32",
+            "None",
+        ]  # the edit, the new one, the old one
+    finally:
+        shop.api.runtime.close()
+
+
+def test_a_request_cannot_choose_the_limit(shop) -> None:
+    out = shop.create(drawing_name="x", hole_limit=500)
+    assert out.status_code == 422, out.text

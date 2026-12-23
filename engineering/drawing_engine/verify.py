@@ -15,7 +15,6 @@ from dataclasses import dataclass
 from typing import Any
 
 from engineering.drawing_engine.models import (
-    MAX_HOLES_DIMENSIONED,
     Projection,
     SCALE_TOLERANCE,
     Box2D,
@@ -29,9 +28,9 @@ from engineering.drawing_engine.models import (
 from engineering.drawing_engine.pdf import pdf_text, read_pdf
 from engineering.drawing_engine.layout import view_point
 from engineering.drawing_engine.plan import (
-    OVER_LIMIT_REASON,
     VIEW_AXES,
     PlannedDimension,
+    over_limit_reason,
 )
 from engineering.drawing_engine.proposals import hidden_from
 from engineering.drawing_engine.dxf import plain_text, read_dxf
@@ -1113,11 +1112,13 @@ def hole_skip_warning(model: DrawingModel) -> dict[str, str]:
     return {
         "code": HOLE_SKIP_CODE,
         "message": "These holes have no dimensions on this drawing: "
-        + "; ".join(_skips_as_text([s for s in model.skipped if s.id in ids])),
+        + "; ".join(
+            _skips_as_text([s for s in model.skipped if s.id in ids], model.hole_limit)
+        ),
     }
 
 
-def _skips_as_text(skipped: list[SkippedItem]) -> list[str]:
+def _skips_as_text(skipped: list[SkippedItem], limit: int) -> list[str]:
     """``hole_16 to hole_19 (reason)``: holes with following numbers and the same reason are one entry."""
     runs: list[tuple[SkippedItem, SkippedItem]] = []  # first and last of each
     for item in skipped:
@@ -1131,8 +1132,8 @@ def _skips_as_text(skipped: list[SkippedItem]) -> list[str]:
     for first, last in runs:
         name = first.id if first is last else f"{first.id} to {last.id}"
         reason = (
-            f"a sheet dimensions at most {MAX_HOLES_DIMENSIONED} holes"
-            if first.reason == OVER_LIMIT_REASON
+            f"a sheet dimensions at most {limit} holes"
+            if first.reason == over_limit_reason(limit)
             else first.reason
         )
         texts.append(f"{name} ({reason})")

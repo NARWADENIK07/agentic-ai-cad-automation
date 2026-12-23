@@ -55,6 +55,7 @@ from engineering.drawing_engine import (
     export_checks,
     overall_status,
     plan_like,
+    within_hole_limit,
     render_pdf,
     render_svg,
     PlannedDimension,
@@ -391,7 +392,13 @@ class PrimitiveExecutor:
         directions = [
             v.direction for v in model.views if v.kind not in ("section", "detail")
         ]
-        plan = plan_like(source_model, directions, grouped=model.grouped)
+        source_model = within_hole_limit(source_model, model.hole_limit)
+        plan = plan_like(
+            source_model,
+            directions,
+            grouped=model.grouped,
+            limit=model.hole_limit,
+        )
         try:
             model.skipped = [
                 *plan.skipped,

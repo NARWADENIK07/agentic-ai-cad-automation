@@ -1135,3 +1135,21 @@ Decision:
 4. **Exports (step 3)** are fetched as bytes and saved as a file; an SVG is never opened in a tab.
 5. (d) **The drawing page is read only and the same for every role.** An older revision can be shown. A part's page lists its drawings; the STEP, IGES and STL panel is not shown for a drawing.
 6. **The step 2 pictures are accepted by the owner** (2026-12-23). They are not baselines yet.
+
+## D-059 A new drawing dimensions up to 32 holes, and every drawing remembers its limit (F33-HOLE-LIMIT)
+
+**Status:** accepted by the owner (2026-12-23): points 1 to 4. The points marked (d) are details of the build. Contracts 1.27, additive.
+
+**Context.** The limit of 16 came from the F24 spec, for a readable sheet. A plate with 20 equal holes got no diameter at all, because a count of 16 would be wrong (D-056). An export plans a stored drawing again, so a new limit for all would refuse the export of old drawings.
+
+1. **32 for a new drawing** (`MAX_HOLES_DIMENSIONED`). The server sets it; a request cannot choose it. The inspection measures `visible_from` for 32 holes.
+2. **Each drawing stores its limit:** `hole_limit` in the DrawingSpec, in the drawing document and in the drawing data.
+3. **No stored limit means 16**, for ever. Such a drawing exports exactly as before, and a layout edit keeps the limit.
+4. **The options say it:** `part.holes_dimensioned_max` is 32.
+5. (d) **Old facts for old drawings.** The measurement now knows the open sides of holes 17 to 32. That could change which holes an old drawing counts as equal or hidden, so everything beyond a drawing's own limit is left out before it is planned or checked (`within_hole_limit`), and its export measures only that many.
+6. (d) **Hashes.** A spec with limit 16 leaves the field out of its hash, so the hash of every stored spec stays valid.
+7. (d) `create_drawing` without `hole_limit` stores none, so it means 16. The app always sends it.
+
+**Proof.** `tests/fixtures/drawings/limit16` is a drawing saved by FreeCAD 1.1.4 with commit `48bd385`, before this change. Its SVG, PDF and DXF, report, checks and warnings are the same, compared by hash; building its spec again gives the same SVG. With another FreeCAD version the hashes may differ. The options for a part with 32 holes took 1.7 s on FreeCAD (allowed: 30 s, test limit: 10 s).
+
+**Not solved.** More than 32 equal holes still give no callout, only the warning. A higher limit needs a faster side check first (F33-FAST-SIDES). The callout text can touch the next hole (F33-CALLOUT-PLACE).

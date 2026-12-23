@@ -146,7 +146,7 @@ def test_holes_without_center_or_with_a_side_axis_are_skipped_with_reasons():
     assert {d.hole_index for d in plan.dimensions if d.hole_index is not None} == {2}
 
 
-def test_more_than_sixteen_holes_are_listed_as_not_dimensioned():
+def test_holes_beyond_the_limit_are_listed_as_not_dimensioned():
     holes = [
         {
             "diameter_mm": 2.0,
@@ -156,7 +156,7 @@ def test_more_than_sixteen_holes_are_listed_as_not_dimensioned():
         }
         for i in range(18)
     ]
-    plan = plan_dimensions(plate(holes), ["top", "front"])
+    plan = plan_dimensions(plate(holes), ["top", "front"], limit=16)
     assert sum(1 for d in plan.dimensions if d.kind == "diameter") == 16
     assert [s.id for s in plan.skipped] == [
         "hole_16",

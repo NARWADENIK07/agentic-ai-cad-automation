@@ -62,7 +62,9 @@ STANDARD_SCALES: tuple[float, ...] = (
     1 / 100,
     1 / 200,
 )
-MAX_HOLES_DIMENSIONED = 16
+MAX_HOLES_DIMENSIONED = 32  # of a new drawing (D-059)
+# A drawing without a stored limit was made with this one. It is planned, checked and exported with it for ever.
+HOLE_LIMIT_NOT_STORED = 16
 SCALE_TOLERANCE = 1e-6
 # F33 D-S7 naming guard. Every TechDraw object is named ``view_<id>``; the id part must match this
 # pattern, so the full object name matches ``^view_[a-z][a-z0-9_]{0,31}$``. Uppercase letters are
@@ -302,6 +304,10 @@ class DrawingModel(BaseModel):
     title_block: dict[str, str] = Field(default_factory=dict)
     notes: list[str] = Field(default_factory=list)
     spec_hash: str | None = None
+    # D-059: how many holes this drawing dimensions, as stored in it.
+    hole_limit: int = Field(
+        default=HOLE_LIMIT_NOT_STORED, ge=1, le=MAX_HOLES_DIMENSIONED
+    )
 
     @property
     def grouped(self) -> bool:

@@ -14,6 +14,8 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from engineering.drawing_engine.models import (
+    HOLE_LIMIT_NOT_STORED,
+    MAX_HOLES_DIMENSIONED,
     Projection,
     SheetName,
     Standard,
@@ -140,6 +142,11 @@ class DrawingSpec(BaseModel):
     title_block: dict[str, str] = Field(default_factory=dict)
     notes: list[str] = Field(default_factory=list)
     layout: dict[str, tuple[float, float]] = Field(default_factory=dict)
+    # D-059: how many holes the drawing dimensions. The server sets it for a new drawing; a spec stored without it
+    # means 16, and keeps its hash.
+    hole_limit: int = Field(
+        default=HOLE_LIMIT_NOT_STORED, ge=1, le=MAX_HOLES_DIMENSIONED
+    )
 
     @field_validator("scale")
     @classmethod
@@ -176,10 +183,14 @@ class DrawingSpec(BaseModel):
         return self
 
     def canonical_json(self) -> str:
-        """The spec as canonical JSON: sorted keys, no whitespace, JSON-native values."""
-        return json.dumps(
-            self.model_dump(mode="json"), sort_keys=True, separators=(",", ":")
-        )
+        """The spec as canonical JSON: sorted keys, no whitespace, JSON-native values.
+
+        ``hole_limit`` is left out when it is the one of a spec that does not store it, so old hashes stay valid.
+        """
+        data = self.model_dump(mode="json")
+        if self.hole_limit == HOLE_LIMIT_NOT_STORED:
+            del data["hole_limit"]
+        return json.dumps(data, sort_keys=True, separators=(",", ":"))
 
     @property
     def spec_hash(self) -> str:

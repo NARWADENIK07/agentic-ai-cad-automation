@@ -14,7 +14,7 @@ All API paths start with `/api/v1/projects/{id}/documents/{name}`.
 **Drawing options** (wizard steps 1 to 3)
 - Opens from "Create drawing" on a part's page; engineer and above. Calls `GET /drawing-options`, again when the revision, standard or sheet changes.
 - Steps: part revision; standard and projection (ISO suggests first-angle, ASME allows only third-angle); sheet and scale.
-- Shows the part's size, the scale that fits, and a warning when there are more than 16 holes or the measurement left some out.
+- Shows the part's size, the scale that fits, and a warning when there are more holes than `holes_dimensioned_max` (32, D-059) or the measurement left some out.
 
 **Create wizard** (steps 4 to 6)
 - Views: front, top, left and isometric are checked. Proposed sections and details are listed with their reason, unchecked. One that needs input names what is missing and cannot be checked.

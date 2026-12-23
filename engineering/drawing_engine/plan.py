@@ -49,7 +49,29 @@ AXIS_VIEWS: dict[str, tuple[tuple[str, str], ...]] = {
     "z": (("front", "y"), ("right", "y")),
 }
 ZERO_AXIS_TOL = 1e-6
-OVER_LIMIT_REASON = f"not_dimensioned: more than {MAX_HOLES_DIMENSIONED} holes"
+
+
+def over_limit_reason(limit: int) -> str:
+    """Why a hole beyond the drawing's limit has no dimensions."""
+    return f"not_dimensioned: more than {limit} holes"
+
+
+def within_hole_limit(inspection: dict[str, Any], limit: int) -> dict[str, Any]:
+    """``inspection`` as it was measured for a drawing with ``limit`` (D-059).
+
+    Only the first ``limit`` holes keep ``visible_from``; the hole list stays complete. A drawing with a smaller
+    limit than today's is so planned and checked from the same facts as when it was made. Returns a copy.
+    """
+    body = inspection.get("body") or {}
+    holes = list(body.get("holes") or [])
+    if len(holes) <= limit or not any("visible_from" in h for h in holes[limit:]):
+        return inspection
+    kept = [
+        h if k < limit else {n: v for n, v in h.items() if n != "visible_from"}
+        for k, h in enumerate(holes)
+    ]
+    cut = {"field": "visible_from", "measured": limit, "total": len(holes)}
+    return {**inspection, "body": {**body, "holes": kept, "holes_truncated": cut}}
 
 
 class PlannedDimension(BaseModel):
@@ -99,17 +121,24 @@ def _hidden_skip(k: int, hole: dict[str, Any], view: str) -> SkippedItem:
     )
 
 
-def plan_dimensions(inspection: dict[str, Any], views: list[str]) -> DimensionPlan:
+def plan_dimensions(
+    inspection: dict[str, Any],
+    views: list[str],
+    *,
+    limit: int = MAX_HOLES_DIMENSIONED,
+) -> DimensionPlan:
     """Choose the dimensions for the requested view directions from a C15 inspection.
 
     Overall X, Y and Z are always attempted. Holes: one diameter and one X and one Y position each
-    (measured from the lower corner of the bounding box), up to 16; holes beyond that, holes
+    (measured from the lower corner of the bounding box), up to ``limit``; holes beyond that, holes
     without a measured center and holes whose axis is not the view axis are skipped with a reason.
 
     Args:
         inspection: the ``data`` of ``inspect_document`` (C15). Read only.
         views: view directions present in the drawing (``front``, ``top``, ``right``, ``isometric``).
+        limit: holes the drawing dimensions; the default is that of a new drawing (D-059).
     """
+    inspection = within_hole_limit(inspection, limit)
     dims: list[PlannedDimension] = []
     skipped: list[SkippedItem] = []
     bounds = _size(inspection)
@@ -158,11 +187,11 @@ def plan_dimensions(inspection: dict[str, Any], views: list[str]) -> DimensionPl
         return DimensionPlan(dimensions=dims, skipped=skipped)
     for k, hole in enumerate(holes):
         hid = f"hole_{k}"
-        if k >= MAX_HOLES_DIMENSIONED:
+        if k >= limit:
             skipped.append(
                 SkippedItem(
                     id=hid,
-                    reason=OVER_LIMIT_REASON,
+                    reason=over_limit_reason(limit),
                 )
             )
             continue
@@ -226,16 +255,20 @@ SAME_MM = 0.01  # holes of one callout, or of one shared position, differ by no 
 
 
 def plan_grouped_dimensions(
-    inspection: dict[str, Any], views: list[str]
+    inspection: dict[str, Any],
+    views: list[str],
+    *,
+    limit: int = MAX_HOLES_DIMENSIONED,
 ) -> DimensionPlan:
     """``plan_dimensions`` with grouped hole callouts (D-056): the plan of every new F33 drawing.
 
     Same choice of holes, same limits and skips. Identical holes share one diameter with ``hole_indexes`` and
     ``count``; an equal position is planned once per axis, for all holes that have it.
     """
-    plan = plan_dimensions(inspection, views)
+    inspection = within_hole_limit(inspection, limit)
+    plan = plan_dimensions(inspection, views, limit=limit)
     holes = list((inspection.get("body") or {}).get("holes") or [])
-    dimensions, left_out = _grouped(plan.dimensions, holes)
+    dimensions, left_out = _grouped(plan.dimensions, holes, limit)
     return DimensionPlan(
         dimensions=dimensions,
         skipped=[*plan.skipped, *left_out],
@@ -244,10 +277,11 @@ def plan_grouped_dimensions(
 
 
 def plan_like(
-    inspection: dict[str, Any], views: list[str], *, grouped: bool
+    inspection: dict[str, Any], views: list[str], *, grouped: bool, limit: int
 ) -> DimensionPlan:
-    """The plan a stored drawing was made with: ``grouped`` as ``DrawingModel.grouped`` says (D-056)."""
-    return (plan_grouped_dimensions if grouped else plan_dimensions)(inspection, views)
+    """The plan a stored drawing was made with: ``grouped`` and ``hole_limit`` of its ``DrawingModel`` (D-056, D-059)."""
+    plan = plan_grouped_dimensions if grouped else plan_dimensions
+    return plan(inspection, views, limit=limit)
 
 
 def _identical(a: dict[str, Any], b: dict[str, Any]) -> bool:
@@ -269,11 +303,11 @@ def _identical(a: dict[str, Any], b: dict[str, Any]) -> bool:
 
 
 def _grouped(
-    planned: list[PlannedDimension], holes: list[dict[str, Any]]
+    planned: list[PlannedDimension], holes: list[dict[str, Any]], limit: int
 ) -> tuple[list[PlannedDimension], list[SkippedItem]]:
     """One dimension per set of identical holes and per equal position; the others stay as they are.
 
-    A group that a hole beyond ``MAX_HOLES_DIMENSIONED`` belongs to has no callout, because its count would be
+    A group that a hole beyond ``limit`` belongs to has no callout, because its count would be
     wrong; it is listed as skipped.
     """
     dims = [d for d in planned if d.kind not in ("diameter", "position")]
@@ -308,11 +342,7 @@ def _grouped(
             update={"id": name, "hole_indexes": indexes, "count": len(indexes)}
         )
 
-    beyond = [
-        h
-        for h in holes[MAX_HOLES_DIMENSIONED:]
-        if h.get("diameter_mm") and h.get("axis")
-    ]
+    beyond = [h for h in holes[limit:] if h.get("diameter_mm") and h.get("axis")]
     for k, group in enumerate(callouts):
         first = holes[int(group[0].hole_index or 0)]
         more = sum(_identical(first, h) for h in beyond)
@@ -321,7 +351,7 @@ def _grouped(
                 SkippedItem(
                     id=f"hole_group_{k}",
                     reason=f"no callout: {more} more hole(s) like these {len(group)} are beyond the "
-                    f"{MAX_HOLES_DIMENSIONED} holes a sheet dimensions, so a count would be wrong",
+                    f"{limit} holes a sheet dimensions, so a count would be wrong",
                 )
             )
             continue
@@ -405,7 +435,7 @@ def plan_feature_dimensions(
             skipped.append(
                 SkippedItem(
                     id=hid,
-                    reason=OVER_LIMIT_REASON,
+                    reason=over_limit_reason(MAX_HOLES_DIMENSIONED),
                 )
             )
             continue
@@ -479,7 +509,9 @@ def plan_feature_dimensions(
                     )
                 )  # fmt: skip
     depths = [d for d in per_hole if d.kind == "depth"]
-    found, left_out = _grouped([d for d in per_hole if d.kind != "depth"], holes)
+    found, left_out = _grouped(
+        [d for d in per_hole if d.kind != "depth"], holes, MAX_HOLES_DIMENSIONED
+    )
     dims += [*found, *depths]
     return DimensionPlan(
         dimensions=dims, skipped=[*skipped, *left_out], warnings=_density(dims)

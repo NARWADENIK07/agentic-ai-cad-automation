@@ -1088,31 +1088,33 @@ def _measure_holes(shape):
     return [h for _, h in holes]
 
 
-_SIDES_MAX_HOLES = 16  # a drawing dimensions at most this many (MAX_HOLES_DIMENSIONED)
+_SIDES_MAX_HOLES = (
+    32  # a new drawing dimensions at most this many (MAX_HOLES_DIMENSIONED, D-059)
+)
 
 
-def _holes_info(shape):
+def _holes_info(shape, limit=_SIDES_MAX_HOLES):
     """``holes`` of an inspection and, when their sides were not all measured, ``holes_truncated`` (D-056).
 
     Every hole is listed with its position, diameter and depth. Only ``visible_from`` stops at the limit.
     """
-    holes = _holes_with_sides(shape)
+    holes = _holes_with_sides(shape, limit)
     info = {"holes": holes}
-    if len(holes) > _SIDES_MAX_HOLES:
+    if len(holes) > limit:
         info["holes_truncated"] = {
             "field": "visible_from",
-            "measured": _SIDES_MAX_HOLES,
+            "measured": limit,
             "total": len(holes),
         }
     return info
 
 
-def _holes_with_sides(shape):
+def _holes_with_sides(shape, limit=_SIDES_MAX_HOLES):
     """``_measure_holes`` plus ``visible_from``: the sides (``+z``, ``-x``, ...) that see a hole as a full circle.
 
     Measured on the solid: from the rim of the hole's end, just inside the wall, 12 lines run outward past
     the part. The hole is seen from that side when none of them meets material. Only for holes along X, Y or
-    Z, and for the first ``_SIDES_MAX_HOLES``; other holes have no such key (not measured).
+    Z, and for the first ``limit``; other holes have no such key (not measured).
     """
     import FreeCAD as App
     import Part
@@ -1120,7 +1122,7 @@ def _holes_with_sides(shape):
     holes = _measure_holes(shape)
     box = shape.BoundBox
     reach = box.DiagonalLength + 1.0
-    for hole in holes[:_SIDES_MAX_HOLES]:
+    for hole in holes[:limit]:
         axis = App.Vector(*hole["axis"])
         name = next(
             (n for n, c in zip("xyz", hole["axis"]) if abs(abs(c) - 1.0) <= 1e-6), None
@@ -3146,6 +3148,8 @@ def _op_create_drawing(App, doc, params, ctx):
         cadstudio_scale=repr(scale),
         cadstudio_title=params.get("title") or params["source_document"],
     )
+    if params.get("hole_limit"):
+        _meta_set(doc, cadstudio_hole_limit=str(int(params["hole_limit"])))
     _meta_put_json(doc, "cadstudio_views", [])
     _meta_put_json(doc, "cadstudio_dimensions", [])
     checks = [
@@ -4438,6 +4442,8 @@ def _op_export_drawing(App, doc, params, ctx):
             }
         )
     dxf_path = _write_dxf(page, params, ctx) if params.get("format") == "DXF" else None
+    # D-059: a drawing without a record was made with 16, and is measured as it was then.
+    hole_limit = int(_meta_get(doc, "cadstudio_hole_limit", "16"))
     return {
         "dxf_path": dxf_path,
         "drawing": {
@@ -4449,6 +4455,7 @@ def _op_export_drawing(App, doc, params, ctx):
             # Drawings saved before D-048 have no record; they were drawn third-angle (audit K-2).
             "projection": _meta_get(doc, "cadstudio_projection", "third_angle"),
             "projection_stated": _meta_get(doc, "cadstudio_projection") is not None,
+            "hole_limit": hole_limit,
             "scale": scale,
             "units": "mm",
             "views": views,
@@ -4462,7 +4469,7 @@ def _op_export_drawing(App, doc, params, ctx):
                     "min": [box.XMin, box.YMin, box.ZMin],
                     "max": [box.XMax, box.YMax, box.ZMax],
                 },
-                **_holes_info(shape),
+                **_holes_info(shape, hole_limit),
             },
         },
         "source_changed": current is not None and current != stored,
