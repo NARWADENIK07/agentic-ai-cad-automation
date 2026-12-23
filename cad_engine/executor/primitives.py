@@ -19,6 +19,7 @@ import shutil
 import struct
 import time
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -82,6 +83,7 @@ from engineering.drawing_engine import (
     section_checks,
     view_report,
 )
+from engineering.drawing_engine.primitives import callout_places
 from cad_engine.schemas.drawing import (
     DRAWING_NEW_DOCUMENT,
     DRAWING_OPERATIONS,
@@ -321,7 +323,19 @@ class PrimitiveExecutor:
                     op_id, operation, clean, document_path, diag, source_path
                 )
                 if operation == "export_drawing":
-                    return self._finish_export_drawing(envelope, clean, diag)
+                    return self._finish_export_drawing(
+                        envelope,
+                        clean,
+                        diag,
+                        lambda places: self._run(
+                            op_id,
+                            operation,
+                            {**clean, "callout_places": places},
+                            document_path,
+                            diag,
+                            source_path,
+                        ),
+                    )
                 return envelope
 
             fingerprint = _fingerprint(operation, clean, document_path, source_path)
@@ -368,13 +382,19 @@ class PrimitiveExecutor:
             path.unlink(missing_ok=True)
 
     def _finish_export_drawing(
-        self, envelope: ResultEnvelope[dict[str, Any]], params: dict[str, Any], diag
+        self,
+        envelope: ResultEnvelope[dict[str, Any]],
+        params: dict[str, Any],
+        diag,
+        write_dxf: Callable[[dict[str, Any]], ResultEnvelope[dict[str, Any]]],
     ) -> ResultEnvelope[dict[str, Any]]:
         """Verify, render and re-read a drawing export (F24, ADR D-035). The app, not the CAD process, writes the file.
 
         The runtime returns the drawing model and the part's own measurements. The plan is rebuilt from
         those measurements, every dimension is compared with it, the file is written (never over an
         existing one) and read back from disk. Any failed check deletes the file and fails the call.
+        ``write_dxf`` runs the export again with the places of the callouts (D-060); it is called only for a DXF
+        that the first run left out for that reason.
         """
         if not envelope.ok or envelope.data is None:
             return envelope
@@ -470,7 +490,13 @@ class PrimitiveExecutor:
                 diagnostics=diag(),
             )
         if fmt == "DXF":
-            payload = self._take_staged_dxf(envelope.data.get("dxf_path"), diag)
+            staged = envelope.data.get("dxf_path")
+            if staged is None and model.layout_rules >= 2:
+                written = write_dxf(callout_places(model))
+                if not written.ok or written.data is None:
+                    return written
+                staged = written.data.get("dxf_path")
+            payload = self._take_staged_dxf(staged, diag)
             if isinstance(payload, ResultEnvelope):
                 return payload
         else:

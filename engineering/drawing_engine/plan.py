@@ -12,6 +12,7 @@ Views (model X right, Y up in the top view, Z up in the front view; the projecti
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -40,7 +41,11 @@ from engineering.drawing_engine.models import (
     DimensionSource,
     Projection,
     SkippedItem,
+    Standard,
 )
+from engineering.drawing_engine.callouts import text_width
+from engineering.drawing_engine.primitives import TEXT_MM
+from engineering.drawing_engine.standards import hole_callout
 
 # For each model axis: (view, drawn axis in that view), in order of preference.
 AXIS_VIEWS: dict[str, tuple[tuple[str, str], ...]] = {
@@ -358,6 +363,18 @@ def _grouped(
         dims.append(one(group, f"hole_group_{k}_d"))
     dims += [one(g, f"hole_{g[0].hole_index}_{g[0].axis}") for g in places]
     return dims, skipped
+
+
+def callout_widths(
+    dimensions: Iterable[PlannedDimension], standard: Standard
+) -> dict[str, float]:
+    """Sheet mm of the longest hole callout of each view, for the room right of it (layout rules 2, D-060)."""
+    wide: dict[str, float] = {}
+    for d in dimensions:
+        if d.kind == "diameter":
+            text = hole_callout(standard, d.count, d.expected_mm)
+            wide[d.view] = max(wide.get(d.view, 0.0), text_width(text, TEXT_MM))
+    return wide
 
 
 def x_levels(inspection: dict[str, Any], views: list[str]) -> int:

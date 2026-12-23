@@ -1267,7 +1267,8 @@ def label_checks(svg: bytes, model: DrawingModel) -> list[dict[str, Any]]:
     ``measured`` lists ``[dimension group, other group]`` for each label box that meets a cutting-plane line, its
     arrows or letter, a detail circle's letter, or another dimension label. A clash is ``warn``, never
     ``fail``: the drawing is right but hard to read. With grouped callouts (D-056) it also lists a label that
-    another dimension's line passes through. Text widths are estimates (``labels.text_box``).
+    another dimension's line passes through, and with layout rules 2 (D-060) one that meets an edge of the part
+    or a hole in any view. Text widths are estimates (``labels.text_box``).
     """
     if not is_f33(model):
         return []
@@ -1290,7 +1291,11 @@ def label_checks(svg: bytes, model: DrawingModel) -> list[dict[str, Any]]:
             labels += [(gid, b) for b in boxes]
         elif gid.startswith(("cutline_", "detailcircle_")):
             letters += [(gid, b) for b in boxes]
-        if gid.startswith("cutline_") or (model.grouped and gid.startswith("dim_")):
+        if (
+            gid.startswith("cutline_")
+            or (model.grouped and gid.startswith("dim_"))
+            or (model.layout_rules >= 2 and gid.startswith("view_"))
+        ):
             lines += [(gid, [(x, -y) for x, y in p]) for p in _svg_polylines(root, gid)]
     clashes = set()
     for i, (gid, box) in enumerate(labels):

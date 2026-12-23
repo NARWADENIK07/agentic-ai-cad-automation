@@ -40,12 +40,13 @@ from common.ids import IdPrefix, new_id
 from engineering.drawing_engine.build import DETAIL_RATIOS, check_spec
 from engineering.drawing_engine.layout import LayoutError
 from engineering.drawing_engine.models import (
+    LAYOUT_RULES,
     MAX_HOLES_DIMENSIONED,
     SHEET_SIZES_MM,
     STANDARD_SCALES,
     scale_label,
 )
-from engineering.drawing_engine.plan import plan_grouped_dimensions
+from engineering.drawing_engine.plan import callout_widths, plan_grouped_dimensions
 from engineering.drawing_engine.proposals import propose_views
 from engineering.drawing_engine.sheet_layout import SheetView, layout_sheet
 from engineering.drawing_engine.spec import DrawingSpec
@@ -316,6 +317,7 @@ class DrawingSheetService:
                 "auto",
                 projection=default_projection(standard),  # type: ignore[arg-type]
                 dimensions=[(d.view, d.kind, d.axis) for d in dims],
+                callouts=callout_widths(dims, standard),  # type: ignore[arg-type]
             ).scale
         except LayoutError:
             return None
@@ -382,6 +384,7 @@ class DrawingSheetService:
                     "source_sha256": source["sha256"],
                     **{k: body[k] for k in SPEC_FIELDS if k in body},
                     "hole_limit": MAX_HOLES_DIMENSIONED,  # D-059: of a new drawing, not a choice
+                    "layout_rules": LAYOUT_RULES,  # D-060, the same
                 }
             )
         except ValidationError as exc:

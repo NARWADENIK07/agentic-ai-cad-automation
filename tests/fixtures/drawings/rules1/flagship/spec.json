@@ -1,0 +1,103 @@
+{
+ "drawing_spec_version": "1",
+ "source_document": "plate",
+ "source_revision_id": "rev_sample",
+ "source_sha256": "174ca46c66f6ed3e85463d1167913044e3c047cb6e8a1c7a25e3f4368ca9f3dc",
+ "standard": "ISO",
+ "projection": "first_angle",
+ "sheet": "A3",
+ "scale": "auto",
+ "views": [
+  {
+   "id": "front",
+   "kind": "orthographic",
+   "show_hidden": true,
+   "direction": "front",
+   "base_view": null,
+   "cut": null,
+   "anchor": null,
+   "radius_mm": null,
+   "scale": null,
+   "label": null
+  },
+  {
+   "id": "top",
+   "kind": "orthographic",
+   "show_hidden": false,
+   "direction": "top",
+   "base_view": null,
+   "cut": null,
+   "anchor": null,
+   "radius_mm": null,
+   "scale": null,
+   "label": null
+  },
+  {
+   "id": "left",
+   "kind": "orthographic",
+   "show_hidden": true,
+   "direction": "left",
+   "base_view": null,
+   "cut": null,
+   "anchor": null,
+   "radius_mm": null,
+   "scale": null,
+   "label": null
+  },
+  {
+   "id": "isometric",
+   "kind": "isometric",
+   "show_hidden": false,
+   "direction": "isometric",
+   "base_view": null,
+   "cut": null,
+   "anchor": null,
+   "radius_mm": null,
+   "scale": null,
+   "label": null
+  },
+  {
+   "id": "sec_a",
+   "kind": "section",
+   "show_hidden": false,
+   "direction": null,
+   "base_view": "top",
+   "cut": {
+    "axis": "y",
+    "feature": "hole_0"
+   },
+   "anchor": null,
+   "radius_mm": null,
+   "scale": null,
+   "label": "A"
+  },
+  {
+   "id": "det_b",
+   "kind": "detail",
+   "show_hidden": false,
+   "direction": null,
+   "base_view": "top",
+   "cut": null,
+   "anchor": "hole_3",
+   "radius_mm": 8.0,
+   "scale": 2.0,
+   "label": "B"
+  }
+ ],
+ "title_block": {
+  "title": "Mounting plate",
+  "drawing_number": "SAMPLE-001",
+  "revision": "A",
+  "legal_owner": "Sample organization",
+  "creator": "Sample user",
+  "document_type": "Part drawing",
+  "date_of_issue": "2026-12-23",
+  "source_revision": "sample"
+ },
+ "notes": [
+  "Remove burrs and sharp edges.",
+  "All holes \u00d88 through."
+ ],
+ "layout": {},
+ "hole_limit": 16
+}

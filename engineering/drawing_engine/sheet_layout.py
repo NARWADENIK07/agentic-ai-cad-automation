@@ -24,6 +24,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
+from engineering.drawing_engine.callouts import ROOM_MM as CALLOUT_ROOM_MM
 from engineering.drawing_engine.layout import (
     Box,
     LayoutError,
@@ -117,11 +118,13 @@ def dimension_room(
     views: Sequence[SheetView],
     dimensions: Iterable[tuple[str, str, str | None]],
     column: float = COLUMN_MM,
+    callouts: Mapping[str, float] | None = None,
 ) -> dict[str, Room]:
     """The room of each view. ``dimensions`` holds ``(view id, kind, axis)`` for every planned dimension.
 
     Horizontal dimensions stack below a view and vertical ones to its left, as ``primitives`` draws them;
-    ``column`` is the distance between two vertical ones (``primitives.column_mm``).
+    ``column`` is the distance between two vertical ones (``primitives.column_mm``). ``callouts`` is the width of the
+    longest hole callout that stands right of a view (layout rules 2, D-060).
     """
     stacks = {v.id: {"x": 0, "y": 0, "diameter": 0} for v in views}
     for view_id, kind, axis in dimensions:
@@ -136,7 +139,8 @@ def dimension_room(
         if n["x"]:
             room["bottom"] = DIM_OFFSET_MM + DIM_STEP_MM * (n["x"] - 1) + EDGE_MM
         if n["diameter"]:
-            room["right"] = LABEL_MM
+            wide = (callouts or {}).get(v.id, 0.0)
+            room["right"] = max(LABEL_MM, wide + CALLOUT_ROOM_MM if wide else 0.0)
         for cut in (s for s in views if s.kind == "section" and s.base_view == v.id):
             for side in room:
                 room[side] = max(room[side], CUT_OVERRUN_MM + TEXT_MM)
@@ -466,11 +470,12 @@ def layout_sheet(
     note_count: int = 0,
     positions: Mapping[str, Point] | None = None,
     below: float | None = None,
+    callouts: Mapping[str, float] | None = None,
 ) -> SheetLayout:
     """Scale and sheet centers for ``views``. ``auto`` is the largest standard scale at which everything fits.
 
     ``size_mm`` is the part's extent along X, Y and Z. ``positions`` are the person's own view centers.
-    ``below`` limits ``auto`` to scales smaller than it (a detail must be larger than the sheet scale). Raises
+    ``callouts``: see ``dimension_room``. ``below`` limits ``auto`` to scales smaller than it (a detail must be larger than the sheet scale). Raises
     ``LayoutError`` (module docstring); ``unknown_view`` for a position of a view that is not in ``views``.
     """
     fixed = dict(positions or {})
@@ -478,7 +483,7 @@ def layout_sheet(
     unknown = sorted(set(fixed) - ids)
     if unknown:
         raise LayoutError("unknown_view", unknown)
-    rooms = dimension_room(views, dimensions, column_mm(max(size_mm)))
+    rooms = dimension_room(views, dimensions, column_mm(max(size_mm)), callouts)
     area = usable_rect(sheet, note_count)
     failure: LayoutError | None = None
     ratios = (

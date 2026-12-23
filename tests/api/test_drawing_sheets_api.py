@@ -162,7 +162,7 @@ def test_a_drawing_is_created_read_and_shown(shop) -> None:
     assert {v["id"] for v in sheet["views"]} == {v["id"] for v in VIEWS} == set(sheet["layout"])  # fmt: skip
     assert len(sheet["dimensions"]) == 9
     (callout,) = [d for d in sheet["dimensions"] if d["kind"] == "diameter"]
-    assert (callout["text"], callout["count"], callout["hole_indexes"]) == ("4× Ø8", 4, [0, 1, 2, 3])  # fmt: skip
+    assert (callout["text"], callout["count"], callout["hole_indexes"]) == ("4× Ø8", 4, [3, 0, 1, 2])  # fmt: skip
     assert {d["source"] for d in sheet["dimensions"]} <= {"measured", "feature_parameter", "derived"}  # fmt: skip
     assert sheet["title_block"]["drawing_number"] == "SAMPLE-001"
     assert sheet["notes"] == NOTES

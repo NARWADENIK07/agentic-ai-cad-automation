@@ -1153,3 +1153,21 @@ Decision:
 **Proof.** `tests/fixtures/drawings/limit16` is a drawing saved by FreeCAD 1.1.4 with commit `48bd385`, before this change. Its SVG, PDF and DXF, report, checks and warnings are the same, compared by hash; building its spec again gives the same SVG. With another FreeCAD version the hashes may differ. The options for a part with 32 holes took 1.7 s on FreeCAD (allowed: 30 s, test limit: 10 s).
 
 **Not solved.** More than 32 equal holes still give no callout, only the warning. A higher limit needs a faster side check first (F33-FAST-SIDES). The callout text can touch the next hole (F33-CALLOUT-PLACE).
+
+## D-060 Hole callouts stand outside the part (F33-CALLOUT-PLACE)
+
+**Status:** accepted by the owner (2026-12-23): points 1 to 3. Point 4 is a **proposal** the owner asked for; it is built in its smallest form and waits for the owner's word. The points marked (d) are details of the build. Contracts 1.28, additive.
+
+**Context.** A callout stood 6 mm right of its first hole, inside the part. On the 20-hole plate `20× Ø8` touched the next hole, and `dimension_labels_clear` passed, because it compared texts only with texts and dimension lines.
+
+1. **Place.** The text goes outside the box of its view (right, above or left), with a leader to the rim of one hole of the group. It meets no hole, no edge and no other text. The leader takes the way that crosses the fewest lines (one, the outline, cannot be avoided), so it goes round other holes when it can.
+2. **Check.** `dimension_labels_clear` also compares every dimension text with the edges and circles of all views. Still `warn`. A callout without a clear place stays beside its hole and is reported.
+3. **Old drawings keep their look and their checks.** Nothing is migrated; a layout edit keeps the old look too.
+4. **Proposed: one stored `layout_rules` number instead of a field per change.** Something must be stored, because a sheet is drawn again at every export. A field such as `callouts_outside` would do for this change, but the next change of the look needs another one, and then every mix of fields must be tested. One number means one known look: 1 is the look before this decision and of every drawing that stores none, 2 is this decision, the next change is 3. Today both cost the same: one field. `hole_limit` (D-059) stays a field of its own, because it is a quantity that the options show, not a look. Not built: any way to choose or change the number of an existing drawing.
+5. (d) The leader goes to the hole nearest the right side of the view; that hole comes first in `hole_indexes`.
+6. (d) The layout reserves the width of the longest callout right of the view, so a new drawing with long callouts may get a smaller scale.
+7. (d) **DXF.** TechDraw writes the DXF and draws no leader for a diameter. So the app works out the places from a first run and FreeCAD writes the file in a second one, with the text moved and the leader drawn as cosmetic lines, only in memory. A DXF of a new drawing with callouts therefore takes one more FreeCAD start.
+
+**Proof.** `tests/fixtures/drawings/rules1` holds two drawings saved by FreeCAD 1.1.4 with commit `b655bf5` (20-hole plate, flagship): SVG, PDF and DXF are the same by hash, and so is the SVG of a sheet built again from the old spec. With another FreeCAD version the hashes may differ.
+
+**Found on the way, not changed.** In the DXF the other dimension texts (sizes, depths) all stand at the center of their view, on top of each other and of the part: TechDraw's default, since F33 stage a3. The values are right. Open issue F33-DXF-TEXT.

@@ -24,6 +24,7 @@ from engineering.drawing_engine.models import (
     scale_label,
 )
 
+from engineering.drawing_engine.callouts import place_outside
 from engineering.drawing_engine.labels import box_hits_line, boxes_meet, text_box
 from engineering.drawing_engine.regions import hatch_lines
 from engineering.drawing_engine.standards import projection_label
@@ -241,7 +242,9 @@ def build_primitives(model: DrawingModel) -> Primitives:
     if is_v2(model):
         _center_lines(model, views, out)
     _notes(model, out, x0, y1)
-    if is_f33(model):
+    if model.layout_rules >= 2:
+        place_callouts_outside(model, views, out)
+    elif is_f33(model):
         place_diameter_labels(model, views, out)
     return out
 
@@ -464,6 +467,74 @@ def place_diameter_labels(
             continue
         _replace(out.lines, group, place[0])
         _replace(out.texts, group, [place[1]])
+
+
+def place_callouts_outside(
+    model: DrawingModel, views: dict[str, ViewModel], out: Primitives
+) -> None:
+    """Put every hole callout outside its view, with a leader to its first hole (layout rules 2, D-060).
+
+    A callout without a clear place stays beside its hole, and ``dimension_labels_clear`` reports what it hits.
+    """
+    x0, y0, x1, y1 = frame_rect(model.sheet)
+    area = (x0 + 1, y0 + TITLE_BLOCK_HEIGHT_MM + 1, x1 - 1, y1 - 1)
+    boxes = {}
+    for i, v in views.items():
+        b = v.sheet_bounds()
+        boxes[i] = (b.min[0], b.min[1], b.max[0], b.max[1])
+    waiting = [d for d in model.dimensions if d.kind == "diameter" and d.view in views]
+    waiting.sort(key=lambda d: (-_to_sheet(views[d.view], d.p1)[1], d.id))
+    while waiting:
+        d = waiting[0]
+        groups = {f"dim_{w.id}" for w in waiting}  # not placed yet, so not in the way
+        lines = [ln for ln in out.lines if ln.group not in groups]
+        center = _to_sheet(views[d.view], d.p1)
+        found = place_outside(
+            label := d.text_for(model.standard),
+            TEXT_MM,
+            center,
+            math.dist(center, _to_sheet(views[d.view], d.p2)),
+            boxes[d.view],
+            area=area,
+            lines=[ln.points for ln in lines],
+            crossable=[ln.points for ln in lines if not ln.group.startswith("center")],
+            texts=[_box_of(t) for t in out.texts if t.group not in groups],
+            others=[b for i, b in boxes.items() if i != d.view],
+        )
+        waiting.pop(0)
+        if found is None:
+            continue
+        group, (rim, end) = f"dim_{d.id}", found.leader
+        n = math.dist(rim, end)
+        inward = ((rim[0] - end[0]) / n, (rim[1] - end[1]) / n)
+        _replace(out.lines, group, [Line(group, found.leader, 0.2), _arrow(group, rim, inward)])  # fmt: skip
+        _replace(out.texts, group, [Text(group, found.x, found.y, label, anchor=found.anchor)])  # fmt: skip
+
+
+def callout_places(model: DrawingModel) -> dict[str, dict[str, list]]:
+    """Text and lines of every hole callout as the sheet shows them, for the DXF that TechDraw writes (D-060).
+
+    Sheet mm from the center of the callout's view: ``text`` is the middle of the baseline, ``lines`` are segments.
+    """
+    out = build_primitives(model)
+    views = {v.id: v for v in model.views}
+    places: dict[str, dict[str, list]] = {}
+    for d in model.dimensions:
+        if d.kind != "diameter" or d.view not in views:
+            continue
+        cx, cy = views[d.view].center_mm
+        text = next(t for t in out.texts if t.group == f"dim_{d.id}")
+        box = _box_of(text)
+        places[d.id] = {
+            "text": [round((box[0] + box[2]) / 2 - cx, 4), round(text.y - cy, 4)],
+            "lines": [
+                [[round(x - cx, 4), round(y - cy, 4)] for x, y in pair]
+                for ln in out.lines
+                if ln.group == f"dim_{d.id}"
+                for pair in zip(ln.points, ln.points[1:])
+            ],
+        }
+    return places
 
 
 def _replace(items: list, group: str, new: list) -> None:

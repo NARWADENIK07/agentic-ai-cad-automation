@@ -60,6 +60,7 @@ from engineering.drawing_engine.layout import view_point
 from engineering.drawing_engine.models import (
     CAPTION_MM,
     HOLE_LIMIT_NOT_STORED,
+    LAYOUT_RULES_NOT_STORED,
     DimensionModel,
     SkippedItem,
     ViewModel,
@@ -555,6 +556,7 @@ def run(
             "scale": float(scale),
             "title": params.get("title") or src,
             "hole_limit": params.get("hole_limit") or HOLE_LIMIT_NOT_STORED,
+            "layout_rules": params.get("layout_rules") or LAYOUT_RULES_NOT_STORED,
             "views": {},
             "dims": {},
             "notes": [],
@@ -737,6 +739,7 @@ def run(
         projection=state["projection"],
         projection_stated=True,
         hole_limit=limit,
+        layout_rules=state["layout_rules"],
         scale=state["scale"],
         views=[_view_model(insp, state, vid) for vid in state["views"]],
         dimensions=dims,

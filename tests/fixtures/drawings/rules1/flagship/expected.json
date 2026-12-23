@@ -1,0 +1,424 @@
+{
+ "spec_hash": "a0feec7e63e29a0beb33d8855e0f4d47c9b9f44df551cd0d6f21dd0ad237eb7c",
+ "sha256": {
+  "SVG": "233e1c3f1dd260b90e95e5c1cb3a88566a4c2bb3f3f971995713a1993d3ba5e1",
+  "PDF": "c6c4cf28941c03847bc2fcbdd534a1e77f91fe957b932a9bd9e87252fe8e5355",
+  "DXF": "3e0f5bdf5a611b1fbe5bcdf9bb094317a584d9d6971335d7505257086bdb248c"
+ },
+ "report": {
+  "geometry_only": true,
+  "scale": 1.0,
+  "sheet": "A3",
+  "standard": "ISO",
+  "projection": "first_angle",
+  "views": [
+   {
+    "id": "front",
+    "direction": "front",
+    "edge_count": 4,
+    "hidden_edge_count": 8
+   },
+   {
+    "id": "top",
+    "direction": "top",
+    "edge_count": 8,
+    "hidden_edge_count": 0
+   },
+   {
+    "id": "left",
+    "direction": "left",
+    "edge_count": 4,
+    "hidden_edge_count": 8
+   },
+   {
+    "id": "isometric",
+    "direction": "isometric",
+    "edge_count": 21,
+    "hidden_edge_count": 0
+   },
+   {
+    "id": "sec_a",
+    "direction": "front",
+    "edge_count": 16,
+    "hidden_edge_count": 0,
+    "kind": "section",
+    "label": "A",
+    "base_view": "top",
+    "cut_area_mm2": 1039.9999999999998
+   },
+   {
+    "id": "det_b",
+    "direction": "top",
+    "edge_count": 1,
+    "hidden_edge_count": 0,
+    "kind": "detail",
+    "label": "B",
+    "scale": 2.0
+   }
+  ],
+  "dimensions": [
+   {
+    "id": "overall_x",
+    "view": "top",
+    "kind": "length",
+    "value_mm": 120.0,
+    "source": "measured",
+    "text": "120.00"
+   },
+   {
+    "id": "overall_y",
+    "view": "top",
+    "kind": "length",
+    "value_mm": 80.0,
+    "source": "measured",
+    "text": "80.00"
+   },
+   {
+    "id": "overall_z",
+    "view": "front",
+    "kind": "length",
+    "value_mm": 10.0,
+    "source": "measured",
+    "text": "10.00"
+   },
+   {
+    "id": "hole_group_0_d",
+    "view": "top",
+    "kind": "diameter",
+    "value_mm": 8.0,
+    "source": "measured",
+    "text": "4× Ø8",
+    "hole_indexes": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "count": 4
+   },
+   {
+    "id": "hole_0_x",
+    "view": "top",
+    "kind": "position",
+    "value_mm": 10.0,
+    "source": "derived",
+    "text": "10.00",
+    "hole_indexes": [
+     0,
+     1
+    ],
+    "count": 2
+   },
+   {
+    "id": "hole_0_y",
+    "view": "top",
+    "kind": "position",
+    "value_mm": 10.0,
+    "source": "derived",
+    "text": "10.00",
+    "hole_indexes": [
+     0,
+     2
+    ],
+    "count": 2
+   },
+   {
+    "id": "hole_1_y",
+    "view": "top",
+    "kind": "position",
+    "value_mm": 70.0,
+    "source": "derived",
+    "text": "70.00",
+    "hole_indexes": [
+     1,
+     3
+    ],
+    "count": 2
+   },
+   {
+    "id": "hole_2_x",
+    "view": "top",
+    "kind": "position",
+    "value_mm": 110.0,
+    "source": "derived",
+    "text": "110.00",
+    "hole_indexes": [
+     2,
+     3
+    ],
+    "count": 2
+   },
+   {
+    "id": "sec_a_depth",
+    "view": "sec_a",
+    "kind": "depth",
+    "value_mm": 10.0,
+    "source": "measured",
+    "text": "10.00"
+   }
+  ],
+  "skipped": [],
+  "titleblock_unfilled": [
+   "approved_by"
+  ]
+ },
+ "checks": [
+  [
+   "drawing_present",
+   "pass"
+  ],
+  [
+   "view_count",
+   "pass"
+  ],
+  [
+   "view_front_scale",
+   "pass"
+  ],
+  [
+   "view_front_visible_edges",
+   "pass"
+  ],
+  [
+   "sheet_fit_front",
+   "pass"
+  ],
+  [
+   "view_top_scale",
+   "pass"
+  ],
+  [
+   "view_top_visible_edges",
+   "pass"
+  ],
+  [
+   "sheet_fit_top",
+   "pass"
+  ],
+  [
+   "view_left_scale",
+   "pass"
+  ],
+  [
+   "view_left_visible_edges",
+   "pass"
+  ],
+  [
+   "sheet_fit_left",
+   "pass"
+  ],
+  [
+   "view_isometric_scale",
+   "pass"
+  ],
+  [
+   "view_isometric_visible_edges",
+   "pass"
+  ],
+  [
+   "sheet_fit_isometric",
+   "pass"
+  ],
+  [
+   "view_sec_a_scale",
+   "pass"
+  ],
+  [
+   "view_sec_a_visible_edges",
+   "pass"
+  ],
+  [
+   "sheet_fit_sec_a",
+   "pass"
+  ],
+  [
+   "view_det_b_scale",
+   "pass"
+  ],
+  [
+   "view_det_b_visible_edges",
+   "pass"
+  ],
+  [
+   "sheet_fit_det_b",
+   "pass"
+  ],
+  [
+   "dimension_present_overall_x",
+   "pass"
+  ],
+  [
+   "dimension_value_overall_x",
+   "pass"
+  ],
+  [
+   "dimension_geometry_overall_x",
+   "pass"
+  ],
+  [
+   "dimension_present_overall_y",
+   "pass"
+  ],
+  [
+   "dimension_value_overall_y",
+   "pass"
+  ],
+  [
+   "dimension_geometry_overall_y",
+   "pass"
+  ],
+  [
+   "dimension_present_overall_z",
+   "pass"
+  ],
+  [
+   "dimension_value_overall_z",
+   "pass"
+  ],
+  [
+   "dimension_geometry_overall_z",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_group_0_d",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_group_0_d",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_group_0_d",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_group_0_d",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_0_x",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_0_x",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_0_x",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_0_x",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_0_y",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_0_y",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_0_y",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_0_y",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_1_y",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_1_y",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_1_y",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_1_y",
+   "pass"
+  ],
+  [
+   "dimension_present_hole_2_x",
+   "pass"
+  ],
+  [
+   "dimension_holes_hole_2_x",
+   "pass"
+  ],
+  [
+   "dimension_value_hole_2_x",
+   "pass"
+  ],
+  [
+   "dimension_geometry_hole_2_x",
+   "pass"
+  ],
+  [
+   "dimension_present_sec_a_depth",
+   "pass"
+  ],
+  [
+   "dimension_value_sec_a_depth",
+   "pass"
+  ],
+  [
+   "dimension_geometry_sec_a_depth",
+   "pass"
+  ],
+  [
+   "export_nonempty",
+   "pass"
+  ],
+  [
+   "export_reread",
+   "pass"
+  ],
+  [
+   "section_sec_a_hatch_area",
+   "pass"
+  ],
+  [
+   "detail_det_b_scale_measured",
+   "pass"
+  ],
+  [
+   "view_top_center_marks",
+   "pass"
+  ],
+  [
+   "callout_count_hole_group_0_d",
+   "pass"
+  ],
+  [
+   "dimension_labels_clear",
+   "pass"
+  ],
+  [
+   "projection_arrangement",
+   "pass"
+  ],
+  [
+   "projection_symbol_present",
+   "pass"
+  ],
+  [
+   "views_inside_sheet",
+   "pass"
+  ],
+  [
+   "views_no_overlap",
+   "pass"
+  ],
+  [
+   "titleblock_fields",
+   "pass"
+  ]
+ ],
+ "warnings": []
+}

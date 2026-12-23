@@ -28,6 +28,7 @@ from pydantic_core import PydanticCustomError
 from cad_engine.schemas.assembly import DocName
 from cad_engine.schemas.sketch import Ident, PositiveLength
 from engineering.drawing_engine.models import (
+    LAYOUT_RULES,
     MAX_HOLES_DIMENSIONED,
     VIEW_ID_PATTERN,
     STANDARD_SCALES,
@@ -137,6 +138,8 @@ class CreateDrawingParams(BaseModel):
     )
     # D-059: stored in the drawing. Without it the drawing has no stored limit, which means 16.
     hole_limit: int | None = Field(default=None, ge=1, le=MAX_HOLES_DIMENSIONED)
+    # D-060: stored the same way. Without it the sheet is drawn by rules 1.
+    layout_rules: int | None = Field(default=None, ge=1, le=LAYOUT_RULES)
 
     @model_validator(mode="after")
     def _projection_rules(self) -> CreateDrawingParams:

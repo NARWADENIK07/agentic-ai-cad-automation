@@ -3150,6 +3150,8 @@ def _op_create_drawing(App, doc, params, ctx):
     )
     if params.get("hole_limit"):
         _meta_set(doc, cadstudio_hole_limit=str(int(params["hole_limit"])))
+    if params.get("layout_rules"):
+        _meta_set(doc, cadstudio_layout_rules=str(int(params["layout_rules"])))
     _meta_put_json(doc, "cadstudio_views", [])
     _meta_put_json(doc, "cadstudio_dimensions", [])
     checks = [
@@ -4291,6 +4293,27 @@ def _op_add_dimension(App, doc, params, ctx):
     }
 
 
+def _place_callouts(App, doc, places, scale):
+    """Move the callouts and draw their leaders, only in memory: an export never saves the drawing (D-060).
+
+    ``places``: dimension id -> ``text`` (middle of the baseline) and ``lines`` (segments), sheet mm from the center
+    of the view. TechDraw writes no leader for a diameter, so each one is drawn as cosmetic lines of the view.
+    """
+    views = {rec["id"]: rec["view"] for rec in _meta_json(doc, "cadstudio_dimensions")}
+    touched = {}
+    for did, place in places.items():
+        dim = doc.getObject("dim_" + did)
+        dim.X, dim.Y = place["text"]
+        view = touched.setdefault(views[did], _view_object(doc, views[did]))
+        for (ax, ay), (bx, by) in place["lines"]:
+            view.makeCosmeticLine(
+                App.Vector(ax / scale, ay / scale, 0),
+                App.Vector(bx / scale, by / scale, 0),
+            )
+    for view in touched.values():
+        view.recompute()
+
+
 def _write_dxf(page, params, ctx):
     """Write the page with TechDraw's own DXF writer into the workspace staging folder (F33 D-048).
 
@@ -4441,7 +4464,20 @@ def _op_export_drawing(App, doc, params, ctx):
                 "message": "The part document changed after this drawing was made; the drawing shows the earlier shape.",
             }
         )
-    dxf_path = _write_dxf(page, params, ctx) if params.get("format") == "DXF" else None
+    # D-060: with layout rules 2 the app decides where a callout stands, from what this call returns. It then calls
+    # again with ``callout_places``, and only that call writes the DXF.
+    layout_rules = int(_meta_get(doc, "cadstudio_layout_rules", "1"))
+    dxf_path = None
+    if params.get("format") == "DXF":
+        places = params.get("callout_places")
+        if places is not None:
+            _place_callouts(App, doc, places, scale)
+        if (
+            places is not None
+            or layout_rules < 2
+            or not any(d["kind"] == "diameter" for d in dims)
+        ):
+            dxf_path = _write_dxf(page, params, ctx)
     # D-059: a drawing without a record was made with 16, and is measured as it was then.
     hole_limit = int(_meta_get(doc, "cadstudio_hole_limit", "16"))
     return {
@@ -4456,6 +4492,7 @@ def _op_export_drawing(App, doc, params, ctx):
             "projection": _meta_get(doc, "cadstudio_projection", "third_angle"),
             "projection_stated": _meta_get(doc, "cadstudio_projection") is not None,
             "hole_limit": hole_limit,
+            "layout_rules": layout_rules,
             "scale": scale,
             "units": "mm",
             "views": views,

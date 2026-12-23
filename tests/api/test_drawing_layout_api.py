@@ -457,12 +457,13 @@ def test_a_layout_edit_keeps_the_limit_of_an_old_drawing(tmp_path, monkeypatch) 
         shop.part = grid(5, 4)
         with monkeypatch.context() as before:
             before.setattr(drawing_sheets, "MAX_HOLES_DIMENSIONED", 16)
+            before.setattr(drawing_sheets, "LAYOUT_RULES", 1)
             shop.drawing(notes=[])
         with shop.api.runtime.session_factory() as session:
             (row,) = session.scalars(select(DrawingSpecRow))
-            spec = {k: v for k, v in row.spec.items() if k != "hole_limit"}
-            assert len(spec) == len(row.spec) - 1
-            row.spec = spec  # as it was stored before D-059
+            spec = {k: v for k, v in row.spec.items() if k not in ("hole_limit", "layout_rules")}  # fmt: skip
+            assert len(spec) == len(row.spec) - 2
+            row.spec = spec  # as it was stored before D-059 and D-060
             session.commit()
 
         def omitted(name: str) -> list[str]:
@@ -483,7 +484,10 @@ def test_a_layout_edit_keeps_the_limit_of_an_old_drawing(tmp_path, monkeypatch) 
         new = shop.client.get(f"{shop.documents}/new_drw/sheet").json()
         assert "20× Ø8" in [d["text"] for d in new["dimensions"]]
         with shop.api.runtime.session_factory() as session:
-            limits = [r.spec.get("hole_limit") for r in session.scalars(select(DrawingSpecRow))]  # fmt: skip
+            specs = [r.spec for r in session.scalars(select(DrawingSpecRow))]
+        limits = [s.get("hole_limit") for s in specs]
+        rules = [s.get("layout_rules") for s in specs]
+        assert sorted(map(str, rules)) == ["1", "2", "None"]
         assert sorted(map(str, limits)) == [
             "16",
             "32",
@@ -493,6 +497,7 @@ def test_a_layout_edit_keeps_the_limit_of_an_old_drawing(tmp_path, monkeypatch) 
         shop.api.runtime.close()
 
 
-def test_a_request_cannot_choose_the_limit(shop) -> None:
-    out = shop.create(drawing_name="x", hole_limit=500)
-    assert out.status_code == 422, out.text
+def test_a_request_cannot_choose_the_limit_or_the_layout_rules(shop) -> None:
+    for extra in ({"hole_limit": 500}, {"layout_rules": 1}):
+        out = shop.create(drawing_name="x", **extra)
+        assert out.status_code == 422, out.text

@@ -15,6 +15,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from engineering.drawing_engine.models import (
     HOLE_LIMIT_NOT_STORED,
+    LAYOUT_RULES,
+    LAYOUT_RULES_NOT_STORED,
     MAX_HOLES_DIMENSIONED,
     Projection,
     SheetName,
@@ -147,6 +149,8 @@ class DrawingSpec(BaseModel):
     hole_limit: int = Field(
         default=HOLE_LIMIT_NOT_STORED, ge=1, le=MAX_HOLES_DIMENSIONED
     )
+    # D-060: how the sheet is drawn. Set and kept like ``hole_limit``; without it 1, the look before D-060.
+    layout_rules: int = Field(default=LAYOUT_RULES_NOT_STORED, ge=1, le=LAYOUT_RULES)
 
     @field_validator("scale")
     @classmethod
@@ -185,11 +189,14 @@ class DrawingSpec(BaseModel):
     def canonical_json(self) -> str:
         """The spec as canonical JSON: sorted keys, no whitespace, JSON-native values.
 
-        ``hole_limit`` is left out when it is the one of a spec that does not store it, so old hashes stay valid.
+        ``hole_limit`` and ``layout_rules`` are left out when they are those of a spec that does not store them, so
+        old hashes stay valid.
         """
         data = self.model_dump(mode="json")
         if self.hole_limit == HOLE_LIMIT_NOT_STORED:
             del data["hole_limit"]
+        if self.layout_rules == LAYOUT_RULES_NOT_STORED:
+            del data["layout_rules"]
         return json.dumps(data, sort_keys=True, separators=(",", ":"))
 
     @property

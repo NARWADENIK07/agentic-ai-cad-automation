@@ -32,6 +32,7 @@ from engineering.drawing_engine.layout import VIEW_AXES, LayoutError, view_point
 from engineering.drawing_engine.models import scale_label
 from engineering.drawing_engine.plan import (
     PlannedDimension,
+    callout_widths,
     plan_grouped_dimensions,
     within_hole_limit,
 )
@@ -214,6 +215,20 @@ def _shows_a_hole(direction: str, holes: list[dict[str, Any]]) -> bool:
     )
 
 
+def _lead_first(d: PlannedDimension, holes: list[dict[str, Any]]) -> PlannedDimension:
+    """A callout with the hole its leader goes to first: the one nearest the right side of the view (D-060)."""
+    if d.kind != "diameter" or not d.hole_indexes:
+        return d
+
+    def place(k: int) -> tuple[float, float, int]:
+        x, y = view_point(d.view, [float(c) for c in holes[k]["center_mm"]])
+        return (round(x, 3), round(y, 3), -k)
+
+    lead = max(d.hole_indexes, key=place)
+    rest = [k for k in d.hole_indexes if k != lead]
+    return d.model_copy(update={"hole_index": lead, "hole_indexes": [lead, *rest]})
+
+
 @dataclass(frozen=True)
 class _Plan:
     layout: SheetLayout
@@ -238,7 +253,10 @@ def plan_sheet(spec: DrawingSpec, shape: Mapping[str, Any]) -> _Plan:
     id_of = {v.direction: v.id for v in spec.views if v.direction is not None}
     planned = plan_grouped_dimensions(dict(shape), list(id_of), limit=spec.hole_limit)
     dimensions = [
-        d.model_copy(update={"view": id_of[d.view]}) for d in planned.dimensions
+        (_lead_first(d, holes) if spec.layout_rules >= 2 else d).model_copy(
+            update={"view": id_of[d.view]}
+        )
+        for d in planned.dimensions
     ]
     views: list[SheetView] = []
     indexes: dict[str, int] = {}
@@ -306,6 +324,9 @@ def plan_sheet(spec: DrawingSpec, shape: Mapping[str, Any]) -> _Plan:
             note_count=len(spec.notes),
             positions=spec.layout,
             below=limit,
+            callouts=callout_widths(dimensions, spec.standard)
+            if spec.layout_rules >= 2
+            else None,
         )
     except LayoutError as exc:
         raise _bad(
@@ -437,6 +458,7 @@ def build_drawing(
             "scale": plan.layout.scale,
             "title": fields["title"],
             "hole_limit": spec.hole_limit,
+            "layout_rules": spec.layout_rules,
         },
     )
 

@@ -65,6 +65,10 @@ STANDARD_SCALES: tuple[float, ...] = (
 MAX_HOLES_DIMENSIONED = 32  # of a new drawing (D-059)
 # A drawing without a stored limit was made with this one. It is planned, checked and exported with it for ever.
 HOLE_LIMIT_NOT_STORED = 16
+# How the app draws a sheet (D-060). 1: as before D-060, also for a drawing that stores none. 2: hole callouts stand
+# outside the part, and the label check also looks at the part's edges. A new look gets the next number.
+LAYOUT_RULES = 2
+LAYOUT_RULES_NOT_STORED = 1
 SCALE_TOLERANCE = 1e-6
 # F33 D-S7 naming guard. Every TechDraw object is named ``view_<id>``; the id part must match this
 # pattern, so the full object name matches ``^view_[a-z][a-z0-9_]{0,31}$``. Uppercase letters are
@@ -308,6 +312,7 @@ class DrawingModel(BaseModel):
     hole_limit: int = Field(
         default=HOLE_LIMIT_NOT_STORED, ge=1, le=MAX_HOLES_DIMENSIONED
     )
+    layout_rules: int = Field(default=LAYOUT_RULES_NOT_STORED, ge=1, le=LAYOUT_RULES)
 
     @property
     def grouped(self) -> bool:
