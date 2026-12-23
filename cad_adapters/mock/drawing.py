@@ -25,6 +25,7 @@ from engineering.drawing_engine import (
     dxf_center_mark_omissions,
     dxf_checks,
     hidden_hole_checks,
+    label_checks,
     hole_skip_warning,
     hole_skips,
     scale_label,
@@ -771,16 +772,18 @@ def run(
     checks += section_checks(svg, model) + detail_checks(svg, model, targets)
     checks += center_mark_checks(svg, model, marked, insp, _recognized(insp))
     checks += hidden_hole_checks(svg, model, insp)
+    if fmt != "DXF":  # TechDraw places the text of the DXF itself
+        checks += label_checks(svg, model)
     if model.title_block:
         checks += sheet_checks(model)
         if fmt == "PDF":
             checks += vector_checks(payload)
     status = overall_status(checks)
-    if status != "pass":
+    if status == "fail":
         raise _fail(
             checks,
             "The drawing does not match the part: "
-            + ", ".join(c["id"] for c in checks if c["status"] != "pass")[:200],
+            + ", ".join(c["id"] for c in checks if c["status"] == "fail")[:200],
         )
     return {
         "operation": "export_drawing",

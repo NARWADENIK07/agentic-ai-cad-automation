@@ -941,6 +941,15 @@ Cause, inferred from these results: TechDraw still works on the detail view in t
 
 **Limits.** Linux and FreeCAD 1.1.4 only; Windows is not verified. The wait looks at the Qt that PySide6 uses, which must be the one TechDraw uses, as it is in this build.
 
+### D-048 addendum 8 (2026-12-23): diameter labels keep clear, and a check says so (F33-LABEL-OVERLAP)
+
+**Status:** accepted by the owner (2026-12-23) with the Step 4 plan: the rule, the check id and `warn`. The points marked (d) were chosen while building.
+
+1. **Placement.** In an F33 drawing (one with a title block, a section or a detail) a diameter label that meets a cutting-plane line, its arrows or letter, a detail circle's letter or another dimension label is moved: other angles around the hole first, then longer leaders. A label that is clear is not moved. (d) Among the free places, one that is clear of every line and text is preferred. F24 output is unchanged.
+2. **Check, C14:** `dimension_labels_clear`, read from the saved SVG. `measured` lists the clashing group pairs. A clash is `warn`, never `fail`: the drawing is right but hard to read. Text widths are estimates (0.6 of the font size per character).
+3. (d) `overall_status` now returns `warn` when a check warns and none fails. An export is refused on `fail` only.
+4. **Limits.** The DXF has no such check: TechDraw places its text. Only diameter labels move. A label crossed by another **dimension's line** is not a clash under this rule: on the flagship sheet two vertical `10.00` labels are still crossed by the 70 mm dimension lines (F24 stacking; equal positions are dimensioned twice).
+
 ## D-050 A hole the chosen views cannot show is a declared skip (F33-HIDDEN-HOLE)
 
 **Status:** accepted by the owner (2026-12-23): a declared skip with a reason in the plan, the export report and a warning; the app proposes the view that would show the hole; only declared skips pass, any other missing dimension fails. The points marked (d), chosen while building, were also accepted by the owner (2026-12-23).

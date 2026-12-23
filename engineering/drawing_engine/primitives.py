@@ -24,6 +24,7 @@ from engineering.drawing_engine.models import (
     scale_label,
 )
 
+from engineering.drawing_engine.labels import box_hits_line, boxes_meet, text_box
 from engineering.drawing_engine.regions import hatch_lines
 
 DIM_OFFSET_MM = 8.0  # first dimension line distance from the view
@@ -218,12 +219,19 @@ def build_primitives(model: DrawingModel) -> Primitives:
     if is_v2(model):
         _center_lines(model, views, out)
     _notes(model, out, x0, y1)
+    if is_f33(model):
+        place_diameter_labels(model, views, out)
     return out
 
 
 def is_v2(model: DrawingModel) -> bool:
     """True for a drawing with F33 v2 data (a generated title block). F24 data renders as before."""
     return bool(model.title_block)
+
+
+def is_f33(model: DrawingModel) -> bool:
+    """True when the drawing has anything F24 could not draw: a title block, a section or a detail."""
+    return is_v2(model) or any(v.cut_line or v.detail_circle for v in model.views)
 
 
 def _title_block_f24(
@@ -286,6 +294,111 @@ def _dimension(
         _linear(group, a, b, "x", sb.min[1] - gap, d.text, out)
     else:
         _linear(group, a, b, "y", sb.min[0] - gap, d.text, out)
+
+
+# Where a diameter label may go when its first place is taken: turns from the first direction (degrees),
+# then a longer leader (sheet mm past the rim).
+LABEL_TURNS_DEG = (0, 45, -45, 30, -30, 60, -60, 90, -90, 120, -120, 135, -135, 150, -150, 180)  # fmt: skip
+LABEL_LEADERS_MM = (6.0, 10.0, 15.0, 20.0)
+
+
+def _box_of(t: Text) -> tuple[float, float, float, float]:
+    return text_box(t.x, t.y, t.text, t.size_mm, t.anchor)
+
+
+def _diameter_at(
+    group: str, center: Point, radius: float, angle: float, leader: float, label: str
+) -> tuple[list[Line], Text]:
+    """Leader, arrow and text of a diameter label at ``angle`` (radians)."""
+    ux, uy = math.cos(angle), math.sin(angle)
+    rim = (center[0] + ux * radius, center[1] + uy * radius)
+    end = (rim[0] + ux * leader, rim[1] + uy * leader)
+    if abs(ux) < 0.3:  # steep: the text sits centered above or below the end
+        y = end[1] + 1.0 if uy > 0 else end[1] - TEXT_MM
+        text = Text(group, end[0], y, label, anchor="middle")
+    else:
+        side = 1.0 if ux > 0 else -1.0
+        text = Text(
+            group,
+            end[0] + side,
+            end[1] - TEXT_MM / 3,
+            label,
+            anchor="start" if ux > 0 else "end",
+        )
+    return [Line(group, (center, end), 0.2), _arrow(group, rim, (ux, uy))], text
+
+
+def place_diameter_labels(
+    model: DrawingModel, views: dict[str, ViewModel], out: Primitives
+) -> None:
+    """Move each diameter label that hits a cutting-plane line, a letter or another label (D-048 addendum 8).
+
+    A label that is clear stays where it is. Otherwise the first place that is clear of every line and text is
+    taken, else the first that is clear of the things named above. With no such place the label stays, and
+    ``dimension_labels_clear`` reports it. F33 drawings only: F24 output does not change.
+    """
+    frame = frame_rect(model.sheet)
+    floor = frame[1] + TITLE_BLOCK_HEIGHT_MM
+    for d in model.dimensions:
+        v = views.get(d.view)
+        if v is None or d.kind != "diameter":
+            continue
+        group = f"dim_{d.id}"
+        texts = [_box_of(t) for t in out.texts if t.group != group]
+        hard_texts = [
+            _box_of(t)
+            for t in out.texts
+            if t.group != group
+            and t.group.startswith(("dim_", "cutline_", "detailcircle_"))
+        ]
+        cuts = [ln.points for ln in out.lines if ln.group.startswith("cutline_")]
+        # This hole's own center lines and marks always meet its leader; they are not in the way of the text.
+        others = [ln.points for ln in out.lines if ln.group != group]
+        current = next(_box_of(t) for t in out.texts if t.group == group)
+        if not any(boxes_meet(current, b) for b in hard_texts) and not any(
+            box_hits_line(current, p) for p in cuts
+        ):
+            continue
+        a, b = _to_sheet(v, d.p1), _to_sheet(v, d.p2)
+        radius = math.dist(a, b)
+        start = math.atan2(b[1] - a[1], b[0] - a[0])
+        fallback = chosen = None
+        for leader in LABEL_LEADERS_MM:
+            for turn in LABEL_TURNS_DEG:
+                lines, text = _diameter_at(
+                    group, a, radius, start + math.radians(turn), leader, d.text
+                )
+                box = _box_of(text)
+                if (
+                    box[0] < frame[0] + 1
+                    or box[2] > frame[2] - 1
+                    or box[1] < floor + 1
+                    or box[3] > frame[3] - 1
+                    or any(boxes_meet(box, t) for t in hard_texts)
+                    or any(box_hits_line(box, p) for p in cuts)
+                    or any(box_hits_line(t, lines[0].points) for t in hard_texts)
+                ):
+                    continue
+                if not any(boxes_meet(box, t) for t in texts) and not any(
+                    box_hits_line(box, p) for p in others
+                ):
+                    chosen = (lines, text)
+                    break
+                fallback = fallback or (lines, text)
+            if chosen:
+                break
+        place = chosen or fallback
+        if place is None:
+            continue
+        _replace(out.lines, group, place[0])
+        _replace(out.texts, group, [place[1]])
+
+
+def _replace(items: list, group: str, new: list) -> None:
+    """Put ``new`` where the items of ``group`` were, so the order of the groups in the file is kept."""
+    at = next(i for i, x in enumerate(items) if x.group == group)
+    kept = [x for x in items if x.group != group]
+    items[:] = kept[:at] + new + kept[at:]
 
 
 def _section(v: ViewModel, views: dict[str, ViewModel], out: Primitives) -> None:

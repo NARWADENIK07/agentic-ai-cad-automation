@@ -31,8 +31,10 @@ from engineering.drawing_engine.dxf import read_dxf
 from engineering.drawing_engine.primitives import (
     FIELD_LABELS,
     build_primitives,
+    is_f33,
     is_v2,
 )
+from engineering.drawing_engine.labels import box_hits_line, boxes_meet, text_box
 from engineering.drawing_engine.regions import enclosed_area, loops_area
 from engineering.drawing_engine.standards import ARRANGEMENTS, projection_label
 
@@ -62,8 +64,9 @@ def _check(
 
 
 def overall_status(checks: list[dict[str, Any]]) -> str:
-    """``fail`` when any check failed, else ``pass``."""
-    return "fail" if any(c["status"] == "fail" for c in checks) else "pass"
+    """``fail`` when any check failed, else ``warn`` when any check warns, else ``pass``."""
+    found = {c["status"] for c in checks}
+    return "fail" if "fail" in found else "warn" if "warn" in found else "pass"
 
 
 def _drawn_value(model: DrawingModel, dim_id: str) -> float | None:
@@ -1064,6 +1067,59 @@ def hidden_hole_checks(
             )
         )
     return checks
+
+
+LABELS_CHECK_ID = "dimension_labels_clear"
+
+
+def label_checks(svg: bytes, model: DrawingModel) -> list[dict[str, Any]]:
+    """``dimension_labels_clear`` for an F33 drawing, read from the saved SVG (D-048 addendum 8).
+
+    ``measured`` lists ``[dimension group, other group]`` for each label box that meets a cutting-plane line, its
+    arrows or letter, a detail circle's letter, or another dimension label. A clash is ``warn``, never
+    ``fail``: the drawing is right but hard to read. Text widths are estimates (``labels.text_box``).
+    """
+    if not is_f33(model):
+        return []
+    root = ET.fromstring(svg)
+    labels, letters, lines = [], [], []
+    for g in root.iter(f"{_SVG}g"):
+        gid = g.get("id") or ""
+        # Y is negated, so that the boxes are built in the same Y-up frame as the writer's.
+        boxes = [
+            text_box(
+                float(t.get("x") or 0),
+                -float(t.get("y") or 0),
+                t.text or "",
+                float(t.get("font-size") or 0),
+                t.get("text-anchor") or "start",
+            )
+            for t in g.iter(f"{_SVG}text")
+        ]
+        if gid.startswith("dim_"):
+            labels += [(gid, b) for b in boxes]
+        elif gid.startswith(("cutline_", "detailcircle_")):
+            letters += [(gid, b) for b in boxes]
+        if gid.startswith("cutline_"):
+            lines += [(gid, [(x, -y) for x, y in p]) for p in _svg_polylines(root, gid)]
+    clashes = set()
+    for i, (gid, box) in enumerate(labels):
+        clashes |= {(gid, o) for o, b in labels[i + 1 :] if boxes_meet(box, b)}
+        clashes |= {(gid, o) for o, b in letters if boxes_meet(box, b)}
+        clashes |= {(gid, o) for o, pts in lines if box_hits_line(box, pts)}
+    check = _check(
+        LABELS_CHECK_ID,
+        "drawing",
+        [],
+        [list(c) for c in sorted(clashes)],
+        None,
+        "",
+        not clashes,
+        "" if not clashes else "Some dimension labels overlap and are hard to read.",
+    )
+    if clashes:
+        check["status"] = "warn"
+    return [check]
 
 
 DXF_TITLE_BLOCK_CODE = "DXF_OMITS_TITLE_BLOCK"
