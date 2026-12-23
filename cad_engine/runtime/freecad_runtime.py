@@ -3264,6 +3264,26 @@ def _op_add_dimension(App, doc, params, ctx):
     }
 
 
+def _write_dxf(page, params, ctx):
+    """Write the page with TechDraw's own DXF writer into the workspace staging folder (F33 D-048).
+
+    The app copies the file to ``exports`` and re-reads it; the staged file is removed by the app.
+    """
+    import TechDraw
+
+    staging = os.path.join(ctx["workspace"], "staging")
+    os.makedirs(staging, exist_ok=True)
+    path = os.path.join(staging, "%s.%s.dxf" % (params["name"], os.urandom(8).hex()))
+    TechDraw.writeDXFPage(page, path)
+    if not os.path.isfile(path):
+        raise _Failure(
+            "EXPORT_FAILED",
+            "TechDraw wrote no DXF file.",
+            {"reason": "dxf_not_written"},
+        )
+    return path
+
+
 def _op_export_drawing(App, doc, params, ctx):
     """Read-only: rebuild the drawing model and the part's own measurements for the app to render and verify."""
     _techdraw()
@@ -3333,7 +3353,9 @@ def _op_export_drawing(App, doc, params, ctx):
                 "message": "The part document changed after this drawing was made; the drawing shows the earlier shape.",
             }
         )
+    dxf_path = _write_dxf(page, params, ctx) if params.get("format") == "DXF" else None
     return {
+        "dxf_path": dxf_path,
         "drawing": {
             "title": _meta_get(doc, "cadstudio_title"),
             "source_document": _meta_get(doc, "cadstudio_source_document"),

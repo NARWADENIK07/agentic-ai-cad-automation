@@ -122,3 +122,34 @@ def test_hidden_lines_are_off_unless_asked_and_the_sheet_has_no_hidden_group(
     assert all(v["hidden_edge_count"] == 0 for v in report["views"])
     svg = (ex.workspace_root / "exports" / "nh_svg.svg").read_text(encoding="utf-8")
     assert "_hidden" not in svg
+
+
+def test_dxf_is_written_by_techdraw_and_reread_by_the_app(ex, part) -> None:
+    """D-048 addendum 1: TechDraw's DXF carries every planned dimension except the hole positions."""
+    from engineering.drawing_engine import read_dxf
+
+    doc = _drawing(ex, part, projection="third_angle", show_hidden=False, name="dx")
+    out = ex.execute(
+        "export_drawing", {"format": "DXF", "name": "dx_dxf"}, source_document=doc
+    )
+    assert out.ok, out.error
+    checks = {c["id"]: c for c in out.data["validation"]["checks"]}
+    assert checks["dxf_reread"]["status"] == "pass", checks["dxf_reread"]
+    # The omissions are derived from the plan, and reported with the warning.
+    inspection = ex.execute("inspect_document", {}, source_document=part).data
+    expected = sorted(
+        d.id
+        for d in plan_dimensions(inspection, ["front", "top"]).dimensions
+        if d.kind == "position"
+    )
+    assert expected, "the flagship plate has hole positions"
+    assert out.data["report"]["dxf_omitted"] == expected
+    assert [w.code for w in out.warnings] == ["DXF_OMITS_DIMENSIONS"]
+    assert checks["dxf_reread"]["measured"]["undeclared_missing"] == []
+    assert sorted(checks["dxf_reread"]["measured"]["missing"]) == expected
+    data = (ex.workspace_root / "exports" / "dx_dxf.dxf").read_bytes()
+    facts = read_dxf(data)  # read back from the saved file, in this process
+    assert facts.entities > 0 and facts.entity_counts.get("LINE", 0) > 0
+    # The staged copy written by TechDraw is removed once the app has copied it.
+    staging = ex.workspace_root / "staging"
+    assert not staging.exists() or not any(staging.iterdir())

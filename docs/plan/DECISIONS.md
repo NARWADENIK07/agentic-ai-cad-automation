@@ -689,3 +689,22 @@ Status: Accepted (engine-internal; no contract change). Feature: F33.
 **Consequences.** `inspect_shape` changes nothing in existing inspection output. `RuntimeViewDirection` stays F24-only until its acceptance passes. The mock adapter simulates every new operation from scripted data (`simulated: true`).
 
 **Not decided here.** Counterbore and pocket sections (follow-up, home F38). The ISO first-angle default flip (F33-K2, its own approved step after Step 3).
+
+### D-048 addendum 1 (2026-12-23): DXF omits hole position dimensions (limit of the headless writer)
+
+**Status:** accepted by the owner (option B, strict), 2026-12-23.
+
+**Context.** The first real FreeCAD DXF export (stage a3) carries 11 of the 15 flagship dimensions. The four missing values are hole **position** dimensions (circle centres). TechDraw cannot dimension a circle centre headless (F24 spike), so the writer never contains them, and the app does not draw them into the DXF.
+
+**Decision.**
+
+1. **The DXF carries the dimensions TechDraw can write.** Hole position dimensions are a documented limit of the headless writer. They are not drawn into the DXF by the app. They are still drawn in the SVG and PDF.
+2. **The omission set is derived, not counted.** `dxf_omissions(model)` is the set of planned dimensions of kind `position`. `dxf_reread` passes only when every planned dimension that is missing from the DXF is in that derived set and there are entities. A missing dimension of any other kind, or a missing one not in the declared set, fails the check.
+3. **The export reports the limit.** A DXF export response has `warnings: [{code: "DXF_OMITS_DIMENSIONS", message, dimensions: [ids]}]` (present only when the set is not empty) and `report.dxf_omitted: [ids]`. The web UI shows the warning (UI work is in F33 step 7).
+4. **SVG and PDF are unchanged** and still carry every dimension.
+5. **The mock omits the same dimensions.** Its DXF writer skips the groups of the same position dimensions, so a conformance test compares the two omission sets.
+6. **`drawing_dxf` is advertised** by both adapters only when the real FreeCAD DXF test passes under this rule. C8 carries the limit as a feature note.
+7. **Follow-up.** Revisit when a position dimension can be written by a headless TechDraw (Open issue F33-DXF-POSDIM).
+8. **Contract text.** CONTRACTS stays at 1.17: the warning code `DXF_OMITS_DIMENSIONS` and `report.dxf_omitted` are recorded in the C8 F33 note, which this addendum covers.
+
+**Consequences.** The contract wording of D-048 point 4 ("every dimension value is in it") is replaced by points 1 to 3 above. The F33 spec's "every dimension value present as text" is updated to match.

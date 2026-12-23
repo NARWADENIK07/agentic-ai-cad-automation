@@ -55,10 +55,13 @@ def test_the_two_adapters_agree_on_the_d48_feature_keys() -> None:
     freecad_features = connected_freecad(MODULES).get_capabilities().data.features
     for key in D48_KEYS:
         assert mock_features[key] == freecad_features[key], key
-    # Hidden lines are advertised (stage a2); the others are not yet (stages b, c, a3).
+    # Hidden lines (stage a2) and DXF (stage a3) are advertised; sections and details wait (b, c).
     assert mock_features["drawing_hidden_lines"] is True
     assert freecad_features["drawing_hidden_lines"] is True
-    for key in ("drawing_sections", "drawing_details", "drawing_dxf"):
+    assert (
+        mock_features["drawing_dxf"] is True and freecad_features["drawing_dxf"] is True
+    )
+    for key in ("drawing_sections", "drawing_details"):
         assert mock_features[key] is False and freecad_features[key] is False
 
 

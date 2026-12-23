@@ -248,7 +248,7 @@ Each test inspects the result in a **fresh FreeCAD process** (reopen the saved `
 4. Part with a Ø1.5 hole at 1:2: detail view at 5:1 generated; `detail_<id>_scale_measured` passes.
 5. Hidden lines: part with an internal pocket, section off → hidden edge count above 0 and drawn dashed in SVG.
 6. Primitive box (no Body) and a STEP-imported plate (F22, geometry-only): both drawable through `inspect_shape`; the plate's holes are dimensioned from recognition.
-7. DXF export re-read by the app: entity counts above 0, every dimension value present as text; the documented limits (no title block, per S7) appear in `limits`.
+7. DXF export re-read by the app (D-048 addendum 1): entity counts above 0, and every planned dimension present as text or a DIMENSION measurement, except the hole position dimensions, which are omitted by declared rule because TechDraw's headless writer cannot write circle centres. The omitted ids are reported in `report.dxf_omitted` with the `DXF_OMITS_DIMENSIONS` warning. The check fails on any other missing dimension or any omission not derived from the plan. The title block is not in the DXF (per S7); the limits appear in `limits`.
 8. Negative: a two-solid source is refused (`multi_solid`); a deliberately wrong `expected_mm` fails; a FreeCAD below 1.1 (or a probe that reports no TechDraw) answers `CAPABILITY_UNSUPPORTED` before any process starts.
 9. Timing recorded for the flagship (Linux and Windows) into the PROGRESS row.
 

@@ -22,6 +22,7 @@ from engineering.drawing_engine.models import (
 )
 from engineering.drawing_engine.pdf import pdf_text, read_pdf
 from engineering.drawing_engine.plan import PlannedDimension
+from engineering.drawing_engine.dxf import read_dxf
 from engineering.drawing_engine.primitives import (
     FIELD_LABELS,
     build_primitives,
@@ -468,3 +469,86 @@ def vector_checks(pdf: bytes) -> list[dict[str, Any]]:
             "no image XObject in the PDF",
         )
     ]
+
+
+_NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
+
+
+def dxf_omissions(model: DrawingModel) -> list[str]:
+    """Planned dimensions the DXF omits by declared rule: every hole position (D-048 addendum 1).
+
+    TechDraw cannot write a circle-centre dimension headless, so these are derived from the planned
+    kind, not counted or listed by hand. Sorted ids.
+    """
+    return sorted(d.id for d in model.dimensions if d.kind == "position")
+
+
+def dxf_checks(data: bytes, model: DrawingModel) -> list[dict[str, Any]]:
+    """``dxf_reread`` (D-048 point 4, addendum 1): entities exist, and every planned dimension is in the file
+    except the declared omissions.
+
+    A dimension is present when a text or a DIMENSION measurement of the file holds its value within
+    ``LINEAR_TOL_MM`` (C3). The check fails when a dimension of any other kind is missing, or a missing one
+    is not on the declared list.
+    """
+    try:
+        facts = read_dxf(data)
+    except ValueError as exc:
+        return [
+            _check("dxf_reread", "export", "readable DXF", str(exc), None, "", False)
+        ]
+    numbers = list(facts.numbers)
+    for text in facts.texts:
+        numbers += [float(m) for m in _NUMBER.findall(text)]
+    declared = dxf_omissions(model)
+    # Each number in the file can satisfy one dimension. Dimensions that are not declared omissions
+    # are matched first, so a declared position cannot be "found" by another dimension's number.
+    order = sorted(model.dimensions, key=lambda d: (d.kind == "position", d.id))
+    missing_list: list[str] = []
+    for d in order:
+        hit = next(
+            (i for i, n in enumerate(numbers) if abs(n - d.value_mm) <= LINEAR_TOL_MM),
+            None,
+        )
+        if hit is None:
+            missing_list.append(d.id)
+        else:
+            numbers.pop(hit)
+    missing = sorted(missing_list)
+    undeclared = sorted(set(missing) - set(declared))
+    passed = facts.entities > 0 and not undeclared
+    return [
+        _check(
+            "dxf_reread",
+            "export",
+            {"entities": "> 0", "omitted": declared},
+            {
+                "entities": facts.entities,
+                "missing": missing,
+                "undeclared_missing": undeclared,
+            },
+            LINEAR_TOL_MM,
+            "mm",
+            passed,
+            "every planned dimension is in the file except the declared omissions (D-048 addendum 1)",
+        )
+    ]
+
+
+DXF_OMISSION_CODE = "DXF_OMITS_DIMENSIONS"
+
+
+def dxf_omission_warning(omitted: list[str]) -> dict[str, str]:
+    """The export warning for a DXF that leaves out hole position dimensions (D-048 addendum 1).
+
+    The envelope's ``Warning`` allows only ``code`` and ``message``; the ids are also in
+    ``report.dxf_omitted``.
+    """
+    return {
+        "code": DXF_OMISSION_CODE,
+        "message": (
+            "The DXF omits hole position dimensions (TechDraw cannot write circle centres headless): "
+            + ", ".join(omitted)
+            + ". They are in the SVG and PDF."
+        ),
+    }

@@ -24,9 +24,13 @@ from engineering.drawing_engine.plan import (
     plan_dimensions,
     x_levels,
 )
+from engineering.drawing_engine.dxf import read_dxf, render_dxf
 from engineering.drawing_engine.svg import render_svg
 from engineering.drawing_engine.verify import (
     drawing_checks,
+    dxf_checks,
+    dxf_omission_warning,
+    dxf_omissions,
     export_checks,
     overall_status,
 )
@@ -42,12 +46,17 @@ __all__ = [
     "ViewModel",
     "auto_scale",
     "drawing_checks",
+    "dxf_checks",
+    "dxf_omission_warning",
+    "dxf_omissions",
     "export_checks",
     "layout_views",
     "overall_status",
     "plan_dimensions",
     "x_levels",
+    "read_dxf",
     "read_pdf",
+    "render_dxf",
     "render_pdf",
     "render_svg",
     "scale_label",

@@ -139,7 +139,8 @@ def build_capabilities(probe_data: dict[str, Any]) -> CapabilityReport:
             "drawing_hidden_lines": bool(modules.get("techdraw")) and not no_draw,
             "drawing_sections": False,
             "drawing_details": False,
-            "drawing_dxf": False,
+            # D-048 addendum 1: DXF omits hole position dimensions (declared limit).
+            "drawing_dxf": bool(modules.get("techdraw")) and not no_draw,
             "preview_mesh": bool(
                 part
             ),  # F17: export_document(target_format="GLB"), a derived display mesh

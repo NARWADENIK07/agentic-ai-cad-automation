@@ -142,7 +142,8 @@ class ExportDrawingParams(BaseModel):
     """``export_drawing``: write the drawing to ``<workspace>/exports/<name>.<svg|pdf>``; never overwrites."""
 
     model_config = _STRICT
-    format: Literal["SVG", "PDF"]
+    # F33 D-048: DXF is written by TechDraw in the runtime, copied and re-read by the app.
+    format: Literal["SVG", "PDF", "DXF"]
     name: DocName
 
 

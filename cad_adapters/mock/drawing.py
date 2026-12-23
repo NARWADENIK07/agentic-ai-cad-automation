@@ -18,9 +18,12 @@ from engineering.drawing_engine import (
     auto_scale,
     x_levels,
     drawing_checks,
+    dxf_checks,
+    dxf_omissions,
     export_checks,
     overall_status,
     plan_dimensions,
+    render_dxf,
     render_pdf,
     render_svg,
 )
@@ -248,8 +251,13 @@ def run(
     ]
     checks = drawing_checks(model, directions, planned, LINEAR_TOL_MM)
     fmt = params["format"]
-    payload = render_svg(model).encode() if fmt == "SVG" else render_pdf(model)
-    checks += export_checks(fmt, payload, model)
+    if fmt == "DXF":
+        # The mock simulates TechDraw's DXF with the pure writer of the same model (simulated: true).
+        payload = render_dxf(model)
+        checks += dxf_checks(payload, model)
+    else:
+        payload = render_svg(model).encode() if fmt == "SVG" else render_pdf(model)
+        checks += export_checks(fmt, payload, model)
     status = overall_status(checks)
     if status != "pass":
         raise _fail(
@@ -291,6 +299,7 @@ def run(
                 for d in model.dimensions
             ],
             "skipped": [s.model_dump() for s in model.skipped],
+            **({"dxf_omitted": dxf_omissions(model)} if fmt == "DXF" else {}),
         },
         "simulated": True,
     }, None

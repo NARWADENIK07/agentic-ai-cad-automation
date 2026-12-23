@@ -85,6 +85,14 @@ def test_first_angle_is_accepted_for_iso_only_when_asked() -> None:
     assert out["projection"] == "first_angle"
 
 
+def test_export_accepts_dxf_and_refuses_other_formats() -> None:
+    ok = normalize_drawing_params("export_drawing", {"format": "DXF", "name": "p"})
+    assert ok == {"format": "DXF", "name": "p"}
+    for other in ("STEP", "dxf", "PNG"):
+        with pytest.raises(ValidationError):
+            normalize_drawing_params("export_drawing", {"format": other, "name": "p"})
+
+
 def test_show_hidden_is_required() -> None:
     params = _add_view()
     del params["show_hidden"]

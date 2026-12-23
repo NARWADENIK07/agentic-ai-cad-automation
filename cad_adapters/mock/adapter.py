@@ -52,6 +52,7 @@ from cad_engine.schemas.drawing import (
 from engineering.assembly_engine import assess_interference
 from cad_engine.schemas.features import normalize_params
 from cad_engine.validators.operation_validator import validate_operation
+from engineering.drawing_engine import dxf_omission_warning
 from common.errors import CADError, ErrorCode
 from common.ids import IdPrefix, new_id
 from common.results import Diagnostics, ResultEnvelope
@@ -220,7 +221,7 @@ class MockAdapter:
                 "drawing_hidden_lines": True,
                 "drawing_sections": False,
                 "drawing_details": False,
-                "drawing_dxf": False,
+                "drawing_dxf": True,  # same omissions as TechDraw (D-048 addendum 1)
             },
             reasons={
                 op: "The mock adapter does not implement this operation."
@@ -543,7 +544,17 @@ class MockAdapter:
             self.documents[target] = {"operations": [*history, name]}
             self.drawings[target] = state
             data = {**data, "operation": name, "document": target}
-        return ResultEnvelope.ok_result(data, diagnostics=diagnostics)
+        warnings = []
+        omitted = (
+            data.get("report", {}).get("dxf_omitted")
+            if data.get("format") == "DXF"
+            else None
+        )
+        if omitted:
+            warnings.append(dxf_omission_warning(omitted))
+        return ResultEnvelope.ok_result(
+            data, warnings=warnings, diagnostics=diagnostics
+        )
 
     @staticmethod
     def _validation() -> dict[str, Any]:

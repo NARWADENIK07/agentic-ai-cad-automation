@@ -48,6 +48,9 @@ from cad_engine.schemas.assembly import (
 from engineering.drawing_engine import (
     DrawingModel,
     drawing_checks,
+    dxf_checks,
+    dxf_omission_warning,
+    dxf_omissions,
     export_checks,
     overall_status,
     plan_dimensions,
@@ -315,6 +318,27 @@ class PrimitiveExecutor:
                 )
             return envelope
 
+    @staticmethod
+    def _take_staged_dxf(staged: str | None, diag) -> bytes | ResultEnvelope:
+        """Read and delete the DXF that TechDraw wrote into the staging folder (never left behind)."""
+        if not staged:
+            return ResultEnvelope.fail(
+                ErrorCode.CAD_PROCESS_FAILED,
+                "FreeCAD did not return a DXF file.",
+                diagnostics=diag(),
+            )
+        path = Path(staged)
+        try:
+            return path.read_bytes()
+        except OSError:
+            return ResultEnvelope.fail(
+                ErrorCode.CAD_PROCESS_FAILED,
+                "The DXF file FreeCAD wrote could not be read.",
+                diagnostics=diag(),
+            )
+        finally:
+            path.unlink(missing_ok=True)
+
     def _finish_export_drawing(
         self, envelope: ResultEnvelope[dict[str, Any]], params: dict[str, Any], diag
     ) -> ResultEnvelope[dict[str, Any]]:
@@ -345,7 +369,7 @@ class PrimitiveExecutor:
             self.tolerances.linear_mm,
         )
         fmt = params["format"]
-        ext = ".svg" if fmt == "SVG" else ".pdf"
+        ext = {"SVG": ".svg", "PDF": ".pdf", "DXF": ".dxf"}[fmt]
         target = (self.workspace_root / "exports" / f"{params['name']}{ext}").resolve()
         if not target.is_relative_to(self.workspace_root):
             return ResultEnvelope.fail(
@@ -359,12 +383,20 @@ class PrimitiveExecutor:
                 "An export with this name already exists; it is never overwritten.",
                 diagnostics=diag(),
             )
-        payload = (
-            render_svg(model).encode("utf-8") if fmt == "SVG" else render_pdf(model)
-        )
+        if fmt == "DXF":
+            payload = self._take_staged_dxf(envelope.data.get("dxf_path"), diag)
+            if isinstance(payload, ResultEnvelope):
+                return payload
+        else:
+            payload = (
+                render_svg(model).encode("utf-8") if fmt == "SVG" else render_pdf(model)
+            )
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(payload)
-        checks += export_checks(fmt, target.read_bytes(), model)
+        if fmt == "DXF":
+            checks += dxf_checks(target.read_bytes(), model)
+        else:
+            checks += export_checks(fmt, target.read_bytes(), model)
         status = overall_status(checks)
         if status != "pass":
             target.unlink(missing_ok=True)
@@ -414,9 +446,13 @@ class PrimitiveExecutor:
                 "skipped": [s.model_dump() for s in model.skipped],
             },
         }
-        return ResultEnvelope.ok_result(
-            data, warnings=envelope.warnings, diagnostics=diag()
-        )
+        warnings = list(envelope.warnings)
+        if fmt == "DXF":
+            omitted = dxf_omissions(model)
+            data["report"]["dxf_omitted"] = omitted
+            if omitted:
+                warnings.append(dxf_omission_warning(omitted))
+        return ResultEnvelope.ok_result(data, warnings=warnings, diagnostics=diag())
 
     def probe_runtime(self) -> ResultEnvelope[dict[str, Any]]:
         """Ask the FreeCAD runtime for its version and workbench availability (F07).
