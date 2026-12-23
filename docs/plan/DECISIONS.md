@@ -640,6 +640,19 @@ Status: Accepted (engine-internal; no contract change). Feature: F33.
 4. **No C5 change.** The guard is an engine check, not a request field, so no CONTRACTS version bump is needed (D-S7, F33 spec section 3 step 6).
 5. **Scope.** Only view ids. Dimension ids (`dim_<id>`) are not TechDraw objects and keep the existing `Ident` rule.
 
+### D-046 addendum: Step 4 layout (2026-12-23): the app places the whole sheet and chooses the scale
+
+**Status:** the rules in points 1 to 3 were accepted by the owner (2026-12-23) with the Step 4 plan. The points marked (d) were chosen while building.
+
+1. **Order:** plain views in the arrangement of the projection, sections, details, isometric. The same input gives the same layout. A person's own position wins.
+2. **Section:** beside its base view where the cut arrows point; if that is taken, the nearest free spot. **Detail:** the free spot nearest its anchor. Grid 5 mm; (d) a spot exactly in line with the preferred place is also tried, so that views stay aligned.
+3. **Scale:** `auto` is the largest standard scale at which everything fits, notes included. A fixed scale that does not fit is `views_do_not_fit` with the view named. No view is dropped.
+4. (d) **Reserved room:** each view keeps the room its own dimension lines, labels, caption and cut arrows need, instead of a flat 25 mm; reserved boxes stay 8 mm apart. Text room is an estimate.
+5. (d) The block of plain views is centered; when something else does not fit, it moves to a side or corner of the sheet.
+6. `place_views`, `layout_views` and `auto_scale` are unchanged, so F24 output is unchanged.
+
+**Limit:** a section may land beyond another view (on the flagship sheet A-A sits above the front view). It is labelled, so it stays readable.
+
 ## D-047 Drawing data v3 (C15) and depth dimensions (F33 Step 3)
 
 **Status:** accepted by the owner with five conditions (2026-12-23). Written before any code, per the owner's order. Addendum 1 below has its own status.

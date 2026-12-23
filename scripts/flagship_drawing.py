@@ -1,7 +1,7 @@
 """Build the flagship drawing on real FreeCAD, read the three files back, and measure S9 (F33 Step 3 stage e).
 
-The part is the plate 120 x 80 x 10 mm with four 8 mm holes, 10 mm from the edges. The sheet is ISO A3, first-angle,
-1:1. Every operation is its own FreeCAD process, as in the product.
+The part is the plate 120 x 80 x 10 mm with four 8 mm holes, 10 mm from the edges. The sheet is ISO A3, first-angle;
+the app chooses the scale (1:1) and places every view. Every operation is its own FreeCAD process, as in the product.
 
     python scripts/flagship_drawing.py                 # writes output/flagship_f33/flagship.svg, .pdf and .dxf
     python scripts/flagship_drawing.py --runs 3        # also S9: process launch (median of 10) and 3 drawings
@@ -31,9 +31,11 @@ from engineering.drawing_engine import (  # noqa: E402
     plan_dimensions,
     read_dxf,
     read_pdf,
-    x_levels,
 )
-from engineering.drawing_engine.layout import place_views  # noqa: E402
+from engineering.drawing_engine.sheet_layout import (  # noqa: E402
+    SheetView,
+    layout_sheet,
+)
 
 OUT = ROOT / "output" / "flagship_f33"
 LIMIT_S = 30.0  # F33 spec, NFR "Performance": the flagship drawing on Linux
@@ -116,25 +118,36 @@ def build_drawing(ex: PrimitiveExecutor, part: str) -> tuple[str, int]:
     index = {
         tuple(round(c) for c in h["center_mm"][:2]): k for k, h in enumerate(holes)
     }
-    centers = place_views(
+    planned = plan_dimensions(shape.data, list(VIEWS)).dimensions
+    layout = layout_sheet(
         "A3",
         SIZE,
-        ["front", "top", "left"],
-        1.0,
+        [
+            *(
+                SheetView(v, "isometric" if v == "isometric" else "orthographic", v)
+                for v in VIEWS
+            ),
+            SheetView("sec_a", "section", "front", "top", toward=(0.0, 1.0)),
+            SheetView(
+                "det_b", "detail", "top", "top", anchor_mm=(50.0, 30.0), detail_mm=32.0
+            ),
+        ],
+        "auto",
         projection="first_angle",
-        levels=x_levels(shape.data, list(VIEWS)),
+        dimensions=[
+            *((d.view, d.kind, d.axis) for d in planned),
+            ("sec_a", "depth", "y"),
+        ],
         note_count=len(NOTES),
     )
-    side_x, top_y = centers["left"][0], centers["top"][1]
-    # Right of the top view, from the bottom up: section, isometric, then the detail beside the left view.
-    centers["isometric"] = (side_x + 40, top_y + 21)
+    centers = layout.centers
     run = Runner(ex, "dwg")
     sheet = {
         "source_document": part,
         "sheet": "A3",
         "standard": "ISO",
         "projection": "first_angle",
-        "scale": 1.0,
+        "scale": layout.scale,
         "title": FIELDS["title"],
     }
     run("create_drawing", sheet)
@@ -155,7 +168,7 @@ def build_drawing(ex: PrimitiveExecutor, part: str) -> tuple[str, int]:
             "base_view": "top",
             "cut": {"hole_index": index[10, 10], "axis": "y"},
             "label": "A",
-            "position": _at(side_x + 40, top_y - 56),
+            "position": _at(*centers["sec_a"]),
         },
     )
     run(
@@ -167,10 +180,10 @@ def build_drawing(ex: PrimitiveExecutor, part: str) -> tuple[str, int]:
             "radius_mm": 8.0,
             "ratio": 2,
             "label": "B",
-            "position": _at(side_x + 88, centers["left"][1] + 4),
+            "position": _at(*centers["det_b"]),
         },
     )
-    for d in plan_dimensions(shape.data, list(VIEWS)).dimensions:
+    for d in planned:
         params = {
             "dimension_id": d.id,
             "view_id": d.view,

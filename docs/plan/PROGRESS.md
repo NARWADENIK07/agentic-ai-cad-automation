@@ -4,7 +4,7 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: **F33 IN_PROGRESS** (CAD-to-Drawing workspace, branch `feature/F33-drawing-workspace`). Steps 1 to 3 are done; Step 4 is in progress (part 1 of 7 done). See Work in progress. Precondition: chore CH-1L (Linux baseline with FreeCAD 1.1.x, BLUEPRINT §8.3) is recorded under Environment facts (2026-12-22). Windows is deferred, not blocked (Open issues).
+- Feature: **F33 IN_PROGRESS** (CAD-to-Drawing workspace, branch `feature/F33-drawing-workspace`). Steps 1 to 3 are done; Step 4 is in progress (parts 1 and 2 of 7 done). See Work in progress. Precondition: chore CH-1L (Linux baseline with FreeCAD 1.1.x, BLUEPRINT §8.3) is recorded under Environment facts (2026-12-22). Windows is deferred, not blocked (Open issues).
 - F32 closed on 2026-12-16. F31 closed on 2026-12-16 (Milestone M7 reached with caveats; tag `v0.1.0-beta.1`). F30 closed on 2026-12-16. F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
 - Next up: F33 (precondition CH-1L met on 2026-12-22; v2 roadmap F33–F56 proposed, ADR D-045, awaiting approval of BLUEPRINT §4). F29 is SKIPPED. Open work is in Open issues: CI coverage, a Windows session, a live Onshape account, a real-model run.
 - **Gate before F27: cleared 2026-12-15** by the timing chore on branch `chore/flaky-api-timing` (see the row at the end of Open issues for the cause and the evidence). F27 may start.
@@ -85,8 +85,11 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 
 **Approved plan, in seven steps (tests, commit and `/checkpoint` after each):**
 1. **DONE.** Diameter label placement and the check `dimension_labels_clear` (D-048 addendum 8).
-2. **NEXT.** Automatic layout: `place_views` stays; a new function also places sections (beside the base view along the cut arrows, else the nearest free spot on a 5 mm grid, with room for the depth dimension) and details (free spot nearest the anchor), in the order plain views, sections, details, isometric; deterministic; the person's positions win. The same function chooses the scale: largest standard scale at which everything fits, notes included, for the asked projection. A fixed scale that does not fit is `views_do_not_fit` with the view named. `auto_scale` stays unchanged for F24. Show the owner the new flagship sheet.
-3. `engineering/drawing_engine/build.py` (no database import, saves nothing), on the mock and on FreeCAD; flagship made from a `DrawingSpec`, limit 30 s.
+2. **DONE.** `sheet_layout.layout_sheet` places every view and chooses the scale (D-046 addendum: Step 4 layout). `scripts/flagship_drawing.py` uses it: 1:1 on A3. `place_views` and `auto_scale` are unchanged.
+3. **NEXT.** `engineering/drawing_engine/build.py` (no database import, saves nothing), on the mock and on FreeCAD; flagship made from a `DrawingSpec`, limit 30 s.
+   - Give `layout_sheet` the planned dimensions as `(view id, kind, axis)`, `toward` from the cut axis and the base view's direction (as `_section_data` does: arrows are the cut normal reversed), `anchor_mm` from `layout.view_point`, and `detail_mm = 2 * radius * ratio`. Pass the number it returns as `scale`, never `auto`.
+   - **Fix first:** `propose_views` names `front` as the base view of a section cut along y. The runtime refuses it (`base_view_not_edge_on`): the base must show the cut edge-on. It also always cuts along y, which is refused for a hole that runs along y. Proposed: base = the view that shows the hole round (`HOLE_VIEW_BY_AXIS`); cut along y, or along x for a hole along y. `tests/unit/test_drawing_proposals.py:54` expects `front` and changes with it.
+   - Start from `build_drawing` in `scripts/flagship_drawing.py`; add details before dimensions, as there.
 4. Migration `0009_drawing_sheets` (columns: feature file Step 5), models, `drw_` prefix; `DbRevisionStore` extended so that revision, spec row and link are saved in one transaction. SQLite up, down, up **with rows** (`foreign_keys=ON`, batch rebuild of `cad_documents` is the main risk). PostgreSQL: throwaway `postgres:16` container on a spare port with `CADSTUDIO_TEST_POSTGRES_URL`, the same test with rows, then remove only that container.
 5. `drawing.create`, `drawing.edit` (engineer, admin, owner), job kind `drawing_build`, routes for options, create, sheet and preview.
 6. Layout edit (`LayoutPatch`, base revision checked on request and on save), drawing exports in the existing export route (STEP, IGES, STL give `EXPORT_UNSUPPORTED`), rollback of a drawing copies its spec row and link.
@@ -95,15 +98,15 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 **Decided with the plan:** `dimension_labels_clear` is `warn`; the preview SVG needs `artifact.download`, not the feature file's `document.read` (write the ADR in step 5); grouped callouts (`4× Ø8`) need a count field in `add_dimension` and get their own ADR after Step 4 but **before F33 closes**.
 
 **Tests at this checkpoint (Linux, FreeCAD 1.1.4):**
-- Without FreeCAD (`not freecad and not integration and not ollama and not onshape`): **2178 passed, 5 skipped, 0 failed** (10 new).
-- FreeCAD: **224 passed, 1 skipped, 0 failed**. `ruff check` and `ruff format --check` clean.
+- Without FreeCAD (`not freecad and not integration and not ollama and not onshape`): **2224 passed, 5 skipped, 0 failed** (56 new in parts 1 and 2).
+- FreeCAD: **224 passed, 1 skipped, 0 failed** after part 1. Not repeated after part 2, which changes no product path (only the flagship script calls the new layout). `ruff check` and `ruff format --check` clean.
 - F24 sheet with two clashing labels: same SVG and PDF hash as the code at `3e0f669`.
-- Flagship: 10.98 s; SVG 79, PDF 80, DXF 77 checks, all pass. Files in `output/flagship_f33/`; the sheet before this step is in `output/labels_before/` (both git-ignored).
+- Flagship with the automatic layout: 12.26 s; SVG 79, PDF 80, DXF 77 checks, all pass. Files in `output/flagship_f33/`; images `before_step4.png` and `after_step4.png` are there too (git-ignored).
 - Not run: integration, Ollama, Onshape, Vitest, Playwright, Windows.
 
 **Later, each on its own:** ISO first-angle default (F33-K2) after Step 4, with before and after drawings shown first; `examples/mounting_plate` with the API server up before `/finish-feature`; chore CH-2 (F33-HOLE-MERGE) before F38 and F39.
 
-**Resume:** `/start-feature`, then step 2. Tests: `.venv/bin/python -m pytest -q tests/unit -k drawing`; flagship: `.venv/bin/python scripts/flagship_drawing.py`.
+**Resume:** `/start-feature`, then part 3. Tests: `.venv/bin/python -m pytest -q tests/unit -k drawing`; flagship: `.venv/bin/python scripts/flagship_drawing.py`.
 Run `tests/api/test_batches_freecad.py` alone when other FreeCAD tests run in parallel: it watches for FreeCAD processes by the runtime script's path.
 
 **Questions for the owner:** none open.
@@ -187,7 +190,7 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | F33-DATA | Existing F24-era drawing data must load in v2 (ADR D-046, point 2). Test: `tests/unit/test_drawing_model_v2.py`. If a stored shape cannot load, stop and tell the owner before changing it. | high | Each Step 2 commit keeps the test green |
 | F33-SYMBOL | ISO 5456-2 graphic projection symbol: orientation not confirmed offline (sources conflict). The title block carries the **text label** `FIRST ANGLE PROJECTION` / `THIRD ANGLE PROJECTION` (`projection_label`, tied to the arrangement by a test). The graphic symbol ships only after an owner check against the standard (ISO 5456-2 or IS/SP 46). | medium | Owner check of the graphic symbol before it is drawn (Step 2g or later) |
 | F33-LEFT | RESOLVED 2026-12-22 (ADR D-046 amendment): `left` added to the model's `ViewDirection`; the C13 runtime keeps the F24 literal until Step 3 maps it (F33 spec Step 3 item 10). | — | Closed |
-| F33-2D | Section and detail **proposals** are done in 2d (`proposals.py`). Their **placement on the sheet** (beside the base view along the cut; near the anchor) is not done: `place_views` does not place sections or details yet. | medium | Step 2g or Step 3, decided at that step's start |
+| F33-2D | **RESOLVED 2026-12-23** (Step 4 part 2): `engineering/drawing_engine/sheet_layout.py` places sections and details and chooses the scale with notes, dimension lines and the isometric view counted. | — | Closed |
 | F33-DETAIL-SCALE | RESOLVED 2026-12-22: the detail ratio is absolute, relative to the real part (ISO 5455). Ø1.5 at 1:2 gives 5:1 and draws 7.5 mm, as the spec's test 4 says. The code had multiplied the sheet scale in (label 10:1); fixed in `proposals.py`, with hand tests for label and drawn size. | — | Closed |
 | F33-HATCH | RESOLVED 2026-12-23: hatch and cutting-plane line in stage b (`e704977`), detail circle in stage c (`49c1eee`). | — | Closed |
 | F33-INSP-1 | `inspect_document` (Body path) silently drops counterbores, countersinks and stepped bores (`_measure_holes` ignores them). 2d reports them as `needs_input` for any part with holes. Fix needs a C15 addition (ADR) or the F22 recognizer on the Body path. | medium | Owner decision; ADR before the inspection changes |
