@@ -80,36 +80,34 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 
 ### F33 (IN_PROGRESS, started 2026-12-22)
 
-- **Branch:** `feature/F33-drawing-workspace`. **Last code commit:** `b9532f1` (stage b, first part). **Checkpoint commit:** the `wip(F33)` commit that follows it.
-- **Phase:** Step 3, stage (b), **stopped: real FreeCAD test failure caused by F33-HOLE-Z** (see Open issues). D-047 addendum 1 is accepted. The section view code (schema, runtime, pure code, renderer, check, 5 FreeCAD tests) is **uncommitted in the working tree**; the mock adapter does not have it yet.
+- **Branch:** `feature/F33-drawing-workspace` (local only, not pushed). **Last code commit:** `e704977` (stage b, part 2). **Checkpoint commit:** the `wip(F33)` commit that follows it.
+- **Phase:** Step 3. Stages (a) and (b) are done. **Stopped before stage (c)**, as the owner asked.
 
 **Done in stage (b):**
-- `inspect_shape` in the runtime and both adapters (D-048 addendum 2). Holes come from `_measure_holes`; no second hole rule.
-- Automatic scale works for a part without a Body (a primitive).
-- The layout keeps room for the notes: `note_count` on `place_views` and `check_layout` (D-046 addendum 5). No C14 id. `auto_scale` does not take the note count yet: the Step 4 build service must pass it, or a scale can be chosen that `place_views` then refuses.
-- `formats.drawing_export` in both adapters. CONTRACTS had listed it as done in stage a3; it was not.
-- Spike on real FreeCAD (`output/spike_f33/b/sec.py`, git-ignored): the regions enclosed by a reopened section view's edges are 822 + 270 mm2 material, equal to the `Part` slice and to hand calculation (1092). Numbers are in D-047 addendum 1.
+- `4ad2015` fix: hole position along the axis (F33-HOLE-Z closed, ADR D-049 with consumers and stored values). List order and depth kept on purpose.
+- `inspect_shape`, room for notes in the layout, `formats.drawing_export` (part 1, `b9532f1`).
+- `add_section_view` in FreeCAD and mock, hatch, cut line, `A-A`, `depth` dimensions, `section_<id>_hatch_area`, `drawing_sections` true in both adapters (D-047 addendum 1, with an "Implemented" part).
+- `_drawn_between`: a depth is refused unless the bore wall is drawn without a gap.
 
-**Not started (waits for the approval):** `add_section_view`, cut line, hatch, depth, the cut-face check and its negative test, `drawing_sections` (still false in both adapters).
+**Tests at `e704977` (all seen passing, real tree):**
+- `tests/unit`, `adapters`, `agent`, `api` without FreeCAD: **1440 passed, 6 skipped**. Other folders: **613 passed**.
+- FreeCAD 1.1.4, Linux: **170 passed, 1 skipped**, batch-cancel test included (run alone).
+- `ruff check` and `ruff format --check` clean (531 files). F24 mock hashes unchanged: SVG `c6317748555bd313e1a09c31e834b5c651bcc87f6c58792cf337490e5d7dd980`, PDF `57f530201530943b2e3e29308dc95764b4ddcc1746336c93803747bac58626a3`.
+- Failing tests: none.
 
-**Tests at `b9532f1`:**
-- Non-FreeCAD suite: **1378 passed, 6 skipped, 141 deselected**.
-- FreeCAD drawing and inspect_shape tests: **17 passed** (FreeCAD 1.1.4, Linux, 61 s).
-- `ruff check` and `ruff format --check` clean (525 files). F24 mock hashes unchanged: SVG `c6317748555bd313e1a09c31e834b5c651bcc87f6c58792cf337490e5d7dd980`, PDF `57f530201530943b2e3e29308dc95764b4ddcc1746336c93803747bac58626a3`.
-- Failing tests: none. The 6 skips are optional packages.
+**Next steps, in order (start here after the owner's go-ahead):**
+1. Stage (c) `add_detail_view`: `detail_circle` on the base view, `detail_<id>_scale_measured`, params `view_id, base_view, anchor, radius_mm, ratio (2, 5, 10), label, position` (D-048 point 1). Compatibility tests in the same commit as the field. Set `drawing_details` and the C8 row to implemented only when both adapters pass.
+2. Stage (d) `add_annotation`, `set_title_block`, center marks (S6 acceptance first).
+3. Stage (e) S9 timing and the flagship run. Also open: naming guard test 6a on FreeCAD, `left` view acceptance.
+4. After Step 3, on its own: ISO first-angle default (F33-K2), with before and after flagship drawings shown to the owner before merging.
+- Step 4 note: `auto_scale` does not take the note count; the build service must pass it.
 
-**Next steps, in order (start here):**
-1. Owner decides F33-HOLE-Z. If approved: in `_measure_holes`, `base = centre.dot(axis)`; `lo, hi = (base - v1, base - v0) if flipped else (base + v0, base + v1)`, plus a FreeCAD test of the hole's lower end. Then finish the mock, unit tests, contract rows and the stage gate (steps 2 to 4 are otherwise written, uncommitted).
-2. Fields with their compatibility tests; pure region code (regions enclosed by view edges, area of those holding a material point); renderers for cut line and hatch; `section_<id>_hatch_area`.
-3. Runtime `_op_add_section_view`. `_op_export_drawing` reads only `TechDraw::DrawViewPart` objects today; section views have TypeId `TechDraw::DrawViewSection`.
-4. Real FreeCAD tests read back from saved output: a section through a blind and a through hole, and a wrong hatch that must fail. Then `drawing_sections` true in both adapters, stage gate, commit.
-5. Stages (c) detail view, (d) annotation, title block, center marks, (e) S9 timing and flagship run. Also open: naming guard test 6a on FreeCAD, `left` view acceptance.
-
-**Questions for the owner:** only F33-HOLE-Z. Settled 2026-12-23 without a contract change: F33-INSP-1 and F33-INSP-2 stay deferred to F38 (Q4 option C); F33-SYMBOL keeps the text label until the graphic is checked against the standard; F33-K2 stays its own step after Step 3 (Q5); notes use reserved room (Q7).
+**Questions for the owner:** F33-HOLE-MERGE (two bores of one diameter on one axis are reported as one hole with a wrong depth). Splitting them changes hole counts and `hole_index`, so saved drawings could point to another hole. Not needed for stage (c). Settled earlier: F33-INSP-1, F33-INSP-2 and counterbore or pocket sections wait for F38; F33-SYMBOL keeps the text label.
 
 **Commands to resume:**
-- Non-FreeCAD suite (run the folders in parallel): `python -m pytest -q -m "not freecad and not integration" tests/unit` and the same for `tests/adapters`, `tests/agent`, `tests/api`
-- FreeCAD: `python -m pytest -q -m freecad tests/adapters/test_drawing_freecad.py tests/adapters/test_drawing_stage_a_freecad.py tests/adapters/test_inspect_shape_freecad.py`
+- Non-FreeCAD (run the folders in parallel): `python -m pytest -q -m "not freecad and not integration" tests/unit`, and the same for `tests/adapters`, `tests/agent`, `tests/api`
+- FreeCAD drawing tests (run in parallel): `python -m pytest -q -m freecad` with `tests/adapters/test_drawing_freecad.py`, `test_drawing_stage_a_freecad.py`, `test_inspect_shape_freecad.py`, `test_drawing_section_freecad.py`, `test_hole_position_freecad.py`
+- Run `tests/api/test_batches_freecad.py` alone: it watches for FreeCAD processes by the runtime script's path.
 - `python -m ruff check .` and `python -m ruff format --check .`
 
 ## Environment facts
