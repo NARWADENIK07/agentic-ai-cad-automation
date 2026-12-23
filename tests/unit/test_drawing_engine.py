@@ -59,7 +59,9 @@ def drawn(
     inspection: dict[str, Any] | None = None,
 ):
     insp = inspection or plate()
-    pos = layout_views("A3", (120, 80, 10), list(views), scale, 5)
+    pos = layout_views(
+        "A3", (120, 80, 10), list(views), scale, 5, projection="third_angle"
+    )
     assert pos is not None
     return synthesize_drawing(
         insp,
@@ -172,14 +174,19 @@ def test_no_bounding_box_means_nothing_is_dimensioned():
 
 def test_auto_scale_picks_the_largest_standard_scale_that_fits_and_never_guesses():
     assert (
-        auto_scale("A3", (120, 80, 10), ["front", "top"]) == 2.0
+        auto_scale("A3", (120, 80, 10), ["front", "top"], projection="third_angle")
+        == 2.0
     )  # 2:1 fits, 5:1 does not
     assert (
-        auto_scale("A4", (120, 80, 10), ["front", "top"]) == 1.0
+        auto_scale("A4", (120, 80, 10), ["front", "top"], projection="third_angle")
+        == 1.0
     )  # 2:1 is too tall for the A4 frame
-    small = auto_scale("A4", (400, 300, 50), ["front", "top"])
+    small = auto_scale("A4", (400, 300, 50), ["front", "top"], projection="third_angle")
     assert small in STANDARD_SCALES and small < 1.0
-    assert auto_scale("A4", (1e7, 1e7, 1e7), ["front", "top"]) is None
+    assert (
+        auto_scale("A4", (1e7, 1e7, 1e7), ["front", "top"], projection="third_angle")
+        is None
+    )
     assert (
         scale_label(0.5) == "1:2"
         and scale_label(2.0) == "2:1"
@@ -192,8 +199,12 @@ def test_layout_leaves_room_for_stacked_dimensions_and_the_step_matches_the_rend
     from engineering.drawing_engine.primitives import DIM_STEP_MM as RENDER_STEP
 
     assert DIM_STEP_MM == RENDER_STEP and x_levels(plate(), ["front", "top"]) == 5
-    tight = layout_views("A3", (120, 80, 10), ["front", "top"], 1.0, 0)
-    roomy = layout_views("A3", (120, 80, 10), ["front", "top"], 1.0, 5)
+    tight = layout_views(
+        "A3", (120, 80, 10), ["front", "top"], 1.0, 0, projection="third_angle"
+    )
+    roomy = layout_views(
+        "A3", (120, 80, 10), ["front", "top"], 1.0, 5, projection="third_angle"
+    )
     assert (
         roomy["top"][1] - roomy["front"][1]
         == tight["top"][1] - tight["front"][1] + 5 * DIM_STEP_MM
@@ -205,8 +216,21 @@ def test_layout_leaves_room_for_stacked_dimensions_and_the_step_matches_the_rend
 
 
 def test_layout_is_none_when_views_do_not_fit():
-    assert layout_views("A4", (400, 300, 50), ["front", "top"], 1.0) is None
-    assert set(layout_views("A3", (120, 80, 10), ["front", "top", "right"], 1.0)) == {
+    assert (
+        layout_views(
+            "A4", (400, 300, 50), ["front", "top"], 1.0, projection="third_angle"
+        )
+        is None
+    )
+    assert set(
+        layout_views(
+            "A3",
+            (120, 80, 10),
+            ["front", "top", "right"],
+            1.0,
+            projection="third_angle",
+        )
+    ) == {
         "front",
         "top",
         "right",

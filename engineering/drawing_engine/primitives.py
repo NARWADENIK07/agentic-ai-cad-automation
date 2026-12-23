@@ -26,6 +26,7 @@ from engineering.drawing_engine.models import (
 
 from engineering.drawing_engine.labels import box_hits_line, boxes_meet, text_box
 from engineering.drawing_engine.regions import hatch_lines
+from engineering.drawing_engine.standards import projection_label
 
 DIM_OFFSET_MM = 8.0  # first dimension line distance from the view
 DIM_STEP_MM = 7.0  # distance between stacked dimension lines
@@ -65,6 +66,8 @@ FIELD_LABELS: dict[str, str] = {
 TB_COLUMNS = 4
 TB_ROWS = 5
 TB_TEXT_MM = 2.5
+PROJECTION_TEXT_MM = 2.5
+WIDE_CHAR = 0.7  # width of a capital, of the font size (Helvetica 0.61)
 
 Point = tuple[float, float]
 
@@ -256,7 +259,10 @@ def is_f33(model: DrawingModel) -> bool:
 def _title_block_f24(
     model: DrawingModel, out: Primitives, x0: float, y0: float, x1: float
 ) -> None:
-    """The F24 title block: title, source line, note, scale and sheet. Kept byte-for-byte (F24 tests)."""
+    """The F24 title block: title, source line, note, scale and sheet. Kept byte-for-byte (F24 tests).
+
+    A drawing that states its projection prints it under the sheet size (D-057); older data does not.
+    """
     out.texts.append(Text("titleblock", x0 + 3, y0 + 12, model.title, 5.0))
     out.texts.append(
         Text(
@@ -288,6 +294,11 @@ def _title_block_f24(
             "end",
         )
     )
+    if model.projection_stated:
+        # Anchored at its start with room for wide fonts: capitals are wider than the PDF writer's average.
+        label = projection_label(model.projection)
+        x = x1 - 3 - len(label) * PROJECTION_TEXT_MM * WIDE_CHAR
+        out.texts.append(Text("titleblock", x, y0 + 2, label, PROJECTION_TEXT_MM))
 
 
 def column_mm(longest_mm: float) -> float:

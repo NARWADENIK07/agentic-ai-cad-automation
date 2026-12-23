@@ -3,7 +3,7 @@
 Nothing is invented: every planned dimension carries the value measured on the source document,
 and an item that cannot be dimensioned is listed in ``skipped`` with a reason. Pure functions.
 
-Views (third-angle style sheet, model X right, Y up in the top view, Z up in the front view):
+Views (model X right, Y up in the top view, Z up in the front view; the projection only decides where they lie):
 
 * ``top`` looks down -Z: shows X (horizontal) and Y (vertical); holes with a Z axis are circles.
 * ``front`` looks along +Y: shows X (horizontal) and Z (vertical).
@@ -38,6 +38,7 @@ from engineering.drawing_engine.models import (
     STANDARD_SCALES,
     DimensionKind,
     DimensionSource,
+    Projection,
     SkippedItem,
 )
 
@@ -338,7 +339,12 @@ def x_levels(inspection: dict[str, Any], views: list[str]) -> int:
 
 
 def auto_scale(
-    sheet: str, size_mm: tuple[float, float, float], views: list[str], levels: int = 0
+    sheet: str,
+    size_mm: tuple[float, float, float],
+    views: list[str],
+    levels: int = 0,
+    *,
+    projection: Projection,
 ) -> float | None:
     """Largest standard scale at which the orthographic ``views`` fit the usable sheet area.
 
@@ -346,7 +352,10 @@ def auto_scale(
     the one ``layout_views`` produces. ``isometric`` is not laid out here and does not count.
     """
     for scale in STANDARD_SCALES:
-        if layout_views(sheet, size_mm, views, scale, levels) is not None:
+        if (
+            layout_views(sheet, size_mm, views, scale, levels, projection=projection)
+            is not None
+        ):
             return scale
     return None
 

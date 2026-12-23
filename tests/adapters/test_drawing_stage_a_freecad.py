@@ -47,7 +47,7 @@ def _pos(x, y):
 def _drawing(ex, part, *, projection, show_hidden, name):
     """Create, add the front and top views with ``show_hidden``, then every planned dimension."""
     views = ["front", "top"]
-    centers = layout_views("A3", (120, 80, 10), views, 1.0, 5)
+    centers = layout_views("A3", (120, 80, 10), views, 1.0, 5, projection="third_angle")
     run(
         ex,
         "create_drawing",

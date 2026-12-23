@@ -4448,6 +4448,7 @@ def _op_export_drawing(App, doc, params, ctx):
             "standard": _meta_get(doc, "cadstudio_standard"),
             # Drawings saved before D-048 have no record; they were drawn third-angle (audit K-2).
             "projection": _meta_get(doc, "cadstudio_projection", "third_angle"),
+            "projection_stated": _meta_get(doc, "cadstudio_projection") is not None,
             "scale": scale,
             "units": "mm",
             "views": views,

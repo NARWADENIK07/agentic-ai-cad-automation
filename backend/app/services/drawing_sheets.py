@@ -49,6 +49,7 @@ from engineering.drawing_engine.plan import plan_grouped_dimensions
 from engineering.drawing_engine.proposals import propose_views
 from engineering.drawing_engine.sheet_layout import SheetView, layout_sheet
 from engineering.drawing_engine.spec import DrawingSpec
+from engineering.drawing_engine.standards import default_projection
 from engineering.drawing_engine.titleblock import (
     GENERAL_TOLERANCES,
     MAX_FIELD_LENGTH,
@@ -61,7 +62,6 @@ from storage.revisions.paths import check_name
 JOB_KIND = "drawing_build"
 SPEC_FIELDS = ("standard", "projection", "sheet", "scale", "views", "title_block", "notes", "layout")  # fmt: skip
 PROJECTIONS = {"ISO": ["first_angle", "third_angle"], "ASME": ["third_angle"]}
-SUGGESTED_PROJECTION = {"ISO": "first_angle", "ASME": "third_angle"}
 BASE_VIEWS = ("front", "top", "left", "isometric")
 # Read from the source by the server, so a person is not asked for them.
 FILLED_FIELDS = ("source_part", "source_sha256", "source_revision")
@@ -260,7 +260,7 @@ class DrawingSheetService:
                 "holes_truncated": shape["body"].get("holes_truncated"),
             },
             "standards": [
-                {"id": s, "projections": p, "suggested_projection": SUGGESTED_PROJECTION[s]}
+                {"id": s, "projections": p, "suggested_projection": default_projection(s)}
                 for s, p in PROJECTIONS.items()
             ],
             "sheets": [
@@ -314,7 +314,7 @@ class DrawingSheetService:
                 size,
                 views,
                 "auto",
-                projection=SUGGESTED_PROJECTION[standard],  # type: ignore[arg-type]
+                projection=default_projection(standard),  # type: ignore[arg-type]
                 dimensions=[(d.view, d.kind, d.axis) for d in dims],
             ).scale
         except LayoutError:

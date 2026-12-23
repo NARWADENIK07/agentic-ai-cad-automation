@@ -25,6 +25,9 @@ from engineering.drawing_engine import (
     dxf_center_mark_omissions,
     dxf_checks,
     callout_checks,
+    arrangement_checks,
+    dxf_omits_projection,
+    export_refusal,
     hidden_hole_checks,
     label_checks,
     hole_skip_warning,
@@ -536,6 +539,7 @@ def run(
                 (size["x"], size["y"], size["z"]),
                 list(params["views"]),
                 x_levels(insp, list(params["views"])),
+                projection=params["projection"],
             )
             if scale is None:
                 raise CADError(
@@ -727,6 +731,7 @@ def run(
         sheet=state["sheet"],
         standard=state["standard"],
         projection=state["projection"],
+        projection_stated=True,
         scale=state["scale"],
         views=[_view_model(insp, state, vid) for vid in state["views"]],
         dimensions=dims,
@@ -791,13 +796,11 @@ def run(
         checks += sheet_checks(model)
         if fmt == "PDF":
             checks += vector_checks(payload)
+    elif model.projection_stated:
+        checks += arrangement_checks(model)
     status = overall_status(checks)
     if status == "fail":
-        raise _fail(
-            checks,
-            "The drawing does not match the part: "
-            + ", ".join(c["id"] for c in checks if c["status"] == "fail")[:200],
-        )
+        raise _fail(checks, export_refusal(checks))
     return (
         {
             "operation": "export_drawing",
@@ -833,6 +836,11 @@ def run(
                 **(
                     {"dxf_omitted": dxf_omissions(model), "dxf_title_block": False}
                     if fmt == "DXF"
+                    else {}
+                ),
+                **(
+                    {"dxf_projection": False}
+                    if fmt == "DXF" and dxf_omits_projection(model)
                     else {}
                 ),
                 **(

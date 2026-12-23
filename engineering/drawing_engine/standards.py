@@ -54,6 +54,14 @@ def arrangement(projection: Projection) -> Arrangement:
     return ARRANGEMENTS[projection]
 
 
+def default_projection(standard: Standard) -> Projection:
+    """The projection to suggest for ``standard``: ISO first-angle, ASME third-angle (D-057).
+
+    A suggestion only. Every request states its projection; nothing fills it in (CLAUDE.md rule 5).
+    """
+    return "third_angle" if standard == "ASME" else "first_angle"
+
+
 def projection_allowed(standard: Standard, projection: Projection) -> bool:
     """ISO offers both methods; ASME is third-angle only (ASME Y14.3)."""
     if standard == "ASME":

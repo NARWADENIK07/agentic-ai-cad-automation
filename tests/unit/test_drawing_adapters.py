@@ -48,7 +48,9 @@ def m():
 
 
 def make(m, scale=1.0, views=("front", "top"), all_dims=True, show_hidden=False):
-    centers = layout_views("A3", (120, 80, 10), list(views), scale, 5)
+    centers = layout_views(
+        "A3", (120, 80, 10), list(views), scale, 5, projection="third_angle"
+    )
     r = call(
         m,
         "create_drawing",

@@ -385,7 +385,11 @@ class FreeCADAdapter:
         size = tuple(float(box["max"][i]) - float(box["min"][i]) for i in range(3))
         try:
             scale = auto_scale(
-                str(sheet), size, list(views), x_levels(inspected.data, list(views))
+                str(sheet),
+                size,
+                list(views),
+                x_levels(inspected.data, list(views)),
+                projection=params["projection"],
             )  # type: ignore[arg-type]
         except KeyError:
             return params, None, None

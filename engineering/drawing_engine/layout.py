@@ -282,15 +282,17 @@ def layout_views(
     views: list[str],
     scale: float,
     levels: int = 0,
+    *,
+    projection: Projection,
 ) -> dict[str, tuple[float, float]] | None:
-    """F24 compatibility shim: third-angle placement, ``None`` when the views do not fit (ADR D-046).
+    """The F24 form of ``place_views``: ``None`` when the views do not fit.
 
-    Keeps the F24 output: the F24 layout was third-angle for both standards, and changing the ISO default is
-    an owner-approved visible change (Open issues F33-K2), so this shim never flips it.
+    ``projection`` has no default (D-057); F24 itself always drew third-angle. The third-angle positions are
+    the ones F24 gave.
     """
     try:
         return place_views(
-            sheet, size_mm, views, scale, projection="third_angle", levels=levels
+            sheet, size_mm, views, scale, projection=projection, levels=levels
         )
     except LayoutError as exc:
         if exc.reason == "views_do_not_fit":

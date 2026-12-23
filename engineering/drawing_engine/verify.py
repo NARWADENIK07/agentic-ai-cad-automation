@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from engineering.drawing_engine.models import (
+    Projection,
     SCALE_TOLERANCE,
     Box2D,
     DrawingModel,
@@ -36,7 +37,11 @@ from engineering.drawing_engine.primitives import (
 )
 from engineering.drawing_engine.labels import box_hits_line, boxes_meet, text_box
 from engineering.drawing_engine.regions import enclosed_area, loops_area
-from engineering.drawing_engine.standards import ARRANGEMENTS, projection_label
+from engineering.drawing_engine.standards import (
+    ARRANGEMENTS,
+    projection_allowed,
+    projection_label,
+)
 
 LINEAR_TOL_MM = 0.01
 
@@ -375,6 +380,97 @@ def _arrangement_measured(
     return "same"
 
 
+_PLACES = {
+    "below_front": "below the front view",
+    "above_front": "above the front view",
+    "left_of_front": "left of the front view",
+    "right_of_front": "right of the front view",
+}
+
+
+def arrangement_checks(model: DrawingModel) -> list[dict[str, Any]]:
+    """``projection_arrangement``: the views lie where the stated projection puts them. Empty without a front view
+    or without another view to compare it with.
+
+    The message of a failure names the stated and the drawn projection, the views, and what to do (D-057).
+    """
+    # A section shares its direction with a plain view but is not part of the projection arrangement.
+    plain = [v for v in model.views if v.kind not in ("section", "detail")]
+    front = next((v for v in plain if v.id == "front" or v.direction == "front"), None)
+    top = next((v for v in plain if v.direction == "top"), None)
+    sides = [
+        v
+        for d in ("right", "left")
+        if (v := next((x for x in plain if x.direction == d), None))
+    ]
+    if front is None or (top is None and not sides):
+        return []
+    # ``side`` when there is one, as before; both are named by their direction.
+    names = {"side" if len(sides) == 1 else v.direction: v for v in sides}
+    if top is not None:
+        names = {"top": top, **names}
+
+    def wanted(projection: Projection) -> dict[str, str]:
+        rule = ARRANGEMENTS[projection]
+        by = {"top": rule.top, "right": rule.right_side, "left": rule.left_side}
+        return {k: by[v.direction] for k, v in names.items()}
+
+    expected = wanted(model.projection)
+    measured = {
+        k: _arrangement_measured(front, v, 1, "below_front", "above_front")
+        if k == "top"
+        else _arrangement_measured(front, v, 0, "left_of_front", "right_of_front")
+        for k, v in names.items()
+    }
+    message = f"{model.projection} arrangement"
+    wrong = [k for k in names if expected[k] != measured[k]]
+    if wrong:
+        other: Projection = (
+            "first_angle" if model.projection == "third_angle" else "third_angle"
+        )
+        drawn = (
+            projection_label(other)
+            if measured == wanted(other)
+            else "neither first nor third angle"
+        )
+        found = ", ".join(
+            f"{names[k].id!r} is {_PLACES.get(measured[k], 'level with the front view')}"
+            for k in wrong
+        )
+        places = ", ".join(f"{names[k].id!r} {_PLACES[expected[k]]}" for k in wrong)
+        message = (
+            f"The sheet states {projection_label(model.projection)}, but its views are drawn as {drawn}: {found}. "
+            f"To fix it, place {places}"
+        )
+        if measured == wanted(other) and projection_allowed(model.standard, other):
+            message += f", or make the drawing again with the projection {other}"
+        elif model.standard == "ASME":
+            message += "; ASME allows only third-angle"
+        message += "."
+    return [
+        _check(
+            "projection_arrangement",
+            "drawing",
+            expected,
+            measured,
+            None,
+            "",
+            not wrong,
+            message,
+        )
+    ]
+
+
+def export_refusal(checks: list[dict[str, Any]]) -> str:
+    """The error text of a refused export. A wrong arrangement is explained; other checks are named by id."""
+    failed = [c for c in checks if c["status"] == "fail"]
+    told = [c for c in failed if c["id"] == "projection_arrangement"]
+    ids = ", ".join(c["id"] for c in failed if c not in told)[:200]
+    if not told:
+        return f"The drawing does not match the part: {ids}"
+    return told[0]["message"] + (f" Other failed checks: {ids}" if ids else "")
+
+
 def sheet_checks(model: DrawingModel) -> list[dict[str, Any]]:
     """F33 2g checks of a sheet built with v2 data (generated title block). Measurements, never a verdict.
 
@@ -385,40 +481,7 @@ def sheet_checks(model: DrawingModel) -> list[dict[str, Any]]:
     the notes block (D-046 addendum 5), and views may not reach into it. A sheet without v2 data fails ``titleblock_fields``: F24 data
     has no generated title block.
     """
-    checks: list[dict[str, Any]] = []
-    arrangement = ARRANGEMENTS[model.projection]
-    # A section shares its direction with a plain view but is not part of the projection arrangement.
-    plain = [v for v in model.views if v.kind not in ("section", "detail")]
-    front = next((v for v in plain if v.id == "front" or v.direction == "front"), None)
-    top = next((v for v in plain if v.direction == "top"), None)
-    side = next((v for v in plain if v.direction in ("right", "left")), None)
-    if front is not None and top is not None:
-        expected = {"top": arrangement.top}
-        measured = {
-            "top": _arrangement_measured(front, top, 1, "below_front", "above_front")
-        }
-        if side is not None:
-            expected["side"] = (
-                arrangement.right_side
-                if side.direction == "right"
-                else arrangement.left_side
-            )
-            measured["side"] = _arrangement_measured(
-                front, side, 0, "left_of_front", "right_of_front"
-            )
-        passed = all(expected[k] == measured[k] for k in expected)
-        checks.append(
-            _check(
-                "projection_arrangement",
-                "drawing",
-                expected,
-                measured,
-                None,
-                "",
-                passed,
-                f"{model.projection} arrangement",
-            )
-        )
+    checks = arrangement_checks(model)
     label = projection_label(model.projection)
     drawn = f"Projection: {label}"
     texts = [t.text for t in build_primitives(model).texts]
@@ -1231,4 +1294,22 @@ def dxf_title_block_warning() -> dict[str, str]:
     return {
         "code": DXF_TITLE_BLOCK_CODE,
         "message": "The DXF has no title block. It is in the SVG and PDF.",
+    }
+
+
+DXF_PROJECTION_CODE = "DXF_OMITS_PROJECTION"
+
+
+def dxf_omits_projection(model: DrawingModel) -> bool:
+    """True for a plain sheet that prints its projection: the DXF does not have it. With a title block the
+    warning ``DXF_OMITS_TITLE_BLOCK`` covers it, and older data states no projection anywhere."""
+    return model.projection_stated and not model.title_block
+
+
+def dxf_projection_warning(projection: Projection) -> dict[str, str]:
+    """The export warning of the DXF of a plain sheet (D-057)."""
+    return {
+        "code": DXF_PROJECTION_CODE,
+        "message": f"The DXF does not state its projection. It is {projection_label(projection)}, as printed on the "
+        "SVG and PDF.",
     }

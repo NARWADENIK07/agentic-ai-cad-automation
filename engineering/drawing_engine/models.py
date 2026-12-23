@@ -296,6 +296,9 @@ class DrawingModel(BaseModel):
     # F33 (ADR D-046). Optional on read. ``projection`` defaults to third-angle because that is what
     # F24 always drew (audit K-2), not a value invented for a new drawing.
     projection: Projection = "third_angle"
+    # D-057. True when the document records its projection. Without a record the default above is only what F24
+    # drew: the sheet then states nothing and its arrangement is not judged, as before.
+    projection_stated: bool = False
     title_block: dict[str, str] = Field(default_factory=dict)
     notes: list[str] = Field(default_factory=list)
     spec_hash: str | None = None

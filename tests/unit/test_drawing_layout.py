@@ -64,17 +64,31 @@ def test_front_and_top_only_third_and_first_angle() -> None:
     )
 
 
-def test_f24_shim_keeps_third_angle_output() -> None:
-    # F24 always drew third-angle (ADR D-046). The shim returns the same hand values.
-    _close(layout_views("A3", SIZE, ["front", "top"], 1.0) or {}, THIRD_FT)
+def test_the_f24_form_has_the_f24_positions_and_no_projection_of_its_own() -> None:
+    # F24 always drew third-angle; those hand values stay. D-057: the projection must be named.
+    first = layout_views("A3", SIZE, ["front", "top"], 1.0, projection="first_angle")
+    _close(first or {}, FIRST_FT)
+    with pytest.raises(TypeError):
+        layout_views("A3", SIZE, ["front", "top"], 1.0)
+    _close(
+        layout_views("A3", SIZE, ["front", "top"], 1.0, projection="third_angle") or {},
+        THIRD_FT,
+    )
 
 
 def test_exact_fit_is_allowed_and_one_millimetre_more_is_not() -> None:
     # A3 usable width 400 mm; total = width + 2 * 25 mm gap. Width 350 fits exactly; 351 does not.
-    exact = layout_views("A3", (350.0, 80.0, 10.0), ["front", "top"], 1.0)
+    exact = layout_views(
+        "A3", (350.0, 80.0, 10.0), ["front", "top"], 1.0, projection="third_angle"
+    )
     assert exact is not None
     assert exact["front"] == pytest.approx((210.0, 106.0))
-    assert layout_views("A3", (351.0, 80.0, 10.0), ["front", "top"], 1.0) is None
+    assert (
+        layout_views(
+            "A3", (351.0, 80.0, 10.0), ["front", "top"], 1.0, projection="third_angle"
+        )
+        is None
+    )
 
 
 def test_views_that_do_not_fit_raise_views_do_not_fit() -> None:
@@ -84,7 +98,12 @@ def test_views_that_do_not_fit_raise_views_do_not_fit() -> None:
             "A4", (400.0, 80.0, 10.0), ["front", "top"], 1.0, projection="third_angle"
         )
     assert info.value.reason == "views_do_not_fit"
-    assert layout_views("A4", (400.0, 80.0, 10.0), ["front", "top"], 1.0) is None
+    assert (
+        layout_views(
+            "A4", (400.0, 80.0, 10.0), ["front", "top"], 1.0, projection="third_angle"
+        )
+        is None
+    )
 
 
 def test_override_that_overlaps_another_view_is_refused_with_both_ids() -> None:

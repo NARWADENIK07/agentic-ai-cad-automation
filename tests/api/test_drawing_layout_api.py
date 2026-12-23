@@ -323,7 +323,9 @@ def test_a_view_on_the_wrong_side_fails_the_checks_and_saves_nothing(shop) -> No
     done = shop.finished(job.json()["job_id"])
     assert done["status"] == "failed", done
     assert done["error"]["code"] == "GEOMETRY_VALIDATION_FAILED"
-    assert "projection_arrangement" in done["error"]["message"]
+    message = done["error"]["message"]
+    assert "states FIRST ANGLE PROJECTION" in message and "'v_top' is above" in message
+    assert "place 'v_top' below the front view" in message
     assert revisions(shop) == [base]
     assert len(list((shop.api.runtime.workspace / "artifacts").rglob("*.svg"))) == 1
 

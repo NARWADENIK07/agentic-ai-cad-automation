@@ -1085,3 +1085,29 @@ Decision:
 - Point 6: horizontal dimensions stay 7 mm apart, vertical ones are 15 mm apart (more for texts above `999.99`), and the layout keeps that room, so a sheet with many rows of holes may get a smaller scale than before. A text that does not fit stands left of or below its line.
 - Point 7: a second check, `dimension_holes_<id>`, compares **which** holes a grouped dimension stands for with the plan made again from the measured part. The count alone would accept a callout for the wrong four holes.
 - Found on the way: a third-angle sheet with an isometric view and notes could be refused, because the layout rounds a center to 0.001 mm and the guard for the notes allowed 0.000001 mm. The guard now allows 0.001 mm.
+
+## D-057 First-angle for ISO drawings, and every new sheet states its projection (K-2)
+
+**Status:** accepted by the owner (2026-12-23), with the label on plain sheets, the refusal of a mismatch and six additions. Closes F33-K2. Contracts 1.25. **Replacing `tests/fixtures/drawings/flagship_plate.svg` waits for the owner**, who asked to see the before and after first.
+
+**Context.** Audit K-2: an ISO sheet was laid out third-angle and did not say so. Drawings made in the app were already right (stated, suggested, checked). What was left: `layout_views` drew third-angle whatever was asked, plain sheets (without a title block) printed no projection, and a plain sheet that stated first-angle but was drawn third-angle was exported with `pass` (reproduced on FreeCAD).
+
+1. **Default.** `standards.default_projection`: ISO first-angle, ASME third-angle. It is a suggestion for a person (drawing options). A request still has to state its projection; nothing fills it in.
+2. **F24 shim.** `layout_views` and `auto_scale` have a required `projection`. Asked for third-angle, `layout_views` gives the F24 positions. The automatic scale did not depend on the projection in 2160 cases tried.
+3. **`projection_stated` (C15), additive.** True when the document records its projection (every drawing since D-048), false for older data. `projection` keeps its default third-angle for reading old data: that is what F24 drew.
+4. **Label.** A plain sheet with `projection_stated` prints `FIRST ANGLE PROJECTION` or `THIRD ANGLE PROJECTION` under the sheet size. The owner accepts the text label for F33; the graphic symbol stays open and unverified against the standard (F33-SYMBOL).
+5. **Refusal.** `projection_arrangement` now also runs on plain sheets with `projection_stated`; a mismatch fails the export. With a right and a left view it checks both, also on app sheets. The error names the stated and the drawn projection, each view with its place, and what to do. ASME is never told to use first-angle.
+6. **DXF.** TechDraw's DXF does not have the label. A plain sheet gets the warning `DXF_OMITS_PROJECTION`, which names the projection. With a title block `DXF_OMITS_TITLE_BLOCK` covers it.
+
+**Pinned by hash, must not change:**
+- F24 data without `projection_stated`: SVG and PDF of two sheets, hashes made by the code of `F32-done` (`tests/unit/test_drawing_projection.py`).
+- An F33 sheet from before grouped callouts: SVG and PDF, made by `8138b69` (`tests/unit/test_drawing_callouts.py`).
+- The app flagship, first-angle and third-angle: SVG, made by `a2cd022` (`tests/unit/test_drawing_projection.py`).
+- The F24 shim is pinned by its hand-calculated third-angle positions (`tests/unit/test_drawing_layout.py`), not by a hash of its own; the F24 hashes above are drawn at its positions.
+
+**Changes by design:**
+- A plain sheet that records its projection: the label is added. In a FreeCAD test this line is the only difference from the same sheet without a record.
+- `examples/drawing_roundtrip`: first-angle, so its views change places and it has the label.
+- `flagship_plate.svg`, when the owner agrees. No test reads it. Third-angle, today's code draws it the same except for the file checksum and the label.
+
+**Stored drawings.** No migration, no file rewritten, revisions keep their stored previews. A plain drawing with a record gets the label at its next export, and is refused there when its views do not match.

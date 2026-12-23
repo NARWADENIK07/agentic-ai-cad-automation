@@ -59,6 +59,7 @@ from cad_engine.validators.operation_validator import validate_operation
 from engineering.drawing_engine import (
     dxf_center_mark_warning,
     dxf_omission_warning,
+    dxf_projection_warning,
     dxf_title_block_warning,
 )
 from common.errors import CADError, ErrorCode
@@ -578,6 +579,8 @@ class MockAdapter:
             warnings.append(hole_warning)
         if "dxf_title_block" in data.get("report", {}):
             warnings.append(dxf_title_block_warning())
+        if "dxf_projection" in data.get("report", {}):
+            warnings.append(dxf_projection_warning(data["report"]["projection"]))
         omitted = (
             data.get("report", {}).get("dxf_omitted")
             if data.get("format") == "DXF"

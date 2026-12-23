@@ -134,5 +134,6 @@ def test_mock_and_freecad_omit_the_same_dimensions() -> None:
     assert out.data["report"]["dxf_title_block"] is False
     assert sorted(w.code for w in out.warnings) == [
         "DXF_OMITS_DIMENSIONS",
+        "DXF_OMITS_PROJECTION",
         "DXF_OMITS_TITLE_BLOCK",
     ]

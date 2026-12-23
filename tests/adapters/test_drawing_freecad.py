@@ -53,9 +53,19 @@ def pos(x, y):
     return {"x": mm(x), "y": mm(y)}
 
 
-def build_drawing(ex, part, scale=1.0, views=("front", "top"), name="dwg"):
+def build_drawing(
+    ex,
+    part,
+    scale=1.0,
+    views=("front", "top"),
+    name="dwg",
+    stated="third_angle",
+    drawn=None,
+):
     """Create the drawing and add views and every planned dimension; returns the planned dims."""
-    centers = layout_views("A3", (120, 80, 10), list(views), scale, 5)
+    centers = layout_views(
+        "A3", (120, 80, 10), list(views), scale, 5, projection=drawn or stated
+    )
     run(
         ex,
         "create_drawing",
@@ -63,7 +73,7 @@ def build_drawing(ex, part, scale=1.0, views=("front", "top"), name="dwg"):
             "source_document": part,
             "sheet": "A3",
             "standard": "ISO",
-            "projection": "third_angle",
+            "projection": stated,
             "scale": scale,
             "title": "Mounting plate",
         },

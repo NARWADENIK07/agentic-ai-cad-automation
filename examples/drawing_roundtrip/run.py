@@ -64,11 +64,19 @@ def build_part(bench: Bench, spec: dict[str, Any]) -> str:
     return bench.step("add_hole", holes, doc, "plate")
 
 
+PROJECTION = "first_angle"  # stated here; usual for ISO drawings
+
+
 def draw(bench: Bench, part: str, spec: dict[str, Any]) -> tuple[str, Any]:
     """Create the drawing with the planned views and dimensions. Returns (drawing document, dimension plan)."""
     views, scale, p = list(spec["views"]), spec["scale"], spec["plate"]
     centers = layout_views(
-        spec["sheet"], (p["length"], p["width"], p["thickness"]), views, scale, 5
+        spec["sheet"],
+        (p["length"], p["width"], p["thickness"]),
+        views,
+        scale,
+        5,
+        projection=PROJECTION,
     )
     if centers is None:
         raise ExampleError("the views do not fit on the sheet at this scale")
@@ -76,7 +84,7 @@ def draw(bench: Bench, part: str, spec: dict[str, Any]) -> tuple[str, Any]:
         "source_document": part,
         "sheet": spec["sheet"],
         "standard": "ISO",
-        "projection": "third_angle",
+        "projection": PROJECTION,
         "scale": scale,
         "title": "Mounting plate",
     }

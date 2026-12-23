@@ -91,7 +91,7 @@ def test_scale_is_the_largest_standard_one_that_fits() -> None:
 
 
 def test_the_scale_counts_what_auto_scale_leaves_out() -> None:
-    assert auto_scale("A4", PLATE, ["front", "top"]) == 1.0
+    assert auto_scale("A4", PLATE, ["front", "top"], projection="third_angle") == 1.0
     assert _layout([FRONT, TOP], sheet="A4", dimensions=()).scale == 1.0
     assert _layout([FRONT, TOP], sheet="A4", dimensions=(), note_count=15).scale == 0.5
     assert _layout([FRONT, TOP, ISO], sheet="A4", dimensions=()).scale == 0.5

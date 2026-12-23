@@ -64,7 +64,11 @@ from engineering.drawing_engine import (
     detail_target,
     dxf_center_mark_omissions,
     dxf_center_mark_warning,
+    arrangement_checks,
+    dxf_omits_projection,
+    dxf_projection_warning,
     dxf_title_block_warning,
+    export_refusal,
     callout_checks,
     hidden_hole_checks,
     label_checks,
@@ -490,13 +494,15 @@ class PrimitiveExecutor:
             checks += sheet_checks(model)
             if fmt == "PDF":
                 checks += vector_checks(target.read_bytes())
+        elif model.projection_stated:
+            checks += arrangement_checks(model)
         status = overall_status(checks)
         if status == "fail":
             target.unlink(missing_ok=True)
             failed = [c["id"] for c in checks if c["status"] == "fail"]
             return ResultEnvelope.fail(
                 ErrorCode.GEOMETRY_VALIDATION_FAILED,
-                "The drawing does not match the part: " + ", ".join(failed[:6]),
+                export_refusal(checks),
                 details={
                     "failed_checks": failed,
                     "validation": {"status": status, "checks": checks},
@@ -547,6 +553,9 @@ class PrimitiveExecutor:
         if fmt == "DXF":
             data["report"]["dxf_title_block"] = False
             warnings.append(dxf_title_block_warning())
+            if dxf_omits_projection(model):
+                data["report"]["dxf_projection"] = False
+                warnings.append(dxf_projection_warning(model.projection))
             omitted = dxf_omissions(model)
             data["report"]["dxf_omitted"] = omitted
             if omitted:
