@@ -355,3 +355,11 @@ def test_a_rollback_to_a_drawing_of_an_older_part_is_stale(shop) -> None:
     assert _roll_back(shop, first).status_code == 201
     view = export(shop, "PDF").json()
     assert view["stale"] is True and "DRAWING_SOURCE_CHANGED" in codes(view)
+
+
+def test_a_rollback_without_its_part_is_refused_and_creates_nothing(shop) -> None:
+    first = _second_revision(shop)
+    with shop.api.runtime.session_factory.begin() as session:
+        session.query(CadDocument).filter_by(name="plate").one().deleted_at = utc_now()
+    error(_roll_back(shop, first), 404, "DOCUMENT_NOT_FOUND")
+    assert len(_revisions(shop)) == 2

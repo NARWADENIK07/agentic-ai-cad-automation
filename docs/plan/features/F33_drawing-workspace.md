@@ -170,7 +170,7 @@ Run on **both** the Linux FreeCAD 1.1.4 and the CH-1 Windows FreeCAD 1.1.x (defe
 
 ### Step 6. API (`backend/app/api/v1/drawing_sheets.py`, service `backend/app/services/drawing_sheets.py`)
 
-**BUILT 2026-12-23:** options, create, sheet and preview (D-052, D-053). Layout and export are not built. Do not reuse `/drawings` (F25). All routes are project-scoped, authenticated, use the C11 envelope and the `Idempotency-Key` rules.
+**BUILT 2026-12-23:** options, create, sheet and preview (D-052, D-053); layout, export and rollback (D-054). Do not reuse `/drawings` (F25). All routes are project-scoped, authenticated, use the C11 envelope and the `Idempotency-Key` rules.
 
 | Method | Path | Purpose | Permission | Result |
 |---|---|---|---|---|
