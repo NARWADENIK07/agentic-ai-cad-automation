@@ -64,14 +64,14 @@ def projection_allowed(standard: Standard, projection: Projection) -> bool:
 def hole_callout(standard: Standard, count: int, diameter_mm: float) -> str:
     """Callout text for holes of one diameter: ``4× Ø8`` (ISO) or ``4X Ø8`` (ASME).
 
-    A single hole carries no multiplier. The diameter uses ``g`` formatting (``8``, ``6.5``) and never a
-    decimal comma. Raises ``ValueError`` for a count below 1 or a diameter at or below 0.
+    A single hole carries no multiplier. The diameter has at most 2 decimals and no trailing zeros (``8``,
+    ``6.5``, ``3.33``) and never a decimal comma. Raises ``ValueError`` for a count below 1 or a diameter at or below 0.
     """
     if count < 1:
         raise ValueError("a hole callout needs a count of at least 1")
     if not diameter_mm > 0:
         raise ValueError("a hole callout needs a diameter greater than 0")
-    diameter = f"Ø{diameter_mm:g}"
+    diameter = "Ø" + f"{diameter_mm:.2f}".rstrip("0").rstrip(".")
     if count == 1:
         return diameter
     times = "×" if standard == "ISO" else "X"

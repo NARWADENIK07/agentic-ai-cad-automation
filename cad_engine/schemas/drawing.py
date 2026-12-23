@@ -28,6 +28,7 @@ from pydantic_core import PydanticCustomError
 from cad_engine.schemas.assembly import DocName
 from cad_engine.schemas.sketch import Ident, PositiveLength
 from engineering.drawing_engine.models import (
+    MAX_HOLES_DIMENSIONED,
     VIEW_ID_PATTERN,
     STANDARD_SCALES,
     DetailRatio,
@@ -218,6 +219,10 @@ class AddDimensionParams(BaseModel):
     * ``position``: the distance of that hole's center from the lower-left corner of the view along ``axis``.
     * ``depth``: the bore length of that hole, only on a section view cut through its axis.
 
+    ``hole_indexes`` (D-056) replaces ``hole_index`` for one ``diameter`` callout of several identical holes
+    (``4× Ø8``) or one ``position`` that several holes share. The runtime measures every listed hole and refuses
+    one that differs; the count is what it measured, never a number from the caller.
+
     ``expected_mm`` is optional: the value the plan says the model has. When given, the runtime
     also checks the drawn value against it (a deliberately wrong expectation fails the call).
     """
@@ -228,10 +233,25 @@ class AddDimensionParams(BaseModel):
     kind: DimensionKind
     axis: Literal["x", "y"] | None = None
     hole_index: int | None = Field(default=None, ge=0, le=10000)
+    hole_indexes: list[Annotated[int, Field(ge=0, le=10000)]] | None = Field(
+        default=None, min_length=1, max_length=MAX_HOLES_DIMENSIONED
+    )
     expected_mm: float | None = Field(default=None, ge=0, le=1e6)
 
     @model_validator(mode="after")
     def _kind_rules(self) -> AddDimensionParams:
+        if self.hole_indexes is not None:
+            if self.hole_index is not None:
+                raise ValueError("give hole_index or hole_indexes, not both")
+            if self.kind not in ("diameter", "position"):
+                raise ValueError("hole_indexes is for a diameter or a position")
+            if len(set(self.hole_indexes)) != len(self.hole_indexes):
+                raise ValueError("hole_indexes must not repeat a hole")
+            if (self.kind == "position") != (self.axis is not None):
+                raise ValueError(
+                    "a position dimension needs an axis, a diameter dimension has none"
+                )
+            return self
         if self.kind == "length" and (self.axis is None or self.hole_index is not None):
             raise ValueError("a length dimension needs an axis and no hole_index")
         if self.kind == "diameter" and (

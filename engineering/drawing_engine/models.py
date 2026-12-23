@@ -225,16 +225,37 @@ class DimensionModel(BaseModel):
     source: DimensionSource
     p1: tuple[float, float]
     p2: tuple[float, float]
+    # D-056, optional on read: the holes this one dimension stands for, and how many were measured.
+    hole_indexes: list[int] | None = None
+    count: int | None = Field(default=None, ge=1)
 
     @model_validator(mode="after")
     def _axis_rule(self) -> DimensionModel:
         if self.kind != "diameter" and self.axis is None:
             raise ValueError("a length, position or depth dimension needs an axis")
+        if (self.hole_indexes is None) != (self.count is None):
+            raise ValueError("hole_indexes and count belong together")
+        if self.hole_indexes is not None and (
+            self.kind not in ("diameter", "position")
+            or self.count != len(set(self.hole_indexes))
+            or self.count != len(self.hole_indexes)
+        ):
+            raise ValueError(
+                "hole_indexes needs a diameter or a position, and a count of its different holes"
+            )
         return self
+
+    def text_for(self, standard: Standard) -> str:
+        """The text on a sheet of ``standard``: ``4× Ø8`` for a grouped callout, else ``text``."""
+        if self.kind == "diameter" and self.count is not None:
+            from engineering.drawing_engine.standards import hole_callout
+
+            return hole_callout(standard, self.count, self.value_mm)
+        return self.text
 
     @property
     def text(self) -> str:
-        """The text drawn on the sheet: ``120.00``, or ``Ø6.00`` for a diameter."""
+        """The text of a dimension that stands for one feature: ``120.00``, or ``Ø6.00`` for a diameter."""
         return (
             f"Ø{self.value_mm:.2f}"
             if self.kind == "diameter"
@@ -278,6 +299,11 @@ class DrawingModel(BaseModel):
     title_block: dict[str, str] = Field(default_factory=dict)
     notes: list[str] = Field(default_factory=list)
     spec_hash: str | None = None
+
+    @property
+    def grouped(self) -> bool:
+        """True for a drawing made with grouped hole callouts (D-056); an older one has no ``hole_indexes``."""
+        return any(d.hole_indexes is not None for d in self.dimensions)
 
     @model_validator(mode="after")
     def _view_references(self) -> DrawingModel:

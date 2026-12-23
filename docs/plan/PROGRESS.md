@@ -129,6 +129,9 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 **What F33 still needs before `/finish-feature`:**
 1. Done: part 7 and D-054 (e) accepted by the owner.
 2. F33-GROUPED-CALLOUTS: **in progress**, D-056 accepted by the owner (2026-12-23). Steps: 1 DXF test (done: the prefix is kept) · 2 operation and data · 3 runtime and mock · 4 planner · 5 export · 6 sheet and labels · 7 checks · 8 layout room · 9 flagship images in `output/f33_callouts/` · 10 documents and gate.
+   **Callouts (D-056), done so far:**
+   - step 1: DXF looked at on real FreeCAD: `4× Ø8` is kept; the file says ANSI_1252 but is UTF-8 (F33-DXF-CODEPAGE).
+   - step 2: `hole_indexes` in `AddDimensionParams`, `hole_indexes`, `count` and `text_for` in the drawing data; `tests/unit/test_drawing_callouts.py`.
 3. F33-K2, ISO first-angle default: before and after drawings shown first, then the F24 fixtures and flagship SVG.
 4. Step 7, the web: wizard, preview, layout editor, document page; Vitest, Playwright, axe, new baselines.
 5. Two real-FreeCAD tests of the feature file, section 6, that do not exist: an ASME third-angle sheet, and a drawing of a STEP-imported plate.
