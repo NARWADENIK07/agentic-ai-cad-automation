@@ -81,7 +81,7 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 ### F33 (IN_PROGRESS, started 2026-12-22)
 
 - **Branch:** `feature/F33-drawing-workspace`. On origin up to `37c335f` (pushed 2026-12-23); later commits are local. `plan/v2-blueprint` on origin at `85b1932`. **Last code commit:** `bbafeba` ("add this"). It was not made by the assistant; it holds the unfinished code for the two decisions below. The `wip(F33)` checkpoint follows it.
-- **Phase:** Step 3. Stages (a) to (d) are done (gate green at `574206f`). **Stage (e) started, stopped by a real FreeCAD crash (F33-DETAIL-CRASH). Waiting for the owner's approval of D-048 addendum 6.**
+- **Phase:** Step 3. Stages (a) to (d) are done (gate green at `574206f`). **Stage (e) started, stopped by a real FreeCAD crash (F33-DETAIL-CRASH). D-048 addendum 6 (the 0.5 s wait) is not approved as written: investigate first.**
 
 **Done since stage (d), tests incomplete:**
 - F33-DXF-TITLE (D-048 addendum 5): warning and report field, FreeCAD and mock.
@@ -98,8 +98,8 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 - The crash itself is not covered by a test yet.
 
 **Next steps, in order:**
-1. **Get the owner's answer on D-048 addendum 6.** If approved: build the wait in `_run_modeling`, add the real test (detail first, then dimensions, repeated), run the FreeCAD tests, commit on its own.
-2. Finish the two decisions: update the 3 tests; negative test that an undeclared missing dimension still fails; real FreeCAD test with a hole drilled from the underside (skip, report, warning, export passes); a wrongly declared skip fails `hole_<k>_hidden`; proposal and mock tests; `tests/adapters/test_drawing_concentric_freecad.py` has a counterbore from below to reuse. Add C14, C15, warning codes and report fields to CONTRACTS. Show the owner the points marked (d) in D-050.
+1. **F33-DETAIL-CRASH: investigate in the owner's order.** The owner refers to an investigation order in an earlier message, but it is not in the chat the assistant received: ask for it first. Do not build the 0.5 s wait. What is known is in D-048 addendum 6. Any fix needs the owner's approval, a real test (detail first, then dimensions, repeated) and its own commit.
+2. Finish the two decisions: update the 3 tests; negative test that an undeclared missing dimension still fails; real FreeCAD test with a hole drilled from the underside (skip, report, warning, export passes); a wrongly declared skip fails `hole_<k>_hidden`; proposal and mock tests; `tests/adapters/test_drawing_concentric_freecad.py` has a counterbore from below to reuse. Add C14, C15, warning codes and report fields to CONTRACTS.
 3. Flagship script: add the detail near the end, and move the views apart (`views_no_overlap` failed on the first layout). Then look at the rendered PDF.
 4. S9, spec limit: **at most 30 s for the flagship drawing on Linux**. `python scripts/flagship_drawing.py --runs 3` (process launch: median of 10). Report the numbers with the machine (AMD Ryzen 5 9600X, 14 GB RAM). Over the limit: stop and show the owner.
 5. Flagship run: SVG, PDF and DXF in `output/flagship_f33/`, each read back; tell the owner the path. The title block values are samples.
@@ -108,7 +108,7 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 - Step 4 notes: `auto_scale` does not take the note count, so the build service must pass it; `place_views` does not place sections or details yet (F33-2D).
 
 **Questions for the owner:**
-- Approve D-048 addendum 6 (0.5 s wait)? Asked twice in chat, not answered yet.
+- What is the investigation order for F33-DETAIL-CRASH? The message with it did not reach the assistant.
 - Was `bbafeba` meant to stay as it is? The assistant builds on top of it unless told otherwise.
 
 **Commands to resume:**
@@ -201,7 +201,7 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | F33-CENTER-DXF | S6: `makeCenterLine` refuses hole circles on FreeCAD 1.1.4 headless, so the app draws the center marks (D-048 addendum 4). The DXF and the native FreeCAD drawing have none; the DXF export warns with `DXF_OMITS_CENTER_MARKS`. | low | Accepted limit. Look again with a newer FreeCAD |
 | F33-DXF-TITLE | The DXF has the notes but not the title block (the app draws it, TechDraw writes the DXF), and no warning says so. Seen on real FreeCAD 2026-12-23. | Decided by the owner: warning `DXF_OMITS_TITLE_BLOCK` (D-048 addendum 5). Code written, tests and CONTRACTS open. Native title block text is not planned now |
 | F33-HIDDEN-HOLE | `plan_dimensions` asks for every hole along Z, also one the top view does not show (blind, or a counterbore, from the underside). `add_dimension` refuses it (`hole_not_visible`), so the drawing cannot be exported. Existing F24 limit, fail safe. | Decided by the owner: declared skip (D-050). Code written, tests and CONTRACTS open |
-| F33-DETAIL-CRASH | FreeCAD crashes when dimensions are added to a sheet that already has a detail view (stage c code; the app refuses the step). Adding the detail after the dimensions avoids it. | high | D-048 addendum 6 (0.5 s wait before closing), waiting for approval |
+| F33-DETAIL-CRASH | FreeCAD crashes when dimensions are added to a sheet that already has a detail view (stage c code; the app refuses the step). Adding the detail after the dimensions avoids it. | high | Investigate in the owner's order. The 0.5 s wait (D-048 addendum 6) is not approved as written |
 | F33-DXF-POSDIM | The DXF omits hole position dimensions: TechDraw's headless writer cannot write circle centres, so the app does not draw them into the DXF (D-048 addendum 1). The SVG and PDF carry them. Reported as `report.dxf_omitted` and warning `DXF_OMITS_DIMENSIONS`. | low | Revisit when a headless TechDraw can write position dimensions, or when the app can draw them as text (needs an ADR) |
 | F33-WIRE | The 2d to 2f rules are pure functions. Nothing calls them yet: no runtime op draws grouped callouts, side holes, depth, the title block, notes, hidden lines, sections or details. The adapters and runtime do this in Step 3. | high | F33 Step 3 |
 | F00 | `CADExecutor.run_macro` returns no `log_file`; `create_box` error says `Check log: None` | low | F02 |
