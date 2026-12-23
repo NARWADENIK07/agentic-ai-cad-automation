@@ -23,7 +23,7 @@ def drawn(source):  # noqa: F811
     return spec, layout
 
 
-def change(drawn, known=None, **patch):
+def change(drawn, known=None, placed_views=(), **patch):
     spec, layout = drawn
     return apply_patch(
         spec,
@@ -31,6 +31,7 @@ def change(drawn, known=None, **patch):
         drawn_scale=layout.scale,
         drawn_centers=layout.centers,
         known_views=known or {v.id: v for v in spec.views},
+        placed_views=placed_views,
     )
 
 
@@ -130,6 +131,55 @@ def test_a_new_scale_places_the_views_again(drawn) -> None:
     new = change(drawn, scale=0.5, positions={"iso": [350, 200]})
     assert new.scale == 0.5 and new.layout == {"iso": (350, 200)}
     assert plan_sheet(new, _plate()).layout.scale == 0.5
+
+
+def test_a_new_scale_keeps_the_views_placed_by_hand(drawn) -> None:
+    """Owner, 2026-12-23: as the notes rule does."""
+    _, layout = drawn
+    new = change(drawn, scale=0.5, placed_views=["iso", "v_top"])
+    assert new.layout == {k: layout.centers[k] for k in ("iso", "v_top")}
+    centers = plan_sheet(new, _plate()).layout.centers
+    assert {k: centers[k] for k in new.layout} == new.layout
+    # The front view lines up with the top view that was placed by hand, on its side (first angle: above it).
+    assert centers["v_front"][0] == centers["v_top"][0]
+    assert centers["v_front"][1] > centers["v_top"][1]
+
+
+@pytest.mark.parametrize("y", range(200, 248, 4))
+def test_views_of_one_projection_line_up_or_the_layout_is_refused(drawn, y) -> None:
+    """First angle: the front view goes above the top view, which was placed by hand higher and higher."""
+    only = {i: False for i in ("v_left", "iso", "sec_a", "det_b")}
+    new = change(drawn, scale=0.5, visible=only, positions={"v_top": [200, y]})
+    if y <= 224:
+        centers = plan_sheet(new, _plate()).layout.centers
+        assert centers["v_top"] == (200, y)
+        assert centers["v_front"][0] == 200 and centers["v_front"][1] > y
+    else:
+        message = refused(lambda: plan_sheet(new, _plate()), "view_outside_sheet")
+        assert "v_front" in message
+
+
+def test_top_and_side_placed_by_hand_give_the_front_its_place(drawn) -> None:
+    only = {i: False for i in ("iso", "sec_a", "det_b")}
+    spots = {"v_top": [100, 100], "v_left": [220, 170]}  # first angle: below, right
+    new = change(drawn, scale=0.5, visible=only, positions=spots)
+    assert plan_sheet(new, _plate()).layout.centers["v_front"] == (100, 170)
+    wrong = {"v_top": [100, 200], "v_left": [220, 100]}  # the top view would be above
+    new = change(drawn, scale=0.5, visible=only, positions=wrong)
+    message = refused(lambda: plan_sheet(new, _plate()), "views_do_not_fit")
+    assert "v_top" in message
+
+
+def test_a_side_view_shown_again_is_where_it_was(drawn) -> None:
+    spec, layout = drawn
+    hidden = change(drawn, visible={"v_left": False})
+    now = (hidden, plan_sheet(hidden, _plate()).layout)
+    shown = change(now, known={v.id: v for v in spec.views}, visible={"v_left": True})
+    assert (
+        "v_left" not in shown.layout
+    )  # the app places it, in line with the front view
+    centers = plan_sheet(shown, _plate()).layout.centers
+    assert centers["v_left"] == pytest.approx(layout.centers["v_left"], abs=1e-3)
 
 
 def test_hiding_and_showing(drawn) -> None:

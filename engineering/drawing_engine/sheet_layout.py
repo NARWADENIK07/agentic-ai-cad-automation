@@ -11,6 +11,7 @@ projection, then sections, details, and the isometric view last. The same input 
 * A section goes beside its base view, on the side the cut arrows point to; if that is taken, to the free spot
   nearest to it.
 * A detail goes to the free spot nearest its anchor.
+* The front, top and side views always line up: next to one with a given position the others have one place.
 * A position given by the person wins. It is checked by the rules of the finished sheet: the reserved box inside
   the usable area (``view_outside_sheet``) and no two view boxes overlapping (``views_overlap``).
 * Nothing is dropped: a view with no free spot is ``views_do_not_fit`` with its id.
@@ -324,13 +325,16 @@ def _place(
     if min(free) < -_EPS:
         raise LayoutError("views_do_not_fit", [v.id for v in plain])
     _check_final(fixed, sizes, rooms, area)  # the person's own positions, first
+    # Views of one projection line up. So next to a plain view with a given position the others have one place.
+    offsets = _line_up(plain, block, fixed) or [
+        (area[0] - whole[0] + fx * free[0], area[1] - whole[1] + fy * free[1])
+        for fx, fy in _BLOCK_PLACES
+    ]
     best: tuple[int, LayoutError] | None = None
-    for fx, fy in _BLOCK_PLACES:
-        dx = area[0] - whole[0] + fx * free[0]
-        dy = area[1] - whole[1] + fy * free[1]
+    for dx, dy in offsets:
         centers = {i: (x + dx, y + dy) for i, (x, y) in block.items()}
         centers.update(fixed)
-        missing: LayoutError | None = None
+        missing = _wrong_side(plain, block, centers, fixed)
         try:
             _check_final(centers, sizes, rooms, area)
         except LayoutError as exc:  # a fixed view lies on an automatic one here
@@ -361,6 +365,54 @@ def _place(
             best = (len(centers), missing)
     assert best is not None
     raise best[1]
+
+
+def _line_up(
+    plain: Sequence[SheetView], block: Mapping[str, Point], fixed: Mapping[str, Point]
+) -> list[Point]:
+    """The offset of the block that lines it up with the plain views in ``fixed``; empty without one.
+
+    The front view decides when its position is given. Else the top view gives the column and a side view the row.
+    """
+    given = {
+        v.direction: (fixed[v.id][0] - block[v.id][0], fixed[v.id][1] - block[v.id][1])
+        for v in plain
+        if v.id in fixed and v.id in block
+    }
+    if not given:
+        return []
+    if "front" in given:
+        return [given["front"]]
+    side = given.get("left") or given.get("right")
+    column, row = given.get("top") or side, side or given.get("top")
+    assert column is not None and row is not None
+    return [(column[0], row[1])]
+
+
+def _wrong_side(
+    plain: Sequence[SheetView],
+    block: Mapping[str, Point],
+    centers: Mapping[str, Point],
+    fixed: Mapping[str, Point],
+) -> LayoutError | None:
+    """An error when a view the person placed would lie on the wrong side of an automatic one (or the reverse).
+
+    ``block`` has every view on the side its projection asks for. Two views the person placed are not judged
+    here: the check ``projection_arrangement`` of the finished sheet does that.
+    """
+    front = next((v for v in plain if v.direction == "front"), None)
+    if front is None or not block:
+        return None
+    for v in plain:
+        if v.id == front.id or (v.id in fixed) == (front.id in fixed):
+            continue
+        k = 1 if v.direction == "top" else 0
+        wanted = block[v.id][k] - block[front.id][k]
+        if (centers[v.id][k] - centers[front.id][k]) * wanted <= 0:
+            return LayoutError(
+                "views_do_not_fit", [v.id if v.id in fixed else front.id]
+            )
+    return None
 
 
 def _check_final(

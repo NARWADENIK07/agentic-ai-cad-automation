@@ -3,15 +3,15 @@
 Pure Python. Nothing here draws or saves: the result is a new ``DrawingSpec`` that is built like any other.
 
 What the patch does not name stays where it was drawn. So the result carries the drawn scale and the drawn center
-of every view, also when the old spec said ``auto``. Only a new scale places the views again, because positions of
-another scale mean nothing. Nothing is clamped: a position that does not fit is refused by the layout rules.
+of every view, also when the old spec said ``auto``. A new scale places the views again that the app placed; a view
+a person placed stays where it is. Nothing is clamped: a position that does not fit is refused by the layout rules.
 Units: sheet mm from the lower-left corner; ``scale`` is a ratio (0.5 means 1:2).
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Annotated, Any
 
 from pydantic import (
@@ -54,7 +54,7 @@ class LayoutPatch(BaseModel):
     )
     scale: float | None = Field(
         default=None,
-        description="A standard scale as a ratio (0.5 is 1:2). A new scale places all views again.",
+        description="A standard scale as a ratio (0.5 is 1:2). The app places its views again; views placed by hand stay.",
     )
     visible: dict[_ViewId, StrictBool] = Field(
         default_factory=dict,
@@ -129,11 +129,13 @@ def apply_patch(
     drawn_scale: float,
     drawn_centers: Mapping[str, _Point],
     known_views: Mapping[str, ViewSpec],
+    placed_views: Collection[str] = (),
 ) -> DrawingSpec:
     """``spec`` with ``patch`` applied. Raises ``CADError`` (``INVALID_PARAMETERS``) with a reason.
 
     ``drawn_scale`` and ``drawn_centers`` are what the base revision shows. ``known_views`` are the views this
-    drawing had in any revision, for a hidden one that is shown again.
+    drawing had in any revision, for a hidden one that is shown again. ``placed_views`` are the ones whose position a
+    person chose: they keep it at a new scale.
     """
     data = spec.model_dump(mode="json")
     was = DrawingSpec.model_validate(
@@ -142,9 +144,11 @@ def apply_patch(
     views = _views(spec, patch.visible, known_views)
     ids = {v.id for v in views}
     rescaled = patch.scale is not None and not math.isclose(patch.scale, drawn_scale)
-    layout = (
-        {} if rescaled else {i: tuple(c) for i, c in drawn_centers.items() if i in ids}
-    )
+    layout = {
+        i: tuple(c)
+        for i, c in drawn_centers.items()
+        if i in ids and (not rescaled or i in placed_views)
+    }
     for view_id, center in patch.positions.items():
         if view_id not in ids:
             raise _bad(

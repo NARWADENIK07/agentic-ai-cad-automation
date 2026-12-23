@@ -22,6 +22,9 @@ from engineering.drawing_engine.layout_patch import LayoutPatch, apply_patch
 from engineering.drawing_engine.spec import DrawingSpec, ViewSpec
 
 
+_DOES_NOT_FIT = ("view_outside_sheet", "views_overlap", "views_do_not_fit")
+
+
 def _known_views(session: Any, scope: Any, document_id: str) -> dict[str, ViewSpec]:
     """Every view any revision of the drawing had; the newest definition of an id wins."""
     specs = DrawingSpecRepository(session, scope)
@@ -35,7 +38,7 @@ def _known_views(session: Any, scope: Any, document_id: str) -> dict[str, ViewSp
 def placed_by_person(
     patch: LayoutPatch, drawn: dict[str, Any], spec: DrawingSpec
 ) -> set[str]:
-    """The views whose position a person chose, in this change or an earlier one at the same scale."""
+    """The views whose position a person chose, in this change or an earlier one."""
     before = set(drawn.get("placed") or []) - set(patch.positions)
     now = {i for i, center in patch.positions.items() if center is not None}
     return (before | now) & set(spec.layout)
@@ -55,12 +58,29 @@ def _fit(
     except CADError as exc:
         details = exc.details or {}
         outside = set(details.get("views") or [])
-        if details.get("reason") != "view_outside_sheet" or outside & placed:
-            raise
+        free = outside & set(spec.layout) - placed
+        if details.get("reason") != "view_outside_sheet" or free != outside:
+            raise _name_placed(exc, placed) from exc
     kept = {i: c for i, c in spec.layout.items() if i not in outside}
     spec = spec.model_copy(update={"layout": kept})
-    plan_sheet(spec, shape)
+    try:
+        plan_sheet(spec, shape)
+    except CADError as exc:
+        raise _name_placed(exc, placed) from exc
     return spec, sorted(outside)
+
+
+def _name_placed(exc: CADError, placed: set[str]) -> CADError:
+    """The same refusal; when the layout does not fit, it also names the views that were placed by hand."""
+    details = exc.details or {}
+    if not placed or details.get("reason") not in _DOES_NOT_FIT:
+        return exc
+    return CADError(
+        exc.code,
+        f"{exc.message} Placed by hand and not moved: {', '.join(sorted(placed))}. "
+        "Give such a view another position, or null to let the app place it.",
+        details={**details, "placed": sorted(placed)},
+    )
 
 
 def apply_layout(
@@ -103,6 +123,7 @@ def apply_layout(
             drawn_scale=float(drawn["scale"]),
             drawn_centers=drawn["layout"],
             known_views=known,
+            placed_views=drawn.get("placed") or [],
         )
         check_spec(spec)
         sheets._capable(adapter_id, {v.kind for v in spec.views})

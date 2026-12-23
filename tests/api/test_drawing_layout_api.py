@@ -181,6 +181,33 @@ def test_more_notes_move_only_views_the_app_placed(shop) -> None:
     apply(shop, {**patch, "positions": {top: None}})  # unless the person lets go of it
 
 
+def test_a_new_scale_keeps_hand_placed_views_or_names_them(shop) -> None:
+    """Owner's change to D-054: they stay in place; when one does not fit, the edit is refused."""
+    apply(shop, moved(shop))
+    by_hand = sheet(shop)
+    spot = by_hand["layout"]["iso"]
+    apply(shop, {"base_revision_id": by_hand["revision"]["id"], "scale": 0.5})
+    small = sheet(shop)
+    assert small["scale"]["drawn"] == "1:2"
+    assert small["layout"]["iso"] == spot
+    assert small["layout"]["v_front"] != by_hand["layout"]["v_front"]  # the app's own
+
+    # Near the edge it fits at 1:2, but not at 1:1. Two revisions later it still counts as placed by hand.
+    edge = [spot[0] + 40, spot[1]]
+    apply(shop, {"base_revision_id": small["revision"]["id"], "positions": {"iso": edge}})  # fmt: skip
+    apply(shop, {"base_revision_id": sheet(shop)["revision"]["id"], "title_block": {"revision": "C"}})  # fmt: skip
+    patch = {"base_revision_id": sheet(shop)["revision"]["id"], "scale": 1.0}
+
+    def call():
+        message = error(put(shop, patch), 422, "INVALID_PARAMETERS")
+        assert "view_outside_sheet: iso" in message
+        assert "Placed by hand and not moved: iso" in message
+
+    unchanged(shop, call)
+    apply(shop, {**patch, "positions": {"iso": None}})  # the person lets go of it
+    assert sheet(shop)["scale"]["drawn"] == "1:1"
+
+
 # ---- what it refuses --------------------------------------------------------------------------
 def test_a_stale_base_is_refused_in_the_request(shop) -> None:
     first = moved(shop)
