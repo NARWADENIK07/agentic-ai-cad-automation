@@ -1174,7 +1174,7 @@ Decision:
 
 ## D-061 Dimension texts of the DXF stand where the sheet has them (F33-DXF-TEXT)
 
-**Status:** accepted by the owner (2026-12-23): points 1 to 3. The points marked (d) are details of the build. Contracts 1.29, additive.
+**Status:** built, owner has not seen the pictures. The owner approved the fix before it was built (2026-12-23), not the result. The points marked (d) are details of the build. Contracts 1.29, additive.
 
 **Context.** TechDraw writes the DXF. The app never told it where a size goes, so every size and depth stood at the center of its view, on the part and on each other. Notes were 5 mm high and 4 mm apart, centered on one point, so two notes overlapped. A DXF text height is that of a capital, so texts were also about 1.4 times as large as on the sheet.
 
