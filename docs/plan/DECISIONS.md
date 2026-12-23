@@ -1051,3 +1051,13 @@ A drawing with a check at `warn` is right but needs a look, so its file is writt
 - **Warnings.** Every export answer has all warnings: `DXF_OMITS_DIMENSIONS`, `DXF_OMITS_TITLE_BLOCK`, `DXF_OMITS_CENTER_MARKS`, `DRAWING_OMITS_HOLES`, and `DRAWING_SOURCE_CHANGED` with `stale: true` when the part changed. (d) A part that no longer exists uses the same code; the message and `stale_reason: source_missing` say so.
 - (d) **`Idempotency-Key` on the export route**, for every format. A replay returns the first answer, `stale` included.
 - **Rollback.** A rollback of a drawing copies the spec row and the link, in the transaction of the new revision. (d) It also copies the stored report, because the sheet view, the checks and the preview are read from it; both revisions then use one preview file. (d) When the part no longer exists, a rollback and a layout edit are refused (`DOCUMENT_NOT_FOUND`); exports still work.
+
+## D-055 CH-3: a rollback stores its `Idempotency-Key` under a fixed scope
+Status: approved by the owner (2026-12-23) · Chore: CH-3, branch `chore/CH-3-idempotency-scope` from `main`. The numbers D-044 to D-054 are used on branches that are not on `main` yet.
+Context: a rollback stored its key under the scope `rollback:<document name>`, and `idempotency_records.scope` is `VARCHAR(32)`. On PostgreSQL a name of 24 characters or more failed when the key was written, which is after the rollback was saved: the answer was 500 `INTERNAL_ERROR`, and every retry added another revision. SQLite does not check the length. Reproduced on postgres:16.
+Decision:
+- The scope is the fixed word `rollback`; the document name is in the fingerprint. No migration, no contract change: C11 already says that a key belongs to the project and that another request with it is a `CONFLICT`. The same key with another document name is now that conflict; before, it was accepted.
+- Keys stored under the old scope still count (`OldScope`). The same rollback is replayed, any other use of the key is a `CONFLICT`. If one old key was used for two documents, each document gets its own first answer. This lookup may be removed when no old rows are left; keys do not expire today.
+- `run_once` refuses a scope longer than the column with `ValueError` before the work starts, on every database. A test reads the code and fails when a scope is not a fixed word.
+**Limit:** a rollback that failed with 500 before the fix stored no key. A retry of such a call after the fix is a new request and adds one revision, once.
+**Not solved, not part of CH-3:** `run_once` still writes the key after the work. A crash between the two, or two calls with one key at the same moment, can do the work twice. This holds for every action that uses it.

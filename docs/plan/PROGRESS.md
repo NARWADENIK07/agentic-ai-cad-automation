@@ -143,6 +143,21 @@ Not part of F33: chore CH-3 (done on its own branch, waits for the merge) and ch
 
 **Questions for the owner:** the order of points 2 to 4.
 
+### CH-3 (chore, approved by the owner 2026-12-23): fixed idempotency scope for rollback
+
+- **Branch:** `chore/CH-3-idempotency-scope`, from `main` (`e0164aa`), pushed. **Not merged; `main` is not touched.** The owner decides about the merge.
+- **Done:** D-055. `backend/app/services/idempotency.py` (`OldScope`, length check), `backend/app/services/documents.py` (`rollback`), `tests/api/test_idempotency_scope.py`.
+- **Every place that gives `run_once` a scope:** `rollback:<name>` was the only one built from a name; fixed. Already fixed words on `main`: `request`, `batch`, `change.create`, `knowledge.add`, `rules.add`, `workflow_run`, `workflow`. On the F33 branch only: `export`, `drawing_sheet`, `drawing_layout`.
+- **Before and after on postgres:16** (first call, then the retry): 23 characters 201 and 200, 3 revisions, both times. 24, 40 and 80 characters: before 500 and 500 with 3, then 4 revisions; after 201 and 200 with 3 revisions. SQLite: 201 and 200 with 3 revisions, before and after.
+- **Tests:** Linux, FreeCAD 1.1.4.
+  - This branch: without FreeCAD **1807 passed, 6 skipped** (`main`: 1803 collected, plus 10 new); FreeCAD **151 passed, 1 skipped** (152 collected on `main` too). `main` has neither F32 nor F33, so the totals are lower than on F33.
+  - Local trial merge with F33 (thrown away, not pushed): without FreeCAD **2537 passed, 6 skipped** (2526, plus 1 new on F33 and 10 of CH-3); FreeCAD **241 passed, 1 skipped**, the same as F33. In a first run there the two timed drawing flows took 46 and 72 s (limit 30 s) beside the other parts and the user's own programs; alone 19 to 28 s. Run them alone.
+  - PostgreSQL 16: 8 passed here, and in the trial merge together with the migration tests 10 passed. The container is removed.
+  - `ruff check`, `ruff format --check` and `openapi.json` clean. Not run: Vitest and Playwright (no web change), Windows, live Onshape.
+- **When F33 and this branch meet:** delete `tests/api/test_idempotency_postgres.py` of F33 (its strict `xfail` marks fail once the fix is there; `test_idempotency_scope.py` replaces it) and close its open issue F33-IDEMPOTENCY-SCOPE. The code merges without a conflict; the documents under `docs/plan` conflict.
+- **Next:** nothing is approved. F33 goes on on its own branch (`feature/F33-drawing-workspace`); its PROGRESS there says what is left.
+- **PostgreSQL test:** `docker run -d --name <own name> --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD=... -p 127.0.0.1::5432 postgres:16`, then `CADSTUDIO_TEST_POSTGRES_URL=postgresql+psycopg://... .venv/bin/python -m pytest -m integration tests/api/test_idempotency_scope.py`, then remove only that container.
+
 ## Environment facts
 
 Filled by F00 on 2026-12-14, measured on the development machine used for F00 (Linux). Correct them whenever they change. Windows is not yet verified.
@@ -245,6 +260,7 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | F33-IDEMPOTENCY-SCOPE | **Reproduced 2026-12-23 on a throwaway postgres:16 container; fixed in chore CH-3 on `chore/CH-3-idempotency-scope` (from `main`, D-055 there), not merged yet; still open on this branch.** `idempotency_records.scope` is `VARCHAR(32)` and a rollback stores `rollback:<document name>` there (F18 code). With an `Idempotency-Key` and a document name of 24 characters or more, the rollback **is saved** and then the answer is 500 `INTERNAL_ERROR` (`StringDataRightTruncation`), because the key is written after the work. The key is not stored, so **every retry adds another revision** (24 characters: 3 revisions after the first try, 4 after the second). 23 characters work; without a key it works; SQLite does not check the length. It concerns every document, not only drawings. | high | CH-3: a fixed scope `rollback`, with the document name in the fingerprint; no migration. The test exists: `tests/api/test_idempotency_postgres.py` (`integration`; the 24 and 80 character cases are strict `xfail`. When CH-3 is merged, delete that file: `tests/api/test_idempotency_scope.py` replaces it) |
 | F19-HELLO | `cad_bridge/client.py` opens the connection, then starts FreeCAD to read its version, and only then sends `hello`. The server closes with 1008 after `hello_timeout` (5 s; 0.5 s in the bridge tests). `tests/bridge/test_bridge_freecad.py` failed once in the full FreeCAD run of 2026-12-23 beside three other shards, and passed 3 of 3 alone. The machine load as the reason is inferred, not measured. | low | Run that file alone; as its own chore, measure the CAD before connecting |
 | F33-WIRE | The 2d to 2f rules are pure functions. Nothing calls them yet: no runtime op draws grouped callouts, side holes, depth, the title block, notes, hidden lines, sections or details. The adapters and runtime do this in Step 3. | high | F33 Step 3 |
+| CH-3 | `run_once` (`backend/app/services/idempotency.py`) writes the `Idempotency-Key` after the work is done. A crash between the two, or two calls with one key at the same moment, can do the work twice (read in the code, not reproduced). Every action with a key is concerned | medium | Own chore: reserve the key before the work |
 | F00 | `CADExecutor.run_macro` returns no `log_file`; `create_box` error says `Check log: None` | low | F02 |
 | F00 | `ConeParameters` / `CreateConeOperation` lack `strict=True`, unlike other creation schemas | low | F01 or F02 |
 | F00 | Ruff runs only `E4,E7,E9,F`; import sorting, bugbear, pyupgrade and RUF022 (36 findings with defaults) deferred | low | separate chore |
