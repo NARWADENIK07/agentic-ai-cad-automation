@@ -80,8 +80,8 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 
 ### F33 (IN_PROGRESS, started 2026-12-22)
 
-- **Branch:** `feature/F33-drawing-workspace`. On origin up to `8e7aa10` (pushed 2026-12-23, with `plan/v2-blueprint` at `85b1932`); later commits are local. **Last code commit:** `49c1eee` (stage c). **Checkpoint commit:** the `wip(F33)` commit that follows it.
-- **Phase:** Step 3. Stages (a), (b) and (c) are done. **Stopped before stage (d)**, as the owner asked.
+- **Branch:** `feature/F33-drawing-workspace`. On origin up to `8e060dd` (pushed 2026-12-23, with `plan/v2-blueprint` at `85b1932`); later commits are local. **Last code commit:** `49c1eee` (stage c). **Checkpoint commit:** the `wip(F33)` commit that follows it.
+- **Phase:** Step 3. Stages (a), (b) and (c) are done. **Stage (d): S6 probe done, FAIL for `makeCenterLine`. Stopped for approval of D-048 addendum 4. No stage (d) code is written.**
 
 **Done in stage (c):**
 - `add_detail_view` in FreeCAD and mock, `detail_circle`, border and letter on the sheet, `detail_<id>_scale_measured`, `drawing_details` true in both adapters (D-047, D-048 addendum 3, both accepted).
@@ -96,14 +96,14 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 - Failing tests: none.
 
 **Next steps, in order (start here after the owner's go-ahead):**
-1. Stage (d) `add_annotation` (kinds `note`, `center_marks`) and `set_title_block` (D-048 point 1). Run the S6 acceptance for center marks first; if it fails, that row is `unsupported` with a reason. Set the C8 rows to implemented only when both adapters pass.
-2. Stage (e) S9 timing and the flagship run. Also open: naming guard test 6a on FreeCAD, `left` view acceptance.
+1. Stage (d), after D-048 addendum 4 is approved: center marks drawn by the app, `add_annotation`, `set_title_block`, in both adapters; negative tests (missing title field, mark on the wrong place, character the PDF cannot show). C8 rows to implemented only when both adapters pass. Also in this stage (owner condition 5, no approval needed): naming-guard test 6a on FreeCAD, and `left` mapped in the runtime with a fresh-process read-back.
+2. Stage (e) S9 timing and the flagship run.
 3. After Step 3, on its own: ISO first-angle default (F33-K2), with before and after flagship drawings shown to the owner before merging.
 4. Before `/finish-feature`: run `examples/mounting_plate` with the API server up (Definition of done).
 - Step 4 notes: `auto_scale` does not take the note count, so the build service must pass it; `place_views` does not place sections or details yet (F33-2D).
 - Separate chore CH-2 (F33-HOLE-MERGE), with its own ADR, before F38 and F39.
 
-**Questions for the owner:** none open. No approval is pending.
+**Questions for the owner:** D-048 addendum 4, points 1 to 11 (approval pending).
 
 **Commands to resume:**
 - Non-FreeCAD (run the folders in parallel): `python -m pytest -q -m "not freecad and not integration" tests/unit`, and the same for `tests/adapters`, `tests/agent`, `tests/api`
@@ -191,6 +191,7 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | F33-HOLE-MERGE | `_measure_holes` reports two separate bores of the same diameter on one axis (for example in two flanges) as one hole: the lower one's position with the longer one's depth (flanges bored 5 and 10 deep give 10, from the bottom). The F22 recognizer reports both. Found while closing F33-HOLE-Z; not changed. A depth dimension on such a hole is refused (`hole_not_visible`), but `inspect_document` and `inspect_shape` still report the wrong depth. | medium | **Chore CH-2, with its own ADR** (owner, 2026-12-23). To be done before F38 and F39, because the agent also reads these depths. It changes hole counts and `hole_index` |
 | F33-DELIVERED | `section_<id>_hatch_area` and `detail_<id>_scale_measured` are measured on the SVG form of the drawing, not on the delivered PDF or DXF file. An error made only by the PDF or DXF writer is not caught by them. | medium | Follow-up: read the areas and the detail ratio back from the delivered PDF and DXF. Limit to settle first: TechDraw, not the app, writes the DXF, so it may not carry the app's hatch |
 | F33-ONE-DETAIL | A base view can carry one detail only (`base_view_has_detail`), because D-047 gives a view one `detail_circle`. | low | Follow-up: several details of one view need a **new additive field** (for example `detail_circles`), with an ADR; the type of `detail_circle` does not change |
+| F33-PDF-CHARS | The PDF writer silently prints `?` for a character outside Windows-1252 (for example the single "less or equal" sign, the diameter sign U+2300, Devanagari). The SVG is right. Affects titles today; notes once they can be added. | medium | Refuse such characters (D-048 addendum 4 point 8, proposed). A font that covers more scripts is a separate feature |
 | F33-DXF-POSDIM | The DXF omits hole position dimensions: TechDraw's headless writer cannot write circle centres, so the app does not draw them into the DXF (D-048 addendum 1). The SVG and PDF carry them. Reported as `report.dxf_omitted` and warning `DXF_OMITS_DIMENSIONS`. | low | Revisit when a headless TechDraw can write position dimensions, or when the app can draw them as text (needs an ADR) |
 | F33-WIRE | The 2d to 2f rules are pure functions. Nothing calls them yet: no runtime op draws grouped callouts, side holes, depth, the title block, notes, hidden lines, sections or details. The adapters and runtime do this in Step 3. | high | F33 Step 3 |
 | F00 | `CADExecutor.run_macro` returns no `log_file`; `create_box` error says `Check log: None` | low | F02 |

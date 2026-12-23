@@ -779,6 +779,49 @@ Status: Accepted (engine-internal; no contract change). Feature: F33.
 6. **TechDraw's own border arcs** (1.01 x `Radius`) are left out of the view's edges; the app draws the border.
 7. **Limits.** One detail per base view, because D-047 gives a view one `detail_circle`. The anchor is a hole seen as a circle. A detail view takes no dimensions. Refusal reasons: `label_used`, `base_view_not_plain`, `base_view_has_detail`, `ratio_not_larger`, `hole_not_circle_in_view`, `hole_not_visible`, `radius_too_small`.
 
+### D-048 addendum 4 (2026-12-23): center marks, title block and notes (F33 stage d)
+
+**Status:** proposed. Approval pending for every point. No code is written.
+
+**Evidence, S6 (FreeCAD 1.1.4 headless, `output/spike_f33/d/`, git-ignored).**
+
+| Route | Result |
+|---|---|
+| `makeCenterLine` with one hole circle | refused: wrong number of edges |
+| `makeCenterLine` with two circles, or one circle twice, modes 0, 1 and 2 (the acceptance in the spec) | **fails**: "line creation failed" |
+| `makeCenterLine` with two straight edges, or with a face | works; one line per call |
+| `makeCosmeticLine` (two per hole) | works; kept after save and reopen; written into the DXF |
+| Side effect of `makeCosmeticLine` | the lines join the view's visible edges and widen its bounds (left side from -30 to -32 sheet mm in the test). Hole positions and overall lengths are measured from those bounds |
+
+**Decision (proposed).**
+
+1. **S6 is a fail as the spec words it.** D-048 points 1 and 3 would make center marks `unsupported`. Instead **the app draws them** in the SVG and PDF, like the hatch. TechDraw's cosmetic lines are not used, because they change the edges that every other check measures.
+2. **The DXF and the native drawing carry no center marks.** The DXF export says so in a warning (`DXF_OMITS_CENTER_MARKS`) and in `report.dxf_omitted_center_marks`.
+3. **C15, additive:** `ViewModel.center_marks`: list of `{center, radius_mm, hole_index}` in view units, default empty, only on an orthographic view.
+4. **C14, new id `view_<id>_center_marks`, with two different measurements.**
+   - Placed from: `_measure_holes`, projected by the runtime.
+   - Checked against: the F22 recognizer's hole centers, projected by the app. The mark positions are read back from the saved SVG.
+   - Pass: every mark matches one recognized hole within 0.05 sheet mm, and every recognized hole that the view shows as a circle has a mark.
+   - Shared input that remains: both rules read the same solid.
+5. **A hole the recognizer does not report gets no mark.** It is listed in `skipped` with the reason. Example: a counterbore is two holes for `_measure_holes` and none for the recognizer. An unverified mark is never drawn.
+6. **A view with center marks draws no center lines** (D-046 addendum 3 point 2), so a hole never has both.
+7. **`add_annotation` parameters:** `{kind: "note", text}` or `{kind: "center_marks", view_id}`.
+8. **Notes:** 1 to 200 characters, at most 10 notes. **Only characters the PDF font can show (Windows-1252) are accepted.** Others are refused with the character and its position. Today the PDF writer silently turns them into `?` (found now: `Ra <= 3.2` typed with the single "less or equal" sign prints as `Ra ? 3.2`). The same rule applies to title block fields.
+9. **Notes never overlap views:** `add_annotation` and the views added later are refused (reason `note_overlaps_view`) when a view reaches into the strip kept for the notes. Notes are drawn also on a sheet without a generated title block; today they would be left out silently.
+10. **`set_title_block` parameters:** `{fields}`. `source_part` and `source_sha256` come from the drawing document and are refused from the caller. Scale, sheet, projection, standard and units are computed. Everything else comes from the caller. A missing required field is refused by name. `general_tolerance` and `material` stay `Not specified` unless given.
+11. **ISO 7200:2004 field check** (read in IS 11665, the identical Indian adoption):
+
+    | ISO 7200 mandatory field | Ours |
+    |---|---|
+    | Legal owner, identification number, date of issue, title, creator | present and required |
+    | Segment/sheet number | present, computed (`1/1`) |
+    | Approval person | present, but may be empty |
+    | **Document type** | **missing** |
+
+    Proposed: add `document_type` as a required caller field (for example "Part drawing"; never filled in by the app). `approved_by` stays empty until a person approves, and the export report lists it as unfilled. The sheet does not claim conformity with ISO 7200.
+
+**Compatibility.** `center_marks` is optional on read. F24 drawings have no notes, marks or title block and stay byte-identical. A title block saved without `document_type` still loads and renders; only a new `set_title_block` call requires it.
+
 ### D-046 addendum 5 (2026-12-23): room for the notes
 
 **Status:** accepted by the owner (Q7 option A). No C14 id.
