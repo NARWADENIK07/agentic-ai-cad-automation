@@ -1064,7 +1064,7 @@ Decision:
 
 ## D-056 Grouped hole callouts (`4× Ø8`)
 
-**Status:** accepted by the owner (2026-12-23), with three changes, which are in the text: the answers under "Operation" and "Existing drawings", the origin of the 16-hole limit, and the limit of `callout_count_<id>`. Closes F33-GROUPED-CALLOUTS when built. Contracts 1.24.
+**Status:** accepted by the owner (2026-12-23), with three changes, which are in the text: the answers under "Operation" and "Existing drawings", the origin of the 16-hole limit, and the limit of `callout_count_<id>`. Closes F33-GROUPED-CALLOUTS. Contracts 1.24.
 
 **Context.** The flagship sheet has 15 dimensions: `Ø8.00` four times and every hole position twice. Grouped it has 8. The unused planner of stage 2f states false counts: it merges a blind hole into `4×` and writes `16×` for a part with 20 holes; it also repeats equal positions.
 
@@ -1078,7 +1078,7 @@ Decision:
 8. **Existing drawings.** No migration. A drawing is grouped when a stored dimension has `hole_indexes`; any other drawing is checked against the old plan and drawn as before, so its files do not change. A rollback copies the old drawing. **A layout edit of an old drawing switches it to grouped callouts.** This is an explicit exception to D-054 ("what the change does not name stays as drawn"), and the answer of the edit carries the warning `DIMENSIONS_REGROUPED`.
 9. **Limits.** Two bores on one axis are measured as one hole and count as one (F33-HOLE-MERGE, CH-2). A counterbore is not named in the callout (F33-INSP-1).
 
-**As built (2026-12-23, not yet looked at by the owner).** Where the code is more exact than the text above:
+**As built: accepted by the owner (2026-12-23)**, after looking at `before.png`, `after.png` and `after_asme.png`. Where the code is more exact than the text above:
 - Point 1: a `diameter` compares diameter and depth; a `position` compares only the coordinate, so holes of different diameters may share one position. Two listed holes that are the same circle in the view are refused.
 - Point 3: through and blind are told apart by `visible_from` when it was measured. The depth is always compared, also for through holes, so holes through places of different thickness get separate callouts. The unused planner of stage 2f groups with the same function.
 - Point 4: the **group** is listed as skipped (`hole_group_<n>`, with the reason), not each of its holes; the positions of its first 16 holes are still drawn.
