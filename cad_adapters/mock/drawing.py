@@ -23,6 +23,7 @@ from engineering.drawing_engine import (
     detail_target,
     drawing_checks,
     dxf_center_mark_omissions,
+    dxf_view_graphics_omissions,
     dxf_checks,
     callout_checks,
     arrangement_checks,
@@ -842,7 +843,11 @@ def run(
                 ],
                 "skipped": [s.model_dump() for s in model.skipped],
                 **(
-                    {"dxf_omitted": dxf_omissions(model), "dxf_title_block": False}
+                    {
+                        "dxf_omitted": dxf_omissions(model),
+                        "dxf_title_block": False,
+                        "dxf_omitted_view_graphics": dxf_view_graphics_omissions(model),
+                    }
                     if fmt == "DXF"
                     else {}
                 ),

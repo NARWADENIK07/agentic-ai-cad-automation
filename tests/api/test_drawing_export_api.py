@@ -21,7 +21,7 @@ from tests.unit.test_drawing_build import FIELDS
 
 SVG = "{http://www.w3.org/2000/svg}"
 FORMATS = ["PDF", "SVG", "DXF", "FCStd"]
-DXF_WARNINGS = {"DXF_OMITS_DIMENSIONS", "DXF_OMITS_TITLE_BLOCK", "DXF_OMITS_CENTER_MARKS"}  # fmt: skip
+DXF_WARNINGS = {"DXF_OMITS_DIMENSIONS", "DXF_OMITS_TITLE_BLOCK", "DXF_OMITS_CENTER_MARKS", "DXF_OMITS_VIEW_GRAPHICS"}  # fmt: skip
 EVIL = "<script>alert(1)</script>"
 BREAK = "x) Tj ET Q /JS (app.alert\\(1\\)) (<b>&amp;"
 
@@ -121,7 +121,10 @@ def test_the_dxf_says_what_it_leaves_out(shop) -> None:
                 abs(n - d["value_mm"]) < 0.01 for n in facts.numbers
             ), d
     assert codes(view) == DXF_WARNINGS
-    assert view["limits"]["loses"] == ["title block", "center marks", "hole position dimensions"]  # fmt: skip
+    assert view["limits"]["loses"] == [
+        "title block", "center marks", "hole position dimensions",
+        "view labels", "section hatch", "cutting-plane lines", "detail circles",
+    ]  # fmt: skip
 
 
 def test_the_native_file_is_the_stored_revision(shop) -> None:

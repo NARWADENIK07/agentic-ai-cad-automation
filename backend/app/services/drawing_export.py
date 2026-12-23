@@ -42,7 +42,13 @@ LIMITS: dict[str, dict[str, Any]] = {
         "summary": "The whole sheet as vector graphics; it cannot be edited as a drawing.",
     },
     "DXF": {
-        "loses": _APP_DRAWN,
+        "loses": [
+            *_APP_DRAWN,
+            "view labels",
+            "section hatch",
+            "cutting-plane lines",
+            "detail circles",
+        ],
         "summary": "Written by FreeCAD TechDraw, without what the app draws itself.",
     },
     "FCStd": {

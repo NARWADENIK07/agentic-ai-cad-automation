@@ -110,6 +110,7 @@ def test_edit_export_and_rollback_of_a_real_drawing(plate) -> None:  # noqa: F81
         "DXF_OMITS_DIMENSIONS",
         "DXF_OMITS_TITLE_BLOCK",
         "DXF_OMITS_CENTER_MARKS",
+        "DXF_OMITS_VIEW_GRAPHICS",
     }
     assert any("Do not scale." in t for t in facts.texts)
 

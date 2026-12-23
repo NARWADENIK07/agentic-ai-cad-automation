@@ -72,6 +72,8 @@ from engineering.drawing_engine import (
     dxf_omits_projection,
     dxf_projection_warning,
     dxf_title_block_warning,
+    dxf_view_graphics_omissions,
+    dxf_view_graphics_warning,
     export_refusal,
     callout_checks,
     hidden_hole_checks,
@@ -614,6 +616,10 @@ class PrimitiveExecutor:
             if unmarked:
                 data["report"]["dxf_omitted_center_marks"] = unmarked
                 warnings.append(dxf_center_mark_warning(unmarked))
+            undrawn = dxf_view_graphics_omissions(model)
+            if undrawn:
+                data["report"]["dxf_omitted_view_graphics"] = undrawn
+                warnings.append(dxf_view_graphics_warning(undrawn))
         return ResultEnvelope.ok_result(data, warnings=warnings, diagnostics=diag())
 
     def probe_runtime(self) -> ResultEnvelope[dict[str, Any]]:

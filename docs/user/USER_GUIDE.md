@@ -63,7 +63,7 @@ All paths start with `/api/v1/projects/{project}/documents`. Making and changing
    Equal holes share one callout, such as `4× Ø8` (`4X Ø8` in ASME). A drawing made before this existed keeps its single
    dimensions until you change its layout; the answer then says so with `DIMENSIONS_REGROUPED`.
 5. `POST /{drawing}/export` gives PDF, SVG, DXF or FCStd. Read the `warnings`: the DXF has no hole position dimensions, title
-   block or center marks.
+   block, center marks, view labels, section hatch, cutting-plane lines or detail circles. The PDF and SVG have them all.
 
 ## Knowledge and rule packs (API only)
 

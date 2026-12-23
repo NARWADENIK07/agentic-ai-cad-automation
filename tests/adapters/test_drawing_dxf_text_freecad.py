@@ -44,6 +44,9 @@ def test_a_rules_2_drawing_exports_as_before(ex, name) -> None:  # noqa: F811
         out = ex.execute("export_drawing", {"format": fmt, "name": f"o_{fmt.lower()}"}, source_document="old")  # fmt: skip
         assert out.ok, out.error
         assert _sha(out.data["file"]) == expected["sha256"][fmt], fmt
+        # The file is as before; the warning is about the file, so an old drawing has it too (D-062).
+        codes = [w.code for w in out.warnings]
+        assert ("DXF_OMITS_VIEW_GRAPHICS" in codes) == (fmt == "DXF")
         ids = [c["id"] for c in out.data["validation"]["checks"]]
         assert "dxf_text_places" not in ids
 
@@ -117,3 +120,41 @@ def test_the_sheet_and_its_pdf_do_not_change_with_rules_3(cad, name) -> None:  #
     expected = _json(name, "expected.json")["sha256"]
     assert result.preview_sha256 == expected["SVG"]
     assert _sha(_export(cad, result.document, "PDF").data["file"]) == expected["PDF"]
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_the_dxf_warnings_name_everything_the_file_lacks(cad, name) -> None:  # noqa: F811
+    """D-062. What is missing is read from the saved DXF and SVG of real FreeCAD, not from the warning's own list."""
+    spec = {**_json(name, "spec.json"), "layout_rules": 3, "layout": {}}
+    result = build_drawing(DrawingSpec.model_validate(spec), cad, RULES2 / name / "part.FCStd")  # fmt: skip
+    out = _export(cad, result.document, "DXF")
+    svg = Path(_export(cad, result.document, "SVG").data["file"]).read_text("utf-8")
+    messages = {w.code: w.message for w in out.warnings}
+    assert {
+        "DXF_OMITS_DIMENSIONS",
+        "DXF_OMITS_TITLE_BLOCK",
+        "DXF_OMITS_CENTER_MARKS",
+        "DXF_OMITS_VIEW_GRAPHICS",
+    } == set(messages)
+    said = messages["DXF_OMITS_VIEW_GRAPHICS"]
+    omitted = out.data["report"]["dxf_omitted_view_graphics"]
+
+    data = Path(out.data["file"]).read_bytes()
+    entities = _entities(data)
+    assert not [e for e in entities if e[0] == "HATCH"]
+    layers = {e.get(8, "") for e in entities}
+    texts = {t.text for t in read_texts(data)[0]}
+    groups = {
+        "label": r'<g id="view_([a-z0-9_]+)">(?:(?!</g>).)*<text',
+        "hatch": r'<g id="hatch_([a-z0-9_]+)_outline"',
+        "cut_line": r'<g id="cutline_([a-z0-9_]+)"',
+        "detail_circle": r'<g id="detailcircle_([a-z0-9_]+)"',
+    }
+    for what, pattern in groups.items():
+        on_sheet = re.findall(pattern, svg, re.DOTALL)
+        assert len([o for o in omitted if o.endswith(f":{what}")]) == len(on_sheet)
+    assert not any(x.startswith(("hatch", "cutline", "detailcircle")) for x in layers)
+    assert not texts & {"FRONT", "TOP", "LEFT", "ISOMETRIC", "A-A", "A", "B"}
+    assert "view labels" in said
+    for words in ("section hatch", "cutting-plane line", "detail circle"):
+        assert (words in said) == (name == "flagship"), words

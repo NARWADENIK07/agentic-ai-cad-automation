@@ -61,6 +61,7 @@ from engineering.drawing_engine import (
     dxf_omission_warning,
     dxf_projection_warning,
     dxf_title_block_warning,
+    dxf_view_graphics_warning,
 )
 from common.errors import CADError, ErrorCode
 from common.ids import IdPrefix, new_id
@@ -591,6 +592,9 @@ class MockAdapter:
         unmarked = data.get("report", {}).get("dxf_omitted_center_marks")
         if unmarked:
             warnings.append(dxf_center_mark_warning(unmarked))
+        undrawn = data.get("report", {}).get("dxf_omitted_view_graphics")
+        if undrawn:
+            warnings.append(dxf_view_graphics_warning(undrawn))
         return ResultEnvelope.ok_result(
             data, warnings=warnings, diagnostics=diagnostics
         )

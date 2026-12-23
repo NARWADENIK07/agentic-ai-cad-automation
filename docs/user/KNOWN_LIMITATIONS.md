@@ -25,7 +25,7 @@ What does not work yet or has not been checked, in plain words. The security reg
 - **Slider joints** keep one free axis along the face normal and do not hold a part on a face; place parts explicitly.
 - **Degrees of freedom** are computed from joint types, not reported by FreeCAD.
 - **Drawings:** one sheet per drawing, no tolerances or GD&T, at most 32 holes are dimensioned (16 in drawings made before that was raised; the rest are listed),
-  holes on side faces have no dimensions, the projection is stated as text and not as a symbol. Hole position dimensions exist in the drawing file only as text and are missing in the DXF. A
+  holes on side faces have no dimensions, the projection is stated as text and not as a symbol. Hole position dimensions exist in the drawing file only as text and are missing in the DXF, like the title block, center marks, view labels, section hatch, cutting-plane lines and detail circles. The DXF shows hidden edges as solid lines. A
   drawing does not follow its part: it is marked `stale` and you make a new one. Drawing read-back accuracy is measured on
   one synthetic drawing.
 - **Imported geometry:** recognised holes and extrusions are guesses. Multi-solid STEP is one shape; IGES must close one shell.

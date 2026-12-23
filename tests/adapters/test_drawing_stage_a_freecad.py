@@ -149,6 +149,7 @@ def test_dxf_is_written_by_techdraw_and_reread_by_the_app(ex, part) -> None:
         "DXF_OMITS_DIMENSIONS",
         "DXF_OMITS_PROJECTION",
         "DXF_OMITS_TITLE_BLOCK",
+        "DXF_OMITS_VIEW_GRAPHICS",
     ]
     assert checks["dxf_reread"]["measured"]["undeclared_missing"] == []
     assert sorted(checks["dxf_reread"]["measured"]["missing"]) == expected

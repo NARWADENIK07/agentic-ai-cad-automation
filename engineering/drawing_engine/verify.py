@@ -1136,6 +1136,48 @@ def dxf_center_mark_warning(omitted: list[str]) -> dict[str, str]:
     }
 
 
+DXF_VIEW_GRAPHICS_CODE = "DXF_OMITS_VIEW_GRAPHICS"
+_VIEW_GRAPHICS = {
+    "label": "view labels (with the scale of a detail view)",
+    "hatch": "section hatch",
+    "cut_line": "cutting-plane line",
+    "detail_circle": "detail circle",
+}
+
+
+def dxf_view_graphics_omissions(model: DrawingModel) -> list[str]:
+    """``<view>:<what>`` of everything the app draws around the views and TechDraw does not write in the DXF.
+
+    ``what`` is a key of ``_VIEW_GRAPHICS``. A cutting-plane line belongs to its section view, a detail circle to
+    the base view that carries it, as in the model.
+    """
+    found = []
+    for v in model.views:
+        drawn = {
+            "label": True,
+            "hatch": bool(v.hatch),
+            "cut_line": v.cut_line is not None,
+            "detail_circle": v.detail_circle is not None,
+        }
+        found += [f"{v.id}:{what}" for what, is_drawn in drawn.items() if is_drawn]
+    return found
+
+
+def dxf_view_graphics_warning(omitted: list[str]) -> dict[str, str]:
+    """The export warning for the omissions of ``dxf_view_graphics_omissions`` (D-062)."""
+    texts = []
+    for what, name in _VIEW_GRAPHICS.items():
+        views = [o.split(":")[0] for o in omitted if o.endswith(f":{what}")]
+        if views:
+            texts.append(f"{name}: {', '.join(views)}")
+    return {
+        "code": DXF_VIEW_GRAPHICS_CODE,
+        "message": "The DXF has no "
+        + "; no ".join(texts)
+        + ". They are in the SVG and PDF.",
+    }
+
+
 _HOLE_SKIP = re.compile(r"hole_(?:group_)?\d+")
 _HOLE_NUMBER = re.compile(r"hole_(\d+)")
 HOLE_SKIP_CODE = "DRAWING_OMITS_HOLES"

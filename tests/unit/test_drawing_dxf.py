@@ -136,4 +136,29 @@ def test_mock_and_freecad_omit_the_same_dimensions() -> None:
         "DXF_OMITS_DIMENSIONS",
         "DXF_OMITS_PROJECTION",
         "DXF_OMITS_TITLE_BLOCK",
+        "DXF_OMITS_VIEW_GRAPHICS",
     ]
+
+
+def test_the_view_graphics_warning_names_only_what_this_drawing_has() -> None:
+    """D-062: labels on every view; hatch, cut line and circle only where the model has them."""
+    from engineering.drawing_engine import (
+        dxf_view_graphics_omissions,
+        dxf_view_graphics_warning,
+    )
+
+    model = _model()
+    omitted = dxf_view_graphics_omissions(model)
+    assert omitted == [f"{v.id}:label" for v in model.views]
+    warning = dxf_view_graphics_warning(omitted)
+    assert set(warning) == {"code", "message"}
+    assert warning["code"] == "DXF_OMITS_VIEW_GRAPHICS"
+    assert "view labels" in warning["message"]
+    for absent in ("hatch", "cutting-plane", "detail circle"):
+        assert absent not in warning["message"]
+
+    full = dxf_view_graphics_warning(
+        ["top:label", "top:detail_circle", "sec_a:hatch", "sec_a:cut_line"]
+    )["message"]
+    for words in ("hatch: sec_a", "cutting-plane line: sec_a", "detail circle: top"):
+        assert words in full

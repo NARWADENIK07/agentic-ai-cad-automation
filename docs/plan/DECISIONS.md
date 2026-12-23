@@ -1174,7 +1174,7 @@ Decision:
 
 ## D-061 Dimension texts of the DXF stand where the sheet has them (F33-DXF-TEXT)
 
-**Status:** built, owner has not seen the pictures. The owner approved the fix before it was built (2026-12-23), not the result. The points marked (d) are details of the build. Contracts 1.29, additive.
+**Status:** accepted by the owner (2026-12-23) for its scope, after looking at the before and after pictures of the flagship plate and the 20-hole plate: text size and placement, notes no longer overlap. What the DXF still lacks is D-062. The points marked (d) are details of the build. Contracts 1.29, additive.
 
 **Context.** TechDraw writes the DXF. The app never told it where a size goes, so every size and depth stood at the center of its view, on the part and on each other. Notes were 5 mm high and 4 mm apart, centered on one point, so two notes overlapped. A DXF text height is that of a capital, so texts were also about 1.4 times as large as on the sheet.
 
@@ -1188,3 +1188,19 @@ Decision:
 **Not changed.** Hole position dimensions, title block, captions, section lines and center marks are still not in the DXF; the export says so. A CAD program that draws a dimension again uses its own style.
 
 **Proof.** `tests/fixtures/drawings/rules2`: two drawings saved with commit `81713d4`; SVG, PDF and DXF are the same by hash. The tests of new drawings read the DXF of real FreeCAD back: positions, overlaps (each character counted as wide as a capital is high), values.
+
+## D-062 The DXF export names the view graphics it lacks (F33-DXF-OMISSIONS)
+
+**Status:** built as the owner directed (2026-12-23): warnings only, no change to the exported file. The names of the code and the report field are details of the build. Contracts 1.30, additive.
+
+**Context.** The owner compared the DXF with the SVG. Read back from real FreeCAD files of the flagship and the 20-hole plate:
+
+- Missing with a warning already: hole position dimensions (`DXF_OMITS_DIMENSIONS`), center marks (`DXF_OMITS_CENTER_MARKS`), title block (`DXF_OMITS_TITLE_BLOCK`).
+- Missing without any warning: view labels (with the scale of a detail view), section hatch, cutting-plane line, detail circle. The app draws them; TechDraw writes the DXF.
+- **Not missing:** the leader of the hole callout. TechDraw writes it as three loose lines on the layer of the view, not in the dimension's block, where the line has length zero. Its tip is on the hole's edge.
+
+1. A DXF export has the warning `DXF_OMITS_VIEW_GRAPHICS` and `report.dxf_omitted_view_graphics` (`<view>:label|hatch|cut_line|detail_circle`), derived from the drawing model, in both adapters. The message names only what this drawing has, with its views.
+2. `limits.loses` of the DXF names the four as well.
+3. The file does not change, for old and new drawings. The warning is about the file, so the export of an old drawing has it too; its bytes are as before (`tests/fixtures/drawings/rules2`, by hash).
+
+**Logged, not built** (they need another file): thin arrowheads outside the span, and hidden edges drawn as solid lines (F33-DXF-ARROWS, F33-DXF-HIDDEN).
