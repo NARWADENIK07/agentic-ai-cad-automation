@@ -3680,8 +3680,10 @@ def _hole_in_view(source, view_rec, geom, hole_index):
     best = None
     for k, cx, cy, r in geom["circles"]:
         dist = ((cx - wanted[0]) ** 2 + (cy - wanted[1]) ** 2) ** 0.5
-        if dist <= _CIRCLE_MATCH_MM and (best is None or dist < best[0]):
-            best = (dist, k, cx, cy, r)
+        # Concentric circles (a counterbore) share a center, so the radius must match too (D-049 addendum 1).
+        off = max(dist, abs(r - hole["diameter_mm"] / 2.0))
+        if off <= _CIRCLE_MATCH_MM and (best is None or off < best[0]):
+            best = (off, k, cx, cy, r)
     if best is None:
         raise _Failure(
             "INVALID_OPERATION",

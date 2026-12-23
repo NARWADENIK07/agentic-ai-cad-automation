@@ -863,3 +863,21 @@ The layout keeps a full-width strip at the top of the frame free when the drawin
 | Revisions (`cad_revisions`) | no: the file and the validation checks | none |
 | Caches | none exist for inspections | none |
 
+### D-049 addendum 1 (2026-12-23): a hole's circle is matched by center and radius (F24 defect F33-CONCENTRIC)
+
+**Status:** accepted by the owner (2026-12-23).
+
+**Defect.** `_hole_in_view` matched a hole to a drawn circle by center only. A counterbore draws two circles with one center, so the 6 mm bore got the 12 mm circle. The value check refused the dimension ("shows 12.000 mm but the part measures 6.000 mm"), so no wrong drawing was written, but a drawing with such a view could not be exported.
+
+**Decision.** The center and the radius must both match within `_CIRCLE_MATCH_MM` (0.05 part mm). If no circle does, the call is refused with the existing reason `hole_not_visible`; the nearest circle is never used instead.
+
+**Who matches holes to the drawing:**
+
+| Function | Used by | Rule |
+|---|---|---|
+| `_hole_in_view` | diameter and position dimensions, detail views | was center only; now center and radius |
+| `_bore_wall` | depth dimensions | no circle: end points of the bore wall, which include the radius. Unchanged |
+| `_section_plane`, `_section_data` | section views | no circle: the measured hole axis. Unchanged |
+| `detail_checks` (app) | check of a detail view | center and radius in the saved SVG, radius within 0.5 % or 0.01 sheet mm. Unchanged |
+
+**Effect.** A bore that the view does not show (a counterbore cut from the far side) used to borrow the circle of the hole in front of it for its position dimensions. It is now refused. The dimension plan still asks for that hole, so such a view still cannot be exported: open issue F33-HIDDEN-HOLE.
