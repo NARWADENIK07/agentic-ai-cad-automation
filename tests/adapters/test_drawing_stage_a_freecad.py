@@ -144,7 +144,11 @@ def test_dxf_is_written_by_techdraw_and_reread_by_the_app(ex, part) -> None:
     )
     assert expected, "the flagship plate has hole positions"
     assert out.data["report"]["dxf_omitted"] == expected
-    assert [w.code for w in out.warnings] == ["DXF_OMITS_DIMENSIONS"]
+    assert out.data["report"]["dxf_title_block"] is False
+    assert sorted(w.code for w in out.warnings) == [
+        "DXF_OMITS_DIMENSIONS",
+        "DXF_OMITS_TITLE_BLOCK",
+    ]
     assert checks["dxf_reread"]["measured"]["undeclared_missing"] == []
     assert sorted(checks["dxf_reread"]["measured"]["missing"]) == expected
     data = (ex.workspace_root / "exports" / "dx_dxf.dxf").read_bytes()

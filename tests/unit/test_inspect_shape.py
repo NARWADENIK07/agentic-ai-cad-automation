@@ -65,21 +65,32 @@ def test_a_missing_source_is_refused() -> None:
     assert out.error.code == ErrorCode.DOCUMENT_NOT_FOUND
 
 
-def test_the_runtime_has_one_hole_rule() -> None:
-    """Owner condition: ``inspect_shape`` calls ``_measure_holes`` and never the F22 recognizer."""
+def _called_by(function: str) -> set[str]:
+    """Names of the functions that a runtime function calls directly."""
     tree = ast.parse(RUNTIME_SCRIPT.read_text(encoding="utf-8"))
     (fn,) = [
-        n
-        for n in tree.body
-        if isinstance(n, ast.FunctionDef) and n.name == "_op_inspect_shape"
+        n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == function
     ]
-    called = {
+    return {
         n.func.id
         for n in ast.walk(fn)
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
     }
-    assert "_measure_holes" in called
-    assert not called & {"_recognize_holes", "_recognize_features"}
+
+
+def test_the_runtime_has_one_hole_rule() -> None:
+    """Owner condition: ``inspect_shape`` uses ``_measure_holes`` and never the F22 recognizer.
+
+    Since D-050 it does so through ``_holes_with_sides``, which only adds ``visible_from``. Both inspections
+    and the export use that one function, so the hole list is the same everywhere.
+    """
+    recognizer = {"_recognize_holes", "_recognize_features", "_recognized_holes"}
+    assert "_measure_holes" in _called_by("_holes_with_sides")
+    assert not _called_by("_holes_with_sides") & recognizer
+    for operation in ("_op_inspect_shape", "_op_inspect_document"):
+        assert "_holes_with_sides" in _called_by(operation)
+    assert "_holes_with_sides" in _called_by("_op_export_drawing")
+    assert not _called_by("_op_inspect_shape") & recognizer
 
 
 def test_both_adapters_list_the_formats_the_schema_accepts() -> None:
