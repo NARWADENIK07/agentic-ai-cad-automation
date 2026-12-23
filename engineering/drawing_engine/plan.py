@@ -28,7 +28,9 @@ from engineering.drawing_engine.proposals import (
     HOLE_VIEW_BY_AXIS,
     axis_index,
     body_extent,
+    hidden_from,
     is_through,
+    view_that_shows,
 )
 from engineering.drawing_engine.models import (
     MAX_HOLES_DIMENSIONED,
@@ -78,6 +80,19 @@ def _size(inspection: dict[str, Any]) -> tuple[list[float], list[float]] | None:
     if not box or not box.get("min") or not box.get("max"):
         return None
     return list(box["min"]), list(box["max"])
+
+
+def _hidden_skip(k: int, hole: dict[str, Any], view: str) -> SkippedItem:
+    """The declared skip of a hole that ``view`` cannot show (D-050)."""
+    add = (
+        "the left view"
+        if view_that_shows(hole) == "left"
+        else "a section view through it"
+    )
+    return SkippedItem(
+        id=f"hole_{k}",
+        reason=f"hidden: the {view} view cannot show this hole as a circle; add {add} to show it",
+    )
 
 
 def plan_dimensions(inspection: dict[str, Any], views: list[str]) -> DimensionPlan:
@@ -173,6 +188,9 @@ def plan_dimensions(inspection: dict[str, Any], views: list[str]) -> DimensionPl
                     reason="the hole axis is not parallel to Z, so the top view does not show it as a circle",
                 )
             )
+            continue
+        if hidden_from(hole, "top"):
+            skipped.append(_hidden_skip(k, hole, "top"))
             continue
         dims.append(
             PlannedDimension(
@@ -301,6 +319,9 @@ def plan_feature_dimensions(
                     reason=f"the {view} view, which shows this hole round, is not in the drawing",
                 )
             )
+            continue
+        if hidden_from(hole, view):
+            skipped.append(_hidden_skip(k, hole, view))
             continue
         groups.setdefault((view, round(float(diameter), 6)), []).append(k)
         # Drawn x and y of this view are the model axes VIEW_AXES[view]; positions from the lower corner.

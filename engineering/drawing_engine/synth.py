@@ -13,6 +13,7 @@ from typing import Any
 from engineering.drawing_engine.models import DimensionModel, DrawingModel, ViewModel
 from engineering.drawing_engine.layout import view_point
 from engineering.drawing_engine.plan import VIEW_AXES, PlannedDimension, plan_dimensions
+from engineering.drawing_engine.proposals import hidden_from
 from engineering.drawing_engine.regions import cell_points
 
 CIRCLE_SEGMENTS = 48
@@ -76,7 +77,7 @@ def view_edges(
     if direction == "top":
         for hole in inspection["body"].get("holes") or []:
             c = hole.get("center_mm")
-            if c and hole.get("diameter_mm"):
+            if c and hole.get("diameter_mm") and not hidden_from(hole, "top"):
                 edges.append(
                     _circle(
                         c[0] - lo[0] - a / 2,

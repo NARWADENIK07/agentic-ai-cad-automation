@@ -64,6 +64,10 @@ from engineering.drawing_engine import (
     detail_target,
     dxf_center_mark_omissions,
     dxf_center_mark_warning,
+    dxf_title_block_warning,
+    hidden_hole_checks,
+    hole_skip_warning,
+    hole_skips,
     scale_label,
     sheet_checks,
     unfilled_fields,
@@ -476,6 +480,7 @@ class PrimitiveExecutor:
             source_model,
             list(envelope.data.get("recognized_holes", [])),
         )
+        checks += hidden_hole_checks(svg, model, source_model)
         if model.title_block:
             checks += sheet_checks(model)
             if fmt == "PDF":
@@ -527,7 +532,11 @@ class PrimitiveExecutor:
             },
         }
         warnings = list(envelope.warnings)
+        if hole_skips(model):
+            warnings.append(hole_skip_warning(model))
         if fmt == "DXF":
+            data["report"]["dxf_title_block"] = False
+            warnings.append(dxf_title_block_warning())
             omitted = dxf_omissions(model)
             data["report"]["dxf_omitted"] = omitted
             if omitted:

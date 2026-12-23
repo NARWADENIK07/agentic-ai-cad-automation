@@ -850,7 +850,7 @@ def _inspect_imported(doc, provenance):
             "solid_count": facts["solid_count"],
             "volume_mm3": facts["volume_mm3"],
             "bounding_box_mm": facts["bbox_mm"],
-            "holes": _measure_holes(shape),
+            "holes": _holes_with_sides(shape),
         },
         "features": [],
         "validation": _report(checks),
@@ -897,7 +897,7 @@ def _op_inspect_document(App, doc, params, ctx):
                 "max": [box.XMax, box.YMax, box.ZMax],
                 "size": [box.XLength, box.YLength, box.ZLength],
             },
-            holes=_measure_holes(shape),
+            holes=_holes_with_sides(shape),
         )
         checks.append(
             _check(
@@ -1017,6 +1017,55 @@ def _measure_holes(shape):
         )  # fmt: skip
     holes.sort(key=lambda h: (h[1]["axis"], h[0]))
     return [h for _, h in holes]
+
+
+_SIDES_MAX_HOLES = 16  # a drawing dimensions at most this many (MAX_HOLES_DIMENSIONED)
+
+
+def _holes_with_sides(shape):
+    """``_measure_holes`` plus ``visible_from``: the sides (``+z``, ``-x``, ...) that see a hole as a full circle.
+
+    Measured on the solid: from the rim of the hole's end, just inside the wall, 12 lines run outward past
+    the part. The hole is seen from that side when none of them meets material. Only for holes along X, Y or
+    Z, and for the first ``_SIDES_MAX_HOLES``; other holes have no such key (not measured).
+    """
+    import FreeCAD as App
+    import Part
+
+    holes = _measure_holes(shape)
+    box = shape.BoundBox
+    reach = box.DiagonalLength + 1.0
+    for hole in holes[:_SIDES_MAX_HOLES]:
+        axis = App.Vector(*hole["axis"])
+        name = next(
+            (n for n, c in zip("xyz", hole["axis"]) if abs(abs(c) - 1.0) <= 1e-6), None
+        )
+        if name is None:
+            continue
+        low = App.Vector(*hole["center_mm"])
+        across = App.Vector(axis.y, axis.z, axis.x)  # square to an axis along X, Y or Z
+        side = axis.cross(across)
+        radius = hole["diameter_mm"] / 2.0 * 0.999
+        seen = []
+        for sign, end in ((1.0, low + axis * hole["depth_mm"]), (-1.0, low)):
+            clear = True
+            for k in range(12):
+                turn = 2.0 * math.pi * k / 12
+                start = (
+                    end
+                    + across * (radius * math.cos(turn))
+                    + side * (radius * math.sin(turn))
+                )
+                line = Part.makeLine(
+                    start + axis * (sign * 1e-3), start + axis * (sign * reach)
+                )
+                if line.distToShape(shape)[0] <= 1e-6:
+                    clear = False
+                    break
+            if clear:
+                seen.append(("+" if sign > 0 else "-") + name)
+        hole["visible_from"] = seen
+    return holes
 
 
 # ------------------------------------------------ feature recognition v0 (F22)
@@ -2954,7 +3003,7 @@ def _op_inspect_shape(App, doc, params, ctx):
                 "max": [box.XMax, box.YMax, box.ZMax],
                 "size": [box.XLength, box.YLength, box.ZLength],
             },
-            "holes": _measure_holes(shape),
+            "holes": _holes_with_sides(shape),
         },
         "validation": _report(
             [
@@ -4250,7 +4299,7 @@ def _op_export_drawing(App, doc, params, ctx):
                     "min": [box.XMin, box.YMin, box.ZMin],
                     "max": [box.XMax, box.YMax, box.ZMax],
                 },
-                "holes": _measure_holes(shape),
+                "holes": _holes_with_sides(shape),
             },
         },
         "source_changed": current is not None and current != stored,

@@ -26,6 +26,7 @@ from engineering.drawing_engine.models import (
 from engineering.drawing_engine.pdf import pdf_text, read_pdf
 from engineering.drawing_engine.layout import view_point
 from engineering.drawing_engine.plan import VIEW_AXES, PlannedDimension
+from engineering.drawing_engine.proposals import hidden_from
 from engineering.drawing_engine.dxf import read_dxf
 from engineering.drawing_engine.primitives import (
     FIELD_LABELS,
@@ -984,4 +985,93 @@ def dxf_center_mark_warning(omitted: list[str]) -> dict[str, str]:
             + ", ".join(omitted)
             + ". They are in the SVG and PDF."
         ),
+    }
+
+
+_HOLE_SKIP = re.compile(r"hole_\d+")
+HOLE_SKIP_CODE = "DRAWING_OMITS_HOLES"
+
+
+def hole_skips(model: DrawingModel) -> list[str]:
+    """Ids of the holes that the plan declares as skipped."""
+    return [s.id for s in model.skipped if _HOLE_SKIP.fullmatch(s.id)]
+
+
+def hole_skip_warning(model: DrawingModel) -> dict[str, str]:
+    """The export warning for holes without dimensions (D-050). The ids are in ``report.skipped``."""
+    listed = [
+        f"{s.id} ({s.reason})" for s in model.skipped if s.id in hole_skips(model)
+    ]
+    return {
+        "code": HOLE_SKIP_CODE,
+        "message": "These holes have no dimensions on this drawing: "
+        + "; ".join(listed),
+    }
+
+
+def hidden_hole_checks(
+    svg: bytes, model: DrawingModel, source_model: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """``hole_<k>_hidden``: a hole skipped as hidden is really not drawn as a circle (D-050).
+
+    Declared from: rays on the solid (``visible_from``, the runtime). Checked against: the circles in the saved
+    SVG, which come from TechDraw's own hidden-line removal. Shared input: the hole's position and diameter.
+    A drawn circle with the hole's center and diameter fails the export, so a wrong skip is never accepted.
+    """
+    tops = [v for v in model.views if v.kind == "orthographic" and v.direction == "top"]
+    declared = set(hole_skips(model))
+    hidden = [
+        (k, hole)
+        for k, hole in enumerate(source_model["body"].get("holes") or [])
+        if f"hole_{k}" in declared
+        and abs(hole["axis"][2]) > 1 - 1e-6
+        and hidden_from(hole, "top")
+    ]
+    if not tops or not hidden:
+        return []
+    root = ET.fromstring(svg)
+    height = float((root.get("viewBox") or "0 0 0 0").split()[3])
+    box = source_model["body"]["bounding_box_mm"]
+    mid = [(a + b) / 2 for a, b in zip(box["min"], box["max"])]
+    checks = []
+    for k, hole in hidden:
+        shown = []
+        for v in tops:
+            x, y = view_point("top", [c - m for c, m in zip(hole["center_mm"], mid)])
+            at = (
+                v.center_mm[0] + x * v.scale,
+                height - (v.center_mm[1] + y * v.scale),
+            )
+            radius = hole["diameter_mm"] / 2 * v.scale
+            fits = (_fit_circle(p) for p in _svg_polylines(root, f"view_{v.id}"))
+            if any(
+                math.dist(f[0], at) <= CENTER_MARK_TOL_MM
+                and abs(f[1] - radius) <= max(0.01 * radius, _ROUNDING_GAP_MM)
+                for f in fits
+                if f
+            ):
+                shown.append(v.id)
+        checks.append(
+            _check(
+                f"hole_{k}_hidden",
+                "drawing",
+                [],
+                shown,
+                None,
+                "",
+                not shown,
+                "" if not shown else "the hole is declared hidden, but a view shows it",
+            )
+        )
+    return checks
+
+
+DXF_TITLE_BLOCK_CODE = "DXF_OMITS_TITLE_BLOCK"
+
+
+def dxf_title_block_warning() -> dict[str, str]:
+    """The export warning of every DXF: TechDraw writes it, the app draws the title block (D-048 addendum 5)."""
+    return {
+        "code": DXF_TITLE_BLOCK_CODE,
+        "message": "The DXF has no title block. It is in the SVG and PDF.",
     }

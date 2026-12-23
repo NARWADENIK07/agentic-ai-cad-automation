@@ -24,6 +24,9 @@ from engineering.drawing_engine import (
     drawing_checks,
     dxf_center_mark_omissions,
     dxf_checks,
+    hidden_hole_checks,
+    hole_skip_warning,
+    hole_skips,
     scale_label,
     sheet_checks,
     unfilled_fields,
@@ -56,6 +59,7 @@ from engineering.drawing_engine.models import (
     ViewModel,
     usable_rect,
 )
+from engineering.drawing_engine.proposals import hidden_from
 from engineering.drawing_engine.titleblock import MAX_NOTES
 
 LINEAR_TOL_MM = 0.01
@@ -253,7 +257,7 @@ def _add_detail(
     }
     new = {**state, "views": {**views, vid: view}}
     edges = _detail_model(insp, new, vid).edges
-    if not edges:  # the simulated part draws its holes only in the top view
+    if not edges or hidden_from(hole, base["direction"]):
         raise _refuse(
             ErrorCode.INVALID_OPERATION,
             f"Hole {k} does not appear as a visible circle in view {bid!r}.",
@@ -309,7 +313,7 @@ def _center_marks(
     mid = [(a + b) / 2 for a, b in zip(box["min"], box["max"])]
     marks, skipped = [], []
     for k, hole in enumerate(insp["body"].get("holes") or []):
-        if _principal(hole["axis"]) != 2:
+        if _principal(hole["axis"]) != 2 or hidden_from(hole, "top"):
             continue
         c = hole["center_mm"]
         if any(
@@ -766,6 +770,7 @@ def run(
     }
     checks += section_checks(svg, model) + detail_checks(svg, model, targets)
     checks += center_mark_checks(svg, model, marked, insp, _recognized(insp))
+    checks += hidden_hole_checks(svg, model, insp)
     if model.title_block:
         checks += sheet_checks(model)
         if fmt == "PDF":
@@ -803,7 +808,11 @@ def run(
                 for d in model.dimensions
             ],
             "skipped": [s.model_dump() for s in model.skipped],
-            **({"dxf_omitted": dxf_omissions(model)} if fmt == "DXF" else {}),
+            **(
+                {"dxf_omitted": dxf_omissions(model), "dxf_title_block": False}
+                if fmt == "DXF"
+                else {}
+            ),
             **(
                 {"dxf_omitted_center_marks": dxf_center_mark_omissions(model)}
                 if fmt == "DXF" and marked
@@ -815,6 +824,7 @@ def run(
                 else {}
             ),
         },
+        **({"hole_warning": hole_skip_warning(model)} if hole_skips(model) else {}),
         "simulated": True,
     }, None
 
@@ -855,6 +865,13 @@ def _plan_one(
             details={"holes": len(holes)},
         )
     h = holes[hole]
+    if hidden_from(h, "top"):
+        raise _refuse(
+            ErrorCode.INVALID_OPERATION,
+            f"Hole {hole} does not appear as a visible circle in the top view.",
+            "hole_not_visible",
+            hole_index=hole,
+        )
     box = insp["body"]["bounding_box_mm"]
     if kind == "diameter":
         return PlannedDimension(

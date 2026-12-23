@@ -31,6 +31,9 @@ from engineering.drawing_engine.models import Standard, scale_label
 # Which plain view looks straight down a hole's axis (index 0 = X, 1 = Y, 2 = Z), so the hole is a circle.
 HOLE_VIEW_BY_AXIS: dict[int, str] = {0: "right", 1: "front", 2: "top"}
 
+# The side each plain view looks from, as in ``body.holes[].visible_from``.
+EYE_SIDE: dict[str, str] = {"top": "+z", "front": "-y", "right": "+x", "left": "-x"}
+
 _STRICT = ConfigDict(extra="forbid", allow_inf_nan=False)
 EXTENT_TOL_MM = 0.01
 SMALL_FEATURE_MM = (
@@ -43,7 +46,7 @@ DETAIL_MIN_MM = (
 # parent view. A detail labelled 5:1 draws the hole at 5 x its real size, whatever the parent view's scale.
 DETAIL_SCALES = (2.0, 5.0, 10.0)
 
-ProposalKind = Literal["section", "detail", "hidden_lines"]
+ProposalKind = Literal["view", "section", "detail", "hidden_lines"]
 ProposalStatus = Literal["proposed", "needs_input"]
 
 
@@ -128,6 +131,20 @@ def _hole_id(index: int) -> str:
     return f"hole_{index}"
 
 
+def hidden_from(hole: dict[str, Any], view: str) -> bool:
+    """True when the part was measured and ``view`` cannot show this hole as a circle.
+
+    ``visible_from`` is measured on the solid. An inspection without it says nothing, so nothing is hidden.
+    """
+    seen = hole.get("visible_from")
+    return seen is not None and EYE_SIDE[view] not in seen
+
+
+def view_that_shows(hole: dict[str, Any]) -> str:
+    """What to add so that a hidden hole is seen: the left view when it opens to -X, else a section."""
+    return "left" if EYE_SIDE["left"] in (hole.get("visible_from") or []) else "section"
+
+
 def propose_views(
     inspection: dict[str, Any],
     *,
@@ -194,6 +211,44 @@ def propose_views(
                 },
             )
         )
+
+    # ---- Holes that the view along their axis cannot show (they open to the other side).
+    for index, hole in enumerate(holes):
+        axis_i = axis_index(_vec(hole["axis"]))
+        if axis_i is None or not hidden_from(hole, HOLE_VIEW_BY_AXIS[axis_i]):
+            continue
+        hidden_reason = (
+            f"{_hole_id(index)} (diameter {hole['diameter_mm']:g} mm) is hidden in the "
+            f"{HOLE_VIEW_BY_AXIS[axis_i]} view"
+        )
+        if view_that_shows(hole) == "left":
+            proposals.append(
+                Proposal(
+                    kind="view",
+                    status="proposed",
+                    reason=f"{hidden_reason}; the left view shows it as a circle",
+                    feature=_hole_id(index),
+                    params={"direction": "left"},
+                )
+            )
+        elif index not in blind_holes[:1]:  # the first blind hole has its section
+            proposals.append(
+                Proposal(
+                    kind="section",
+                    status="proposed",
+                    reason=(
+                        f"{hidden_reason}; no available view looks from its open side, so a section "
+                        "through it shows its width and depth"
+                    ),
+                    feature=_hole_id(index),
+                    base_view="front",
+                    params={
+                        "cut": {"axis": "y", "feature": _hole_id(index)},
+                        "hole_axis_index": axis_i,
+                        "through_point_mm": list(hole["center_mm"]),
+                    },
+                )
+            )
 
     # ---- Counterbores, countersinks and stepped bores are not reported by the Body path (any hole present).
     if holes:
@@ -308,7 +363,10 @@ def propose_views(
 
 
 __all__ = [
+    "EYE_SIDE",
     "HOLE_VIEW_BY_AXIS",
+    "hidden_from",
+    "view_that_shows",
     "axis_index",
     "body_extent",
     "is_through",
