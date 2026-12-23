@@ -348,7 +348,7 @@ def _require_notes_clear(
         vid
         for vid in state["views"]
         if _view_model(insp, state, vid).sheet_bounds().max[1] + CAPTION_MM
-        > floor + 1e-6
+        > floor + 0.001  # the layout rounds centers to 0.001 mm
     ]
     if blocked:
         raise _refuse(

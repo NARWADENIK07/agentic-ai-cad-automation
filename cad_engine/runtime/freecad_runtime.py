@@ -3220,7 +3220,7 @@ def _require_notes_clear(doc, count):
     blocked = [
         rec["id"]
         for rec in _meta_json(doc, "cadstudio_views")
-        if _view_top(doc, rec) > floor + 1e-6
+        if _view_top(doc, rec) > floor + 0.001  # the layout rounds centers to 0.001 mm
     ]
     if blocked:
         raise _Failure(

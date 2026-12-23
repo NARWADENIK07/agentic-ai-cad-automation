@@ -309,3 +309,11 @@ def test_the_module_imports_no_database_and_no_cad_library() -> None:
     names |= {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}  # fmt: skip
     roots = {str(n).split(".")[0] for n in names}
     assert not roots & {"backend", "sqlalchemy", "storage", "FreeCAD", "cad_engine"}
+
+
+@pytest.mark.parametrize("standard", ["ISO", "ASME"])
+def test_a_third_angle_sheet_with_notes_is_built(source, adapter, standard) -> None:
+    """The isometric view is placed right below the notes; its rounded center (0.001 mm) is not a refusal."""
+    spec = flagship_spec(source, standard=standard, projection="third_angle")
+    assert spec.notes
+    assert build_drawing(spec, adapter, source).validation["status"] == "pass"
