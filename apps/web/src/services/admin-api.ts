@@ -16,6 +16,9 @@ export interface ProjectRow {
 export interface DocumentRow {
   id: string;
   name: string;
+  document_type: "part" | "drawing" | "assembly" | "unknown";
+  /** The part a drawing was made from; null for every other document. */
+  source_document: string | null;
   adapter_id: string | null;
   head_revision_id: string | null;
   revision_count: number;

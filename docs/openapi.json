@@ -3834,6 +3834,7 @@
     },
     "/api/v1/projects/{project_id}/documents": {
       "get": {
+        "description": "The project's documents. `source_document` is the part a drawing was made from, null for every other\ndocument.",
         "operationId": "list_documents_api_v1_projects__project_id__documents_get",
         "parameters": [
           {
@@ -4871,7 +4872,7 @@
     },
     "/api/v1/projects/{project_id}/documents/{name}/sheet": {
       "get": {
-        "description": "The drawing of a revision: views, dimensions with their sources, title block, notes, checks. `stale` is\ntrue when the part has changed since (`stale_reason`: `source_changed` or `source_missing`).",
+        "description": "The drawing of a revision: views, dimensions with their sources, title block, notes, checks. `stale` is\ntrue when the part has changed since (`stale_reason`: `source_changed` or `source_missing`). `layout` has the\ncenter of each view; `layout_frames` its `size_mm` (width, height) and the `room_mm` its dimensions and labels\nneed on each side; `layout_area` is where views may go (x0, y0, x1, y1). All in sheet mm, as stored with the\nrevision; the last two are null for a drawing saved before they were recorded.",
         "operationId": "get_sheet_api_v1_projects__project_id__documents__name__sheet_get",
         "parameters": [
           {

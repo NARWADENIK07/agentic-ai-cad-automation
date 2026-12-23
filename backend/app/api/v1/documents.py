@@ -30,6 +30,8 @@ def list_documents(
     limit: Limit = DEFAULT_PAGE,
     cursor: Cursor = None,
 ) -> dict[str, Any]:
+    """The project's documents. `source_document` is the part a drawing was made from, null for every other
+    document."""
     return documents.list(project_id, limit, cursor).model_dump()
 
 

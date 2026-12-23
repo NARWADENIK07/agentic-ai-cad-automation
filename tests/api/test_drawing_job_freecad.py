@@ -94,7 +94,23 @@ def test_a_drawing_of_an_agent_made_part(plate) -> None:
     preview = api.client.get(sheet["preview_url"])
     assert preview.status_code == 200
     assert hashlib.sha256(preview.content).hexdigest() == preview.headers["x-preview-sha256"]  # fmt: skip
-    assert ET.fromstring(preview.content).tag.endswith("svg")
+    root = ET.fromstring(preview.content)
+    assert root.tag.endswith("svg")
+    # D-058: the frame of each view, planned from the part's box, is where FreeCAD's lines are (SVG has Y down).
+    assert set(sheet["layout_frames"]) == {v["id"] for v in sheet["views"]}
+    for view in ("front", "top", "left", "isometric"):
+        (group,) = [g for g in root.iter() if g.get("id") == f"view_{view}"]
+        points = [
+            tuple(map(float, p.split(",")))
+            for line in group
+            for p in (line.get("points") or "").split()
+        ]
+        xs, ys = [p[0] for p in points], [297 - p[1] for p in points]
+        (x, y), (w, h) = sheet["layout"][view], sheet["layout_frames"][view]["size_mm"]
+        drawn = (min(xs), min(ys), max(xs), max(ys))
+        assert drawn == pytest.approx((x - w / 2, y - h / 2, x + w / 2, y + h / 2), abs=0.05), view  # fmt: skip
+    listed = {d["name"]: d["source_document"] for d in api.client.get(documents).json()["items"]}  # fmt: skip
+    assert listed == {name: None, drawing: name}
     # The part is the same file as before, and the build left nothing behind.
     after = api.client.get(f"{documents}/{name}/inspect").json()["revision"]
     assert after == before

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 from sqlalchemy import func, select
@@ -220,6 +221,13 @@ class DrawingSpecRepository(ScopedRepository[DrawingSpecRow]):
         return self.session.scalars(
             self._select().where(DrawingSpecRow.revision_id == revision_id)
         ).first()
+
+    def source_names(self, revision_ids: Iterable[str]) -> dict[str, str]:
+        """The part's name for each of these revisions that is a drawing of this project."""
+        rows = self.session.scalars(
+            self._select().where(DrawingSpecRow.revision_id.in_(list(revision_ids)))
+        )
+        return {row.revision_id: row.spec["source_document"] for row in rows}
 
 
 class RevisionLinkRepository(ScopedRepository[RevisionLink]):

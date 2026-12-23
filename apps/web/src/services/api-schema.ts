@@ -588,7 +588,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Documents */
+        /**
+         * List Documents
+         * @description The project's documents. `source_document` is the part a drawing was made from, null for every other
+         *     document.
+         */
         get: operations["list_documents_api_v1_projects__project_id__documents_get"];
         put?: never;
         post?: never;
@@ -854,7 +858,10 @@ export interface paths {
         /**
          * Get Sheet
          * @description The drawing of a revision: views, dimensions with their sources, title block, notes, checks. `stale` is
-         *     true when the part has changed since (`stale_reason`: `source_changed` or `source_missing`).
+         *     true when the part has changed since (`stale_reason`: `source_changed` or `source_missing`). `layout` has the
+         *     center of each view; `layout_frames` its `size_mm` (width, height) and the `room_mm` its dimensions and labels
+         *     need on each side; `layout_area` is where views may go (x0, y0, x1, y1). All in sheet mm, as stored with the
+         *     revision; the last two are null for a drawing saved before they were recorded.
          */
         get: operations["get_sheet_api_v1_projects__project_id__documents__name__sheet_get"];
         put?: never;

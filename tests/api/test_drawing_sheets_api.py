@@ -7,11 +7,11 @@ import xml.etree.ElementTree as ET
 from copy import deepcopy
 
 import pytest
-from api_support import V1
+from api_support import V1, fcstd_bytes
 from drawing_support import NOTES, Shop, body
 
 from backend.app.auth.permissions import Action, Role, allows
-from backend.app.database.models import AuditLog, CadDocument
+from backend.app.database.models import AuditLog, CadDocument, CadRevision
 from cad_adapters.mock import MockAdapter
 from engineering.drawing_engine.build import STAGES
 from tests.unit.test_drawing_build import FIELDS, VIEWS
@@ -416,3 +416,123 @@ def test_the_options_say_when_the_inspection_was_cut_short(shop) -> None:
     part = shop.client.get(url).json()["part"]
     assert (part["hole_count"], part["holes_dimensioned_max"]) == (20, 16)
     assert part["holes_truncated"] == cut
+
+
+# ---- D-058: view frames in the sheet, the source part in the document list ----------------------
+def frame_box(sheet: dict, view: str, room: bool) -> tuple[float, float, float, float]:
+    (x, y), frame = sheet["layout"][view], sheet["layout_frames"][view]
+    (w, h), need = frame["size_mm"], frame["room_mm"]
+    k = 1 if room else 0
+    return (
+        x - w / 2 - k * need["left"], y - h / 2 - k * need["bottom"],
+        x + w / 2 + k * need["right"], y + h / 2 + k * need["top"],
+    )  # fmt: skip
+
+
+def test_the_sheet_has_the_frame_of_every_view(shop) -> None:
+    shop.drawing(scale=0.5)
+    sheet = shop.client.get(f"{shop.documents}/plate_drw/sheet").json()
+    frames = sheet["layout_frames"]
+    assert set(frames) == set(sheet["layout"])
+    # By hand, 120 x 80 x 10 at 1:2; the detail is a circle of 2 x radius x its own ratio.
+    assert frames["v_front"]["size_mm"] == [60, 5] and frames["v_top"]["size_mm"] == [
+        60,
+        40,
+    ]
+    assert frames["v_left"]["size_mm"] == [40, 5]
+    detail = next(v for v in VIEWS if v["kind"] == "detail")
+    across = 2 * detail["radius_mm"] * detail["scale"]
+    assert frames[detail["id"]]["size_mm"] == pytest.approx([across, across])
+    x0, y0, x1, y1 = sheet["layout_area"]
+    assert 0 < x0 < x1 < 420 and 0 < y0 < y1 < 297
+    # The rules a page can check itself: inside the area with the room, no two views on each other.
+    for view in frames:
+        a = frame_box(sheet, view, room=True)
+        assert a[0] >= x0 - 1e-3 and a[1] >= y0 - 1e-3 and a[2] <= x1 + 1e-3 and a[3] <= y1 + 1e-3  # fmt: skip
+        assert set(frames[view]["room_mm"]) == {"left", "bottom", "right", "top"}
+        a = frame_box(sheet, view, room=False)
+        for other in set(frames) - {view}:
+            b = frame_box(sheet, other, room=False)
+            assert a[0] >= b[2] or b[0] >= a[2] or a[1] >= b[3] or b[1] >= a[3]
+
+
+def _change_report(shop, change) -> None:
+    with shop.api.runtime.session_factory.begin() as session:
+        doc = session.query(CadDocument).filter_by(name="plate_drw").one()
+        row = session.get(CadRevision, doc.head_revision_id)
+        report = deepcopy(row.validation_report)
+        change(report["sheet"])
+        row.validation_report = report
+
+
+def test_frames_come_from_the_stored_report_also_when_the_drawing_is_stale(
+    shop,
+) -> None:
+    from backend.app.database.base import utc_now
+
+    shop.drawing()
+    url = f"{shop.documents}/plate_drw/sheet"
+    before, started = shop.client.get(url).json(), len(shop.made)
+    # The part is now another size, and then it is gone: the drawing still shows what was drawn.
+    shop.part["body"]["bounding_box_mm"] = {"min": [0, 0, 0], "max": [50, 50, 50], "size": [50, 50, 50]}  # fmt: skip
+    with shop.api.runtime.session_factory.begin() as session:
+        session.query(CadDocument).filter_by(name="plate").one().deleted_at = utc_now()
+    after = shop.client.get(url).json()
+    assert (before["stale"], after["stale"], after["stale_reason"]) == (False, True, "source_missing")  # fmt: skip
+    assert after["layout_frames"] == before["layout_frames"] and after["layout_frames"]
+    assert after["layout_area"] == before["layout_area"]
+    assert len(shop.made) == started  # nothing was measured for it
+    _change_report(shop, lambda s: s["layout_frames"]["v_top"].update(size_mm=[1, 2]))
+    assert shop.client.get(url).json()["layout_frames"]["v_top"]["size_mm"] == [1, 2]
+
+
+def test_a_drawing_saved_before_has_no_frames(shop) -> None:
+    shop.drawing()
+    _change_report(shop, lambda s: (s.pop("layout_frames"), s.pop("layout_area")))
+    sheet = shop.client.get(f"{shop.documents}/plate_drw/sheet")
+    assert sheet.status_code == 200
+    assert sheet.json()["layout_frames"] is None and sheet.json()["layout_area"] is None
+    assert sheet.json()["layout"]
+
+
+def test_the_document_list_names_the_part_of_each_drawing(shop) -> None:
+    shop.upload("bracket")
+    shop.drawing()
+    shop.drawing(drawing_name="second")
+    items = shop.client.get(shop.documents).json()["items"]
+    assert {d["name"]: d["source_document"] for d in items} == {
+        "bracket": None, "plate": None, "plate_drw": "plate", "second": "plate",
+    }  # fmt: skip
+    for d in items:
+        one = shop.client.get(f"{shop.documents}/{d['name']}").json()
+        assert one["source_document"] == d["source_document"]
+
+
+def test_the_document_list_never_shows_another_organization(shop) -> None:
+    from backend.app.repositories.base import Scope
+    from backend.app.repositories.runs import DrawingSpecRepository
+
+    shop.drawing()
+    bob = shop.api.sign_in("bob@example.test")  # owner of an organization of his own
+    own = bob.post(f"{V1}/projects", json={"name": "bobs"}).json()["id"]
+    theirs = f"{V1}/projects/{own}/documents"
+    # The same names in both organizations.
+    for name in ("plate", "plate_drw"):
+        assert bob.post(f"{theirs}/{name}/import", content=fcstd_bytes(b"bob")).status_code == 201  # fmt: skip
+
+    seen = {d["name"]: d for d in bob.get(theirs).json()["items"]}
+    assert set(seen) == {"plate", "plate_drw"}
+    assert [d["source_document"] for d in seen.values()] == [None, None]
+    mine = {d["name"]: d for d in shop.client.get(shop.documents).json()["items"]}
+    assert mine["plate_drw"]["source_document"] == "plate"
+    assert not {d["id"] for d in seen.values()} & {d["id"] for d in mine.values()}
+    message = error(bob.get(shop.documents), 404, "NOT_FOUND")
+    assert "plate" not in message
+    error(bob.get(f"{shop.documents}/plate_drw"), 404, "NOT_FOUND")
+    error(shop.api.anonymous().get(shop.documents), 401, "AUTHENTICATION_REQUIRED")
+    # Even with the revision id of the other organization, the query answers nothing.
+    head = mine["plate_drw"]["head_revision_id"]
+    with shop.api.runtime.session_factory() as session:
+        for project, names in ((shop.project, {head: "plate"}), (own, {})):
+            found = DrawingSpecRepository(session, Scope("x", project)).source_names([head])  # fmt: skip
+            assert found == names

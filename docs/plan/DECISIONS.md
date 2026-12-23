@@ -1111,3 +1111,16 @@ Decision:
 - `tests/fixtures/drawings/flagship_plate.svg`: replaced, now first-angle with the label (made by FreeCAD). No test reads it. Asked for third-angle, today's code draws the old one the same except for the file checksum and the label.
 
 **Stored drawings.** No migration, no file rewritten, revisions keep their stored previews. A plain drawing with a record gets the label at its next export, and is refused there when its views do not match.
+
+## D-058 View frames in the sheet, and the source part in the document list (web step 1)
+
+**Status:** accepted by the owner (2026-12-23): decisions A, B and C of the web plan. The field names and what is written for older drawings are details of the build. Contracts 1.26, additive.
+
+**Context.** The layout editor must draw a frame for each view and check it before Apply. `GET /sheet` had only the view centers. And no route said which drawings belong to a part.
+
+1. **A, view frames.** `GET /sheet` adds `layout_frames` (per view: `size_mm`, and `room_mm`, what its dimensions and labels need on each side) and `layout_area` (where views may go). They are the numbers the server's own layout check used. The rules: a frame with its room lies inside the area; two frames without their room do not overlap. The server still checks every change.
+2. **From the stored report.** The build writes them with the revision; `GET /sheet` never measures the part. So a stale drawing, or one whose part was deleted, returns them too. A rollback copies them.
+3. **Drawings saved before** have `null` for both, nothing is computed later. Their layout can still be changed with numbers, and the new revision has frames.
+4. **B, source part.** Each document in the list, and `GET /{name}`, has `source_document`: the part's name for a drawing, else `null`. It is read from the drawing spec of the current revision, inside the project's scope, so another organization's documents cannot appear (tested with equal names, and with the other's revision id).
+5. **C, projection as text.** The wizard shows `First-angle` or `Third-angle` as text. The graphic symbol stays open (F33-SYMBOL).
+6. **Preview, required by the owner for step 2.** The web shows a preview only in an `<img>` from a `data:` address, never as inline SVG, `<object>` or `<iframe>`. A Playwright test with markup in a title and in a note must prove that nothing runs.

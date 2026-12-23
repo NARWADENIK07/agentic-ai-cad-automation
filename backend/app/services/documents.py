@@ -17,6 +17,7 @@ from backend.app.repositories.revision_store import DbRevisionStore
 from backend.app.repositories.runs import (
     AuditRepository,
     DocumentRepository,
+    DrawingSpecRepository,
     RevisionRepository,
 )
 from backend.app.services import idempotency
@@ -76,11 +77,13 @@ class DocumentService:
             return row
 
     @staticmethod
-    def _view(doc: Any, revisions: int) -> dict[str, Any]:
+    def _view(doc: Any, revisions: int, sources: dict[str, str]) -> dict[str, Any]:
         return {
             "id": doc.id,
             "name": doc.name,
             "document_type": doc.document_type,
+            # D-058: the part a drawing was made from; null for every other document.
+            "source_document": sources.get(doc.head_revision_id or ""),
             "adapter_id": doc.adapter_id,
             "head_revision_id": doc.head_revision_id,
             "revision_count": revisions,
@@ -97,8 +100,14 @@ class DocumentService:
                 DocumentRepository(session, scope).list(limit=500), key=lambda d: d.name
             )
             role = self._role(project_id)
+            sources = DrawingSpecRepository(session, scope).source_names(
+                d.head_revision_id for d in docs if d.head_revision_id
+            )
             views = [
-                {**self._view(d, len(revisions.for_document(d.id))), "role": role}
+                {
+                    **self._view(d, len(revisions.for_document(d.id)), sources),
+                    "role": role,
+                }
                 for d in docs
             ]
         return paginate(views, lambda v: v["name"], limit, cursor)
@@ -134,7 +143,11 @@ class DocumentService:
         doc = self._doc(scope, name)
         with self.runtime.session_factory() as session:
             view = self._view(
-                doc, len(RevisionRepository(session, scope).for_document(doc.id))
+                doc,
+                len(RevisionRepository(session, scope).for_document(doc.id)),
+                DrawingSpecRepository(session, scope).source_names(
+                    [doc.head_revision_id or ""]
+                ),
             )
         return {**view, "role": self._role(project_id)}
 

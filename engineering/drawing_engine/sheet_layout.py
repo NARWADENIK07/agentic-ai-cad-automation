@@ -94,10 +94,17 @@ class SheetView:
 
 @dataclass(frozen=True)
 class SheetLayout:
-    """The chosen scale and the sheet center of every view, by view id."""
+    """The chosen scale and the sheet center of every view, by view id.
+
+    ``sizes`` (width, height) and ``rooms`` are what the positions were checked with, ``area`` the usable area
+    ``(x0, y0, x1, y1)``; all sheet mm.
+    """
 
     scale: float
     centers: dict[str, Point] = field(default_factory=dict)
+    sizes: dict[str, Point] = field(default_factory=dict)
+    rooms: dict[str, Room] = field(default_factory=dict)
+    area: Box | None = None
 
 
 def isometric_extent(size_mm: Sequence[float]) -> Point:
@@ -485,6 +492,7 @@ def layout_sheet(
         except LayoutError as exc:
             failure = exc
             continue
-        return SheetLayout(scale=ratio, centers=centers)
+        sizes = {v.id: _size(v, size_mm, ratio) for v in views}
+        return SheetLayout(ratio, centers, sizes, rooms, area)
     assert failure is not None
     raise failure

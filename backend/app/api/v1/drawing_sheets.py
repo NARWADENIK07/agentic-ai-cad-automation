@@ -68,7 +68,10 @@ def get_sheet(
     project_id: str, name: str, sheets: DrawingSheets, revision: Revision = None
 ) -> dict[str, Any]:
     """The drawing of a revision: views, dimensions with their sources, title block, notes, checks. `stale` is
-    true when the part has changed since (`stale_reason`: `source_changed` or `source_missing`)."""
+    true when the part has changed since (`stale_reason`: `source_changed` or `source_missing`). `layout` has the
+    center of each view; `layout_frames` its `size_mm` (width, height) and the `room_mm` its dimensions and labels
+    need on each side; `layout_area` is where views may go (x0, y0, x1, y1). All in sheet mm, as stored with the
+    revision; the last two are null for a drawing saved before they were recorded."""
     return sheets.sheet(project_id, name, revision)
 
 

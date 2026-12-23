@@ -425,6 +425,9 @@ class DrawingSheetService:
                 "dimensions": drawn.get("dimensions", []),
                 "skipped": drawn.get("skipped", []),
                 "layout": drawn.get("layout", {}),
+                # D-058: from the stored report, never measured again; null on a drawing saved before.
+                "layout_frames": drawn.get("layout_frames"),
+                "layout_area": drawn.get("layout_area"),
                 "title_block": spec["title_block"],
                 "title_block_unfilled": drawn.get("titleblock_unfilled", []),
                 "notes": spec["notes"],

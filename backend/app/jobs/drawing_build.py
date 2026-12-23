@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import shutil
 from collections.abc import Callable
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -134,11 +135,21 @@ def _save(
                 details={"reason": "preview_integrity"},
             )
         layout = {k: [round(v, 6) for v in xy] for k, xy in result.layout.centers.items()}  # fmt: skip
+        # D-058: what the positions were checked with, so a page can show and check them without the CAD system.
+        frames = {
+            k: {
+                "size_mm": [round(v, 6) for v in size],
+                "room_mm": {side: round(v, 6) for side, v in asdict(result.layout.rooms[k]).items()},
+            }
+            for k, size in result.layout.sizes.items()
+        }  # fmt: skip
+        area = [round(v, 6) for v in result.layout.area] if result.layout.area else None
+        sheet = {**result.report, "layout": layout, "placed": placed, "layout_frames": frames, "layout_area": area}  # fmt: skip
         saved: dict[str, Any] = {
             "actor": scope.actor,
             "validation_report": {
                 **result.validation,
-                "sheet": {**result.report, "layout": layout, "placed": placed},
+                "sheet": sheet,
                 "warnings": result.warnings,
                 "preview": {
                     "id": preview_id,
