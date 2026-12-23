@@ -52,7 +52,13 @@ def make(m, scale=1.0, views=("front", "top"), all_dims=True):
     r = call(
         m,
         "create_drawing",
-        {"source_document": "plate", "sheet": "A3", "standard": "ISO", "scale": scale},
+        {
+            "source_document": "plate",
+            "sheet": "A3",
+            "standard": "ISO",
+            "projection": "third_angle",
+            "scale": scale,
+        },
         None,
         "d0",
     )
@@ -62,7 +68,12 @@ def make(m, scale=1.0, views=("front", "top"), all_dims=True):
         assert call(
             m,
             "add_view",
-            {"view_id": v, "direction": v, "position": pos(*centers[v])},
+            {
+                "view_id": v,
+                "direction": v,
+                "show_hidden": False,
+                "position": pos(*centers[v]),
+            },
             doc,
             f"v{i}",
         ).ok
@@ -95,7 +106,13 @@ def make(m, scale=1.0, views=("front", "top"), all_dims=True):
 
 
 def test_null_or_missing_sheet_standard_and_scale_are_rejected():
-    base = {"source_document": "plate", "sheet": "A3", "standard": "ISO", "scale": 1.0}
+    base = {
+        "source_document": "plate",
+        "sheet": "A3",
+        "standard": "ISO",
+        "projection": "third_angle",
+        "scale": 1.0,
+    }
     assert normalize_drawing_params("create_drawing", base)["scale"] == 1.0
     for bad in (
         {**base, "sheet": None},
@@ -125,6 +142,7 @@ def test_view_position_and_dimension_shape_rules():
             {
                 "view_id": "top",
                 "direction": "top",
+                "show_hidden": False,
                 "position": {"x": mm(10), "y": None},
             },
         )
@@ -171,7 +189,13 @@ def test_freecad_without_techdraw_refuses_before_any_process():
     r = call(
         a,
         "create_drawing",
-        {"source_document": "plate", "sheet": "A3", "standard": "ISO", "scale": 1.0},
+        {
+            "source_document": "plate",
+            "sheet": "A3",
+            "standard": "ISO",
+            "projection": "third_angle",
+            "scale": 1.0,
+        },
         None,
         "x",
     )
@@ -250,6 +274,7 @@ def test_mock_auto_scale_and_failures(m):
             "source_document": "plate",
             "sheet": "A3",
             "standard": "ISO",
+            "projection": "third_angle",
             "scale": "auto",
             "views": ["front", "top"],
         },
@@ -260,7 +285,13 @@ def test_mock_auto_scale_and_failures(m):
     assert not call(
         m,
         "create_drawing",
-        {"source_document": "nope", "sheet": "A3", "standard": "ISO", "scale": 1},
+        {
+            "source_document": "nope",
+            "sheet": "A3",
+            "standard": "ISO",
+            "projection": "third_angle",
+            "scale": 1,
+        },
         None,
         "b",
     ).ok
@@ -268,7 +299,12 @@ def test_mock_auto_scale_and_failures(m):
         call(
             m,
             "add_view",
-            {"view_id": "t", "direction": "top", "position": pos(100, 100)},
+            {
+                "view_id": "t",
+                "direction": "top",
+                "show_hidden": False,
+                "position": pos(100, 100),
+            },
             "plate",
             "c",
         ).error.code
@@ -278,7 +314,12 @@ def test_mock_auto_scale_and_failures(m):
         call(
             m,
             "add_view",
-            {"view_id": "t", "direction": "top", "position": pos(100, 100)},
+            {
+                "view_id": "t",
+                "direction": "top",
+                "show_hidden": False,
+                "position": pos(100, 100),
+            },
         ).error.code
         == ErrorCode.MISSING_REQUIRED_PARAMETER
     )

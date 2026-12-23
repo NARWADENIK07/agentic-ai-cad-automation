@@ -63,6 +63,7 @@ def build_drawing(ex, part, scale=1.0, views=("front", "top"), name="dwg"):
             "source_document": part,
             "sheet": "A3",
             "standard": "ISO",
+            "projection": "third_angle",
             "scale": scale,
             "title": "Mounting plate",
         },
@@ -75,7 +76,12 @@ def build_drawing(ex, part, scale=1.0, views=("front", "top"), name="dwg"):
         run(
             ex,
             "add_view",
-            {"view_id": v, "direction": v, "position": pos(*centers[v])},
+            {
+                "view_id": v,
+                "direction": v,
+                "show_hidden": False,
+                "position": pos(*centers[v]),
+            },
             doc,
             nxt,
         )
@@ -183,6 +189,7 @@ def test_auto_scale_is_refused_by_the_runtime_and_nulls_never_start_a_process(ex
             "source_document": part,
             "sheet": "A3",
             "standard": "ISO",
+            "projection": "third_angle",
             "scale": "auto",
             "views": ["top"],
         },
@@ -190,9 +197,26 @@ def test_auto_scale_is_refused_by_the_runtime_and_nulls_never_start_a_process(ex
     )
     assert not auto.ok and auto.error.code == ErrorCode.INVALID_PARAMETERS
     for bad in (
-        {"source_document": part, "sheet": "A3", "standard": "ISO", "scale": None},
-        {"source_document": part, "sheet": None, "standard": "ISO", "scale": 1},
-        {"source_document": part, "standard": "ISO", "scale": 1},
+        {
+            "source_document": part,
+            "sheet": "A3",
+            "standard": "ISO",
+            "projection": "third_angle",
+            "scale": None,
+        },
+        {
+            "source_document": part,
+            "sheet": None,
+            "standard": "ISO",
+            "projection": "third_angle",
+            "scale": 1,
+        },
+        {
+            "source_document": part,
+            "standard": "ISO",
+            "projection": "third_angle",
+            "scale": 1,
+        },
     ):
         r = ex.execute("create_drawing", bad, document_name="n")
         assert not r.ok and r.error.code in (
@@ -234,6 +258,7 @@ def test_adapter_resolves_auto_scale_before_the_runtime(workspace, ex, part):
                 "source_document": part,
                 "sheet": "A3",
                 "standard": "ISO",
+                "projection": "third_angle",
                 "scale": "auto",
                 "views": ["front", "top"],
             },
@@ -253,6 +278,7 @@ def test_adapter_resolves_auto_scale_before_the_runtime(workspace, ex, part):
                 "source_document": part,
                 "sheet": "A4",
                 "standard": "ISO",
+                "projection": "third_angle",
                 "scale": "auto",
                 "views": ["front", "top", "right"],
             },

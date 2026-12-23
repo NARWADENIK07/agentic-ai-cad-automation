@@ -152,6 +152,7 @@ def test_runtime_add_view_refuses_left_until_step_3_maps_it() -> None:
 
     base = {
         "view_id": "view_front",
+        "show_hidden": False,
         "position": {
             "x": {"value": 10.0, "unit": "mm"},
             "y": {"value": 10.0, "unit": "mm"},

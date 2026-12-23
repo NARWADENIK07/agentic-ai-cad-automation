@@ -76,6 +76,7 @@ def draw(bench: Bench, part: str, spec: dict[str, Any]) -> tuple[str, Any]:
         "source_document": part,
         "sheet": spec["sheet"],
         "standard": "ISO",
+        "projection": "third_angle",
         "scale": scale,
         "title": "Mounting plate",
     }
@@ -85,7 +86,12 @@ def draw(bench: Bench, part: str, spec: dict[str, Any]) -> tuple[str, Any]:
         position = {"x": mm(centers[view][0]), "y": mm(centers[view][1])}
         doc = bench.step(
             "add_view",
-            {"view_id": view, "direction": view, "position": position},
+            {
+                "view_id": view,
+                "direction": view,
+                "show_hidden": False,
+                "position": position,
+            },
             doc,
             "drawing",
         )

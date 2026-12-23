@@ -26,6 +26,7 @@ def _add_view(view_id: str) -> dict[str, object]:
     return {
         "view_id": view_id,
         "direction": "front",
+        "show_hidden": False,
         "position": {"x": _m(100), "y": _m(100)},
     }
 

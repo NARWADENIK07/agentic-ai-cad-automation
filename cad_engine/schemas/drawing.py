@@ -14,7 +14,14 @@ from __future__ import annotations
 import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    field_validator,
+    model_validator,
+)
 from pydantic_core import PydanticCustomError
 
 from cad_engine.schemas.assembly import DocName
@@ -54,8 +61,17 @@ class CreateDrawingParams(BaseModel):
     sheet: SheetName
     standard: Standard
     scale: float | Literal["auto"]
+    # F33 D-048 (breaking, required): no default, so no engineering value is invented (rule 5).
+    # ASME is third-angle only (D-046).
+    projection: Literal["first_angle", "third_angle"]
     views: list[RuntimeViewDirection] | None = None
     title: str | None = Field(default=None, max_length=120)
+
+    @model_validator(mode="after")
+    def _projection_rules(self) -> CreateDrawingParams:
+        if self.standard == "ASME" and self.projection != "third_angle":
+            raise ValueError("ASME drawings are third-angle only")
+        return self
 
     @model_validator(mode="after")
     def _scale_rules(self) -> CreateDrawingParams:
@@ -76,6 +92,8 @@ class AddViewParams(BaseModel):
     view_id: str
     direction: RuntimeViewDirection
     position: SheetPoint
+    # F33 D-048 (breaking, required). False keeps the F24 output (no hidden lines drawn).
+    show_hidden: StrictBool
 
     @field_validator("view_id")
     @classmethod
