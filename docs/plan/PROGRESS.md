@@ -80,47 +80,34 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 
 ### F33 (IN_PROGRESS, started 2026-12-22)
 
-- **Branch:** `feature/F33-drawing-workspace` (local only, not pushed). **Last code commit:** `e704977` (stage b, part 2). **Checkpoint commit:** the `wip(F33)` commit that follows it.
-- **Phase:** Step 3, stage (c), **stopped on a failed real FreeCAD test** (owner rule: stop and show). `/checkpoint` has not been completed for stage (c).
-- **Pushed 2026-12-23:** `feature/F33-drawing-workspace` at `8e7aa10` and `plan/v2-blueprint` at `85b1932`. Later commits are local.
+- **Branch:** `feature/F33-drawing-workspace`. On origin up to `8e7aa10` (pushed 2026-12-23, with `plan/v2-blueprint` at `85b1932`); later commits are local. **Last code commit:** `49c1eee` (stage c). **Checkpoint commit:** the `wip(F33)` commit that follows it.
+- **Phase:** Step 3. Stages (a), (b) and (c) are done. **Stopped before stage (d)**, as the owner asked.
 
-**Stage (c), uncommitted in the working tree:** `add_detail_view` in schema, runtime, executor and mock; `detail_circle`; `detail_checks`; renderer; `drawing_details` true in both adapters; the C8 rows; `tests/unit/test_drawing_detail.py`; `tests/adapters/test_drawing_detail_freecad.py`. D-048 addendum 3 (proposed) describes it.
+**Done in stage (c):**
+- `add_detail_view` in FreeCAD and mock, `detail_circle`, border and letter on the sheet, `detail_<id>_scale_measured`, `drawing_details` true in both adapters (D-047, D-048 addendum 3, both accepted).
+- Real negative tests change the saved `.FCStd`: circle on an identical hole, on another hole, 0.5 mm off, ratio 2 and 2.5 instead of 5. All fail the export and leave no file.
+- Parity test: `_measure_holes` and the F22 recognizer agree on position, diameter and axis for the detail and section test parts.
+- The first version of `test_a_small_hole_at_1_2_is_drawn_at_5_1` measured the x-width of a 31-sided polygon and failed (7.481). With the owner's approval it now fits a circle: diameter, points and center each within 0.01 mm.
 
-**The failure:** `test_a_small_hole_at_1_2_is_drawn_at_5_1`: x-width of the drawn hole is 7.481 mm, the test wants 7.5 +/- 0.01. The other 9 real detail tests pass, wrong feature and wrong ratio included.
-**Cause (measured):** the test's method, not the drawing. TechDraw returns the hole as a 31-sided polygon. The x-width of a polygon with an odd number of sides is less than its diameter (theory 7.481). All its points lie on a circle of 7.4996 to 7.5005 mm.
-**Proposed fix, not applied:** measure the diameter as twice the distance of the points from the detail's center, with the same 0.01 mm tolerance.
-
-**Then, for stage (c):**
-1. `test_a_ratio_not_larger_than_the_sheet_scale_is_refused` (unit) fails in its own setup: the two views of the helper do not fit an A3 sheet at 2:1. Use one view.
-2. Ruff F811 in the new FreeCAD test file (imported fixture `ex`; the other files use `# noqa: F811`).
-3. CONTRACTS C5, C14, C15 text and CODEMAP for `add_detail_view`; stage gate; commit; `/checkpoint`.
-
-**Owner approvals pending:** D-047 addendum 1 points 2, 3, 6 and 7; D-048 addendum 2 points 2 to 5; D-048 addendum 3; D-049 (order and depth kept).
-
-**Done in stage (b):**
-- `4ad2015` fix: hole position along the axis (F33-HOLE-Z closed, ADR D-049 with consumers and stored values). List order and depth kept on purpose.
-- `inspect_shape`, room for notes in the layout, `formats.drawing_export` (part 1, `b9532f1`).
-- `add_section_view` in FreeCAD and mock, hatch, cut line, `A-A`, `depth` dimensions, `section_<id>_hatch_area`, `drawing_sections` true in both adapters (D-047 addendum 1, with an "Implemented" part).
-- `_drawn_between`: a depth is refused unless the bore wall is drawn without a gap.
-
-**Tests at `e704977` (all seen passing, real tree):**
-- `tests/unit`, `adapters`, `agent`, `api` without FreeCAD: **1440 passed, 6 skipped**. Other folders: **613 passed**.
-- FreeCAD 1.1.4, Linux: **170 passed, 1 skipped**, batch-cancel test included (run alone).
-- `ruff check` and `ruff format --check` clean (531 files). F24 mock hashes unchanged: SVG `c6317748555bd313e1a09c31e834b5c651bcc87f6c58792cf337490e5d7dd980`, PDF `57f530201530943b2e3e29308dc95764b4ddcc1746336c93803747bac58626a3`.
+**Tests at `49c1eee` (all seen passing, real tree):**
+- `tests/unit`, `adapters`, `agent`, `api` without FreeCAD: **1486 passed, 6 skipped**. Other folders: **613 passed**.
+- FreeCAD 1.1.4, Linux: **182 passed, 1 skipped**, batch-cancel test included (run alone).
+- `ruff check` and `ruff format --check` clean (533 files). F24 mock hashes unchanged: SVG `c6317748555bd313e1a09c31e834b5c651bcc87f6c58792cf337490e5d7dd980`, PDF `57f530201530943b2e3e29308dc95764b4ddcc1746336c93803747bac58626a3`.
 - Failing tests: none.
 
 **Next steps, in order (start here after the owner's go-ahead):**
-1. Finish stage (c), see above. `add_detail_view`: `detail_circle` on the base view, `detail_<id>_scale_measured`, params `view_id, base_view, anchor, radius_mm, ratio (2, 5, 10), label, position` (D-048 point 1). Compatibility tests in the same commit as the field. Set `drawing_details` and the C8 row to implemented only when both adapters pass.
-2. Stage (d) `add_annotation`, `set_title_block`, center marks (S6 acceptance first).
-3. Stage (e) S9 timing and the flagship run. Also open: naming guard test 6a on FreeCAD, `left` view acceptance.
-4. After Step 3, on its own: ISO first-angle default (F33-K2), with before and after flagship drawings shown to the owner before merging.
-- Step 4 note: `auto_scale` does not take the note count; the build service must pass it.
+1. Stage (d) `add_annotation` (kinds `note`, `center_marks`) and `set_title_block` (D-048 point 1). Run the S6 acceptance for center marks first; if it fails, that row is `unsupported` with a reason. Set the C8 rows to implemented only when both adapters pass.
+2. Stage (e) S9 timing and the flagship run. Also open: naming guard test 6a on FreeCAD, `left` view acceptance.
+3. After Step 3, on its own: ISO first-angle default (F33-K2), with before and after flagship drawings shown to the owner before merging.
+4. Before `/finish-feature`: run `examples/mounting_plate` with the API server up (Definition of done).
+- Step 4 notes: `auto_scale` does not take the note count, so the build service must pass it; `place_views` does not place sections or details yet (F33-2D).
+- Separate chore CH-2 (F33-HOLE-MERGE), with its own ADR, before F38 and F39.
 
-**Questions for the owner:** the test fix and the pending approvals above. F33-HOLE-MERGE is settled as chore CH-2. Settled earlier: F33-INSP-1, F33-INSP-2 and counterbore or pocket sections wait for F38; F33-SYMBOL keeps the text label.
+**Questions for the owner:** none open. No approval is pending.
 
 **Commands to resume:**
 - Non-FreeCAD (run the folders in parallel): `python -m pytest -q -m "not freecad and not integration" tests/unit`, and the same for `tests/adapters`, `tests/agent`, `tests/api`
-- FreeCAD drawing tests (run in parallel): `python -m pytest -q -m freecad` with `tests/adapters/test_drawing_freecad.py`, `test_drawing_stage_a_freecad.py`, `test_inspect_shape_freecad.py`, `test_drawing_section_freecad.py`, `test_hole_position_freecad.py`
+- FreeCAD drawing tests (run in parallel): `python -m pytest -q -m freecad` with `tests/adapters/test_drawing_freecad.py`, `test_drawing_stage_a_freecad.py`, `test_inspect_shape_freecad.py`, `test_drawing_section_freecad.py`, `test_drawing_detail_freecad.py`, `test_hole_position_freecad.py`
 - Run `tests/api/test_batches_freecad.py` alone: it watches for FreeCAD processes by the runtime script's path.
 - `python -m ruff check .` and `python -m ruff format --check .`
 
@@ -196,10 +183,10 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | F33-LEFT | RESOLVED 2026-12-22 (ADR D-046 amendment): `left` added to the model's `ViewDirection`; the C13 runtime keeps the F24 literal until Step 3 maps it (F33 spec Step 3 item 10). | — | Closed |
 | F33-2D | Section and detail **proposals** are done in 2d (`proposals.py`). Their **placement on the sheet** (beside the base view along the cut; near the anchor) is not done: `place_views` does not place sections or details yet. | medium | Step 2g or Step 3, decided at that step's start |
 | F33-DETAIL-SCALE | RESOLVED 2026-12-22: the detail ratio is absolute, relative to the real part (ISO 5455). Ø1.5 at 1:2 gives 5:1 and draws 7.5 mm, as the spec's test 4 says. The code had multiplied the sheet scale in (label 10:1); fixed in `proposals.py`, with hand tests for label and drawn size. | — | Closed |
-| F33-HATCH | Section hatch (45 degrees), cutting-plane line with arrows and detail circle are not drawn. The model has no cut-face, cut-line or detail-circle data (C15). Needs an ADR addendum for optional fields on `ViewModel` and the runtime data (Step 3). | medium | F33 Step 3, after the ADR addendum (next steps 1 and 2 in the WIP block) |
+| F33-HATCH | RESOLVED 2026-12-23: hatch and cutting-plane line in stage b (`e704977`), detail circle in stage c (`49c1eee`). | — | Closed |
 | F33-INSP-1 | `inspect_document` (Body path) silently drops counterbores, countersinks and stepped bores (`_measure_holes` ignores them). 2d reports them as `needs_input` for any part with holes. Fix needs a C15 addition (ADR) or the F22 recognizer on the Body path. | medium | Owner decision; ADR before the inspection changes |
 | F33-INSP-2 | `inspect_document` does not return pocket position or profile. Pocket sections are `needs_input` (`pocket_position`). | medium | Owner decision; C15 addition with ADR |
-| F33-DEPTH-MODEL | `DimensionModel` does not accept kind `depth`, and its axis rule needs an axis for non-diameter kinds. Planned depth dimensions cannot reach the adapters until this changes. | medium | Kind approved in D-047 point 2; the `add_dimension` parameters are proposed in D-047 addendum 1 point 6 |
+| F33-DEPTH-MODEL | RESOLVED 2026-12-23 in stage b (`e704977`): kind `depth` in the data and in `add_dimension` (D-047 point 2 and addendum 1 point 6). | — | Closed |
 | F33-HOLE-Z | **CLOSED 2026-12-23.** `_measure_holes` (F04; `inspect_document`, `inspect_shape`) gave a wrong hole position, along the axis only: it left out where the cylinder starts. Flagship plate (z 0 to 10): z = -10, now 0; blind hole from the top, 6 deep: 0, now 4. List order and depth are kept on purpose (saved drawings use `hole_index`). Consumers and stored values: DECISIONS D-049. | high | Closed; `tests/adapters/test_hole_position_freecad.py` |
 | F33-HOLE-MERGE | `_measure_holes` reports two separate bores of the same diameter on one axis (for example in two flanges) as one hole: the lower one's position with the longer one's depth (flanges bored 5 and 10 deep give 10, from the bottom). The F22 recognizer reports both. Found while closing F33-HOLE-Z; not changed. A depth dimension on such a hole is refused (`hole_not_visible`), but `inspect_document` and `inspect_shape` still report the wrong depth. | medium | **Chore CH-2, with its own ADR** (owner, 2026-12-23). To be done before F38 and F39, because the agent also reads these depths. It changes hole counts and `hole_index` |
 | F33-DELIVERED | `section_<id>_hatch_area` and `detail_<id>_scale_measured` are measured on the SVG form of the drawing, not on the delivered PDF or DXF file. An error made only by the PDF or DXF writer is not caught by them. | medium | Follow-up: read the areas and the detail ratio back from the delivered PDF and DXF. Limit to settle first: TechDraw, not the app, writes the DXF, so it may not carry the app's hatch |
