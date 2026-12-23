@@ -640,7 +640,7 @@ Status: Accepted (engine-internal; no contract change). Feature: F33.
 
 ## D-047 Drawing data v3 (C15) and depth dimensions (F33 Step 3)
 
-**Status:** proposed, awaiting approval (2026-12-23). Written before any code, per the owner's order.
+**Status:** accepted by the owner with five conditions (2026-12-23). Written before any code, per the owner's order. Addendum 1 below is proposed.
 
 **Context.** Step 3 draws section views, detail views and hatching, and depth dimensions on sections. The v2 model (D-046) has no place for a cut line, a detail circle, the hatch geometry or the expected cut-face area, and `DimensionModel` cannot carry a depth. Owner answers (2026-12-23): Q1 option A (fields on `ViewModel`), Q3 option A (depth kind with an axis rule; depth is verified by reading the saved sheet back).
 
@@ -661,9 +661,40 @@ Status: Accepted (engine-internal; no contract change). Feature: F33.
 
 **Not decided here.** Counterbore and pocket sections (Q4 option C: follow-up item, home F38).
 
+### D-047 addendum 1 (2026-12-23): section views, independent cut-face check
+
+**Status:** PROPOSED. Points 1, 2 and 6 change C15 or C5 beyond D-047 and D-048. No section code is written until the owner approves.
+
+**Context.** D-047 puts `cut_line` on the section view, with points in the base view's units, but no field names the base view, so a renderer cannot place the line. The owner also requires the expected and the checked cut-face areas to come from different methods.
+
+**Evidence (real FreeCAD 1.1.4, drawing saved and reopened).** Block 120 x 80 x 10 mm, cut through a blind hole (diameter 8, depth 6) and a through hole (diameter 6), with a third hole behind the plane. The section view's own edges enclose four regions: 822, 270, 60 and 48 mm2. The first two are material: 1092 mm2. The `Part` slice gives 1092 mm2, and so does hand calculation (1200 - 48 - 60). The edges do not say which regions are material: the two hole openings are closed regions too.
+
+**Decision (proposed).**
+
+1. **New C15 field `ViewModel.base_view`**: `null` or a view id. Required on kind `section`, refused on other kinds until stage (c) allows it on `detail`. The id must exist in the drawing.
+2. **New C15 field `ViewModel.cut_material_points`**: list of points in the section view's units, default empty, allowed only on kind `section`. The runtime takes one interior point in each region enclosed by the TechDraw section edges and keeps the points where `Shape.isInside` says the solid has material.
+3. **`cut_line.arrows` type** (named but not typed in D-047): the viewing direction as a unit vector `(x, y)` in base view units.
+4. **Three areas, by method:**
+
+   | Area | Method | Source |
+   |---|---|---|
+   | Expected | `Part` slice of the solid at the cut plane, then face area (`expected_cut_area_mm2`) | source solid |
+   | Actual | The app rebuilds the regions enclosed by the section view's edges and sums those that hold a material point | TechDraw edges, read back from the saved SVG |
+   | Drawn hatch | Area of the hatch polygons | read back from the saved SVG |
+
+   **The hatch polygons are built from the same `Part` slice as the expected area. Hatch against expected is therefore not an independent check.** It only proves that the hatch was drawn and saved correctly. The independent check is actual against expected.
+   Shared inputs that remain: both methods read the same solid, and both use the requested cut position. A wrong hole reference is therefore not caught here; it is caught by comparing the TechDraw `SectionOrigin` of the reopened file with the measured hole centre.
+5. **`section_<id>_hatch_area` (no new C14 id)** passes only when the hatch agrees with expected, the hatch agrees with actual, and actual agrees with expected, each within 1 %. `measured` reports hatch and actual separately. No regions, no material points or an empty hatch is a fail.
+6. **C5 `add_dimension` accepts kind `depth`** with `hole_index` and no `axis` from the caller; allowed only on a section view whose plane contains that hole's axis. D-047 approved the kind in the data but not the operation's parameters.
+7. **`add_section_view.cut`** is `{hole_index, axis}`: `axis` (`x`, `y` or `z`) is the plane normal and must be perpendicular to the hole axis. This makes D-048's "measured feature reference" concrete in the form `add_dimension` already uses.
+
+**Alternatives considered.** Deciding which regions are material from the hatch: needs no new field, but then a hole missing from the slice is also counted as material in the actual area, so the check is not independent. Rejected.
+
+**Compatibility.** Both fields are optional on read; F24 to stage (a3) data loads unchanged.
+
 ## D-048 Drawing operations and protocol (C5, C8, C13, C14), CONTRACTS 1.17 (F33 Step 3)
 
-**Status:** proposed, awaiting approval (2026-12-23). One CONTRACTS bump, to 1.17, covers C5, C8, C13, C14 and C15 (owner answer Q2 option A).
+**Status:** accepted by the owner with five conditions (2026-12-23). One CONTRACTS bump, to 1.17, covers C5, C8, C13, C14 and C15 (owner answer Q2 option A).
 
 **Context.** F33 Step 3 needs new operations, two capability features and the DXF path. The naming guard (D-046 addendum 4) is an engine check, not a contract change, and is not part of this ADR.
 
@@ -694,13 +725,13 @@ Status: Accepted (engine-internal; no contract change). Feature: F33.
 
 **Status:** accepted by the owner (option B, strict), 2026-12-23.
 
-**Context.** The first real FreeCAD DXF export (stage a3) carries 11 of the 15 flagship dimensions. The four missing values are hole **position** dimensions (circle centres). TechDraw cannot dimension a circle centre headless (F24 spike), so the writer never contains them, and the app does not draw them into the DXF.
+**Context.** The first real FreeCAD DXF export (stage a3) omits the hole **position** dimensions (circle centres). (Corrected: the first report said 11 of 15 were present. That count matched several dimensions to the same number in the file. With each number used once, every position dimension is missing and every other dimension is present.) TechDraw cannot dimension a circle centre headless (F24 spike), so the writer never contains them, and the app does not draw them into the DXF.
 
 **Decision.**
 
 1. **The DXF carries the dimensions TechDraw can write.** Hole position dimensions are a documented limit of the headless writer. They are not drawn into the DXF by the app. They are still drawn in the SVG and PDF.
 2. **The omission set is derived, not counted.** `dxf_omissions(model)` is the set of planned dimensions of kind `position`. `dxf_reread` passes only when every planned dimension that is missing from the DXF is in that derived set and there are entities. A missing dimension of any other kind, or a missing one not in the declared set, fails the check.
-3. **The export reports the limit.** A DXF export response has `warnings: [{code: "DXF_OMITS_DIMENSIONS", message, dimensions: [ids]}]` (present only when the set is not empty) and `report.dxf_omitted: [ids]`. The web UI shows the warning (UI work is in F33 step 7).
+3. **The export reports the limit.** A DXF export response has `warnings: [{code: "DXF_OMITS_DIMENSIONS", message}]` (present only when the set is not empty; the message names the ids, because the C1 `Warning` has only `code` and `message`) and `report.dxf_omitted: [ids]`. The web UI shows the warning (UI work is in F33 step 7).
 4. **SVG and PDF are unchanged** and still carry every dimension.
 5. **The mock omits the same dimensions.** Its DXF writer skips the groups of the same position dimensions, so a conformance test compares the two omission sets.
 6. **`drawing_dxf` is advertised** by both adapters only when the real FreeCAD DXF test passes under this rule. C8 carries the limit as a feature note.
@@ -708,3 +739,19 @@ Status: Accepted (engine-internal; no contract change). Feature: F33.
 8. **Contract text.** CONTRACTS stays at 1.17: the warning code `DXF_OMITS_DIMENSIONS` and `report.dxf_omitted` are recorded in the C8 F33 note, which this addendum covers.
 
 **Consequences.** The contract wording of D-048 point 4 ("every dimension value is in it") is replaced by points 1 to 3 above. The F33 spec's "every dimension value present as text" is updated to match.
+
+### D-048 addendum 2 (2026-12-23): `inspect_shape` details
+
+**Status:** accepted (owner condition 5 and the stage (b) instruction, 2026-12-23).
+
+1. Holes come from `_measure_holes`, the function `inspect_document` uses, not from the F22 recognizer as D-048 point 1 said. There is one hole rule.
+2. The source is the operation's source document, as for `inspect_document`; `params` is empty.
+3. The response has the C15 `body` block (`id`, `solid_count`, `volume_mm3`, `bounding_box_mm`, `holes`), so the planners read it unchanged, plus `validation`.
+4. No solid is `INVALID_OPERATION`, reason `no_solid`. More than one is `INVALID_PARAMETERS`, reason `multi_solid`.
+5. `create_drawing` with `scale: "auto"` falls back to it for a part without a Body, so primitives can be drawn with an automatic scale.
+
+### D-046 addendum 5 (2026-12-23): room for the notes
+
+**Status:** accepted by the owner (Q7 option A). No C14 id.
+
+The layout keeps a full-width strip at the top of the frame free when the drawing has notes. Its height follows the number of notes. A full-width strip is used because the engine does not measure text width. A drawing without notes is laid out exactly as before.

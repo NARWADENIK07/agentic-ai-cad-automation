@@ -48,6 +48,8 @@ C5_NAMES = {
     "create_assembly", "insert_component", "place_component", "add_joint", "inspect_assembly", "check_interference",
     # F24 (ADR D-035)
     "create_drawing", "add_view", "add_dimension", "export_drawing",
+    # F33 stage b (ADR D-048)
+    "inspect_shape",
 }  # fmt: skip
 
 

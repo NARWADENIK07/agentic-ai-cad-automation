@@ -10,6 +10,9 @@ import math
 from dataclasses import dataclass, field
 
 from engineering.drawing_engine.models import (
+    NOTES_FIRST_MM,
+    NOTES_HEAD_MM,
+    NOTES_STEP_MM,
     SHEET_SIZES_MM,
     TITLE_BLOCK_HEIGHT_MM,
     DimensionModel,
@@ -333,8 +336,14 @@ def _notes(model: DrawingModel, out: Primitives, x0: float, y1: float) -> None:
     """The notes block, top left inside the frame. Lines are typed by the person (validated upstream)."""
     if not model.notes:
         return
-    out.texts.append(Text("notes", x0 + 3, y1 - 5, "Notes", 3.0))
+    out.texts.append(Text("notes", x0 + 3, y1 - NOTES_HEAD_MM, "Notes", 3.0))
     for index, note in enumerate(model.notes):
         out.texts.append(
-            Text("notes", x0 + 3, y1 - 9.0 - index * 4.0, f"{index + 1}. {note}", 2.6)
+            Text(
+                "notes",
+                x0 + 3,
+                y1 - NOTES_FIRST_MM - index * NOTES_STEP_MM,
+                f"{index + 1}. {note}",
+                2.6,
+            )
         )

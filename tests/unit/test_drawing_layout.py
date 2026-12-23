@@ -225,3 +225,53 @@ def test_front_and_left_only_third_angle_is_centred_in_height() -> None:
     # Width 105 + 120 = 225, x0 = 97.5. Left centre x = 97.5 + 40 = 137.5; column centre x = 97.5 + 105 + 60 = 262.5.
     centers = place_views("A3", SIZE, ["front", "left"], 1.0, projection="third_angle")
     _close(centers, {"front": (262.5, 158.5), "left": (137.5, 158.5)})
+
+
+# ---- room for the notes (D-046 addendum 5)
+
+
+def test_notes_move_the_views_down_by_half_the_reserved_strip() -> None:
+    # Two notes: 9 + 4 + 2 = 15 mm strip. Usable height 257 -> 242, so the centred stack drops 7.5 mm.
+    centers = place_views(
+        "A3", SIZE, ["front", "top"], 1.0, projection="third_angle", note_count=2
+    )
+    _close(centers, {"front": (210.0, 98.5), "top": (210.0, 168.5)})
+
+
+def test_no_notes_changes_nothing() -> None:
+    _close(
+        place_views(
+            "A3", SIZE, ["front", "top"], 1.0, projection="third_angle", note_count=0
+        ),
+        THIRD_FT,
+    )
+
+
+def test_a_view_placed_over_the_notes_is_refused() -> None:
+    # Top view 80 mm high, inflated by 25: with its centre at y = 222 its top is 287, the frame top.
+    at = {"front": (210.0, 90.0), "top": (210.0, 222.0)}
+    views = ["front", "top"]
+    place_views("A3", SIZE, views, 1.0, projection="third_angle", overrides=at)
+    with pytest.raises(LayoutError) as err:
+        place_views(
+            "A3",
+            SIZE,
+            views,
+            1.0,
+            projection="third_angle",
+            overrides=at,
+            note_count=1,
+        )
+    assert err.value.reason == "view_outside_sheet" and err.value.view_ids == ["top"]
+
+
+def test_every_drawn_note_stays_inside_the_reserved_strip() -> None:
+    from engineering.drawing_engine.models import frame_rect, usable_rect
+    from engineering.drawing_engine.primitives import build_primitives
+    from tests.unit.test_drawing_render_v2 import _model
+
+    model = _model().model_copy(update={"notes": ["a", "b", "c"]})
+    texts = [t for t in build_primitives(model).texts if t.group == "notes"]
+    assert len(texts) == 4  # the heading and three notes
+    bottom = usable_rect(model.sheet, 3)[3]
+    assert all(bottom < t.y < frame_rect(model.sheet)[3] for t in texts)

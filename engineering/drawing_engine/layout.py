@@ -13,6 +13,8 @@ Rules:
 * Overrides (view id to sheet centre) are applied after auto placement and then checked by the same rules.
   A violation raises ``LayoutError`` with ``reason`` ``view_outside_sheet`` or ``views_overlap`` and the
   view ids involved (the API maps it to ``INVALID_PARAMETERS``).
+* ``note_count`` keeps a full-width strip at the top free for the notes block (``notes_height``), for automatic
+  placement and overrides alike. Zero notes changes nothing.
 """
 
 from __future__ import annotations
@@ -81,13 +83,13 @@ def _interiors_meet(a: Box, b: Box) -> bool:
     )
 
 
-def check_layout(sheet: str, boxes: Mapping[str, Box]) -> None:
+def check_layout(sheet: str, boxes: Mapping[str, Box], note_count: int = 0) -> None:
     """Raise ``LayoutError`` if a box (with its dimension-stack room) leaves the sheet or two boxes overlap.
 
     ``boxes`` maps each view id to its raw box. The first view that breaks the inside rule is reported
     together with every view that is outside; overlaps are reported as a sorted id pair.
     """
-    usable = usable_rect(sheet)
+    usable = usable_rect(sheet, note_count)
     outside = sorted(
         v for v, b in boxes.items() if not _inside(_inflate(b, GAP_MM), usable)
     )
@@ -107,6 +109,7 @@ def _ortho_centers(
     scale: float,
     projection: Projection,
     levels: int,
+    note_count: int = 0,
 ) -> dict[str, tuple[float, float]] | None:
     """Auto centres of the orthographic views for ``projection``, or ``None`` if they do not fit.
 
@@ -114,7 +117,7 @@ def _ortho_centers(
     arrangement gives it, one per side. Each side block is its view width plus ``GAP_MM``.
     """
     arr = arrangement(projection)
-    ux0, uy0, ux1, uy1 = usable_rect(sheet)
+    ux0, uy0, ux1, uy1 = usable_rect(sheet, note_count)
     ext = {
         v: (view_extent(size, v)[0] * scale, view_extent(size, v)[1] * scale)
         for v in ortho
@@ -176,9 +179,10 @@ def _free_corner(
     iso_w: float,
     iso_h: float,
     taken: Mapping[str, Box],
+    note_count: int = 0,
 ) -> tuple[float, float]:
     """Centre of the first usable-area corner (top right, bottom right, top left, bottom left) that is free."""
-    usable = usable_rect(sheet)
+    usable = usable_rect(sheet, note_count)
     # Each candidate is inset by GAP_MM so that its inflated box (with the dimension-stack room) fits.
     corners = [
         ("top_right", usable[2] - GAP_MM - iso_w / 2, usable[3] - GAP_MM - iso_h / 2),
@@ -209,6 +213,7 @@ def place_views(
     levels: int = 0,
     isometric_mm: tuple[float, float] | None = None,
     overrides: Mapping[str, tuple[float, float]] | None = None,
+    note_count: int = 0,
 ) -> dict[str, tuple[float, float]]:
     """Sheet centres (mm) of the requested views for ``projection``.
 
@@ -224,7 +229,9 @@ def place_views(
     if want_iso and isometric_mm is None:
         raise LayoutError("views_do_not_fit", ["isometric"])
     centers = (
-        _ortho_centers(sheet, size, ortho, scale, projection, levels) if ortho else {}
+        _ortho_centers(sheet, size, ortho, scale, projection, levels, note_count)
+        if ortho
+        else {}
     )
     if centers is None:
         raise LayoutError("views_do_not_fit", ortho)
@@ -236,7 +243,7 @@ def place_views(
     if want_iso:
         assert isometric_mm is not None
         iw, ih = isometric_mm[0] * scale, isometric_mm[1] * scale
-        centers["isometric"] = _free_corner(sheet, iw, ih, boxes)
+        centers["isometric"] = _free_corner(sheet, iw, ih, boxes, note_count)
         boxes["isometric"] = _box(centers["isometric"], iw, ih)
 
     for vid, point in (overrides or {}).items():
@@ -246,7 +253,7 @@ def place_views(
         w, h = boxes[vid][2] - boxes[vid][0], boxes[vid][3] - boxes[vid][1]
         centers[vid] = (cx, cy)
         boxes[vid] = _box((cx, cy), w, h)
-    check_layout(sheet, boxes)
+    check_layout(sheet, boxes, note_count)
     return centers
 
 

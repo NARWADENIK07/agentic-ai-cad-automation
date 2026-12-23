@@ -30,7 +30,7 @@ from cad_engine.executor.primitives import (
     PrimitiveExecutor,
 )
 from cad_engine.schemas.assembly import ASSEMBLY_OPERATIONS, JOINT_TYPES
-from cad_engine.schemas.drawing import DRAWING_OPERATIONS
+from cad_engine.schemas.drawing import DRAWING_EXPORT_FORMATS, DRAWING_OPERATIONS
 from engineering.assembly_engine import assess_interference, compute_dof
 from engineering.drawing_engine import auto_scale, x_levels
 from common.errors import ErrorCode
@@ -135,7 +135,7 @@ def build_capabilities(probe_data: dict[str, Any]) -> CapabilityReport:
             else [],  # F23: fixed, revolute, slider on planar faces
             "drawing": bool(modules.get("techdraw")) and not no_draw,
             # D-048 (C8). Advertised only once implemented and tested: hidden lines in stage a2.
-            # Sections (stage b), details (stage c) and DXF (stage a3) stay False until then.
+            # Sections (stage b) and details (stage c) stay False until then.
             "drawing_hidden_lines": bool(modules.get("techdraw")) and not no_draw,
             "drawing_sections": False,
             "drawing_details": False,
@@ -151,6 +151,7 @@ def build_capabilities(probe_data: dict[str, Any]) -> CapabilityReport:
         formats={
             "export": ["FCStd", "STEP", "IGES", "STL"] if part else ["FCStd"],
             "import": ["FCStd", "STEP", "IGES"] if part else ["FCStd"],
+            "drawing_export": list(DRAWING_EXPORT_FORMATS) if draw_ok else [],
         },
         reasons=reasons,
     )
@@ -363,6 +364,11 @@ class FreeCADAdapter:
         inspected = self._executor.execute(
             "inspect_document", {}, source_document=source
         )
+        if inspected.error is not None and inspected.error.code == ErrorCode.NOT_FOUND:
+            # No PartDesign Body (a primitive): measure the solid itself (D-048 addendum 2).
+            inspected = self._executor.execute(
+                "inspect_shape", {}, source_document=source
+            )
         if not inspected.ok or inspected.data is None:
             return params, None, inspected
         box = (inspected.data.get("body") or {}).get("bounding_box_mm")

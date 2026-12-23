@@ -2881,6 +2881,58 @@ def _view_record(doc, view_id):
     )
 
 
+def _op_inspect_shape(App, doc, params, ctx):
+    """Read-only measurements (mm, mm3) of a document that holds one solid, with or without a Body (D-048).
+
+    Holes come from ``_measure_holes``, the same function ``inspect_document`` uses: one hole rule.
+    """
+    body = doc.getObject(BODY_NAME)
+    if body is not None:
+        roots = [body]
+    else:
+        roots = [
+            o
+            for o in doc.Objects
+            if o.TypeId.startswith("Part::") and hasattr(o, "Shape") and not o.InList
+        ]
+    roots = [o for o in roots if not o.Shape.isNull() and o.Shape.Solids]
+    count = sum(len(o.Shape.Solids) for o in roots)
+    if count == 0:
+        raise _Failure(
+            "INVALID_OPERATION",
+            "The document holds no solid.",
+            {"reason": "no_solid"},
+        )
+    if count > 1:
+        raise _Failure(
+            "INVALID_PARAMETERS",
+            "The document holds more than one solid; they are not merged.",
+            {"reason": "multi_solid", "solids_found": count},
+        )
+    shape = roots[0].Shape
+    box = shape.BoundBox
+    valid = bool(shape.isValid())
+    return {
+        "body": {
+            "id": roots[0].Name,
+            "solid_count": count,
+            "volume_mm3": shape.Volume,
+            "bounding_box_mm": {
+                "min": [box.XMin, box.YMin, box.ZMin],
+                "max": [box.XMax, box.YMax, box.ZMax],
+                "size": [box.XLength, box.YLength, box.ZLength],
+            },
+            "holes": _measure_holes(shape),
+        },
+        "validation": _report(
+            [
+                _check("solid_count", "count", 1, count, 0, "", True),
+                _check("shape_valid", "state", True, valid, None, "", valid),
+            ]
+        ),
+    }
+
+
 def _op_create_drawing(App, doc, params, ctx):
     _techdraw()
     if params["scale"] == "auto":
@@ -3403,6 +3455,7 @@ MODEL_HANDLERS = {
     "add_view": _op_add_view,
     "add_dimension": _op_add_dimension,
     "export_drawing": _op_export_drawing,
+    "inspect_shape": _op_inspect_shape,
 }
 
 _READ_ONLY_MODEL_OPERATIONS = (
@@ -3410,6 +3463,7 @@ _READ_ONLY_MODEL_OPERATIONS = (
     "inspect_assembly",
     "check_interference",
     "export_drawing",
+    "inspect_shape",
 )
 _NEW_DOCUMENT_OPERATIONS = ("create_sketch", "create_assembly", "create_drawing")
 

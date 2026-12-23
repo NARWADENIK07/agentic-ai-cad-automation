@@ -64,6 +64,34 @@ def _fail(report_checks: list[dict[str, Any]], message: str) -> CADError:
     )
 
 
+def inspect_shape(insp: dict[str, Any] | None) -> dict[str, Any]:
+    """Simulated ``inspect_shape``: the body block of the scripted inspection, same refusals as FreeCAD."""
+    body = (insp or {}).get("body") or {}
+    count = int(body.get("solid_count", 1 if body.get("bounding_box_mm") else 0))
+    if count == 0:
+        raise CADError(
+            ErrorCode.INVALID_OPERATION,
+            "The document holds no solid.",
+            details={"reason": "no_solid"},
+        )
+    if count > 1:
+        raise CADError(
+            ErrorCode.INVALID_PARAMETERS,
+            "The document holds more than one solid; they are not merged.",
+            details={"reason": "multi_solid", "solids_found": count},
+        )
+    keys = ("id", "volume_mm3", "bounding_box_mm", "holes")
+    return {
+        "operation": "inspect_shape",
+        "body": {**{k: body[k] for k in keys if k in body}, "solid_count": count},
+        "validation": {
+            "status": "pass",
+            "checks": [_pass("solid_count"), _pass("shape_valid")],
+        },
+        "simulated": True,
+    }
+
+
 def run(
     name: str,
     params: dict[str, Any],

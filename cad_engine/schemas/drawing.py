@@ -1,6 +1,6 @@
 """Parameter schemas for the drawing operations (CONTRACTS C5, C13, C15; ADR D-035).
 
-``create_drawing`` · ``add_view`` · ``add_dimension`` · ``export_drawing``.
+``create_drawing`` · ``add_view`` · ``add_dimension`` · ``export_drawing`` · ``inspect_shape``.
 
 Nothing is defaulted: a missing sheet, standard, scale, view position or dimension kind is
 rejected (CLAUDE.md rule 5). ``scale`` is a positive ratio (``0.5`` is 1:2) or the word ``auto``,
@@ -138,6 +138,12 @@ class AddDimensionParams(BaseModel):
         return self
 
 
+class InspectShapeParams(BaseModel):
+    """``inspect_shape``: read-only measurements of the source document's one solid. Takes no parameters."""
+
+    model_config = _STRICT
+
+
 class ExportDrawingParams(BaseModel):
     """``export_drawing``: write the drawing to ``<workspace>/exports/<name>.<svg|pdf>``; never overwrites."""
 
@@ -147,15 +153,19 @@ class ExportDrawingParams(BaseModel):
     name: DocName
 
 
+# C8 ``formats.drawing_export``: the values ``ExportDrawingParams.format`` accepts.
+DRAWING_EXPORT_FORMATS: tuple[str, ...] = ("SVG", "PDF", "DXF")
+
 DRAWING_PARAMS: dict[str, type[BaseModel]] = {
     "create_drawing": CreateDrawingParams,
     "add_view": AddViewParams,
     "add_dimension": AddDimensionParams,
     "export_drawing": ExportDrawingParams,
+    "inspect_shape": InspectShapeParams,
 }
 DRAWING_OPERATIONS: tuple[str, ...] = tuple(DRAWING_PARAMS)
-# Read-only on the drawing document: the file is written outside it.
-DRAWING_READ_ONLY: tuple[str, ...] = ("export_drawing",)
+# Read-only: ``export_drawing`` writes its file outside the document; ``inspect_shape`` only measures a part.
+DRAWING_READ_ONLY: tuple[str, ...] = ("export_drawing", "inspect_shape")
 # No source document: starts a new one (the part is named inside the parameters).
 DRAWING_NEW_DOCUMENT: tuple[str, ...] = ("create_drawing",)
 
@@ -175,6 +185,7 @@ def normalize_drawing_params(operation: str, params: dict[str, Any]) -> dict[str
 
 
 __all__ = [
+    "DRAWING_EXPORT_FORMATS",
     "DRAWING_NEW_DOCUMENT",
     "DRAWING_OPERATIONS",
     "DRAWING_PARAMS",
@@ -184,6 +195,7 @@ __all__ = [
     "AddViewParams",
     "CreateDrawingParams",
     "ExportDrawingParams",
+    "InspectShapeParams",
     "SheetPoint",
     "normalize_drawing_params",
 ]

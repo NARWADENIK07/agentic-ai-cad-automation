@@ -37,6 +37,12 @@ SHEET_SIZES_MM: dict[str, tuple[float, float]] = {
 }
 FRAME_MARGIN_MM = 10.0  # border between the sheet edge and the drawing frame
 TITLE_BLOCK_HEIGHT_MM = 20.0  # reserved strip inside the frame, bottom
+# Notes block, top left inside the frame (F33): the heading's baseline sits NOTES_HEAD_MM below the frame top,
+# the first note NOTES_FIRST_MM below it, then one line every NOTES_STEP_MM.
+NOTES_HEAD_MM = 5.0
+NOTES_FIRST_MM = 9.0
+NOTES_STEP_MM = 4.0
+NOTES_CLEAR_MM = 2.0  # below the last baseline
 # Standard drawing scales (ISO 5455), largest first. Only these are ever chosen automatically.
 STANDARD_SCALES: tuple[float, ...] = (
     10.0,
@@ -72,10 +78,17 @@ def frame_rect(sheet: str) -> tuple[float, float, float, float]:
     return (FRAME_MARGIN_MM, FRAME_MARGIN_MM, w - FRAME_MARGIN_MM, h - FRAME_MARGIN_MM)
 
 
-def usable_rect(sheet: str) -> tuple[float, float, float, float]:
-    """Area inside the frame and above the title block, ``(x0, y0, x1, y1)`` in sheet mm."""
+def notes_height(note_count: int) -> float:
+    """Height in mm of the strip the notes block takes at the top of the frame; 0 without notes."""
+    if note_count <= 0:
+        return 0.0
+    return NOTES_FIRST_MM + (note_count - 1) * NOTES_STEP_MM + NOTES_CLEAR_MM
+
+
+def usable_rect(sheet: str, note_count: int = 0) -> tuple[float, float, float, float]:
+    """Area for views, ``(x0, y0, x1, y1)`` in sheet mm: above the title block and below the notes."""
     x0, y0, x1, y1 = frame_rect(sheet)
-    return (x0, y0 + TITLE_BLOCK_HEIGHT_MM, x1, y1)
+    return (x0, y0 + TITLE_BLOCK_HEIGHT_MM, x1, y1 - notes_height(note_count))
 
 
 class Box2D(BaseModel):

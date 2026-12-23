@@ -45,6 +45,7 @@ from cad_engine.schemas.assembly import (
     normalize_assembly_params,
 )
 from cad_engine.schemas.drawing import (
+    DRAWING_EXPORT_FORMATS,
     DRAWING_OPERATIONS,
     DRAWING_READ_ONLY,
     normalize_drawing_params,
@@ -231,6 +232,7 @@ class MockAdapter:
             formats={
                 "export": list(self._export_formats),
                 "import": list(self._import_formats),
+                "drawing_export": list(DRAWING_EXPORT_FORMATS),
             },
         )
         return ResultEnvelope.ok_result(report, diagnostics=self._diag())
@@ -506,7 +508,9 @@ class MockAdapter:
         """Simulated F24 operations; a failed check is ``GEOMETRY_VALIDATION_FAILED`` and creates no document."""
         name = operation.operation
         source = operation.source.name if operation.source else None
-        if name != "create_drawing" and (source is None or source not in self.drawings):
+        # ``inspect_shape`` reads a part; the other operations with a source read a drawing.
+        known = self.documents if name == "inspect_shape" else self.drawings
+        if name != "create_drawing" and (source is None or source not in known):
             code = (
                 ErrorCode.MISSING_REQUIRED_PARAMETER
                 if source is None
@@ -514,7 +518,7 @@ class MockAdapter:
             )
             return ResultEnvelope.fail(
                 code,
-                "This operation needs an existing drawing document.",
+                "This operation needs an existing source document.",
                 diagnostics=diagnostics,
             )
         read_only = name in DRAWING_READ_ONLY
@@ -530,6 +534,10 @@ class MockAdapter:
                 diagnostics=diagnostics,
             )
         try:
+            if name == "inspect_shape":
+                normalize_drawing_params(name, operation.params)
+                data = mock_drawing.inspect_shape(self.inspections.get(source or ""))
+                return ResultEnvelope.ok_result(data, diagnostics=diagnostics)
             data, state = mock_drawing.run(
                 name,
                 normalize_drawing_params(name, operation.params),
