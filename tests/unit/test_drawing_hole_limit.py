@@ -121,7 +121,7 @@ def test_the_built_sheet_follows_the_limit_of_its_spec(
         assert hole_skips(model) == [] and messages == []
     else:
         last = size[0] * size[1] - 1
-        assert f"hole_{limit} to hole_{last} (a sheet dimensions at most {limit} holes)" in messages[0]  # fmt: skip
+        assert f"for at most {limit} holes." in messages[0] and f"Ids: hole_{limit} to hole_{last}, " in messages[0]  # fmt: skip
         assert "× Ø" not in render_svg(model)
 
 

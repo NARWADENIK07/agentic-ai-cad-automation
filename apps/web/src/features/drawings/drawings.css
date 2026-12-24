@@ -11,6 +11,7 @@
 .sheet__warning { border-color: var(--warning); }
 .sheet__warning .status { color: var(--warning); }
 .sheet__warning p { overflow-wrap: anywhere; }
+.sheet__ids { font-size: 13px; }
 .sheet summary { cursor: pointer; min-height: 24px; margin-bottom: var(--space-2); }
 
 .sheet-preview { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -46,6 +47,7 @@
 .wizard [aria-invalid="true"] { border-color: var(--danger); }
 .wizard__proposal { display: flex; flex-direction: column; gap: var(--space-1); }
 .wizard__blocked { font-weight: 500; }
+.input--lines { resize: vertical; field-sizing: content; min-height: 4rem; padding-block: var(--space-2); line-height: 1.5; }
 .wizard__note { display: flex; align-items: flex-end; gap: var(--space-2); }
 .wizard__note .field { flex: 1; min-width: 0; }
 .wizard__summary th { width: 40%; text-align: left; }

@@ -104,7 +104,7 @@ test("a drawing: list, part link, preview, checks, tables", async ({ page }) => 
   await shownSafely(page);
   await expect(page.getByTestId("no-warnings")).toBeVisible();
   await expect(page.getByTestId("stale")).toHaveCount(0);
-  await expect(page.getByTestId("check-summary")).toHaveText(/^(\d+) of \1 checks passed\.$/);
+  await expect(page.getByTestId("check-summary")).toHaveText(/^Checks of the drawing: (\d+) of \1 passed\.$/);
   await expect(page.getByRole("table", { name: "Dimensions" })).toContainText("4× Ø8");
   await expect(page.getByRole("table", { name: "Title block" })).toContainText("SAMPLE-001");
   await expect(page.getByRole("button", { name: /Export as/ })).toHaveCount(0); // the part's exports do not belong here
@@ -266,7 +266,7 @@ for (const theme of ["light", "dark"] as const) {
     const sent = ((await answer.json()) as { warnings: { code: string; message: string }[] }).warnings;
     const list = page.getByRole("list", { name: "Warnings for the DXF file" });
     await expect(list.getByRole("listitem")).toHaveCount(sent.length);
-    for (const w of sent) await expect(list).toContainText(w.message);
+    for (const w of sent) for (const part of w.message.split(/ Ids: |\.$/).filter(Boolean)) await expect(list).toContainText(part);
     for (const code of ["DXF_OMITS_VIEW_GRAPHICS", "DXF_OMITS_DIMENSIONS", "DXF_OMITS_TITLE_BLOCK", "DRAWING_OMITS_HOLES", "DRAWING_SOURCE_CHANGED"]) await expect(list).toContainText(code);
     await fontsReady(page);
     for (const width of [1280, 390]) {

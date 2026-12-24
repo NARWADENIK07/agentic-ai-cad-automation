@@ -9,7 +9,7 @@ import type { JobEvent } from "../../services/chat-api";
 import { drawingCreateApi, type DrawingOptions, type Proposal } from "../../services/drawing-create-api";
 import { DocumentPage } from "../workspace/DocumentPage";
 import { DrawingWizardPage } from "./DrawingWizard";
-import { WAITING, blockedBy, buildRequest, buildViews, emptyForm, holeWarning, onEvent, parseLength, problems, projectionOf, proposalKey } from "./wizard-model";
+import { WAITING, blockedBy, buildRequest, buildViews, emptyForm, holeWarning, onEvent, oneLine, parseLength, problems, projectionOf, proposalKey, sentence } from "./wizard-model";
 
 type Follow = { jobId: string; onEvent: (e: JobEvent) => void };
 const follow = vi.hoisted(() => ({ calls: [] as unknown[] }));
@@ -32,14 +32,14 @@ const options = (over: Partial<DrawingOptions> = {}): DrawingOptions => ({
   drawing_name: "plate_drw", ...over,
 });
 const rev = (n: number): Rev => ({ id: `rev_${n}`, number: n, parent_revision_id: null, sha256: "a", size_bytes: 1, kind: "initial", adapter_id: "mock", operation_ids: [], validation_status: "pass", actor: "u", created_at: "2026-12-24T10:00:00+00:00" });
-const document = { id: "d", name: "plate", document_type: "part", source_document: null, adapter_id: "mock", head_revision_id: "rev_2", revision_count: 2, created_at: "" } as DocumentRow;
+const part = { id: "d", name: "plate", document_type: "part", source_document: null, adapter_id: "mock", head_revision_id: "rev_2", revision_count: 2, created_at: "" } as DocumentRow;
 const event = (type: JobEvent["type"], payload: Record<string, unknown> = {}): JobEvent => ({ job_id: "job_1", sequence: 1, type, timestamp: "", payload });
 const role = (r: string) => vi.spyOn(adminApi, "project").mockResolvedValue({ id: "p", name: "Plates", role: r } as unknown as ProjectRow);
 
 beforeEach(() => {
   follow.calls = [];
   role("engineer");
-  vi.spyOn(adminApi, "document").mockResolvedValue(document);
+  vi.spyOn(adminApi, "document").mockResolvedValue(part);
   vi.spyOn(adminApi, "revisions").mockResolvedValue([rev(1), rev(2)]);
   vi.spyOn(adminApi, "cancelJob").mockResolvedValue({} as never);
   vi.spyOn(drawingCreateApi, "options").mockResolvedValue(options());
@@ -96,7 +96,12 @@ describe("wizard model", () => {
   });
   it("warns of holes a sheet leaves out", () => {
     expect(holeWarning(o.part)).toBeNull();
-    expect(holeWarning({ ...o.part, hole_count: 40, holes_truncated: { field: "visible_from", measured: 32, total: 40 } })).toBe("The part has 40 holes. A sheet dimensions at most 32; the drawing lists the others as not dimensioned. Only 32 of 40 holes were measured for the side they open to.");
+    expect(holeWarning({ ...o.part, hole_count: 40, holes_truncated: { field: "visible_from", measured: 32, total: 40 } })).toBe("The part has 40 holes. A drawing gives dimensions for at most 32 holes. The page of the drawing lists the ones without dimensions. Only 32 of 40 holes were measured for the side they open to.");
+  });
+  it("writes a reason as a sentence, but leaves an id alone, and keeps a note on one line", () => {
+    expect(sentence("hidden lines off by default")).toBe("Hidden lines off by default");
+    expect(sentence("hole_2 is 1.50 mm")).toBe("hole_2 is 1.50 mm");
+    expect(oneLine("Remove burrs \r\n and sharp edges.\n")).toBe("Remove burrs and sharp edges. ");
   });
   it("turns job events into words", () => {
     expect(onEvent(WAITING, event("progress", { node: "views", step: 4, steps: 11 }))).toEqual({ state: "running", text: "Drawing the views", step: 4, steps: 11 });
@@ -173,8 +178,29 @@ describe("wizard", () => {
     const stream = follow.calls[0] as Follow;
     act(() => stream.onEvent(event("progress", { node: "views", step: 4, steps: 11 })));
     expect(screen.getByTestId("wizard-progress")).toHaveTextContent("Step 4 of 11: Drawing the views");
+    expect(screen.getByTestId("wizard-progress")).toHaveTextContent("If you leave this page, the drawing will still be made.");
     act(() => stream.onEvent(event("completed", { document: "plate_drw" })));
     expect(await screen.findByText("Opened")).toBeInTheDocument();
+  });
+  it("shows an error only for a field that was wrong when Next was pressed", async () => {
+    show();
+    await next(); await next(); await next();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Detail of hole_2" }));
+    expect(screen.getByLabelText(/Radius of the enlarged area/)).not.toHaveAttribute("aria-invalid");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Detail of hole_2" }));
+    await next();
+    const wrong = () => [...document.querySelectorAll('[aria-invalid="true"]')].map((e) => e.id);
+    expect(wrong()).toEqual([]);
+    await next();
+    expect(wrong()).toEqual(["in-title", "in-date-of-issue"]);
+    await userEvent.click(screen.getByRole("button", { name: "Add a note" })); // after a failed Next: not judged yet
+    expect(screen.getByLabelText("Note 1").tagName).toBe("TEXTAREA");
+    expect(wrong()).toEqual(["in-title", "in-date-of-issue"]);
+    await next();
+    expect(wrong()).toEqual(["in-title", "in-date-of-issue", "in-note-0"]);
+    await userEvent.click(screen.getByRole("button", { name: "Remove note 1" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add a note" }));
+    expect(wrong()).toEqual(["in-title", "in-date-of-issue"]);
   });
   it("reads the options again for another revision, standard or sheet", async () => {
     show();

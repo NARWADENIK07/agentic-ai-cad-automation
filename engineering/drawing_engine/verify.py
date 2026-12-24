@@ -11,6 +11,8 @@ from __future__ import annotations
 import math
 import re
 import xml.etree.ElementTree as ET
+from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -19,7 +21,6 @@ from engineering.drawing_engine.models import (
     SCALE_TOLERANCE,
     Box2D,
     DrawingModel,
-    SkippedItem,
     ViewModel,
     detail_bases,
     scale_label,
@@ -1097,6 +1098,15 @@ def dxf_place_checks(data: bytes, model: DrawingModel) -> list[dict[str, Any]]:
     return [check]
 
 
+def _count(n: int, noun: str) -> str:
+    return f"{n} {noun}" if n == 1 else f"{n} {noun}s"
+
+
+def _ids(ids: Iterable[str]) -> str:
+    """The end of a warning that names every id. A page may fold away what follows ``Ids:``."""
+    return " Ids: " + ", ".join(ids) + "."
+
+
 DXF_OMISSION_CODE = "DXF_OMITS_DIMENSIONS"
 
 
@@ -1109,9 +1119,9 @@ def dxf_omission_warning(omitted: list[str]) -> dict[str, str]:
     return {
         "code": DXF_OMISSION_CODE,
         "message": (
-            "The DXF omits hole position dimensions (TechDraw cannot write circle centres headless): "
-            + ", ".join(omitted)
-            + ". They are in the SVG and PDF."
+            f"The DXF lacks {_count(len(omitted), 'hole position dimension')}, because FreeCAD cannot write "
+            "dimensions to hole centers into a DXF. They are in the SVG and PDF."
+            + _ids(omitted)
         ),
     }
 
@@ -1126,13 +1136,15 @@ def dxf_center_mark_omissions(model: DrawingModel) -> list[str]:
 
 def dxf_center_mark_warning(omitted: list[str]) -> dict[str, str]:
     """The export warning for a DXF of a drawing with center marks (D-048 addendum 4)."""
+    per_view = Counter(o.split(":")[0] for o in omitted)
+    where = " and ".join(
+        ("the hole" if n == 1 else f"all {n} holes") + f" marked in the {view} view"
+        for view, n in per_view.items()
+    )
     return {
         "code": DXF_CENTER_MARK_CODE,
-        "message": (
-            "The DXF has no center marks; TechDraw writes it and the app draws the marks. Missing: "
-            + ", ".join(omitted)
-            + ". They are in the SVG and PDF."
-        ),
+        "message": f"The DXF lacks the center marks of {where}. They are in the SVG and PDF."
+        + _ids(omitted),
     }
 
 
@@ -1213,37 +1225,50 @@ def hole_skips(model: DrawingModel) -> list[str]:
 
 
 def hole_skip_warning(model: DrawingModel) -> dict[str, str]:
-    """The export warning for holes without dimensions (D-050). The ids are in ``report.skipped``."""
+    """The export warning for holes without dimensions (D-050). Each reason is one sentence; the ids follow."""
     ids = set(hole_skips(model))
+    reasons: dict[str, list[str]] = {}
+    for item in model.skipped:
+        if item.id in ids:
+            reasons.setdefault(item.reason, []).append(item.id)
+    sentences = [_skip_sentence(why, names, model.hole_limit) for why, names in reasons.items()]  # fmt: skip
     return {
         "code": HOLE_SKIP_CODE,
-        "message": "These holes have no dimensions on this drawing: "
-        + "; ".join(
-            _skips_as_text([s for s in model.skipped if s.id in ids], model.hole_limit)
-        ),
+        "message": " ".join(sentences)
+        + _ids(name for names in reasons.values() for name in _ranges(names)),
     }
 
 
-def _skips_as_text(skipped: list[SkippedItem], limit: int) -> list[str]:
-    """``hole_16 to hole_19 (reason)``: holes with following numbers and the same reason are one entry."""
-    runs: list[tuple[SkippedItem, SkippedItem]] = []  # first and last of each
-    for item in skipped:
-        if runs and item.reason == runs[-1][1].reason:
-            now, before = (_HOLE_NUMBER.fullmatch(s.id) for s in (item, runs[-1][1]))
-            if now and before and int(now[1]) == int(before[1]) + 1:
-                runs[-1] = (runs[-1][0], item)
-                continue
-        runs.append((item, item))
-    texts = []
-    for first, last in runs:
-        name = first.id if first is last else f"{first.id} to {last.id}"
-        reason = (
-            f"a sheet dimensions at most {limit} holes"
-            if first.reason == over_limit_reason(limit)
-            else first.reason
+_GROUP_REASON = re.compile(r"no callout: (\d+) more hole\(s\) like these (\d+) are .*")
+
+
+def _skip_sentence(reason: str, names: list[str], limit: int) -> str:
+    """One stored reason in plain words. The stored text itself stays: it is part of saved drawings."""
+    if group := _GROUP_REASON.fullmatch(reason):
+        more, shown = int(group[1]), int(group[2])
+        same = "1 hole" if shown == 1 else f"{shown} equal holes"
+        like = "like it" if shown == 1 else "like them"
+        return (
+            f"The diameter of {same} is not shown, because {more} more {like} "
+            f"{'has' if more == 1 else 'have'} no dimensions and the count would be wrong."
         )
-        texts.append(f"{name} ({reason})")
-    return texts
+    head = f"{_count(len(names), 'hole')} {'has' if len(names) == 1 else 'have'} no dimensions"
+    if reason == over_limit_reason(limit):
+        return f"{head}, because a drawing gives dimensions for at most {limit} holes."
+    return f"{head} ({reason})."
+
+
+def _ranges(ids: list[str]) -> list[str]:
+    """``hole_16 to hole_19``: holes with following numbers are one entry."""
+    runs: list[tuple[str, str]] = []  # first and last of each
+    for name in ids:
+        now = _HOLE_NUMBER.fullmatch(name)
+        before = _HOLE_NUMBER.fullmatch(runs[-1][1]) if runs else None
+        if now and before and int(now[1]) == int(before[1]) + 1:
+            runs[-1] = (runs[-1][0], name)
+        else:
+            runs.append((name, name))
+    return [first if first == last else f"{first} to {last}" for first, last in runs]
 
 
 def hidden_hole_checks(

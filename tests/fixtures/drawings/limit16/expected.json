@@ -470,7 +470,7 @@
  "warnings": [
   {
    "code": "DRAWING_OMITS_HOLES",
-   "message": "These holes have no dimensions on this drawing: hole_16 to hole_19 (a sheet dimensions at most 16 holes); hole_group_0 (no callout: 4 more hole(s) like these 16 are beyond the 16 holes a sheet dimensions, so a count would be wrong)"
+   "message": "4 holes have no dimensions, because a drawing gives dimensions for at most 16 holes. The diameter of 16 equal holes is not shown, because 4 more like them have no dimensions and the count would be wrong. Ids: hole_16 to hole_19, hole_group_0."
   }
  ]
 }

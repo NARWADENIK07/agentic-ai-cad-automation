@@ -4,7 +4,7 @@ import type { Rev } from "../../services/admin-api";
 import type { DrawingOptions, Proposal, Standard } from "../../services/drawing-create-api";
 import { revisionTag } from "../artifacts/model";
 import { PROJECTION_LABEL, fieldLabel } from "./model";
-import { DIRECTIONS, NOT_SPECIFIED, askedFields, blockedBy, extraProposals, hiddenProposal, holeWarning, projectionOf, proposalKey, showsHidden, sizeText, summaryRows, viewReason, type Direction, type Form } from "./wizard-model";
+import { DIRECTIONS, NOT_SPECIFIED, askedFields, blockedBy, extraProposals, hiddenProposal, holeWarning, oneLine, projectionOf, proposalKey, sentence, showsHidden, sizeText, summaryRows, viewReason, type Direction, type Form } from "./wizard-model";
 
 export interface StepProps {
   form: Form;
@@ -100,7 +100,7 @@ function ProposalRow({ p, form, set, errors }: { p: Proposal } & Pick<StepProps,
           onChange={(e) => set({ picked: e.target.checked ? [...form.picked, key] : form.picked.filter((k) => k !== key) })} />
         {about}{p.feature ? ` of ${p.feature}` : ""}
       </label>
-      <div id={reason}><p className="muted">{p.reason}</p>{blocked && <p className="wizard__blocked">{blocked}.</p>}</div>
+      <div id={reason}><p className="muted">{sentence(p.reason)}</p>{blocked && <p className="wizard__blocked">{blocked}.</p>}</div>
       {checked && p.kind === "detail" && (
         <Field id={`radius:${key}`} label="Radius of the enlarged area, in mm on the part (required)" errors={errors}>
           <input className="input" inputMode="decimal" autoComplete="off" value={form.radius[key] ?? ""} onChange={(e) => set({ radius: { ...form.radius, [key]: e.target.value } })} {...tied(`radius:${key}`, errors)} />
@@ -129,7 +129,7 @@ export function ViewsStep({ form, set, options, errors }: StepProps) {
       </fieldset>
       <fieldset className="fieldset"><legend>Hidden edges</legend>
         <label className="radio"><input type="checkbox" checked={showsHidden(form, options)} onChange={(e) => set({ hidden: e.target.checked })} aria-describedby="why-hidden" />Show hidden edges in the front, top and side views</label>
-        <p id="why-hidden" className="muted">{hiddenProposal(options)?.reason}</p>
+        <p id="why-hidden" className="muted">{sentence(hiddenProposal(options)?.reason ?? "")}</p>
       </fieldset>
       <fieldset className="fieldset"><legend>Sections and details proposed by the app</legend>
         {extras.length === 0 ? <p className="muted">None for this part.</p> : <ul className="plain-list">{extras.map((p, i) => <ProposalRow key={`${proposalKey(p)}-${i}`} p={p} form={form} set={set} errors={errors} />)}</ul>}
@@ -162,7 +162,7 @@ export function TextsStep({ form, set, options, errors }: StepProps) {
         {form.notes.map((n, i) => (
           <div key={i} className="wizard__note">
             <Field id={`note:${i}`} label={`Note ${i + 1}`} errors={errors}>
-              <input className="input" value={n} maxLength={options.notes.max_length} onChange={(e) => set({ notes: form.notes.map((x, k) => (k === i ? e.target.value : x)) })} {...tied(`note:${i}`, errors)} />
+              <textarea className="input input--lines" rows={2} value={n} maxLength={options.notes.max_length} onChange={(e) => set({ notes: form.notes.map((x, k) => (k === i ? oneLine(e.target.value) : x)) })} {...tied(`note:${i}`, errors)} />
             </Field>
             <Button variant="ghost" onClick={() => set({ notes: form.notes.filter((_, k) => k !== i) })} aria-label={`Remove note ${i + 1}`}>Remove</Button>
           </div>

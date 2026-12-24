@@ -8,7 +8,7 @@ import type { DocumentRow, Rev } from "../../services/admin-api";
 import { drawingsApi, type Sheet, type SheetCheck } from "../../services/drawings-api";
 import { DocumentsTable } from "../workspace/Projects";
 import { DrawingSheet } from "./DrawingSheet";
-import { FIT, checkBytes, checkSummary, onKey, orderChecks, panBy, previewAlt, staleText, svgDataUrl, valueText, zoomBy } from "./model";
+import { FIT, checkBytes, checkSummary, onKey, orderChecks, panBy, previewAlt, skipReason, splitIds, staleText, svgDataUrl, valueText, zoomBy } from "./model";
 
 const EVIL = '<script>window.__ran = 1</script>';
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg"><text>4× Ø8</text>${EVIL}</svg>`;
@@ -49,9 +49,16 @@ describe("drawing model", () => {
     expect(ids).toEqual(["x", "f", "w", "u", "p1", "p2"]);
   });
   it("counts the checks and never hides a failure", () => {
-    expect(checkSummary(sheet().validation.checks)).toBe("1 of 4 checks passed, 1 failed, 1 with a warning, 1 not measured.");
-    expect(checkSummary([check("a", "pass")])).toBe("1 of 1 checks passed.");
+    expect(checkSummary(sheet().validation.checks)).toBe("Checks of the drawing: 1 of 4 passed, 1 failed, 1 with a warning, 1 not measured.");
+    expect(checkSummary([check("a", "pass")])).toBe("Checks of the drawing: 1 of 1 passed.");
     expect(checkSummary([])).toBe("No checks are stored for this revision.");
+  });
+  it("takes the ids off a long warning, and says why holes have no dimensions", () => {
+    expect(splitIds("2 holes are left out. Ids: hole_1, hole_2.")).toEqual({ text: "2 holes are left out.", ids: "hole_1, hole_2" });
+    expect(splitIds("The DXF has no title block.")).toEqual({ text: "The DXF has no title block.", ids: null });
+    expect(skipReason("not_dimensioned: more than 32 holes")).toBe("A drawing gives dimensions for at most 32 holes.");
+    expect(skipReason("no callout: 8 more hole(s) like these 32 are beyond the 32 holes a sheet dimensions, so a count would be wrong")).toBe("32 equal holes without their diameter: 8 more like them have no dimensions, so the count would be wrong.");
+    expect(skipReason("its axis is not along the view")).toBe("its axis is not along the view");
   });
   it("writes values of every shape as text", () => {
     expect(valueText(null, "mm")).toBe("not measured");

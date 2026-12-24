@@ -30,7 +30,8 @@ function Wizard({ projectId, part, revisions, head }: { projectId: string; part:
   const navigate = useNavigate();
   const [form, setForm] = useState<Form>(() => emptyForm(head ?? revisions[0]!.id));
   const [step, setStep] = useState(0);
-  const [tried, setTried] = useState(false);
+  // The fields that were wrong when Next was pressed. Others show no error, however empty: nobody was there yet.
+  const [marked, setMarked] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [run, setRun] = useState<Run | null>(null);
@@ -51,13 +52,17 @@ function Wizard({ projectId, part, revisions, head }: { projectId: string; part:
   useEffect(() => { if (moved.current) title.current?.focus(); }, [step]);
   useEffect(() => () => stream.current?.close(), []);
 
-  const set = (change: Partial<Form>) => setForm((f) => ({ ...f, ...change }));
-  const go = (to: number) => { moved.current = true; setTried(false); setError(null); setStep(to); };
-  const errors = tried && options ? problems(step, form, options) : {};
+  const set = (change: Partial<Form>) => {
+    setForm((f) => ({ ...f, ...change }));
+    if (change.notes && change.notes.length < form.notes.length) setMarked((m) => m.filter((id) => !id.startsWith("note:")));
+  };
+  const go = (to: number) => { moved.current = true; setMarked([]); setError(null); setStep(to); };
+  const errors = options ? Object.fromEntries(Object.entries(problems(step, form, options)).filter(([id]) => marked.includes(id))) : {};
   const complete = (): boolean => {
     if (!ready || !options) return false;
-    if (Object.keys(problems(step, form, options)).length === 0) return true;
-    setTried(true);
+    const wrong = Object.keys(problems(step, form, options));
+    if (wrong.length === 0) return true;
+    setMarked(wrong);
     setTimeout(() => body.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
     return false;
   };
@@ -123,7 +128,7 @@ function Wizard({ projectId, part, revisions, head }: { projectId: string; part:
         <section aria-label="Progress" className={`note ${progress.state === "failed" ? "note--danger" : ""}`} data-testid="wizard-progress" data-state={progress.state}>
           <p role={progress.state === "failed" ? "alert" : "status"}>{progress.state === "running" ? `Step ${progress.step} of ${progress.steps}: ${progress.text}` : progress.text}</p>
           {busy && <progress aria-label="Making the drawing" max={progress.steps || 1} value={progress.steps ? progress.step : undefined} />}
-          {busy && <p className="muted">You can leave this page. The drawing is finished anyway, and the job is in the list of jobs.</p>}
+          {busy && <p className="muted">If you leave this page, the drawing will still be made. The list of jobs shows when it is ready.</p>}
           {busy && !sending && <Button variant="secondary" onClick={() => void cancel()}>Cancel</Button>}
           {(progress.state === "failed" || progress.state === "cancelled") && <p className="muted">Your entries are kept. You can change them and create the drawing again.</p>}
         </section>

@@ -232,10 +232,9 @@ def test_holes_over_the_limit_are_one_range_in_plain_words() -> None:
 
     message = hole_skip_warning(Model)["message"]
     assert message == (
-        "These holes have no dimensions on this drawing: "
-        "hole_16 to hole_19 (a sheet dimensions at most 16 holes); "
-        "hole_group_0 (no callout: 4 more hole(s) like these 16 are beyond the 16 holes a sheet dimensions, "
-        "so a count would be wrong)"
+        "4 holes have no dimensions, because a drawing gives dimensions for at most 16 holes. "
+        "The diameter of 16 equal holes is not shown, because 4 more like them have no dimensions and the count "
+        "would be wrong. Ids: hole_16 to hole_19, hole_group_0."
     )
     # The report still names every hole on its own.
     assert [s.id for s in plan.skipped if s.id.startswith("hole_1")] == [
@@ -243,11 +242,15 @@ def test_holes_over_the_limit_are_one_range_in_plain_words() -> None:
     ]
 
 
-def test_only_following_numbers_with_the_same_reason_make_a_range() -> None:
+def test_each_reason_is_one_sentence_and_following_numbers_are_a_range() -> None:
     message = _warning(
         [("hole_1", "a"), ("hole_2", "a"), ("hole_4", "a"), ("hole_5", "b"), ("hole_9", "b"), ("hole_10", "b"),
          ("hole_group_0", "b"), ("hole_group_1", "b"), ("overall_z", "b")]
     )  # fmt: skip
-    assert message.split(": ", 1)[1] == (
-        "hole_1 to hole_2 (a); hole_4 (a); hole_5 (b); hole_9 to hole_10 (b); hole_group_0 (b); hole_group_1 (b)"
+    assert message == (
+        "3 holes have no dimensions (a). 5 holes have no dimensions (b). "
+        "Ids: hole_1 to hole_2, hole_4, hole_5, hole_9 to hole_10, hole_group_0, hole_group_1."
+    )
+    assert (
+        _warning([("hole_3", "why")]) == "1 hole has no dimensions (why). Ids: hole_3."
     )

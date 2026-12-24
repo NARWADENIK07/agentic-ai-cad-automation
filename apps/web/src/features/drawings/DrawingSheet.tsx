@@ -7,7 +7,7 @@ import { revisionTag } from "../artifacts/model";
 import { Async, useLoad } from "../workspace/ui";
 import { DrawingExport } from "./DrawingExport";
 import { DrawingPreview } from "./DrawingPreview";
-import { PROJECTION_LABEL, SOURCE_LABEL, checkSummary, fieldLabel, orderChecks, previewAlt, staleText } from "./model";
+import { PROJECTION_LABEL, SOURCE_LABEL, checkSummary, fieldLabel, orderChecks, previewAlt, skipReason, staleText } from "./model";
 import { ChecksTable, Table, Warnings } from "./parts";
 import "./drawings.css";
 
@@ -62,7 +62,7 @@ function SheetBody({ projectId, sheet }: { projectId: string; sheet: Sheet }) {
         {sheet.skipped.length > 0 && (
           <>
             <h4 className="section">Not dimensioned</h4>
-            <ul className="facts" aria-label="Not dimensioned">{sheet.skipped.map((s) => <li key={s.id}><span className="mono">{s.id}</span>: {s.reason}</li>)}</ul>
+            <ul className="facts" aria-label="Not dimensioned">{sheet.skipped.map((s) => <li key={s.id}><span className="mono">{s.id}</span>: {skipReason(s.reason)}</li>)}</ul>
           </>
         )}
       </section>

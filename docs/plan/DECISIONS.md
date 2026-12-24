@@ -1215,3 +1215,11 @@ Decision:
 2. A view counts when the drawing has hidden edges in it, not when they were only asked for. FreeCAD also reports the lower outline of a plate as hidden in its top view; the SVG has those lines too, so the warning names that view.
 3. The file does not change. As in D-062, the export of an old drawing has the warning, and its bytes are as before.
 4. Wording (owner, 2026-12-24): the message names the views that draw hidden edges as solid lines and gives, for a top view, the cause: the outline of the underside. It says "the usual cause", because a top view can also have hidden pockets or holes. The sentence is there when the view id is `top`, the id the app gives a top view; a caller of the API who names it otherwise gets the message without it. No code, field or rule changes, so no contract version.
+
+## D-064 Wording of the drawing warnings and the wizard
+**Status:** decided by the owner (2026-12-24) with the acceptance of web steps 3 and 4. Texts and layout only: no code, field, rule or file changes, so no contract version.
+1. A warning says the number and the reason in plain words. Ids come last, after `Ids:`; the page shows them behind "Show ids". Another client of the API still gets every id.
+2. The reasons stored in a drawing (`skipped[].reason`) keep their text, because they are part of saved reports. The warning and the page put them into plain words. A drawing saved before keeps the warning text stored with it until it is made again.
+3. `Checks of the drawing: N of N passed`. The wizard says that the drawing will still be made when the person leaves the page.
+4. A field shows an error only when it was wrong at the moment Next was pressed. Before, a note added after a failed Next was marked at once.
+5. A note is typed in a field of several lines and stays one line of the sheet: a line break becomes a space.

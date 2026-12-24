@@ -1,7 +1,7 @@
 /** Tables and warnings used by the drawing page and its export (F33). */
 import { CheckIcon, CrossIcon, DashIcon, WarnIcon } from "../../components/ui/icons";
 import type { Sheet, SheetCheck } from "../../services/drawings-api";
-import { valueText } from "./model";
+import { splitIds, valueText } from "./model";
 
 const STATUS: Record<string, [string, React.ReactNode]> = {
   pass: ["Pass", <CheckIcon key="p" />],
@@ -40,13 +40,18 @@ export function ChecksTable({ label, checks }: { label: string; checks: SheetChe
   );
 }
 
-/** Every warning, in full and never folded away. */
+function Message({ text: message }: { text: string }) {
+  const { text, ids } = splitIds(message);
+  return <><p>{text}</p>{ids && <details><summary>Show ids</summary><p className="mono sheet__ids">{ids}</p></details>}</>;
+}
+
+/** Every warning, never folded away. Only a long list of ids at its end is behind a line to open. */
 export function Warnings({ warnings, label = "Warnings", none }: { warnings: Sheet["warnings"]; label?: string; none?: string }) {
   if (warnings.length === 0) return <p className="muted" data-testid={none ? "no-export-warnings" : "no-warnings"}>{none ?? "No warnings."}</p>;
   return (
     <ul className="plain-list" aria-label={label}>
       {warnings.map((w, i) => (
-        <li key={`${w.code}-${i}`} className="note sheet__warning"><span className="status"><WarnIcon /><strong>Warning</strong> <span className="mono">{w.code}</span></span><p>{w.message}</p></li>
+        <li key={`${w.code}-${i}`} className="note sheet__warning"><span className="status"><WarnIcon /><strong>Warning</strong> <span className="mono">{w.code}</span></span><Message text={w.message} /></li>
       ))}
     </ul>
   );

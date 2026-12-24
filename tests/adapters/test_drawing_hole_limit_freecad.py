@@ -108,6 +108,10 @@ def test_a_part_with_forty_holes_still_warns(ex, cad) -> None:  # noqa: F811
     spec = {**OLD_SPEC, "hole_limit": 32, "source_sha256": _sha(source)}
     result = build_drawing(DrawingSpec.model_validate(spec), cad, source)
     (warning,) = [w for w in result.warnings if w["code"] == "DRAWING_OMITS_HOLES"]
-    assert "hole_32 to hole_39 (a sheet dimensions at most 32 holes)" in warning["message"]  # fmt: skip
-    assert "8 more hole(s) like these 32" in warning["message"]
+    assert warning["message"].startswith("8 holes have no dimensions, because a drawing gives dimensions for at most 32 holes.")  # fmt: skip
+    assert "Ids: hole_32 to hole_39, " in warning["message"]
+    assert (
+        "The diameter of 32 equal holes is not shown, because 8 more like them"
+        in warning["message"]
+    )
     assert not [d for d in result.report["dimensions"] if d["kind"] == "diameter"]

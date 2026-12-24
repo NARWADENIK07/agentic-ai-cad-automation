@@ -59,6 +59,12 @@ export function blockedBy(p: Proposal, form: Form): string | null {
 /** The checked proposals that can be drawn, in the order of the list. */
 export const chosen = (form: Form, o: DrawingOptions): Proposal[] => extraProposals(o).filter((p) => form.picked.includes(proposalKey(p)) && blockedBy(p, form) === null);
 
+/** A reason of the server as a sentence of its own. One that starts with an id, such as `hole_2`, stays as it is. */
+export const sentence = (text: string): string => (/^[a-z]+_/.test(text) ? text : text.charAt(0).toUpperCase() + text.slice(1));
+
+/** A note is one line of the sheet: a line break that is typed or pasted becomes a space. */
+export const oneLine = (text: string): string => text.replace(/\s*[\r\n]+\s*/g, " ");
+
 export function parseLength(text: string | undefined): number | null {
   const clean = (text ?? "").trim().replace(",", ".");
   return /^\d+(\.\d+)?$/.test(clean) && Number(clean) > 0 ? Number(clean) : null;
@@ -117,7 +123,7 @@ export const sizeText = (size: [number, number, number] | null): string | null =
 /** What a sheet leaves out of a part with many holes, or `null`. */
 export function holeWarning(part: DrawingOptions["part"]): string | null {
   const lines = [];
-  if (part.hole_count > part.holes_dimensioned_max) lines.push(`The part has ${part.hole_count} holes. A sheet dimensions at most ${part.holes_dimensioned_max}; the drawing lists the others as not dimensioned.`);
+  if (part.hole_count > part.holes_dimensioned_max) lines.push(`The part has ${part.hole_count} holes. A drawing gives dimensions for at most ${part.holes_dimensioned_max} holes. The page of the drawing lists the ones without dimensions.`);
   if (part.holes_truncated) lines.push(`Only ${part.holes_truncated.measured} of ${part.holes_truncated.total} holes were measured for the side they open to.`);
   return lines.join(" ") || null;
 }

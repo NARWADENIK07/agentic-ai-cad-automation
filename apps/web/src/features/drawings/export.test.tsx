@@ -65,6 +65,15 @@ describe("drawing export", () => {
     expect(list.closest("details")).toBeNull();
     expect(exportButton("Download DXF")).toBeEnabled();
   });
+  it("folds only the ids of a long warning", async () => {
+    vi.mocked(drawingsApi.export).mockResolvedValue(answer("DXF", { warnings: [{ code: "DXF_OMITS_CENTER_MARKS", message: "The DXF lacks the center marks of all 2 holes marked in the top view. Ids: top:hole_0, top:hole_1." }] }));
+    show();
+    await press("Export DXF");
+    expect(screen.getByText("The DXF lacks the center marks of all 2 holes marked in the top view.")).toBeVisible();
+    expect(screen.getByText("top:hole_0, top:hole_1")).not.toBeVisible();
+    await userEvent.click(screen.getByText("Show ids"));
+    expect(screen.getByText("top:hole_0, top:hole_1")).toBeVisible();
+  });
   it("shows the checks of the file that did not pass", async () => {
     vi.mocked(drawingsApi.export).mockResolvedValue(answer("DXF", { validation: { status: "warn", checks: [{ id: "dxf_text_places", expected: 0, measured: 2, unit: null, status: "warn", message: "A text is elsewhere." }] } }));
     show();

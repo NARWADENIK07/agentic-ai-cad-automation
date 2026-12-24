@@ -15,11 +15,26 @@ export function orderChecks(checks: SheetCheck[]): SheetCheck[] {
 export function checkSummary(checks: SheetCheck[]): string {
   if (checks.length === 0) return "No checks are stored for this revision.";
   const count = (s: string) => checks.filter((c) => c.status === s).length;
-  const parts = [`${count("pass")} of ${checks.length} checks passed`];
+  const parts = [`Checks of the drawing: ${count("pass")} of ${checks.length} passed`];
   if (count("fail")) parts.push(`${count("fail")} failed`);
   if (count("warn")) parts.push(`${count("warn")} with a warning`);
   if (count("unmeasured")) parts.push(`${count("unmeasured")} not measured`);
   return `${parts.join(", ")}.`;
+}
+
+/** A warning ends with `Ids: a, b.` when it is about many things. The page shows them on request. */
+export function splitIds(message: string): { text: string; ids: string | null } {
+  const at = message.lastIndexOf(" Ids: ");
+  return at < 0 ? { text: message, ids: null } : { text: message.slice(0, at), ids: message.slice(at + 6).replace(/\.$/, "") };
+}
+
+/** The stored reason for a missing dimension, in plain words. An unknown one stays as it is. */
+export function skipReason(reason: string): string {
+  const limit = /^not_dimensioned: more than (\d+) holes$/.exec(reason);
+  if (limit) return `A drawing gives dimensions for at most ${limit[1]} holes.`;
+  const group = /^no callout: (\d+) more hole\(s\) like these (\d+) /.exec(reason);
+  if (group) return `${group[2]} equal holes without their diameter: ${group[1]} more like them have no dimensions, so the count would be wrong.`;
+  return reason;
 }
 
 /** A check value as text. Objects (for example the sides of the arrangement check) are written out. */
