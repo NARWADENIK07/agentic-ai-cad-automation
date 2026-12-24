@@ -6,6 +6,8 @@ import base64
 import hashlib
 import json
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -116,6 +118,23 @@ class Hostile:
                 data=base64.b64encode(data[start : start + 300]).decode(),
             )
         self.send(type="file_end", id=command_id)
+
+    @contextmanager
+    def heartbeats(self) -> Iterator[None]:
+        """Send heartbeats like the real bridge does while a command runs, twice per interval."""
+        done = threading.Event()
+
+        def beat() -> None:
+            while not done.wait(self.welcome["heartbeat_seconds"] / 2):
+                self.send(type="heartbeat")
+
+        thread = threading.Thread(target=beat, daemon=True)
+        thread.start()
+        try:
+            yield
+        finally:
+            done.set()
+            thread.join(timeout=5)
 
     def close(self) -> None:
         self._connection.__exit__(None, None, None)
@@ -289,14 +308,18 @@ def test_a_bridge_that_never_answers_times_out_and_is_told_to_cancel(
     import backend.app.bridge.hub as hub_module
 
     monkeypatch.setattr(hub_module, "CANCEL_GRACE_SECONDS", 0.3)
-    frame = bridge.ask("health_check", {}, timeout=0.3)
-    cancel = json.loads(bridge.ws.recv(timeout=5))
-    assert cancel == {"v": 1, "type": "cancel", "id": frame["id"]}
-    outcome = bridge.outcome()
-    assert (
-        outcome["error"]["code"] == "EXECUTION_TIMEOUT"
-        and outcome["error"]["retryable"] is True
-    )
+    # Alive but never answering. Without heartbeats the hub drops the bridge as silent after 3 x 0.2 s, the same
+    # 0.6 s as timeout plus grace, and chance decides which of the two errors comes first (CH-5).
+    with bridge.heartbeats():
+        frame = bridge.ask("health_check", {}, timeout=0.3)
+        cancel = json.loads(bridge.ws.recv(timeout=5))
+        assert cancel == {"v": 1, "type": "cancel", "id": frame["id"]}
+        outcome = bridge.outcome()
+    assert outcome["error"]["code"] == "EXECUTION_TIMEOUT"
+    assert outcome["error"]["retryable"] is True
+    assert outcome["error"]["details"]["reason"] == "bridge_timeout"
+    # The command timed out, not the connection.
+    assert live.api.runtime.bridge().is_online(bridge.paired["device_id"])
 
 
 def test_the_number_of_commands_in_flight_is_bounded(live: Live):
