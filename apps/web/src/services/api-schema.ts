@@ -676,7 +676,9 @@ export interface paths {
          * @description Export a stored revision. `FCStd` describes a copy of the revision. `STEP`, `IGES` and `STL` (parts) run the
          *     adapter, re-read the file and return the round-trip report (bounding box, volume, solid count) and the format's
          *     limits. `PDF`, `SVG` and `DXF` (drawings) run the adapter, re-read and check the file, and return the checks, the
-         *     limits, every warning, and `stale` when the part has changed since the drawing was made.
+         *     limits, every warning, and `stale` when the part has changed since the drawing was made. `FCStd` of a drawing saved before
+         *     contracts 1.32 has the warning `FCSTD_SAMPLE_TITLE_BLOCK`: its title block in FreeCAD does not show the drawing's
+         *     values.
          */
         post: operations["export_document_api_v1_projects__project_id__documents__name__export_post"];
         delete?: never;

@@ -65,6 +65,24 @@ describe("drawing export", () => {
     expect(list.closest("details")).toBeNull();
     expect(exportButton("Download DXF")).toBeEnabled();
   });
+  it("shows before the download that the FCStd of an old drawing has sample texts in its title block", async () => {
+    const message = "The title block in this FreeCAD file does not show your values.";
+    vi.mocked(drawingsApi.export).mockResolvedValue(answer("FCStd", { warnings: [{ code: "FCSTD_SAMPLE_TITLE_BLOCK", message }] }));
+    show();
+    await press("Export FCStd");
+    const list = screen.getByRole("list", { name: "Warnings for the FCStd file" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(list).toHaveTextContent("FCSTD_SAMPLE_TITLE_BLOCK");
+    expect(within(list).getByText(message)).toBeVisible();
+    expect(screen.getByTestId("export-status")).toHaveTextContent("Read what it lacks before you download it.");
+    expect(saved).toEqual([]);
+  });
+  it("shows no such warning for the FCStd of a new drawing", async () => {
+    show();
+    await press("Export FCStd");
+    expect(screen.queryByText(/FCSTD_SAMPLE_TITLE_BLOCK/)).toBeNull();
+    expect(screen.getByTestId("no-export-warnings")).toBeVisible();
+  });
   it("folds only the ids of a long warning", async () => {
     vi.mocked(drawingsApi.export).mockResolvedValue(answer("DXF", { warnings: [{ code: "DXF_OMITS_CENTER_MARKS", message: "The DXF lacks the center marks of all 2 holes marked in the top view. Ids: top:hole_0, top:hole_1." }] }));
     show();

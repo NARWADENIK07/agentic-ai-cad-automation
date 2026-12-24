@@ -5,10 +5,13 @@ Then a new scale with a view placed by hand, a changed part, and exports of the 
 
 from __future__ import annotations
 
+import hashlib
 import io
 import shutil
 import time
 import uuid
+import zipfile
+from pathlib import Path
 
 import pytest
 from api_support import Api
@@ -16,6 +19,7 @@ from drawing_support import FIELDS
 from test_drawing_job_freecad import finished
 
 from backend.app.core.environment_check import OUTPUT_DIR
+from backend.app.database.models import CadRevision
 from backend.app.repositories.revision_store import DbRevisionStore
 from cad_adapters.freecad import FreeCADAdapter
 from cad_engine.executor.primitives import PrimitiveExecutor
@@ -25,6 +29,9 @@ from tests.adapters.test_hole_position_freecad import _solid
 
 pytestmark = pytest.mark.freecad
 LIMIT_SECONDS = 30.0
+OLD_DRAWING = (
+    Path(__file__).parents[1] / "fixtures/drawings/rules2/flagship/drawing.FCStd"
+)
 
 
 @pytest.fixture
@@ -63,6 +70,8 @@ def test_a_proposed_section_a_new_scale_and_a_changed_part(world) -> None:
         assert job["status"] == "completed", job
         sheet = client.get(f"{drawing}/sheet").json()
         assert not [c for c in sheet["validation"]["checks"] if c["status"] == "fail"]
+        native = client.post(f"{drawing}/export", json={"format": "FCStd"}).json()
+        assert "FCSTD_SAMPLE_TITLE_BLOCK" not in {w["code"] for w in native["warnings"]}
         return sheet
 
     proposed = client.get(f"{documents}/block/drawing-options").json()["proposed"]
@@ -128,3 +137,52 @@ def test_a_proposed_section_a_new_scale_and_a_changed_part(world) -> None:
     assert files["SVG"] == client.get(third["preview_url"]).content
     assert read_dxf(files["DXF"]).entities
     assert not list((api.runtime.workspace / "cad" / "sheets").iterdir())
+
+
+def test_a_layout_edit_of_an_old_drawing_gives_a_native_file_without_the_warning(
+    world,
+) -> None:
+    """D-066: the stored file has a sheet of FreeCAD's own. The export warns; the next revision has our sheet."""
+    api, project, documents, _ = world
+    client, drawing = api.client, f"{documents}/block_drw"
+
+    def native() -> tuple[set[str], list[str], bytes]:
+        out = client.post(f"{drawing}/export", json={"format": "FCStd"}).json()
+        data = client.get(out["download_url"]).content
+        names = zipfile.ZipFile(io.BytesIO(data)).namelist()
+        return {w["code"] for w in out["warnings"]}, names, data
+
+    made = client.post(
+        f"{documents}/block/drawing-sheets",
+        json={
+            "standard": "ISO", "projection": "first_angle", "sheet": "A3", "scale": 1.0,
+            "views": [{"id": v, "kind": "orthographic", "direction": v, "show_hidden": False} for v in ("front", "top")],
+            "title_block": FIELDS,
+        },
+    )  # fmt: skip
+    assert made.status_code == 202, made.text
+    assert finished(api, project, made.json()["job_id"])["status"] == "completed"
+    said, names, _ = native()
+    assert said == set() and "cadstudio_sheet.svg" in names
+
+    # The same revision as an earlier version would have left it: a real old file in its place.
+    head = client.get(f"{drawing}").json()["head_revision_id"]
+    store = DbRevisionStore(api.runtime.session_factory, api.runtime.workspace / "store", "x")  # fmt: skip
+    stored = store.revision_path(project, "block_drw", head)
+    stored.chmod(0o644)
+    shutil.copyfile(OLD_DRAWING, stored)
+    old = stored.read_bytes()
+    with api.runtime.session_factory.begin() as session:
+        row = session.get(CadRevision, head)
+        row.sha256, row.size_bytes = hashlib.sha256(old).hexdigest(), len(old)
+    said, names, data = native()
+    assert said == {"FCSTD_SAMPLE_TITLE_BLOCK"} and data == old
+    assert "cadstudio_sheet.svg" not in names
+
+    edit = client.put(f"{drawing}/layout", json={"base_revision_id": head, "scale": 0.5})  # fmt: skip
+    assert edit.status_code == 202, edit.text
+    job = finished(api, project, edit.json()["job_id"])
+    assert job["status"] == "completed", job
+    said, names, _ = native()
+    assert said == set() and "cadstudio_sheet.svg" in names
+    assert stored.read_bytes() == old

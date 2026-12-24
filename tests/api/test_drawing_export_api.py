@@ -6,6 +6,7 @@ import hashlib
 import io
 import xml.etree.ElementTree as ET
 import zipfile
+from pathlib import Path
 
 import pytest
 from api_support import V1
@@ -21,6 +22,7 @@ from engineering.drawing_engine.dxf import plain_text
 from tests.unit.test_drawing_build import FIELDS
 
 SVG = "{http://www.w3.org/2000/svg}"
+OLD_DRAWINGS = Path(__file__).parents[1] / "fixtures" / "drawings"
 FORMATS = ["PDF", "SVG", "DXF", "FCStd"]
 DXF_WARNINGS = {"DXF_OMITS_DIMENSIONS", "DXF_OMITS_TITLE_BLOCK", "DXF_OMITS_CENTER_MARKS", "DXF_OMITS_VIEW_GRAPHICS", "DXF_HIDDEN_EDGES_SOLID"}  # fmt: skip
 EVIL = "<script>alert(1)</script>"
@@ -136,32 +138,60 @@ def test_the_native_file_is_the_stored_revision(shop) -> None:
     assert view["validation"]["status"] == "pass" and view["validation"]["checks"]
 
 
-@pytest.mark.parametrize(
-    ("template", "old"),
-    [("cadstudio_sheet.svg", False), ("A3_Landscape_ISO5457_advanced.svg", True)],
-)
-def test_an_fcstd_with_the_sample_title_block_of_freecad_says_so(
-    shop, template, old
-) -> None:
-    """F33-NATIVE-TITLE: a revision saved before D-066 is handed out unchanged, and the answer tells the person."""
+def replace_stored(shop, change) -> bytes:
+    """Make the stored head revision another file, as if it had been saved so. Returns its bytes."""
     head = shop.client.get(f"{shop.documents}/plate_drw").json()["head_revision_id"]
     runtime = shop.api.runtime
     files = DbRevisionStore(runtime.session_factory, runtime.workspace / "store", "x")
     stored = files.revision_path(shop.project, "plate_drw", head)
     stored.chmod(0o644)
-    with zipfile.ZipFile(stored, "a") as archive:
-        archive.writestr(template, "<svg/>")
-    before = stored.read_bytes()
-    with (
-        runtime.session_factory.begin() as session
-    ):  # the file of an older version, as it was saved then
+    change(stored)
+    data = stored.read_bytes()
+    with runtime.session_factory.begin() as session:
         row = session.get(CadRevision, head)
-        row.sha256, row.size_bytes = hashlib.sha256(before).hexdigest(), len(before)
+        row.sha256, row.size_bytes = hashlib.sha256(data).hexdigest(), len(data)
+    return data
+
+
+@pytest.mark.parametrize("name", ["limit16", "rules1/flagship", "rules1/plate20", "rules2/flagship", "rules2/plate20"])  # fmt: skip
+def test_the_fcstd_of_an_old_drawing_warns_and_is_handed_out_unchanged(
+    shop, name
+) -> None:
+    """D-066: the files are drawings that earlier versions of the app saved on real FreeCAD."""
+    old = OLD_DRAWINGS / name / "drawing.FCStd"
+    data = replace_stored(shop, lambda stored: stored.write_bytes(old.read_bytes()))
     view = export(shop, "FCStd").json()
+    (warning,) = view["warnings"]
+    assert warning["code"] == "FCSTD_SAMPLE_TITLE_BLOCK"
+    assert "does not show your values" in warning["message"]
+    assert "title block" in view["limits"]["loses"]
+    assert download(shop, view) == data == old.read_bytes()
+    change_part(shop)
+    assert codes(export(shop, "FCStd").json()) == {"FCSTD_SAMPLE_TITLE_BLOCK", "DRAWING_SOURCE_CHANGED"}  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("files", "old"),
+    [
+        (["cadstudio_sheet.svg"], False),
+        (
+            ["cadstudio_sheet.svg", "simple.svg"],
+            False,
+        ),  # simple.svg: hatch of a section
+        (["simple.svg", "A3_Landscape_ISO5457_advanced.svg"], True),
+        (["Default_Template_A4_Landscape.svg"], True),
+    ],
+)
+def test_only_a_sheet_that_is_not_ours_warns(shop, files, old) -> None:
+    def add(stored) -> None:
+        with zipfile.ZipFile(stored, "a") as archive:
+            for name in files:
+                archive.writestr(name, "<svg/>")
+
+    replace_stored(shop, add)
+    view = export(shop, "FCStd").json()
+    assert codes(view) == ({"FCSTD_SAMPLE_TITLE_BLOCK"} if old else set())
     assert ("title block" in view["limits"]["loses"]) is old
-    assert ("sample texts of FreeCAD" in view["limits"]["summary"]) is old
-    assert codes(view) == set()
-    assert stored.read_bytes() == before
 
 
 @pytest.mark.parametrize("fmt", FORMATS)

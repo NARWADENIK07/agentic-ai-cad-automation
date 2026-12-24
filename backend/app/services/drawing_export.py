@@ -62,22 +62,34 @@ LIMITS: dict[str, dict[str, Any]] = {
     },
 }
 # A revision saved before D-066. The stored file is never changed, so the person is told.
+SAMPLE_TITLE_BLOCK_CODE = "FCSTD_SAMPLE_TITLE_BLOCK"
 OLD_FCSTD = {
     "loses": _APP_DRAWN,
-    "summary": "The FreeCAD document of this revision. It was saved by an earlier version of the app: its title block "
-    "in FreeCAD shows sample texts of FreeCAD (for example a material), not your values. Do not use them. The PDF "
-    "and SVG are right. A new revision, made with a layout edit, has the right title block.",
+    "summary": "The FreeCAD document of this revision. The app draws the title block, the center marks and the hole "
+    "positions only in the PDF and SVG.",
+}
+_SAMPLE_WARNING = {
+    "code": SAMPLE_TITLE_BLOCK_CODE,
+    "message": "The title block in this FreeCAD file does not show your values. The file was saved by an earlier "
+    "version of the app: it shows sample texts of FreeCAD (for example a material or a tolerance), or no title block "
+    "at all. Do not use them. The PDF and SVG are right. To get a FreeCAD file with your values, change the layout "
+    "of the drawing: that makes a new revision.",
 }
 
 
 def _has_sample_title_block(stored: Path) -> bool:
-    """Whether the drawing still has a sheet template of FreeCAD's own instead of the app's (D-066)."""
+    """Whether the drawing has a sheet template of FreeCAD's own instead of the app's (D-066).
+
+    The name of our template decides: a drawing with a section also holds the ``.svg`` of a hatch pattern.
+    """
     try:
         with zipfile.ZipFile(stored) as archive:
             names = archive.namelist()
     except (OSError, zipfile.BadZipFile):
         return False
-    return any(n.lower().endswith(".svg") and n != SHEET_TEMPLATE for n in names)
+    return SHEET_TEMPLATE not in names and any(
+        n.lower().endswith(".svg") for n in names
+    )
 
 
 def _stale_warning(why: str | None) -> dict[str, str]:
@@ -176,7 +188,8 @@ def export_drawing(
     }
     changed = [_stale_warning(why)] if stale else []
     if fmt == "FCStd":
-        if _has_sample_title_block(stored):
+        old = _has_sample_title_block(stored)
+        if old:
             common["limits"] = OLD_FCSTD
         found = {
             **common,
@@ -186,7 +199,11 @@ def export_drawing(
                 "status": revision["validation_status"],
                 "checks": report.get("checks", []),
             },
-            "warnings": [*report.get("warnings", []), *changed],
+            "warnings": [
+                *([_SAMPLE_WARNING] if old else []),
+                *report.get("warnings", []),
+                *changed,
+            ],
             "download_url": f"{base}/revisions/{revision['id']}/download",
         }
         export_id = None
