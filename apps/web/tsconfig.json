@@ -15,5 +15,5 @@
     "noEmit": true,
     "types": ["node", "vite/client", "vitest/globals", "@testing-library/jest-dom"]
   },
-  "include": ["src", "e2e", "vite.config.ts", "playwright.config.ts"]
+  "include": ["src", "e2e", "e2e-freecad", "vite.config.ts", "playwright.config.ts", "playwright.freecad.config.ts"]
 }
