@@ -13,7 +13,8 @@ from drawing_support import Shop
 
 from backend.app.auth.permissions import Role
 from backend.app.database.base import utc_now
-from backend.app.database.models import AuditLog, CadDocument
+from backend.app.database.models import AuditLog, CadDocument, CadRevision
+from backend.app.repositories.revision_store import DbRevisionStore
 from cad_adapters.mock import drawing as mock_drawing
 from engineering.drawing_engine import read_dxf, read_pdf
 from engineering.drawing_engine.dxf import plain_text
@@ -133,6 +134,34 @@ def test_the_native_file_is_the_stored_revision(shop) -> None:
     assert view["revision_id"] == head and head in view["download_url"]
     assert zipfile.ZipFile(io.BytesIO(download(shop, view))).testzip() is None
     assert view["validation"]["status"] == "pass" and view["validation"]["checks"]
+
+
+@pytest.mark.parametrize(
+    ("template", "old"),
+    [("cadstudio_sheet.svg", False), ("A3_Landscape_ISO5457_advanced.svg", True)],
+)
+def test_an_fcstd_with_the_sample_title_block_of_freecad_says_so(
+    shop, template, old
+) -> None:
+    """F33-NATIVE-TITLE: a revision saved before D-066 is handed out unchanged, and the answer tells the person."""
+    head = shop.client.get(f"{shop.documents}/plate_drw").json()["head_revision_id"]
+    runtime = shop.api.runtime
+    files = DbRevisionStore(runtime.session_factory, runtime.workspace / "store", "x")
+    stored = files.revision_path(shop.project, "plate_drw", head)
+    stored.chmod(0o644)
+    with zipfile.ZipFile(stored, "a") as archive:
+        archive.writestr(template, "<svg/>")
+    before = stored.read_bytes()
+    with (
+        runtime.session_factory.begin() as session
+    ):  # the file of an older version, as it was saved then
+        row = session.get(CadRevision, head)
+        row.sha256, row.size_bytes = hashlib.sha256(before).hexdigest(), len(before)
+    view = export(shop, "FCStd").json()
+    assert ("title block" in view["limits"]["loses"]) is old
+    assert ("sample texts of FreeCAD" in view["limits"]["summary"]) is old
+    assert codes(view) == set()
+    assert stored.read_bytes() == before
 
 
 @pytest.mark.parametrize("fmt", FORMATS)

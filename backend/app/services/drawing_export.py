@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +31,9 @@ from common.logging import redact
 from storage.revisions.store import sha256_of
 
 DRAWING_FORMATS = ("PDF", "SVG", "DXF", "FCStd")
+SHEET_TEMPLATE = (
+    "cadstudio_sheet.svg"  # in the .FCStd; ``_TEMPLATE_NAME`` of the runtime
+)
 SOURCE_CHANGED_CODE = "DRAWING_SOURCE_CHANGED"
 _APP_DRAWN = ["title block", "center marks", "hole position dimensions"]
 LIMITS: dict[str, dict[str, Any]] = {
@@ -52,11 +56,28 @@ LIMITS: dict[str, dict[str, Any]] = {
         "summary": "Written by FreeCAD TechDraw, without what the app draws itself.",
     },
     "FCStd": {
-        "loses": _APP_DRAWN,
-        "summary": "The FreeCAD document of this revision. The app draws the title block and the center marks "
+        "loses": ["center marks", "hole position dimensions"],
+        "summary": "The FreeCAD document of this revision. The app draws the center marks and the hole positions "
         "only in the PDF and SVG.",
     },
 }
+# A revision saved before D-066. The stored file is never changed, so the person is told.
+OLD_FCSTD = {
+    "loses": _APP_DRAWN,
+    "summary": "The FreeCAD document of this revision. It was saved by an earlier version of the app: its title block "
+    "in FreeCAD shows sample texts of FreeCAD (for example a material), not your values. Do not use them. The PDF "
+    "and SVG are right. A new revision, made with a layout edit, has the right title block.",
+}
+
+
+def _has_sample_title_block(stored: Path) -> bool:
+    """Whether the drawing still has a sheet template of FreeCAD's own instead of the app's (D-066)."""
+    try:
+        with zipfile.ZipFile(stored) as archive:
+            names = archive.namelist()
+    except (OSError, zipfile.BadZipFile):
+        return False
+    return any(n.lower().endswith(".svg") and n != SHEET_TEMPLATE for n in names)
 
 
 def _stale_warning(why: str | None) -> dict[str, str]:
@@ -155,6 +176,8 @@ def export_drawing(
     }
     changed = [_stale_warning(why)] if stale else []
     if fmt == "FCStd":
+        if _has_sample_title_block(stored):
+            common["limits"] = OLD_FCSTD
         found = {
             **common,
             "sha256": revision["sha256"],
