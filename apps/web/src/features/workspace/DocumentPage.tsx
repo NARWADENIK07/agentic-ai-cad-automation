@@ -175,7 +175,7 @@ export function DocumentPage() {
           ) : (
             <>
               {isDrawing && <h2 className="section">Revisions</h2>}
-              <p className="muted">Revisions are read-only. The current revision is the latest saved state; promotion to a new revision happens when you approve a change in a chat.</p>
+              <p className="muted">Revisions are read-only. The current revision is the latest saved state; {isDrawing ? "each change to the drawing makes a new one" : "promotion to a new revision happens when you approve a change in a chat"}.</p>
               <table className="table" aria-label="Revisions">
                 <thead><tr><th scope="col">Revision</th><th scope="col">How it was made</th><th scope="col">Validation</th><th scope="col">Size</th><th scope="col">By</th><th scope="col">When</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
                 <tbody>

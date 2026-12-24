@@ -109,6 +109,8 @@ describe("editor", () => {
     vi.spyOn(adminApi, "diff").mockRejectedValue(new ApiError(404, "NOT_FOUND", "none"));
     const page = render(<MemoryRouter initialEntries={["/projects/p/documents/plate_drw"]}><ToastProvider><Routes><Route path="projects/:projectId/documents/:name" element={<DocumentPage />} /></Routes></ToastProvider></MemoryRouter>);
     await screen.findByRole("table", { name: "Revisions" });
+    expect(await screen.findByText(/each change to the drawing makes a new one/)).toBeInTheDocument();
+    expect(screen.queryByText(/in a chat/)).toBeNull();
     if (may) expect(await screen.findByRole("link", { name: "Edit drawing" })).toHaveAttribute("href", "/projects/p/documents/plate_drw/drawing/edit");
     else expect(screen.queryByRole("link", { name: "Edit drawing" })).toBeNull();
     page.unmount();
@@ -250,6 +252,17 @@ describe("editor", () => {
     const keys = vi.mocked(drawingsApi.changeLayout).mock.calls.map((c) => c[3]);
     expect(new Set(keys).size).toBe(1);
     expect(x("Front")).toHaveValue("110");
+  });
+  it("takes the reason of a refused position away as soon as something is edited", async () => {
+    show();
+    await frame("Front");
+    await retype(x("Front"), "110");
+    vi.mocked(drawingsApi.changeLayout).mockRejectedValueOnce(new ApiError(422, "INVALID_PARAMETERS", "The front and top views overlap."));
+    await press("Apply");
+    expect(await screen.findByText("The front and top views overlap.")).toBeInTheDocument();
+    await retype(x("Front"), "111");
+    expect(screen.queryByText("The front and top views overlap.")).toBeNull();
+    expect(x("Front")).toHaveValue("111");
   });
   it("a failed or cancelled job keeps the edits", async () => {
     show();

@@ -124,6 +124,7 @@ function Editor({ projectId, sheet, earlier, edits, setEdits, reload, loading }:
 
   const set = (change: Partial<Edits>) => {
     setEdits({ ...edits, ...change });
+    setError(null); // the answer was about the edits as they were sent
     if (change.notes && change.notes.length < notesOf(sheet, edits).length) setMarked((m) => m.filter((id) => !id.startsWith("note:")));
   };
   const move = (id: string, to: [number, number] | null) => {
