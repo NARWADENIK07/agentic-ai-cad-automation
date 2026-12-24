@@ -203,7 +203,7 @@ function Editor({ projectId, sheet, earlier, edits, setEdits, reload, loading }:
       <section aria-labelledby="edit-changes" className="sheet__section">
         <h2 id="edit-changes" className="section">Your changes</h2>
         {changes.length === 0 ? <p className="muted">No changes yet.</p> : <ul className="facts" aria-label="Your changes">{changes.map((c) => <li key={c} className="sheet__text">{c}</li>)}</ul>}
-        {Object.keys(wrong).length > 0 && <div className="note sheet__warning" data-testid="will-refuse"><span className="status"><WarnIcon /><strong>Does not fit</strong></span><p>{Object.keys(wrong).map(nameOf).join(", ")}: see the marks above. The server will refuse this position.</p></div>}
+        {Object.keys(wrong).length > 0 && <div className="note sheet__warning" data-testid="may-refuse"><span className="status"><WarnIcon /><strong>Does not fit</strong></span><p>{Object.keys(wrong).map(nameOf).join(", ")}: see the marks above. This position may be refused.</p></div>}
         {conflict && (
           <div role="alert" className="note note--danger" data-testid="conflict">
             <p>Someone else changed this drawing after you opened it. Nothing was saved, and your changes are kept.</p>

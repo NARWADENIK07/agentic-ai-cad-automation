@@ -479,7 +479,7 @@ test("editor: an overlap is marked, the server refuses it, and the entry stays",
   await expect(frameOf(page, "Front")).toBeVisible();
   await coord(page, "Isometric", "x").fill(await coord(page, "Front", "x").inputValue());
   await coord(page, "Isometric", "y").fill(await coord(page, "Front", "y").inputValue());
-  await expect(page.getByTestId("will-refuse")).toBeVisible();
+  await expect(page.getByTestId("may-refuse")).toBeVisible();
   await page.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(/overlap/i);
   await expect(coord(page, "Isometric", "x")).toHaveValue(await coord(page, "Front", "x").inputValue());

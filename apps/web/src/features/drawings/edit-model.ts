@@ -167,7 +167,7 @@ export function changeList(sheet: Sheet, rows: ViewRow[], e: Edits): string[] {
   if (scale) out.push(`Scale: from ${sheet.scale.drawn} to ${scale}`);
   for (const f of changedFields(sheet, e)) {
     const [was, now] = [fieldValue(sheet, NO_EDITS, f), e.fields[f]!.trim()];
-    out.push(`${fieldLabel(f)}: ${!now ? `emptied (was "${was}")` : was ? `from "${was}" to "${now}"` : `"${now}" (was empty)`}`);
+    out.push(`${fieldLabel(f)}: ${!now ? `emptied (was "${was}")` : `from ${was ? `"${was}"` : "empty"} to "${now}"`}`);
   }
   if (notesChanged(sheet, e)) out.push(e.notes!.length ? `Notes: replaced by ${e.notes!.length === 1 ? "this note" : `these ${e.notes!.length} notes`}: ${e.notes!.map((n) => `"${n.trim()}"`).join(", ")}` : "Notes: all removed");
   return out;

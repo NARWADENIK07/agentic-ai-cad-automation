@@ -80,7 +80,7 @@ describe("editor model", () => {
     expect(buildPatch(s, rows, edit({ positions: { front: { y: "205" }, top: { x: "100.12" }, sec_a: "auto" } }))).toEqual({ base_revision_id: "rev_2", positions: { front: [100.123456, 205], sec_a: null } });
     const all = edit({ scale: "1:2", visible: { sec_a: false, iso: true }, positions: { sec_a: { x: "1" } }, fields: { material: " S235 ", title: "Plate" }, notes: [] });
     expect(buildPatch(s, rows, all)).toEqual({ base_revision_id: "rev_2", scale: 0.5, visible: { sec_a: false, iso: true }, title_block: { material: "S235" }, notes: [] });
-    expect(changeList(s, rows, all)).toEqual(["Section A: hidden", "Isometric: shown again", "Scale: from 1:1 to 1:2", 'Material: "S235" (was empty)', "Notes: all removed"]);
+    expect(changeList(s, rows, all)).toEqual(["Section A: hidden", "Isometric: shown again", "Scale: from 1:1 to 1:2", 'Material: from empty to "S235"', "Notes: all removed"]);
     expect(changeList(s, rows, edit({ fields: { title: "Bar", revision: "" } }))).toEqual(['Title: from "Plate" to "Bar"', 'Revision: emptied (was "A")']);
   });
   it("marks overlap and too close to the edge by the rules of the server", () => {
@@ -162,9 +162,9 @@ describe("editor", () => {
     await retype(screen.getByLabelText("Front y (mm)"), "150");
     expect(screen.getByRole("list", { name: "Problems of Front" })).toHaveTextContent("Overlaps Top");
     expect(await frame("Front")).toHaveAccessibleName(/Overlaps Top/);
-    expect(screen.getByTestId("will-refuse")).toHaveTextContent("Front, Top");
+    expect(screen.getByTestId("may-refuse")).toHaveTextContent("Front, Top: see the marks above. This position may be refused.");
     await userEvent.selectOptions(screen.getByLabelText("Scale"), "1:2");
-    expect(screen.queryByTestId("will-refuse")).toBeNull();
+    expect(screen.queryByTestId("may-refuse")).toBeNull();
     expect(screen.getByTestId("not-judged")).toHaveTextContent("Only the server can check now");
   });
   it("shows a wrong number after the field was left, and sends nothing", async () => {
