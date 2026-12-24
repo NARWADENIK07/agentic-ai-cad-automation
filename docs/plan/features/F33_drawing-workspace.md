@@ -276,7 +276,32 @@ Preview SVG served with the restrictive CSP and `nosniff`; title fields and note
 
 ## 8. Handoff
 
-Write in PROGRESS: spike results per OS, timing per OS, which views are `unsupported` where, the open issues (dimension clutter on complex parts, no GD&T, single sheet). Next features that build on this: F46/F47 (assembly drawings), F49 (drawing impact analyzer), F39 (drawing intent).
+Closed 2026-12-24 on Linux with FreeCAD 1.1.4. **Not verified on Windows** (accepted by the owner).
+
+**Evidence for the Definition of done**
+- Spike results for Linux: section 0. Windows: not run.
+- Gate on `f869b08`: without FreeCAD 2751 passed, 5 skipped (on `3955b7d`; after it only one web test and one FreeCAD test file changed; the 4 Ollama tests left out, as in CI); FreeCAD 287 passed, 1 skipped, one part at a time (drawings 105, adapters 130, API 22, the rest 30); Vitest 167; Playwright 122 of 122; web drawing flow on real FreeCAD 1 of 1. Ids of `F32-done`: only `test_more_than_sixteen_holes_are_listed_as_not_dimensioned` is gone (limit now 32, D-059).
+- The 14 steps and `examples/mounting_plate` with the API server: done on `135eab4`; files in `output/f33_demo/run2/` (not in git). The wizard proposes no section for the plate; a section and a detail were made through the API. Values read off the PDF equal the input.
+- PDF: vector only, check `pdf_vector_only`.
+- Not as section 6 asks, decided by the owner: ASME on A4 to A0 instead of A to D; holes on side faces are listed as skipped, not dimensioned; the projection is a text label, not the graphic symbol; no Windows run.
+
+**Timing.** Flagship with SVG, PDF and DXF: median 11.09 s on Linux (limit 30 s), 31 FreeCAD processes of about 0.18 s. Windows: not measured.
+
+**Unsupported views.** None on Linux with FreeCAD 1.1. Below 1.1 every drawing operation is `unsupported`. Windows: unknown.
+
+**What later features build on**
+- Build: `engineering/drawing_engine/build.py` `build_drawing(spec, adapter, source)`; input `DrawingSpec` v1 and `LayoutPatch` (C22); layout `sheet_layout.layout_sheet`; proposals `propose_views`; checks `verify.py`.
+- Storage: migration 0009, prefix `drw_`; spec, revision and link are saved in one transaction (D-051). A drawing is stale when its source part changed (F49).
+- Routes: `drawing-options`, `drawing-sheets`, `{drawing}/sheet`, preview, `PUT {drawing}/layout`, `{drawing}/export`. Web: `apps/web/src/features/drawings/`.
+- A stored drawing keeps its own rules (`hole_limit`, `layout_rules`); old drawings must keep loading (`tests/unit/test_drawing_model_v2.py`, `tests/fixtures/drawings/`).
+
+**Gotchas**
+- Name TechDraw objects `view_<id>`: names like `detA` made FreeCAD crash. Trust the file read back, never the exit code.
+- FreeCAD's hidden lines include back edges that lie exactly under the outline.
+- FreeCAD's own page of the FCStd is not a readable drawing (F33-NATIVE-LOOK); the PDF is the drawing.
+- The Snap FreeCAD cannot read `/tmp`; work under `output/`. Register the adapter class, not one shared object, so that every job gets an empty workspace.
+
+**Open (PROGRESS, Open issues):** crowded dimensions on complex parts, no GD&T, single sheet, one detail per view (F33-ONE-DETAIL), F33-NATIVE-LOOK, F33-SIDE-HOLES, F33-ASME-SHEETS, F33-ERROR-CODE, F33-INSP-1, F33-INSP-2, F33-HOLE-MERGE (CH-2), F33-CI-PARITY, CH-4.
 
 ## Non-functional requirements
 
