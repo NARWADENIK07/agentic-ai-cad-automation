@@ -8,7 +8,7 @@ current one here and once more when the job saves.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Any
 
 from backend.app.auth.permissions import Action
@@ -20,6 +20,7 @@ from backend.app.services.jobs import check_timeout
 from common.errors import CADError, ErrorCode
 from engineering.drawing_engine.build import check_spec, plan_sheet
 from engineering.drawing_engine.layout_patch import LayoutPatch, apply_patch
+from engineering.drawing_engine.refusals import not_moved
 from engineering.drawing_engine.spec import DrawingSpec, ViewSpec
 
 
@@ -67,7 +68,7 @@ def placed_by_person(
 
 
 def _fit(
-    spec: DrawingSpec, shape: dict[str, Any], placed: set[str]
+    spec: DrawingSpec, shape: dict[str, Any], placed: set[str], moved: Collection[str]
 ) -> tuple[DrawingSpec, list[str]]:
     """``spec`` if its layout fits; else with the app's own positions that no longer fit left open.
 
@@ -82,25 +83,30 @@ def _fit(
         outside = set(details.get("views") or [])
         free = outside & set(spec.layout) - placed
         if details.get("reason") != "view_outside_sheet" or free != outside:
-            raise _name_placed(exc, placed) from exc
+            raise _name_placed(exc, spec, placed, moved) from exc
     kept = {i: c for i, c in spec.layout.items() if i not in outside}
     spec = spec.model_copy(update={"layout": kept})
     try:
         plan_sheet(spec, shape)
     except CADError as exc:
-        raise _name_placed(exc, placed) from exc
+        raise _name_placed(exc, spec, placed, moved) from exc
     return spec, sorted(outside)
 
 
-def _name_placed(exc: CADError, placed: set[str]) -> CADError:
-    """The same refusal; when the layout does not fit, it also names the views that were placed by hand."""
+def _name_placed(
+    exc: CADError, spec: DrawingSpec, placed: set[str], moved: Collection[str]
+) -> CADError:
+    """The same refusal; when the layout does not fit, it also names the views that were placed by hand.
+
+    ``details.placed`` has all of them; the text names those placed before, not the ones ``moved`` by this change.
+    """
     details = exc.details or {}
     if not placed or details.get("reason") not in _DOES_NOT_FIT:
         return exc
+    before = placed - set(moved)
     return CADError(
         exc.code,
-        f"{exc.message} Placed by hand and not moved: {', '.join(sorted(placed))}. "
-        "Give such a view another position, or null to let the app place it.",
+        f"{exc.message} {not_moved(before, spec)}" if before else exc.message,
         details={**details, "placed": sorted(placed)},
     )
 
@@ -155,7 +161,7 @@ def apply_layout(
         }
         placed = placed_by_person(patch, drawn, spec)
         shape = sheets._measure(scope, source, adapter_id)
-        spec, again = _fit(spec, shape, placed)
+        spec, again = _fit(spec, shape, placed, patch.positions)
         job = JobStore(runtime.session_factory).create(
             scope,
             request_id=None,

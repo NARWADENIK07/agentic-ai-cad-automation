@@ -1223,3 +1223,10 @@ Decision:
 3. `Checks of the drawing: N of N passed`. The wizard says that the drawing will still be made when the person leaves the page.
 4. A field shows an error only when it was wrong at the moment Next was pressed. Before, a note added after a failed Next was marked at once.
 5. A note is typed in a field of several lines and stays one line of the sheet: a line break becomes a space.
+
+## D-065 Plain words when a layout is refused; positions are stored to 0.001 mm
+**Status:** wording decided by the owner (2026-12-24). Texts only: no error code, reason, field or rule changes, so no contract version.
+1. A refused layout says which views are concerned, by the name on the sheet ("the isometric and top views", "section A"), and what to do: "The isometric and top views overlap. Move one of them, or let the app place it." The texts are in `engineering/drawing_engine/refusals.py`. A view placed by hand in an earlier revision is named after that ("The app does not move what a person has placed"); one moved by the same change is not.
+2. `details.reason` (`views_overlap`, `view_outside_sheet`, `views_do_not_fit`, `unknown_view`, `base_view_hidden`, `no_change`), `details.views` and `details.placed` stay as they were. **Consequence:** the HTTP error envelope has four fields and no `details` (C1, C11), so a caller of `PUT /layout` could read the reason only inside the old text and now sees `INVALID_PARAMETERS` and the sentence. A failed job still stores `details`. Sending the reason in the envelope would be a contract change and is not done.
+3. The same texts appear when a new drawing is given positions that do not fit. The message of `projection_arrangement` (D-057) stays: it is a check of the finished sheet.
+4. **Rounding, existing behavior written down:** the center of every view, also one a person typed, is stored rounded to 0.001 mm. It is done in `_place` in `engineering/drawing_engine/sheet_layout.py` (`round(centers[v.id][0], 3)`). Until now only D-057's notes mentioned it.

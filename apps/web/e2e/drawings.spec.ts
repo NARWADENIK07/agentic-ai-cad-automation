@@ -86,6 +86,14 @@ async function shot(page: Page, name: string, height: number) {
   await passed.evaluate((el) => { (el as HTMLDetailsElement).open = true; });
 }
 
+/** Baselines of the screens the owner accepted (2026-12-24): light and dark at 1280 px, light at 390 px. */
+const BASELINES = ["wizard-4-views", "wizard-5-texts", "editor-1-open", "editor-2-marked"];
+async function baseline(page: Page, target: ReturnType<Page["locator"]>, name: string, theme: string, width: number) {
+  if (theme === "dark" && width === 390) return;
+  await page.setViewportSize({ width, height: 4000 }); // the page scrolls inside itself
+  await expect(target).toHaveScreenshot(`${name}-${theme}-${width}.png`);
+}
+
 async function shownSafely(page: Page) {
   await expect(preview(page)).toBeVisible();
   const facts = await preview(page).evaluate((el) => ({ tag: el.tagName, src: (el as HTMLImageElement).src.slice(0, 26), width: (el as HTMLImageElement).naturalWidth }));
@@ -194,6 +202,8 @@ for (const theme of ["light", "dark"] as const) {
       const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
       expect(result.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
       await shot(page, `preview-${theme}-${width}`, width === 390 ? 1500 : 1300);
+      await baseline(page, page.getByRole("img", { name: /^Drawing / }), "preview", theme, width);
+      await baseline(page, page.getByRole("list", { name: "Warnings" }), "preview-warnings", theme, width);
     }
   });
 }
@@ -278,6 +288,7 @@ for (const theme of ["light", "dark"] as const) {
         await page.setViewportSize({ width, height: 3200 }); // the page scrolls inside itself
         await page.getByTestId("drawing-export").screenshot({ path: resolve(process.env.CADSTUDIO_SHOTS, `export-${theme}-${width}.png`) });
       }
+      await baseline(page, page.getByTestId("drawing-export"), "export", theme, width);
     }
   });
 }
@@ -375,6 +386,7 @@ for (const theme of ["light", "dark"] as const) {
           await page.setViewportSize({ width, height: 2000 });
           await page.locator(".page").screenshot({ path: resolve(process.env.CADSTUDIO_SHOTS, `wizard-${name}-${theme}-${width}.png`) });
         }
+        if (BASELINES.includes(`wizard-${name}`)) await baseline(page, page.locator(".page"), `wizard-${name}`, theme, width);
       }
     };
     await openWizard(page, "two_solids");
@@ -481,7 +493,7 @@ test("editor: an overlap is marked, the server refuses it, and the entry stays",
   await coord(page, "Isometric", "y").fill(await coord(page, "Front", "y").inputValue());
   await expect(page.getByTestId("may-refuse")).toBeVisible();
   await page.getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText(/overlap/i);
+  await expect(page.getByRole("alert")).toHaveText("The front and isometric views overlap. Move one of them, or let the app place it.");
   await expect(coord(page, "Isometric", "x")).toHaveValue(await coord(page, "Front", "x").inputValue());
 });
 
@@ -535,6 +547,7 @@ for (const theme of ["light", "dark"] as const) {
           await page.setViewportSize({ width, height: 4000 });
           await page.locator(".page").screenshot({ path: resolve(process.env.CADSTUDIO_SHOTS, `editor-${name}-${theme}-${width}.png`) });
         }
+        if (BASELINES.includes(`editor-${name}`)) await baseline(page, page.locator(".page"), `editor-${name}`, theme, width);
       }
       await page.setViewportSize({ width: 1280, height: 900 });
     };
@@ -562,3 +575,46 @@ for (const theme of ["light", "dark"] as const) {
     await look("4-progress");
   });
 }
+
+// ---- web step 6: the whole flow in one piece ------------------------------------------------------------------------
+test("whole flow: create, look, move, apply, export and read the PDF, then the part changes; axe on the way", async ({ page }) => {
+  const headers = await bearer(page, world.owner);
+  const part = await page.request.post(`/api/v1/projects/${world.project}/documents/flow/import`, { data: fcstd(), headers: { ...headers, "Content-Type": "application/octet-stream" } });
+  expect(part.status(), await part.text()).toBe(201);
+  const axe = async (where: string) => {
+    const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+    expect(result.violations.map((v) => `${where} ${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+  };
+  await signIn(page, world.owner);
+  await open(page, "flow");
+  await page.getByRole("link", { name: "Create drawing" }).click();
+  for (const n of [2, 3, 4, 5]) await nextStep(page, n);
+  await fillTexts(page);
+  await nextStep(page, 6);
+  await page.getByRole("button", { name: "Create drawing" }).click();
+  await expect(page).toHaveURL(/\/documents\/flow_drw$/, { timeout: 20_000 });
+  await shownSafely(page);
+  await axe("drawing");
+  await page.getByRole("link", { name: "Edit drawing" }).click();
+  await frameOf(page, "Isometric").focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await page.getByLabel("Material").fill("S235JR");
+  await expect(yourChanges(page).getByRole("listitem")).toHaveCount(2);
+  await expect(yourChanges(page)).toContainText('Material: from empty to "S235JR"');
+  await axe("editor");
+  await applied(page);
+  await shownSafely(page);
+  const file = await save(page, "PDF");
+  expect(file.name).toBe("flow_drw_r0002.pdf");
+  const text = file.bytes.toString("latin1");
+  for (const words of ["Mounting plate", "SAMPLE-002", "S235JR", "120.00", "80.00"]) expect(text).toContain(words);
+  // The part changes: the drawing says so, and so does the export.
+  const changed = await page.request.post(`${API}/__test/revise`, { data: { project: world.project, document: "flow", change: true } });
+  expect(changed.status(), await changed.text()).toBe(200);
+  await page.reload();
+  await expect(page.getByTestId("stale")).toContainText("The part flow changed after this drawing was made.");
+  await page.getByRole("button", { name: "Export PDF" }).click();
+  await expect(page.getByRole("list", { name: "Warnings for the PDF file" })).toContainText("DRAWING_SOURCE_CHANGED");
+  await axe("stale");
+});

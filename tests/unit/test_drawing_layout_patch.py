@@ -108,14 +108,16 @@ def test_a_position_outside_the_sheet_is_refused_and_never_clamped(drawn, center
     new = change(drawn, positions={"iso": center})
     assert new.layout["iso"] == tuple(center)  # carried as asked
     message = refused(lambda: plan_sheet(new, _plate()), "view_outside_sheet")
-    assert "iso" in message
+    assert message.startswith("The isometric view is too close to the edge")
 
 
 def test_overlapping_views_are_refused(drawn) -> None:
     _, layout = drawn
     new = change(drawn, positions={"iso": layout.centers["v_top"]})
     message = refused(lambda: plan_sheet(new, _plate()), "views_overlap")
-    assert "iso" in message and "v_top" in message
+    assert message == (
+        "The isometric and top views overlap. Move one of them, or let the app place it."
+    )
 
 
 def test_null_lets_the_app_place_the_view(drawn) -> None:
@@ -156,7 +158,7 @@ def test_views_of_one_projection_line_up_or_the_layout_is_refused(drawn, y) -> N
         assert centers["v_front"][0] == 200 and centers["v_front"][1] > y
     else:
         message = refused(lambda: plan_sheet(new, _plate()), "view_outside_sheet")
-        assert "v_front" in message
+        assert message.startswith("The front view must line up with the top view")
 
 
 def test_top_and_side_placed_by_hand_give_the_front_its_place(drawn) -> None:
@@ -167,7 +169,7 @@ def test_top_and_side_placed_by_hand_give_the_front_its_place(drawn) -> None:
     wrong = {"v_top": [100, 200], "v_left": [220, 100]}  # the top view would be above
     new = change(drawn, scale=0.5, visible=only, positions=wrong)
     message = refused(lambda: plan_sheet(new, _plate()), "views_do_not_fit")
-    assert "v_top" in message
+    assert message.startswith("The top view cannot stay there")
 
 
 def test_a_side_view_shown_again_is_where_it_was(drawn) -> None:
@@ -201,13 +203,17 @@ def test_at_least_one_view_stays_visible(drawn) -> None:
 
 
 def test_what_cannot_be_applied(drawn) -> None:
-    refused(lambda: change(drawn, visible={"v_top": False}), "base_view_hidden")
+    message = refused(
+        lambda: change(drawn, visible={"v_top": False}), "base_view_hidden"
+    )
+    assert "is taken from the top view, which is hidden. Show or hide both." in message
     refused(lambda: change(drawn, visible={"nothing": True}), "unknown_view")
     refused(lambda: change(drawn, positions={"nothing": [1, 1]}), "unknown_view")
-    refused(
+    message = refused(
         lambda: change(drawn, visible={"iso": False}, positions={"iso": [1, 1]}),
         "unknown_view",
     )
+    assert message == "The isometric view is not on the sheet, so it cannot be moved."
     refused(lambda: change(drawn), "no_change")
     refused(
         lambda: change(drawn, scale=1.0, notes=drawn[0].notes, visible={"iso": True}),

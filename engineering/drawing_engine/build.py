@@ -37,6 +37,7 @@ from engineering.drawing_engine.plan import (
     within_hole_limit,
 )
 from engineering.drawing_engine.proposals import HOLE_VIEW_BY_AXIS, axis_index, hidden_from  # fmt: skip
+from engineering.drawing_engine.refusals import layout_refusal
 from engineering.drawing_engine.sheet_layout import SheetLayout, SheetView, layout_sheet
 from engineering.drawing_engine.spec import DrawingSpec, ViewSpec
 from engineering.drawing_engine.synth import SECTION_DIRECTION
@@ -121,7 +122,7 @@ def title_fields(spec: DrawingSpec) -> dict[str, str]:
     missing = [f for f in REQUIRED_FIELDS if f not in fields and f not in _FROM_SOURCE]
     if missing:
         raise _bad(
-            f"The title block needs {', '.join(missing)}.",
+            f"The title block needs {', '.join(f.replace('_', ' ') for f in missing)}.",
             "missing_title_field",
             fields=missing,
         )
@@ -309,7 +310,7 @@ def plan_sheet(spec: DrawingSpec, shape: Mapping[str, Any]) -> _Plan:
     limit = min(ratios) if ratios else None
     if limit is not None and spec.scale != "auto" and float(spec.scale) >= limit:
         raise _bad(
-            "A detail must be drawn larger than the sheet scale.",
+            "A detail view must be larger than the rest of the sheet. Choose a smaller scale, or hide the detail view.",
             "ratio_not_larger",
             sheet_scale=spec.scale,
         )
@@ -330,7 +331,7 @@ def plan_sheet(spec: DrawingSpec, shape: Mapping[str, Any]) -> _Plan:
         )
     except LayoutError as exc:
         raise _bad(
-            f"The views cannot be laid out on {spec.sheet}: {exc}.",
+            layout_refusal(exc, spec),
             exc.reason,
             views=exc.view_ids,
             sheet=spec.sheet,

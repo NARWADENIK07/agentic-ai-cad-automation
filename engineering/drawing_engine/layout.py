@@ -67,6 +67,7 @@ class LayoutError(ValueError):
         super().__init__(f"{reason}: {', '.join(view_ids)}{line}")
         self.reason = reason
         self.view_ids = list(view_ids)
+        self.lined_up_with = list(lined_up_with)
 
 
 def view_extent(size: Mapping[str, float], view: str) -> tuple[float, float]:

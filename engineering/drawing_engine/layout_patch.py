@@ -25,6 +25,7 @@ from pydantic import (
 
 from common.errors import CADError, ErrorCode
 from engineering.drawing_engine.models import STANDARD_SCALES, scale_label
+from engineering.drawing_engine.refusals import upper_first, view_name, view_names
 from engineering.drawing_engine.spec import DrawingSpec, ViewSpec
 from engineering.drawing_engine.titleblock import (
     MAX_FIELD_LENGTH,
@@ -114,8 +115,11 @@ def _views(
         raise _bad("At least one view must stay visible.", "no_visible_view")
     for v in views.values():
         if v.base_view is not None and v.base_view not in views:
+            base = known.get(v.base_view) or next(
+                b for b in spec.views if b.id == v.base_view
+            )
             raise _bad(
-                f"View {v.id!r} is taken from {v.base_view!r}, which is hidden. Hide or show both.",
+                f"{upper_first(view_name(v))} is taken from {view_name(base)}, which is hidden. Show or hide both.",
                 "base_view_hidden",
                 view=v.id,
             )
@@ -152,7 +156,8 @@ def apply_patch(
     for view_id, center in patch.positions.items():
         if view_id not in ids:
             raise _bad(
-                f"View {view_id!r} is not on the sheet, so it cannot be moved.",
+                f"{upper_first(view_names([view_id], [*spec.views, *known_views.values()]))} is not on the sheet, "
+                "so it cannot be moved.",
                 "unknown_view",
                 view=view_id,
             )

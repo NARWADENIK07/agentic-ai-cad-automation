@@ -177,7 +177,10 @@ def test_more_notes_move_only_views_the_app_placed(shop) -> None:
     apply(shop, {"base_revision_id": sheet(shop)["revision"]["id"], "title_block": {"revision": "C"}})  # fmt: skip
     patch = {"base_revision_id": sheet(shop)["revision"]["id"], "notes": more}
     unchanged(shop, lambda: error(put(shop, patch), 422, "INVALID_PARAMETERS"))
-    assert f"view_outside_sheet: {top}" in put(shop, patch).json()["error"]["message"]
+    message = put(shop, patch).json()["error"]["message"]
+    assert top == "sec_a"
+    assert message.startswith("Section A is too close to the edge of the sheet")
+    assert message.endswith("does not move what a person has placed: section A.")
     apply(shop, {**patch, "positions": {top: None}})  # unless the person lets go of it
 
 
@@ -200,8 +203,10 @@ def test_a_new_scale_keeps_hand_placed_views_or_names_them(shop) -> None:
 
     def call():
         message = error(put(shop, patch), 422, "INVALID_PARAMETERS")
-        assert "view_outside_sheet: iso" in message
-        assert "Placed by hand and not moved: iso" in message
+        assert message == (
+            "The isometric view is too close to the edge of the sheet or to its title block or notes. Move it, or let "
+            "the app place it. The app does not move what a person has placed: the isometric view."
+        )
 
     unchanged(shop, call)
     apply(shop, {**patch, "positions": {"iso": None}})  # the person lets go of it
@@ -218,14 +223,17 @@ def test_the_refusal_names_the_view_that_blocks_the_line_up(shop) -> None:
 
     def call():
         message = error(put(shop, patch), 422, "INVALID_PARAMETERS")
-        assert "view_outside_sheet: v_front, v_left (in line with v_top)." in message
+        assert message == (
+            "The front and left views must line up with the top view, and there is no room for them there. "
+            "Move the top view, or let the app place it."
+        )
 
     unchanged(shop, call)
     # A new drawing with a given position says the same; there the job is refused.
     out = shop.create(drawing_name="n2", scale=0.5, layout={"v_top": [200, 235]})
     job = shop.finished(out.json()["job_id"])
     assert job["status"] == "failed", job
-    assert "v_front, v_left (in line with v_top)" in job["error"]["message"]
+    assert "must line up with the top view" in job["error"]["message"]
     assert "n2" not in shop.names()
 
 
@@ -275,9 +283,9 @@ def test_a_base_that_got_stale_during_the_build_is_refused_when_saving(shop, mon
         ({"notes": ["x"] * 11}, ""),
         ({"notes": ["x" * 201]}, ""),
         ({"notes": ["line\nbreak"]}, "control character"),
-        ({"positions": {"iso": [-50, 100]}}, "view_outside_sheet: iso"),
-        ({"positions": {"iso": [5000, 100]}}, "view_outside_sheet: iso"),
-        ({"positions": {"iso": [420, 150]}}, "view_outside_sheet: iso"),
+        ({"positions": {"iso": [-50, 100]}}, "The isometric view is too close to the edge"),
+        ({"positions": {"iso": [5000, 100]}}, "The isometric view is too close to the edge"),
+        ({"positions": {"iso": [420, 150]}}, "The isometric view is too close to the edge"),
         ({"positions": {"../../x": [1, 1]}}, ""),
         ({"title_block": {"logo": "/etc/passwd"}}, "no field 'logo'"),
         ({"title_block": {"title": ""}}, "title block needs title"),
@@ -301,7 +309,9 @@ def test_overlapping_views_are_refused_with_their_names(shop) -> None:
 
     def call():
         message = error(put(shop, patch), 422, "INVALID_PARAMETERS")
-        assert "views_overlap" in message and "iso" in message and "v_top" in message
+        assert message == (
+            "The isometric and top views overlap. Move one of them, or let the app place it."
+        )
 
     unchanged(shop, call)
 

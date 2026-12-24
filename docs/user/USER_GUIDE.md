@@ -65,6 +65,9 @@ All paths start with `/api/v1/projects/{project}/documents`. Making and changing
    On the web: open the drawing and choose "Edit drawing" (engineer and above). Drag a frame, use the arrow keys (5 mm, with Shift
    1 mm) or type x and y; on a narrow screen only the numbers. Your changes are listed before you apply them. If someone else
    saved first, your changes are kept and you can load the new revision.
+   A frame with a dashed red line and `!` overlaps another view or is too close to the edge; such a position may be refused, and
+   the message says which views to move. Nothing is moved for you. "Let the app place it" gives the view back to the app. A
+   hidden view can be shown again. Positions are kept to 0.001 mm.
    Equal holes share one callout, such as `4× Ø8` (`4X Ø8` in ASME). A drawing made before this existed keeps its single
    dimensions until you change its layout; the answer then says so with `DIMENSIONS_REGROUPED`.
 5. `POST /{drawing}/export` gives PDF, SVG, DXF or FCStd. Read the `warnings`: the DXF has no hole position dimensions, title
