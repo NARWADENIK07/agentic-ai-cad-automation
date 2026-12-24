@@ -28,6 +28,8 @@ What does not work yet or has not been checked, in plain words. The security reg
   holes on side faces have no dimensions (they are listed as skipped), the projection is stated as text and not as a symbol. Hole position dimensions exist in the drawing file only as text and are missing in the DXF, like the title block, center marks, view labels, section hatch, cutting-plane lines and detail circles. The DXF shows hidden edges as solid lines. A
   drawing does not follow its part: it is marked `stale` and you make a new one. Drawing read-back accuracy is measured on
   one synthetic drawing. The page that FreeCAD itself shows of an exported FCStd is not a readable drawing; use the PDF or SVG.
+  **ASME drawings** use the sheets A4 to A0; the US sheets A to D are not offered. All dimensions are in millimetres, not inches.
+  ASME was tested on real FreeCAD on A4 and A3 only.
   Drawings are **not verified on Windows**; they were tested on Linux with FreeCAD 1.1.4 only.
 - **Imported geometry:** recognised holes and extrusions are guesses. Multi-solid STEP is one shape; IGES must close one shell.
 - **Change requests:** one length per request.

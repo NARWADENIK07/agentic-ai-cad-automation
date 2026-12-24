@@ -1251,4 +1251,4 @@ Decision:
 2. It is given for every drawing and does not look at which views the drawing has, so its text says "can" where a fault depends on the drawing.
 3. An old drawing has this warning and `FCSTD_SAMPLE_TITLE_BLOCK` (D-066).
 
-**Other decisions of the owner on that day:** holes on side faces are deferred, and the user guide says that they are listed as skipped; F33 may close without the Windows lines, and the known limits say "not verified on Windows".
+**Other decisions of the owner on that day:** holes on side faces are deferred, and the user guide says that they are listed as skipped; F33 may close without the Windows lines, and the known limits say "not verified on Windows"; ASME stays on the sheets A4 to A0 in F33, the sheets A to D are not built, and the known limits say so.

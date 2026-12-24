@@ -193,6 +193,7 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
    - A first run (`run1`) stopped at step 4 because of a wrong selector in the demonstration script; neither the app nor FreeCAD failed.
 8. The Windows lines of the Definition of done: **F33 may close without them (owner, 2026-12-24)**; "not verified on Windows" is in both lists of known limits.
 9. Holes on side faces (F33-SIDE-HOLES): **deferred by the owner (2026-12-24)**.
+   - ASME sheets A to D: **not in F33 (owner, 2026-12-24)**; ASME stays on A4 to A0, see F33-ASME-SHEETS.
 10. Close-out: old open issue rows (F33-WIRE is out of date), F33-CI-PARITY, Handoff section, full gate, tag `F33-done`.
 
 Not part of F33: chore CH-4 (proposed, before F34) and chore CH-2 (F33-HOLE-MERGE) before F38 and F39.
@@ -351,6 +352,7 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | F33 | Found 2026-12-24, not fixed: with `requirements-knowledge.txt` in the main environment, 6 cases of `tests/security/test_path_fuzz.py::test_hostile_ids_never_reach_the_filesystem` fail, because the knowledge index creates `ws/knowledge/_index/chroma.sqlite3` during the requests and the test wants the folder tree unchanged. No hostile name reached the disk in that output. CI and the normal environment do not have the package | low | with F26 follow-up |
 | F33-DXF-CODEPAGE | TechDraw writes the DXF as UTF-8 but declares R14 with `$DWGCODEPAGE ANSI_1252`, so a program that trusts the header shows `⌀8` as `âŒ€8`, and a note with `°`, `±` or `µ` wrongly too. Measured on FreeCAD 1.1.4 (2026-12-23), not looked at in another CAD program. Grouped callouts use ASCII codes and are not affected (D-056). | medium | Small step: write every text of the DXF with ASCII codes, or correct the header; look at the file in a second CAD program |
 | F33-SIDE-HOLES | The feature file asks for dimensions of holes on ±X and ±Y faces; the drawings dimension holes along Z only (others are listed as skipped). | medium | **Deferred by the owner (2026-12-24)**, not part of F33; the user guide says so |
+| F33-ASME-SHEETS | The feature file asks for ASME sheets A to D; the app offers A4 to A0 for both standards. No inch dimensions. ASME on real FreeCAD is tested on A4 and A3 only. Size A is narrower than A4, so the title block has to be checked there | low | **Not in F33 (owner, 2026-12-24)**, in the known limits; a later step would need a new contract version |
 | F33-TIMED-FLOWS | The two timed FreeCAD flows (`tests/api/test_drawing_layout_freecad.py`, `tests/api/test_drawing_flow_freecad.py`) take 19 to 28 s against a limit of 30 s, so they fail on a loaded machine (46 and 72 s were seen beside other test parts and other programs). **The limit does not change (owner, 2026-12-23).** | medium | Run them alone; the final gate of F33 runs on a quiet machine |
 | F00 | `CADExecutor.run_macro` returns no `log_file`; `create_box` error says `Check log: None` | low | F02 |
 | F00 | `ConeParameters` / `CreateConeOperation` lack `strict=True`, unlike other creation schemas | low | F01 or F02 |
