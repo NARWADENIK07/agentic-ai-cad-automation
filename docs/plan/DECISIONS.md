@@ -1230,3 +1230,14 @@ Decision:
 2. `details.reason` (`views_overlap`, `view_outside_sheet`, `views_do_not_fit`, `unknown_view`, `base_view_hidden`, `no_change`), `details.views` and `details.placed` stay as they were. **Consequence:** the HTTP error envelope has four fields and no `details` (C1, C11), so a caller of `PUT /layout` could read the reason only inside the old text and now sees `INVALID_PARAMETERS` and the sentence. A failed job still stores `details`. Sending the reason in the envelope would be a contract change and is not done.
 3. The same texts appear when a new drawing is given positions that do not fit. The message of `projection_arrangement` (D-057) stays: it is a check of the finished sheet.
 4. **Rounding, existing behavior written down:** the center of every view, also one a person typed, is stored rounded to 0.001 mm. It is done in `_place` in `engineering/drawing_engine/sheet_layout.py` (`round(centers[v.id][0], 3)`). Until now only D-057's notes mentioned it.
+
+## D-066 The FreeCAD file of a drawing carries the drawing's own title block (F33-NATIVE-TITLE)
+**Status:** the fix was ordered by the owner (2026-12-24); how it is built is a detail of the build. No contract version: no code, field, error or check is added. PDF, SVG and DXF do not change.
+
+**Context.** The runtime put a sheet template of FreeCAD on the page. Its title block has sample texts (a material, `ISO 2768-m`, names) that looked like values of the drawing, and a first-angle symbol drawn into the picture, also on a third-angle sheet. An ASME sheet got the A4 default, without a title block, for every size.
+
+1. The runtime writes its own template, `cadstudio_sheet.svg`: frame, labels and footer of the PDF, and one empty `freecad:editable` cell per field, named like the field. It has no sample value and no symbol; the projection is written in words. The size is that of the sheet, ISO and ASME.
+2. `set_title_block` fills the cells with the values that the PDF shows. A field that was left out is empty; tolerance and material say `Not specified`. The runtime reads the cells back and fails (`EXECUTION_FAILED`, reason `native_title_block`) when one differs. `ProjectionType` of the page is set.
+3. The runtime cannot import the app, so it has copies of the labels, sheet sizes and texts; `tests/unit/test_drawing_native_title.py` keeps them equal.
+4. **Drawings saved before:** the stored file is never changed. The export knows it by the template inside and says in `limits` (an existing field) that its title block shows sample texts, not to use them, and that a layout edit makes a new revision with the right one. This is a text, not a warning code; a code would be a contract change (open, owner). The plain download of a revision has no such text.
+5. The warning `TEMPLATE_MISSING` (F24) is gone with the templates of FreeCAD; it was in no contract.
