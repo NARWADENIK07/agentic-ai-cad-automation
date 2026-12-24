@@ -1188,12 +1188,18 @@ def dxf_solid_hidden_edges(model: DrawingModel) -> list[str]:
 
 def dxf_hidden_edges_warning(views: list[str]) -> dict[str, str]:
     """The export warning for hidden edges that look like visible ones in the DXF (D-063)."""
-    return {
-        "code": DXF_HIDDEN_EDGES_CODE,
-        "message": "The DXF draws hidden edges as solid lines, so they look like visible edges. Views: "
+    message = (
+        "The DXF draws hidden edges as solid lines in "
+        + ("this view: " if len(views) == 1 else "these views: ")
         + ", ".join(views)
-        + ". In the SVG and PDF they are dashed.",
-    }
+        + ". They look like visible edges there; in the SVG and PDF they are dashed."
+    )
+    if "top" in views:  # the id the app gives a top view
+        message += (
+            " In a top view the usual cause is the outline of the underside,"
+            " which counts as hidden."
+        )
+    return {"code": DXF_HIDDEN_EDGES_CODE, "message": message}
 
 
 _HOLE_SKIP = re.compile(r"hole_(?:group_)?\d+")

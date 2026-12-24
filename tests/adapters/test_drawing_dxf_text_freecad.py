@@ -169,6 +169,7 @@ def test_the_dxf_warnings_name_everything_the_file_lacks(cad, name) -> None:  # 
         (("front", "left"), ["front", "left"]),
         ((), []),
         (("front",), ["front"]),  # only the view that has them is named
+        (("top",), ["top"]),  # the outline of the underside
     ],
 )
 def test_the_dxf_warns_of_hidden_edges(cad, shown_in, solid) -> None:  # noqa: F811
@@ -185,7 +186,9 @@ def test_the_dxf_warns_of_hidden_edges(cad, shown_in, solid) -> None:  # noqa: F
     assert out.data["report"].get("dxf_solid_hidden_edges", []) == solid
     assert len(said) == (1 if solid else 0)
     if said:
-        assert f"Views: {', '.join(solid)}." in said[0]
+        where = "this view" if len(solid) == 1 else "these views"
+        assert f"solid lines in {where}: {', '.join(solid)}." in said[0]
+        assert ("the outline of the underside" in said[0]) == ("top" in solid)
     entities = _entities(Path(out.data["file"]).read_bytes())
     # What the warning says: the lines are there, and the file has no dashed line type to tell them apart.
     types = {e[2].upper() for e in entities if e[0] == "LTYPE"}
