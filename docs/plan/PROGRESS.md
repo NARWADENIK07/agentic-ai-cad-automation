@@ -164,6 +164,7 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
      - `playwright` on `0866672`, 2026-12-24 13:52, 37 s: passed.  122 passed (36.0s);
      - `fc_web` on `0866672`, 2026-12-24 13:53, 31 s: passed.  1 passed (30.8s);
      - `fc_drawing` on `0866672`, 2026-12-24 14:02, 495 s: passed. 97 passed in 494.76s (0:08:14);
+     - `fc_adapters` on `0866672`, 2026-12-24 14:05, 153 s: passed. 130 passed, 1 skipped, 56 deselected in 152.00s (0:02:32);
    - **Full gate passed on `69efbd8` (2026-12-24), one part at a time:** without FreeCAD 2694 passed, 5 skipped (the 4 Ollama tests left out, as in CI); FreeCAD 278 passed, 1 skipped; Vitest 164; Playwright 121 of 121 with unchanged baselines; type check, web build, ruff, format, openapi clean; F24 hashes and the default database unchanged. The first run had 7 failures without FreeCAD: 6 from optional packages installed by mistake (next point), 1 the timing test of CH-5 (its next two runs passed).
    - **`.venv` was emptied on 2026-12-24 at 10:55 by a `uv` command in the project folder** (it left `uv.lock`, not in git; leave that file alone). Restored; see Environment facts, "How `.venv` is built".
 5. Two real-FreeCAD tests of the feature file, section 6, that do not exist: an ASME third-angle sheet, and a drawing of a STEP-imported plate.
