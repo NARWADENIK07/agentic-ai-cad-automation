@@ -27,8 +27,28 @@
 @media (max-width: 640px) { .sheet-export__formats li { flex-direction: column; align-items: flex-start; gap: var(--space-1); } }
 .sheet-export__quiet { margin: 0; }
 
+.sheet-frames { position: relative; border: 1px solid var(--border); background: #fff; user-select: none; }
+.sheet-frames img { display: block; width: 100%; height: auto; }
+/* On white paper in both themes, so the colours are fixed. */
+.sheet-frame { position: absolute; padding: 0; border: 2px solid #b5532f; background: rgb(181 83 47 / 0.06); cursor: move; touch-action: none; font: inherit; }
+span.sheet-frame { cursor: default; }
+.sheet-frame:disabled { cursor: default; }
+.sheet-frame:focus-visible { outline: 3px solid #1f1e1d; outline-offset: 2px; }
+.sheet-frame[data-wrong="true"] { border: 2px dashed #a3261f; background: rgb(163 38 31 / 0.12); }
+.sheet-frame__number { position: absolute; left: 0; top: 0; padding: 0 5px; background: #b5532f; color: #fff; font-size: 13px; line-height: 20px; }
+.sheet-frame[data-wrong="true"] .sheet-frame__number { background: #a3261f; }
+.sheet-frame__room { position: absolute; border: 1px dashed #6b6a66; pointer-events: none; }
+.edit-views { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-items: start; }
+.edit-view__xy { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.edit-view__xy .field { min-width: 0; }
+.edit-view__xy .input { width: 100%; min-width: 0; }
+.edit-view__wrong .status { color: var(--danger); align-items: flex-start; }
+.edit-scale { max-width: 260px; }
+
 .wizard { display: flex; flex-direction: column; gap: var(--space-4); }
-.wizard > :not(.wizard__steps) { width: 100%; max-width: 760px; }
+.wizard > :not(.wizard__steps) { width: 100%; }
+.wizard:not(.editor) > :not(.wizard__steps) { max-width: 760px; }
+.editor section h2 { margin: 0; }
 .wizard__steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: 14px; color: var(--text-muted); }
 .wizard__steps li { display: flex; align-items: center; gap: var(--space-2); }
 .wizard__steps li[aria-current] { color: var(--text); font-weight: 500; }

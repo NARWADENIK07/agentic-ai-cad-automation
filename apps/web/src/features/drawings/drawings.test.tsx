@@ -30,6 +30,7 @@ const sheet = (over: Partial<Sheet> = {}): Sheet => ({
     { id: "hole_group_0_diameter", view: "front", kind: "diameter", value_mm: 8, source: "feature_parameter", text: "4× Ø8" },
   ],
   skipped: [{ id: "hole_9", reason: "its axis is not along the view" }],
+  layout: {}, layout_frames: null, layout_area: null,
   title_block: { title: EVIL, revision: "A" }, title_block_unfilled: ["approved_by"], notes: ['"><img src=x onerror="window.__ran = 2">'],
   validation: { status: "warn", checks: [check("a_pass", "pass"), check("b_unmeasured", "unmeasured"), check("c_warn", "warn", { message: "Two labels touch." }), check("d_fail", "fail")] },
   warnings: [{ code: "DRAWING_OMITS_HOLES", message: "These holes have no dimensions on this drawing: hole_9" }],

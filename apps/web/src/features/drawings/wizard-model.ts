@@ -1,5 +1,6 @@
 /** Pure helpers for the create wizard (F33 web step 4). No React, no network. No value is ever filled in for a person. */
 import type { DrawingOptions, DrawingRequest, Projection, Proposal, Standard, ViewRequest } from "../../services/drawing-create-api";
+import type { ApiError } from "../../services/api";
 import type { JobEvent } from "../../services/chat-api";
 import { PROJECTION_LABEL, fieldLabel } from "./model";
 
@@ -7,7 +8,7 @@ export const STEPS = ["Part revision", "Standard and projection", "Sheet and sca
 export const DIRECTIONS = ["front", "top", "left", "right", "isometric"] as const;
 export type Direction = (typeof DIRECTIONS)[number];
 /** The server reads these from the part, so a person is not asked for them. */
-const FILLED_BY_SERVER = new Set(["source_revision", "source_part", "source_sha256"]);
+export const FILLED_BY_SERVER = new Set(["source_revision", "source_part", "source_sha256"]);
 export const NOT_SPECIFIED = "Not specified";
 
 export interface Form {
@@ -141,6 +142,9 @@ export function summaryRows(form: Form, o: DrawingOptions): [string, string][] {
     ["Notes", form.notes.map((n, i) => `${i + 1}. ${n.trim()}`).join("\n") || "None"],
   ];
 }
+
+/** 429 and 504 of a request that measures the part have a text of their own. */
+export const measuringText = (e: ApiError): string | null => (e.status === 429 ? "Other parts are being measured right now." : e.status === 504 ? "Measuring the part took too long and was stopped." : null);
 
 const STAGE_LABEL: Record<string, string> = {
   source: "Reading the part", layout: "Planning the sheet", sheet: "Making the sheet", views: "Drawing the views", sections: "Cutting the sections", details: "Drawing the details",

@@ -66,7 +66,7 @@ export function staleText(sheet: Pick<Sheet, "stale" | "stale_reason" | "source"
   return `The part ${sheet.source.document} changed after this drawing was made. The drawing still shows the old part.`;
 }
 
-const viewName = (v: Sheet["requested_views"][number]): string => (v.label ? `${v.kind} ${v.label}` : (v.direction ?? v.kind));
+export const viewName = (v: Sheet["requested_views"][number]): string => (v.label ? `${v.kind} ${v.label}` : (v.direction ?? v.kind));
 
 /** What a person who cannot see the image needs to know about it. */
 export function previewAlt(sheet: Sheet): string {

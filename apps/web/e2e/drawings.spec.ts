@@ -412,3 +412,153 @@ for (const theme of ["light", "dark"] as const) {
     await check("6-progress");
   });
 }
+
+// ---- web step 5: the layout editor ----------------------------------------------------------------------------------
+const openEditor = (page: Page, name: string) => page.goto(`/projects/${world.project}/documents/${name}/drawing/edit`);
+const frameOf = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^Move ${name}:`) });
+const coord = (page: Page, name: string, axis: "x" | "y") => page.getByLabel(`${name} ${axis} (mm)`, { exact: true });
+const yourChanges = (page: Page) => page.getByRole("list", { name: "Your changes" });
+async function bearer(page: Page, email: string) {
+  return { Authorization: `Bearer ${(await (await page.request.post("/api/v1/auth/login", { data: { email, password: PASSWORD } })).json()).access_token}` };
+}
+async function applied(page: Page) {
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await page.getByRole("link", { name: "Open the drawing" }).click({ timeout: 20_000 });
+  await expect(preview(page)).toBeVisible();
+}
+
+test("editor: move by mouse and by keyboard, apply, a new revision; hide a view and show it again", async ({ page }) => {
+  const headers = await bearer(page, world.owner);
+  await draw(page.request, headers, world.project, "plate", { drawing_name: "edit_drw" });
+  const read = async () => (await (await page.request.get(`/api/v1/projects/${world.project}/documents/edit_drw/sheet`, { headers })).json()) as { layout: Record<string, [number, number]>; revision: { number: number }; notes: string[] };
+  const before = await read();
+  await signIn(page, world.owner);
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await open(page, "edit_drw");
+  await page.getByRole("link", { name: "Edit drawing" }).click();
+  // The frame lies on the picture: drag the isometric view 20 mm to the left.
+  const iso = frameOf(page, "Isometric");
+  await expect(iso).toBeVisible();
+  const paper = (await page.locator(".sheet-frames").boundingBox())!;
+  const box = (await iso.boundingBox())!;
+  const perMm = paper.width / 420;
+  expect(Math.abs((box.x + box.width / 2 - paper.x) / perMm - before.layout.isometric![0])).toBeLessThan(1);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 20 * perMm, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.up();
+  const x = Number(await coord(page, "Isometric", "x").inputValue());
+  expect(x % 5).toBe(0);
+  expect(Math.abs(x - (before.layout.isometric![0] - 20))).toBeLessThanOrEqual(3);
+  // Down with the keys: 5 mm and 1 mm.
+  const y = Number(await coord(page, "Isometric", "y").inputValue());
+  await iso.focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Shift+ArrowDown");
+  await expect(coord(page, "Isometric", "y")).toHaveValue(String(Number((y - 6).toFixed(2))));
+  await page.getByTestId("view-left").getByRole("checkbox", { name: "On the sheet" }).uncheck();
+  await expect(yourChanges(page)).toContainText("Left: hidden");
+  await applied(page);
+  const after = await read();
+  expect(after.revision.number).toBe(2);
+  expect(after.layout.isometric).toEqual([x, Number((y - 6).toFixed(2))]);
+  expect(after.layout.left).toBeUndefined();
+  expect(after.layout.front).toEqual(before.layout.front); // what was not named stays exactly
+  // Another scale, and the hidden view again.
+  await page.getByRole("link", { name: "Edit drawing" }).click();
+  await page.getByTestId("view-left").getByRole("checkbox", { name: "On the sheet" }).check();
+  await page.getByLabel("Scale").selectOption("1:2");
+  await expect(page.getByTestId("not-judged")).toBeVisible();
+  await applied(page);
+  await expect(preview(page)).toHaveAccessibleName(/scale 1:2.*left/);
+});
+
+test("editor: an overlap is marked, the server refuses it, and the entry stays", async ({ page }) => {
+  await signIn(page, world.owner);
+  await openEditor(page, "plate_drw");
+  await expect(frameOf(page, "Front")).toBeVisible();
+  await coord(page, "Isometric", "x").fill(await coord(page, "Front", "x").inputValue());
+  await coord(page, "Isometric", "y").fill(await coord(page, "Front", "y").inputValue());
+  await expect(page.getByTestId("will-refuse")).toBeVisible();
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText(/overlap/i);
+  await expect(coord(page, "Isometric", "x")).toHaveValue(await coord(page, "Front", "x").inputValue());
+});
+
+test("editor: 409 when someone else saved first; the edits go on top of the new revision", async ({ page }) => {
+  const headers = await bearer(page, world.owner);
+  await draw(page.request, headers, world.project, "plate", { drawing_name: "both_drw" });
+  const base = `/api/v1/projects/${world.project}`;
+  await signIn(page, world.owner);
+  await openEditor(page, "both_drw");
+  await page.getByLabel("Material").fill("S235");
+  const now = await (await page.request.get(`${base}/documents/both_drw/sheet`, { headers })).json();
+  const other = await page.request.put(`${base}/documents/both_drw/layout`, { headers, data: { base_revision_id: now.revision.id, title_block: { revision: "B" } } });
+  expect(other.status(), await other.text()).toBe(202);
+  const { job_id } = await other.json();
+  await expect.poll(async () => (await (await page.request.get(`${base}/jobs/${job_id}`, { headers })).json()).status, { timeout: 20_000 }).toBe("completed");
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(page.getByTestId("conflict")).toContainText("your changes are kept");
+  await page.getByRole("button", { name: "Load the new revision" }).click();
+  await expect(page.getByTestId("rebased")).toContainText("r0002");
+  await expect(page.getByLabel("Material")).toHaveValue("S235");
+  await expect(page.getByLabel("Revision", { exact: true })).toHaveValue("B");
+  await applied(page);
+  const table = page.getByRole("table", { name: "Title block" });
+  await expect(table).toContainText("S235");
+  await expect(table.getByRole("row", { name: "Revision B" })).toBeVisible();
+});
+
+test("editor: a viewer has no button and no form", async ({ page }) => {
+  await signIn(page, world.viewer);
+  await open(page, "plate_drw");
+  await expect(preview(page)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Edit drawing" })).toHaveCount(0);
+  await openEditor(page, "plate_drw");
+  await expect(page.getByText("Your role can look at drawings but not change them.")).toBeVisible();
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`editor: axe, 1280 and 390 px, nothing to drag on the narrow one, ${theme}`, async ({ page }) => {
+    await page.addInitScript((t) => localStorage.setItem("cadstudio.theme", t), theme);
+    await signIn(page, world.owner);
+    const look = async (name: string) => {
+      await fontsReady(page);
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(page.locator("button.sheet-frame")).toHaveCount(width === 390 ? 0 : 4);
+        await expect(page.locator(".sheet-frame")).toHaveCount(4);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), `${name}: overflow at ${width}`).toBe(false);
+        const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+        expect(result.violations.map((v) => `${name} ${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+        if (process.env.CADSTUDIO_SHOTS) {
+          await page.setViewportSize({ width, height: 4000 });
+          await page.locator(".page").screenshot({ path: resolve(process.env.CADSTUDIO_SHOTS, `editor-${name}-${theme}-${width}.png`) });
+        }
+      }
+      await page.setViewportSize({ width: 1280, height: 900 });
+    };
+    await openEditor(page, "plate_drw");
+    await expect(frameOf(page, "Front")).toBeVisible();
+    await look("1-open");
+    await coord(page, "Isometric", "x").fill(await coord(page, "Front", "x").inputValue());
+    await look("2-marked");
+    await page.getByRole("button", { name: "Undo all changes" }).click();
+    await frameOf(page, "Isometric").focus();
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowDown");
+    await page.getByLabel("Material").fill("S235JR");
+    // The answers for the pictures are samples: a conflict, then a job that stands still.
+    await page.route("**/layout", (route) => route.fulfill({ status: 409, json: { error: { code: "CONFLICT", message: "Sample.", retryable: false } } }));
+    await page.getByRole("button", { name: "Apply", exact: true }).click();
+    await expect(page.getByTestId("conflict")).toBeVisible();
+    await look("3-conflict");
+    await page.unroute("**/layout");
+    await page.route("**/layout", (route) => route.fulfill({ status: 202, json: { job_id: "job_sample", drawing_name: "plate_drw", base_revision_id: "", placed_again: [], warnings: [{ code: "DIMENSIONS_REGROUPED", message: "Sample: this drawing was made before grouped hole callouts. The new revision shows equal holes as one callout." }] } }));
+    await page.routeWebSocket(/\/ws\/jobs\/job_sample/, (ws) => { ws.onMessage(() => ws.send(JSON.stringify({ job_id: "job_sample", sequence: 1, type: "progress", timestamp: "", payload: { node: "views", status: "running", step: 4, steps: 11 } }))); });
+    await page.getByRole("button", { name: "Load the new revision" }).click();
+    await page.getByRole("button", { name: "Apply", exact: true }).click();
+    await expect(page.getByTestId("wizard-progress")).toContainText("Step 4 of 11");
+    await look("4-progress");
+  });
+}

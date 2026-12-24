@@ -1,7 +1,7 @@
 /** Pure helpers for the project screens (F18): who may do what, labels, diff summary. No React, no network. */
 import type { Diff, JobState, Role } from "../../services/admin-api";
 
-export type Capability = "create_project" | "import" | "rollback" | "cancel_job" | "create_drawing" | "read_audit" | "manage_members" | "read_environment";
+export type Capability = "create_project" | "import" | "rollback" | "cancel_job" | "create_drawing" | "edit_drawing" | "read_audit" | "manage_members" | "read_environment";
 
 const RANK: Record<Role, number> = { viewer: 0, reviewer: 1, engineer: 2, admin: 3, owner: 4 };
 const NEEDS: Record<Capability, Role> = {
@@ -10,6 +10,7 @@ const NEEDS: Record<Capability, Role> = {
   rollback: "engineer",
   cancel_job: "engineer",
   create_drawing: "engineer",
+  edit_drawing: "engineer",
   read_audit: "reviewer",
   manage_members: "admin",
   read_environment: "admin",

@@ -9,6 +9,7 @@ import { WorkflowPage, WorkflowRunPage, WorkflowsPage } from "../features/automa
 import { ChatPage } from "../features/chat/ChatPage";
 import { AuditPage } from "../features/workspace/Audit";
 import { Dashboard } from "../features/workspace/Dashboard";
+import { DrawingEditorPage } from "../features/drawings/DrawingEditor";
 import { DrawingWizardPage } from "../features/drawings/DrawingWizard";
 import { DocumentPage } from "../features/workspace/DocumentPage";
 import { JobPage, JobsPage } from "../features/workspace/Jobs";
@@ -47,6 +48,7 @@ export function App() {
               <Route path="projects" element={<ProjectsPage />} />
               <Route path="projects/:projectId" element={<ProjectPage />} />
               <Route path="projects/:projectId/documents/:name" element={<DocumentPage />} />
+              <Route path="projects/:projectId/documents/:name/drawing/edit" element={<DrawingEditorPage />} />
               <Route path="projects/:projectId/documents/:name/drawing/new" element={<DrawingWizardPage />} />
               <Route path="projects/:projectId/jobs" element={<JobsPage />} />
               <Route path="projects/:projectId/jobs/:jobId" element={<JobPage />} />

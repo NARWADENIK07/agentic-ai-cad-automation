@@ -3,6 +3,7 @@ import { WarnIcon } from "../../components/ui/icons";
 import type { Rev } from "../../services/admin-api";
 import type { DrawingOptions, Proposal, Standard } from "../../services/drawing-create-api";
 import { revisionTag } from "../artifacts/model";
+import { Field, FieldError, inputId, tied } from "./fields";
 import { PROJECTION_LABEL, fieldLabel } from "./model";
 import { DIRECTIONS, NOT_SPECIFIED, askedFields, blockedBy, extraProposals, hiddenProposal, holeWarning, oneLine, projectionOf, proposalKey, sentence, showsHidden, sizeText, summaryRows, viewReason, type Direction, type Form } from "./wizard-model";
 
@@ -11,19 +12,6 @@ export interface StepProps {
   set: (change: Partial<Form>) => void;
   options: DrawingOptions;
   errors: Record<string, string>;
-}
-
-const errorId = (id: string) => `err-${id.replace(/[^a-z0-9]+/gi, "-")}`;
-const inputId = (id: string) => `in-${id.replace(/[^a-z0-9]+/gi, "-")}`;
-
-/** The attributes that tie a field to its error. */
-const tied = (id: string, errors: Record<string, string>) => ({ id: inputId(id), "aria-invalid": errors[id] ? true : undefined, "aria-describedby": errors[id] ? errorId(id) : undefined });
-/** A labelled field with its error below. The error is outside the label, so it is read as the description only. */
-function Field({ id, label, errors, children }: { id: string; label: string; errors: Record<string, string>; children: React.ReactNode }) {
-  return <div className="field wizard__field"><label htmlFor={inputId(id)}>{label}</label>{children}<FieldError id={id} errors={errors} /></div>;
-}
-function FieldError({ id, errors }: { id: string; errors: Record<string, string> }) {
-  return errors[id] ? <span id={errorId(id)} className="wizard__error">{errors[id]}</span> : null;
 }
 
 export function RevisionStep({ form, set, revisions, head, options }: Pick<StepProps, "form" | "set"> & { revisions: Rev[]; head: string | null; options: DrawingOptions | null }) {

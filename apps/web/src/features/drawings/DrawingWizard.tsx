@@ -8,13 +8,14 @@ import { followJob, type JobStream } from "../../services/job-stream";
 import { can } from "../workspace/model";
 import { useProject } from "../workspace/Projects";
 import { Async, Empty, Loading, Page, useLoad } from "../workspace/ui";
+import { JobProgress } from "./JobProgress";
 import { RevisionStep, SheetStep, StandardStep, SummaryStep, TextsStep, ViewsStep } from "./WizardSteps";
-import { STEPS, WAITING, buildRequest, emptyForm, firstBadStep, onEvent, problems, type Form, type Progress } from "./wizard-model";
+import { STEPS, WAITING, buildRequest, emptyForm, firstBadStep, measuringText, onEvent, problems, type Form, type Progress } from "./wizard-model";
 import "./drawings.css";
 
 /** 429 and 504 have a text of their own; a part the server refuses has only the server's reason, and no Retry. */
 function OptionsError({ error, onRetry }: { error: ApiError; onRetry: () => void }) {
-  const text = error.status === 429 ? "Other parts are being measured right now." : error.status === 504 ? "Measuring the part took too long and was stopped." : error.message;
+  const text = measuringText(error) ?? error.message;
   const again = error.retryable || error.status === 429 || error.status === 0 || error.status >= 500;
   return (
     <div role="alert" className="note note--danger" data-testid="options-error">
@@ -125,13 +126,7 @@ function Wizard({ projectId, part, revisions, head }: { projectId: string; part:
       {step === 5 && bad >= 0 && bad < 5 && <div role="alert" className="note note--danger"><p>Something is missing in step {bad + 1}, {STEPS[bad]}.</p><Button variant="secondary" onClick={() => go(bad)}>Go to step {bad + 1}</Button></div>}
       {error && <p role="alert" className="note note--danger">{error}</p>}
       {progress && (
-        <section aria-label="Progress" className={`note ${progress.state === "failed" ? "note--danger" : ""}`} data-testid="wizard-progress" data-state={progress.state}>
-          <p role={progress.state === "failed" ? "alert" : "status"}>{progress.state === "running" ? `Step ${progress.step} of ${progress.steps}: ${progress.text}` : progress.text}</p>
-          {busy && <progress aria-label="Making the drawing" max={progress.steps || 1} value={progress.steps ? progress.step : undefined} />}
-          {busy && <p className="muted">If you leave this page, the drawing will still be made. The list of jobs shows when it is ready.</p>}
-          {busy && !sending && <Button variant="secondary" onClick={() => void cancel()}>Cancel</Button>}
-          {(progress.state === "failed" || progress.state === "cancelled") && <p className="muted">Your entries are kept. You can change them and create the drawing again.</p>}
-        </section>
+        <JobProgress progress={progress} busy={busy} onCancel={sending ? undefined : () => void cancel()} again="Your entries are kept. You can change them and create the drawing again." />
       )}
       <div className="wizard__nav">
         {step > 0 && <Button variant="secondary" disabled={busy} onClick={() => go(step - 1)}>Back</Button>}

@@ -5,17 +5,20 @@ import { drawingsApi } from "../../services/drawings-api";
 import { ErrorNote, Loading, useLoad } from "../workspace/ui";
 import { FIT, checkBytes, onKey, panBy, svgDataUrl, zoomBy, type ViewBox } from "./model";
 
+/** The bytes of a stored preview as a `data:` address for an `<img>`, checked against the server's checksum. */
+export const useSheetImage = (url: string) => useLoad(async () => {
+  const { bytes, sha256 } = await drawingsApi.preview(url);
+  const integrity = await checkBytes(bytes, sha256);
+  if (integrity === "mismatch") throw new ApiError(0, "INTERNAL_ERROR", "The preview was damaged on the way and is not shown.", true);
+  return { src: svgDataUrl(bytes), integrity };
+}, `preview:${url}`);
+
 /**
  * The stored preview of a drawing. Security rule of the owner (ADR D-058): the SVG is shown only in an `<img>` from a
  * `data:` address, never as inline SVG, `<object>` or `<iframe>`. A browser runs nothing and loads nothing inside it.
  */
 export function DrawingPreview({ url, alt }: { url: string; alt: string }) {
-  const image = useLoad(async () => {
-    const { bytes, sha256 } = await drawingsApi.preview(url);
-    const integrity = await checkBytes(bytes, sha256);
-    if (integrity === "mismatch") throw new ApiError(0, "INTERNAL_ERROR", "The preview was damaged on the way and is not shown.", true);
-    return { src: svgDataUrl(bytes), integrity };
-  }, `preview:${url}`);
+  const image = useSheetImage(url);
   const [view, setView] = useState<ViewBox>(FIT);
   const frame = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
