@@ -263,9 +263,11 @@ def step_file(folder: Path) -> bytes:
 def test_a_step_imported_plate_is_drawn_and_its_holes_are_dimensioned(folder) -> None:
     """The way a person goes: upload the STEP file, take the proposed views, make the drawing, download it."""
     step = step_file(folder)
-    api = Api(folder / "api", adapter=FreeCADAdapter(), default_adapter="freecad",
+    api = Api(folder / "api", default_adapter="freecad",
               job_timeout_seconds=300, max_upload_bytes=8 * 1024 * 1024)  # fmt: skip
     try:
+        # As in the app: the class, so that every job gets an adapter and an empty workspace of its own.
+        api.runtime.adapters.register("freecad", FreeCADAdapter)
         client, project = api.client, api.project()
         documents = f"{V1}/projects/{project}/documents"
         up = client.post(
@@ -298,7 +300,7 @@ def test_a_step_imported_plate_is_drawn_and_its_holes_are_dimensioned(folder) ->
         while (job := client.get(job_url).json())["status"] in ("queued", "started"):
             assert time.monotonic() < deadline, job
             time.sleep(0.1)
-        assert job["status"] == "completed", job
+        assert job["status"] == "completed", json.dumps(job, indent=1)
 
         drawing = f"{documents}/{made.json()['drawing_name']}"
         saved = client.get(f"{drawing}/sheet").json()
