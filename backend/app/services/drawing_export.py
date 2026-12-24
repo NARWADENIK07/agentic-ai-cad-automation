@@ -76,6 +76,16 @@ _SAMPLE_WARNING = {
     "of the drawing: that makes a new revision.",
 }
 
+# F33-NATIVE-LOOK: the app places dimensions, notes, hatch and names itself, in the PDF and SVG only.
+PAGE_NOT_READABLE_CODE = "FCSTD_PAGE_NOT_READABLE"
+_PAGE_WARNING = {
+    "code": PAGE_NOT_READABLE_CODE,
+    "message": "The page that FreeCAD shows when you open this file is not a readable drawing: dimensions sit in the "
+    "middle of the views and can cover each other, notes overlap, sections are filled with a solid colour, the "
+    "cutting line of a section is out of place, and view names and the circle around a detail are missing. Use the "
+    "PDF or SVG as the drawing; they are right.",
+}
+
 
 def _has_sample_title_block(stored: Path) -> bool:
     """Whether the drawing has a sheet template of FreeCAD's own instead of the app's (D-066).
@@ -200,6 +210,7 @@ def export_drawing(
                 "checks": report.get("checks", []),
             },
             "warnings": [
+                _PAGE_WARNING,
                 *([_SAMPLE_WARNING] if old else []),
                 *report.get("warnings", []),
                 *changed,

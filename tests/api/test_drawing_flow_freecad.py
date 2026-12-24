@@ -71,7 +71,9 @@ def test_a_proposed_section_a_new_scale_and_a_changed_part(world) -> None:
         sheet = client.get(f"{drawing}/sheet").json()
         assert not [c for c in sheet["validation"]["checks"] if c["status"] == "fail"]
         native = client.post(f"{drawing}/export", json={"format": "FCStd"}).json()
-        assert "FCSTD_SAMPLE_TITLE_BLOCK" not in {w["code"] for w in native["warnings"]}
+        said = {w["code"] for w in native["warnings"]}
+        assert "FCSTD_PAGE_NOT_READABLE" in said
+        assert "FCSTD_SAMPLE_TITLE_BLOCK" not in said
         return sheet
 
     proposed = client.get(f"{documents}/block/drawing-options").json()["proposed"]
@@ -163,7 +165,7 @@ def test_a_layout_edit_of_an_old_drawing_gives_a_native_file_without_the_warning
     assert made.status_code == 202, made.text
     assert finished(api, project, made.json()["job_id"])["status"] == "completed"
     said, names, _ = native()
-    assert said == set() and "cadstudio_sheet.svg" in names
+    assert said == {"FCSTD_PAGE_NOT_READABLE"} and "cadstudio_sheet.svg" in names
 
     # The same revision as an earlier version would have left it: a real old file in its place.
     head = client.get(f"{drawing}").json()["head_revision_id"]
@@ -176,7 +178,9 @@ def test_a_layout_edit_of_an_old_drawing_gives_a_native_file_without_the_warning
         row = session.get(CadRevision, head)
         row.sha256, row.size_bytes = hashlib.sha256(old).hexdigest(), len(old)
     said, names, data = native()
-    assert said == {"FCSTD_SAMPLE_TITLE_BLOCK"} and data == old
+    assert (
+        said == {"FCSTD_PAGE_NOT_READABLE", "FCSTD_SAMPLE_TITLE_BLOCK"} and data == old
+    )
     assert "cadstudio_sheet.svg" not in names
 
     edit = client.put(f"{drawing}/layout", json={"base_revision_id": head, "scale": 0.5})  # fmt: skip
@@ -184,5 +188,5 @@ def test_a_layout_edit_of_an_old_drawing_gives_a_native_file_without_the_warning
     job = finished(api, project, edit.json()["job_id"])
     assert job["status"] == "completed", job
     said, names, _ = native()
-    assert said == set() and "cadstudio_sheet.svg" in names
+    assert said == {"FCSTD_PAGE_NOT_READABLE"} and "cadstudio_sheet.svg" in names
     assert stored.read_bytes() == old

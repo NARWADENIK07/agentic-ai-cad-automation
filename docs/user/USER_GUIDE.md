@@ -44,7 +44,7 @@ recognised as guesses and labelled as such. Assemblies, colours and PMI are not 
 Two-part assemblies with fixed, revolute and slider joints on planar faces, degrees of freedom computed from the joints, and
 an interference check. Drawings are described in the next section. Reading a
 drawing back (PDF with a text layer, or an image with OCR) always asks you to confirm values and to state the sheet unit once.
-No web screens yet; see `examples/two_part_assembly` and `examples/drawing_roundtrip`. Assemblies need FreeCAD 1.0 or newer
+No web screens for assemblies and for reading a drawing back; see `examples/two_part_assembly` and `examples/drawing_roundtrip`. Assemblies need FreeCAD 1.0 or newer
 and drawings 1.1 or newer; older versions are refused.
 
 ## Make a drawing
@@ -70,8 +70,11 @@ All paths start with `/api/v1/projects/{project}/documents`. Making and changing
    hidden view can be shown again. Positions are kept to 0.001 mm.
    Equal holes share one callout, such as `4× Ø8` (`4X Ø8` in ASME). A drawing made before this existed keeps its single
    dimensions until you change its layout; the answer then says so with `DIMENSIONS_REGROUPED`.
+   Holes on side faces (drilled from the front, back, left or right) get no dimensions. They are listed as skipped, with the
+   reason; on the web under "Not dimensioned". Dimension them yourself.
 5. `POST /{drawing}/export` gives PDF, SVG, DXF or FCStd. Read the `warnings`: the DXF has no hole position dimensions, title
-   block, center marks, view labels, section hatch, cutting-plane lines or detail circles. The PDF and SVG have them all.
+   block, center marks, view labels, section hatch, cutting-plane lines or detail circles. The PDF and SVG have them all. The FCStd is for further work in FreeCAD: the page that
+   FreeCAD shows is not a readable drawing (dimensions cover each other, notes overlap). Use the PDF or SVG as the drawing.
    On the web: open the drawing, choose a format under "Export this drawing", read the warnings, then Download. Every role can export.
 
 ## Knowledge and rule packs (API only)

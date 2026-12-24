@@ -77,11 +77,16 @@ describe("drawing export", () => {
     expect(screen.getByTestId("export-status")).toHaveTextContent("Read what it lacks before you download it.");
     expect(saved).toEqual([]);
   });
-  it("shows no such warning for the FCStd of a new drawing", async () => {
+  it("says for the FCStd of a new drawing only that the page of FreeCAD is not a readable drawing", async () => {
+    const message = "The page that FreeCAD shows when you open this file is not a readable drawing.";
+    vi.mocked(drawingsApi.export).mockResolvedValue(answer("FCStd", { warnings: [{ code: "FCSTD_PAGE_NOT_READABLE", message }] }));
     show();
     await press("Export FCStd");
+    const list = screen.getByRole("list", { name: "Warnings for the FCStd file" });
+    expect(list).toHaveTextContent("FCSTD_PAGE_NOT_READABLE");
+    expect(within(list).getByText(message)).toBeVisible();
     expect(screen.queryByText(/FCSTD_SAMPLE_TITLE_BLOCK/)).toBeNull();
-    expect(screen.getByTestId("no-export-warnings")).toBeVisible();
+    expect(saved).toEqual([]);
   });
   it("folds only the ids of a long warning", async () => {
     vi.mocked(drawingsApi.export).mockResolvedValue(answer("DXF", { warnings: [{ code: "DXF_OMITS_CENTER_MARKS", message: "The DXF lacks the center marks of all 2 holes marked in the top view. Ids: top:hole_0, top:hole_1." }] }));

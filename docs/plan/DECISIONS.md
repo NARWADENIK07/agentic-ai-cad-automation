@@ -1241,3 +1241,14 @@ Decision:
 3. The runtime cannot import the app, so it has copies of the labels, sheet sizes and texts; `tests/unit/test_drawing_native_title.py` keeps them equal.
 4. **Drawings saved before:** the stored file is never changed. Its FCStd export has the warning `FCSTD_SAMPLE_TITLE_BLOCK`: the title block does not show the person's values, do not use it, the PDF and SVG are right, and a layout edit makes a new revision with the right one. A file is old when it has a sheet picture (`.svg`) but not `cadstudio_sheet.svg`; the name of our template decides, because a drawing with a section also holds the picture of a hatch pattern (`simple.svg`). The first build (`cbc19cb`, never pushed) got that wrong for new drawings with a section. The plain download of a revision (`/revisions/{id}/download`) is a file without a place for a warning.
 5. The warning `TEMPLATE_MISSING` (F24) is gone with the templates of FreeCAD; it was in no contract.
+
+## D-067 The FCStd export says that FreeCAD's own page is not a readable drawing (F33-NATIVE-LOOK)
+**Status:** decided by the owner (2026-12-24): a warning now, for new and old drawings; the page itself stays a logged issue. Contracts 1.33, additive. No file changes.
+
+**Context.** Pictures of four saved files, drawn by FreeCAD's window code, show a page unlike the PDF. The app places dimensions, notes, hatch, cutting line and names itself when it writes the PDF and SVG; the FreeCAD objects keep their default places.
+
+1. Every FCStd export of a drawing has the warning `FCSTD_PAGE_NOT_READABLE`. It names the faults seen and says that the PDF and SVG are right. PDF, SVG and DXF do not have it.
+2. It is given for every drawing and does not look at which views the drawing has, so its text says "can" where a fault depends on the drawing.
+3. An old drawing has this warning and `FCSTD_SAMPLE_TITLE_BLOCK` (D-066).
+
+**Other decisions of the owner on that day:** holes on side faces are deferred, and the user guide says that they are listed as skipped; F33 may close without the Windows lines, and the known limits say "not verified on Windows".

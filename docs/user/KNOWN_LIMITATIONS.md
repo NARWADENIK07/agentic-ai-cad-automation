@@ -25,9 +25,10 @@ What does not work yet or has not been checked, in plain words. The security reg
 - **Slider joints** keep one free axis along the face normal and do not hold a part on a face; place parts explicitly.
 - **Degrees of freedom** are computed from joint types, not reported by FreeCAD.
 - **Drawings:** one sheet per drawing, no tolerances or GD&T, at most 32 holes are dimensioned (16 in drawings made before that was raised; the rest are listed),
-  holes on side faces have no dimensions, the projection is stated as text and not as a symbol. Hole position dimensions exist in the drawing file only as text and are missing in the DXF, like the title block, center marks, view labels, section hatch, cutting-plane lines and detail circles. The DXF shows hidden edges as solid lines. A
+  holes on side faces have no dimensions (they are listed as skipped), the projection is stated as text and not as a symbol. Hole position dimensions exist in the drawing file only as text and are missing in the DXF, like the title block, center marks, view labels, section hatch, cutting-plane lines and detail circles. The DXF shows hidden edges as solid lines. A
   drawing does not follow its part: it is marked `stale` and you make a new one. Drawing read-back accuracy is measured on
-  one synthetic drawing.
+  one synthetic drawing. The page that FreeCAD itself shows of an exported FCStd is not a readable drawing; use the PDF or SVG.
+  Drawings are **not verified on Windows**; they were tested on Linux with FreeCAD 1.1.4 only.
 - **Imported geometry:** recognised holes and extrusions are guesses. Multi-solid STEP is one shape; IGES must close one shell.
 - **Change requests:** one length per request.
 - **Knowledge search, drawing OCR:** need optional packages that the container image does not include; knowledge search
@@ -35,7 +36,7 @@ What does not work yet or has not been checked, in plain words. The security reg
 
 ## Missing screens and flows
 
-No web screen for drawings, knowledge, rule packs or CAD bridge pairing. No password reset, invitations, MFA or SSO. No
+No web screen for knowledge, rule packs or CAD bridge pairing. No password reset, invitations, MFA or SSO. No
 installer or auto-update; no code signing.
 
 ## Safety notes for a shared deployment

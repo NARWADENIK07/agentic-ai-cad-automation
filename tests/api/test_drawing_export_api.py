@@ -25,6 +25,7 @@ SVG = "{http://www.w3.org/2000/svg}"
 OLD_DRAWINGS = Path(__file__).parents[1] / "fixtures" / "drawings"
 FORMATS = ["PDF", "SVG", "DXF", "FCStd"]
 DXF_WARNINGS = {"DXF_OMITS_DIMENSIONS", "DXF_OMITS_TITLE_BLOCK", "DXF_OMITS_CENTER_MARKS", "DXF_OMITS_VIEW_GRAPHICS", "DXF_HIDDEN_EDGES_SOLID"}  # fmt: skip
+FCSTD_WARNINGS = {"FCSTD_PAGE_NOT_READABLE"}
 EVIL = "<script>alert(1)</script>"
 BREAK = "x) Tj ET Q /JS (app.alert\\(1\\)) (<b>&amp;"
 
@@ -161,13 +162,14 @@ def test_the_fcstd_of_an_old_drawing_warns_and_is_handed_out_unchanged(
     old = OLD_DRAWINGS / name / "drawing.FCStd"
     data = replace_stored(shop, lambda stored: stored.write_bytes(old.read_bytes()))
     view = export(shop, "FCStd").json()
-    (warning,) = view["warnings"]
+    (page, warning) = view["warnings"]
+    assert page["code"] == "FCSTD_PAGE_NOT_READABLE"
     assert warning["code"] == "FCSTD_SAMPLE_TITLE_BLOCK"
     assert "does not show your values" in warning["message"]
     assert "title block" in view["limits"]["loses"]
     assert download(shop, view) == data == old.read_bytes()
     change_part(shop)
-    assert codes(export(shop, "FCStd").json()) == {"FCSTD_SAMPLE_TITLE_BLOCK", "DRAWING_SOURCE_CHANGED"}  # fmt: skip
+    assert codes(export(shop, "FCStd").json()) == {*FCSTD_WARNINGS, "FCSTD_SAMPLE_TITLE_BLOCK", "DRAWING_SOURCE_CHANGED"}  # fmt: skip
 
 
 @pytest.mark.parametrize(
@@ -190,8 +192,20 @@ def test_only_a_sheet_that_is_not_ours_warns(shop, files, old) -> None:
 
     replace_stored(shop, add)
     view = export(shop, "FCStd").json()
-    assert codes(view) == ({"FCSTD_SAMPLE_TITLE_BLOCK"} if old else set())
+    assert codes(view) == FCSTD_WARNINGS | (
+        {"FCSTD_SAMPLE_TITLE_BLOCK"} if old else set()
+    )
     assert ("title block" in view["limits"]["loses"]) is old
+
+
+def test_the_fcstd_says_what_is_wrong_with_the_page_of_freecad(shop) -> None:
+    """F33-NATIVE-LOOK: only the FCStd, and with the faults a person will see."""
+    (warning,) = export(shop, "FCStd").json()["warnings"]
+    assert warning["code"] == "FCSTD_PAGE_NOT_READABLE"
+    for fault in ("not a readable drawing", "dimensions", "notes", "solid colour", "cutting line", "view names", "PDF or SVG"):  # fmt: skip
+        assert fault in warning["message"]
+    for fmt in ("PDF", "SVG", "DXF"):
+        assert "FCSTD_PAGE_NOT_READABLE" not in codes(export(shop, fmt).json())
 
 
 @pytest.mark.parametrize("fmt", FORMATS)
@@ -201,7 +215,7 @@ def test_every_answer_has_the_same_facts_and_every_warning(shop, fmt) -> None:
             "size_bytes", "validation", "warnings", "download_url"}  # fmt: skip
     assert set(fresh) - {"export_id"} == keys
     assert (fresh["stale"], fresh["stale_reason"]) == (False, None)
-    expected = DXF_WARNINGS if fmt == "DXF" else set()
+    expected = {"DXF": DXF_WARNINGS, "FCStd": FCSTD_WARNINGS}.get(fmt, set())
     assert codes(fresh) == expected
 
     change_part(shop)
