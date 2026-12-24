@@ -48,9 +48,10 @@ describe("drawing export", () => {
     expect(drawingsApi.export).toHaveBeenCalledWith("p", "plate_drw", format, "rev_2", expect.stringMatching(/^[0-9a-f-]{36}$/));
     expect(saved).toEqual([]); // nothing is saved before the person has seen what the file lacks
     await press(`Download ${format}`);
+    // The checksum is worked out before the save, so the click returns before the file is saved.
+    await waitFor(() => expect(screen.getByTestId("export-status")).toHaveTextContent(`Saved ${exportFileName(sheet, format)}.`));
     expect(saved).toEqual([{ name: exportFileName(sheet, format), href: "blob:test", target: "" }]);
     expect(blobs[0]!.type).toBe("application/octet-stream");
-    expect(screen.getByTestId("export-status")).toHaveTextContent(`Saved ${exportFileName(sheet, format)}.`);
     expect(window.open).not.toHaveBeenCalled();
     expect(container.querySelectorAll("img, object, iframe, embed, script, a")).toHaveLength(0);
   });
@@ -129,7 +130,7 @@ describe("drawing export", () => {
     show();
     await press("Export SVG");
     await press("Download SVG");
-    expect(screen.getByRole("alert")).toHaveTextContent("damaged on the way and is not saved");
+    expect(await screen.findByRole("alert")).toHaveTextContent("damaged on the way and is not saved");
     expect(saved).toEqual([]);
   });
   it("shows the server's reason, and no old result, when an export is refused", async () => {
