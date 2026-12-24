@@ -74,7 +74,7 @@ Each step ends with tests, a commit and `/checkpoint`. Push only the F33 branch.
 2. **Built, 2026-12-23; pictures accepted by the owner (2026-12-23), no baselines yet.** The Playwright test server learns drawings. Sheet preview: safe loading, stale flag, warnings, checks, tables; type chip and part links. **Stop: the owner looks at a screenshot of the preview (stale flag, warnings, checks) in `output/f33_web/` and at the security test results.**
 3. **Built, 2026-12-23** (approved by the owner that day). Export menu on the drawing page: `DrawingExport.tsx`. The server makes the file and says what it lacks; then there is a Download button. Pictures in `output/f33_web/export-*`; accepted by the owner (2026-12-24) with the wording fixes of D-064; no baselines.
 4. **Built, 2026-12-24** (approved by the owner that day). Drawing options and create wizard with progress, at `/projects/{id}/documents/{part}/drawing/new`. Accepted by the owner (2026-12-24) with the wording fixes of D-064; no baselines.
-5. **Built, 2026-12-24** (approved by the owner that day). Layout editor at `/projects/{id}/documents/{drawing}/drawing/edit`. **Stop: you look at the pictures** (`output/f33_web/editor-*`).
+5. **Built, 2026-12-24** (approved by the owner that day). Layout editor at `/projects/{id}/documents/{drawing}/drawing/edit`. Accepted by the owner (2026-12-24) with two text fixes.
 6. Full Playwright flow, axe, the FreeCAD run, all pictures. **Stop: you look.** Then baselines, user guide, and the full gate.
 
 **Estimate: 4 sessions.** Steps 1 and 2; steps 3 and 4; step 5; step 6. Playwright needs memory, so I ask you first when less than 3 GB is available.
