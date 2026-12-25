@@ -1,7 +1,8 @@
 """The app's side of the live view socket (F57, CONTRACTS C23).
 
-``LiveWindow`` finds the FreeCAD window through ``~/CADStudioLive/session.json`` (port and token, written by the
-add-on at every start) and exchanges one JSON line per message over 127.0.0.1. Answers are untrusted until they pass
+The live view is off until ``CADSTUDIO_LIVE_HOME`` names the folder shared with the add-on (owner's condition, D-070).
+``LiveWindow`` then finds the FreeCAD window through ``session.json`` in it (port and token, written by the add-on at
+every start) and exchanges one JSON line per message over 127.0.0.1. Answers are untrusted until they pass
 the models below. Neither the token nor a path is ever logged or put in a message for the user.
 """
 
@@ -31,6 +32,10 @@ HELLO_SECONDS = 5.0
 BUSY_WAIT_SECONDS = 30.0  # how long a run waits for FreeCAD to finish another one
 _POLL_SECONDS = 0.1
 START_TEXT = "Start FreeCAD with the CAD Studio Live add-on."
+OFF_TEXT = (
+    f"The live view is not switched on for this server. Set {HOME_ENV} to switch it on."
+)
+PATH_TEXT = f"{HOME_ENV} must be a full path, such as /home/you/CADStudioLive."
 
 
 class _Session(BaseModel):
@@ -83,12 +88,19 @@ class StepData(BaseModel):
     file: LiveFile
 
 
+def live_enabled() -> bool:
+    """Did the person who runs this server switch the live view on? There is no default folder on purpose."""
+    return bool(os.environ.get(HOME_ENV, "").strip())
+
+
 def live_home() -> Path:
-    """``~/CADStudioLive`` in the person's real home (a Snap changes HOME)."""
-    override = os.environ.get(HOME_ENV)
-    if override:
-        return Path(override)
-    return Path(os.environ.get("SNAP_REAL_HOME") or Path.home()) / "CADStudioLive"
+    """The folder shared with the add-on. ``SESSION_UNAVAILABLE`` while the setting is missing or not a full path."""
+    if not live_enabled():
+        raise _unavailable(OFF_TEXT, reason="live_view_off")
+    home = Path(os.environ[HOME_ENV].strip()).expanduser()
+    if not home.is_absolute():
+        raise _unavailable(PATH_TEXT, reason="live_home_invalid")
+    return home
 
 
 def runtime_sha256() -> str:
@@ -208,8 +220,9 @@ class LiveWindow:
         return self.home / "documents"
 
     def _session(self) -> _Session:
+        home = self.home
         try:
-            with (self.home / "session.json").open("rb") as handle:
+            with (home / "session.json").open("rb") as handle:
                 return _Session.model_validate_json(handle.read(4096))
         except (OSError, ValidationError) as exc:
             raise _unavailable() from exc

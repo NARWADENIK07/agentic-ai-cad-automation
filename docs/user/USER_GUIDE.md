@@ -21,6 +21,34 @@ Needs a model server (Ollama by default). Say what you want; answer the question
 **Edit** or **Reject**. **Stop** cancels a running job and kills the CAD process. Values the assistant assumed are marked
 and must be ticked before you can approve.
 
+## Draw in your FreeCAD window
+
+Watch an approved plan being drawn, step by step, in a FreeCAD window that is open on the computer that runs the server:
+the sketch with its dimensions, then the solid, then the holes. FreeCAD on your screen only draws. The saved copy is measured by a
+separate FreeCAD process and becomes a revision only when the checks pass, as always.
+
+**Set it up once**
+
+1. Close FreeCAD. Run `python scripts/install_freecad_addon.py`. It copies the add-on `CADStudioLive` into FreeCAD's `Mod` folder
+   and changes nothing else there. Run it again after every update of the app.
+2. Set `CADSTUDIO_LIVE_HOME` for the server to the add-on's folder, as a full path: normally `/home/<you>/CADStudioLive`. Then
+   restart the server.
+
+**Why it is off until you set this.** Everyone who may create requests on the server can then draw in the FreeCAD window of the person
+at that computer. Also, another program that runs under your user account can read the file with the add-on's password and draw there. So
+a running add-on alone is not enough: the person who runs the server has to decide it. Leave it off on a server that you share with people who should not do that.
+
+**Use it**
+
+1. Start FreeCAD. The panel "CAD Studio Live" says "Ready".
+2. In the chat, turn on "Draw in my FreeCAD window" and send your request. When FreeCAD is closed the switch is off and says why.
+3. Approve the plan. Nothing is drawn before that. Do not edit or close the new document until the panel says "Done": the run
+   stops when you do, your edit stays, and nothing is saved as a revision.
+
+Ctrl+Z in FreeCAD undoes one step at a time. That changes only your window, not the saved revision. "Pause between steps" in the panel sets
+the speed (0 to 5000 ms). Only new parts are drawn in the window; a change to an existing part, an assembly or a drawing runs in the
+background. The last copy of each run stays in `CADStudioLive/documents`; delete old ones when you like.
+
 ## Projects, documents and revisions
 
 Projects hold documents; every approved run adds a revision with its validation report and a preview. You can compare two
@@ -95,5 +123,5 @@ A small program on your own computer that lets the server drive the FreeCAD inst
 
 ## Adapters
 
-`freecad` is the main one. `onshape` exists but has only been tested against a synthetic server, supports `add_pad` natively
+`freecad` is the main one. `freecad_live` draws in an open FreeCAD window (see "Draw in your FreeCAD window"). `onshape` exists but has only been tested against a synthetic server, supports `add_pad` natively
 and not holes, fillets or chamfers; do not rely on it. There is no SOLIDWORKS adapter.

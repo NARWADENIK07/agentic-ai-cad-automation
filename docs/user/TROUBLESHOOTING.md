@@ -62,4 +62,8 @@ tokens, or your documents unless asked. Logs redact known secret shapes, not eve
 - **Port in use:** set `CADSTUDIO_PORT` in `.env`.
 - **Upgrade:** back up the `cadstudio_data` volume, then `docker compose up -d --build`. Migrations run at start and only go forward.
 - **Chat says the model is unavailable:** see `LLM_UNAVAILABLE`. Workflows and examples work without a model.
+- **The switch "Draw in my FreeCAD window" is missing:** the live view is off for this server. Set `CADSTUDIO_LIVE_HOME` (see the user guide, which says why it is off) and restart the server.
+- **The switch is off and says "Start FreeCAD with the CAD Studio Live add-on":** start FreeCAD on the computer that runs the server and wait for "Ready" in the panel "CAD Studio Live". No panel: install the add-on. "Ready" but still off: `CADSTUDIO_LIVE_HOME` names another folder than the add-on uses (`~/CADStudioLive`).
+- **The live view says that the versions do not match** (`CAD_VERSION_UNSUPPORTED`): run `python scripts/install_freecad_addon.py` again and restart FreeCAD.
+- **"The document was changed during the run"** (`CONFLICT`): the part was edited in FreeCAD while it was being drawn. Nothing was saved as a revision. Send the request again.
 - **A drawing or assembly is refused** (`CAPABILITY_UNSUPPORTED`): drawings need FreeCAD 1.1 or newer, assemblies 1.0.

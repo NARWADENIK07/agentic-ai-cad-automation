@@ -225,6 +225,15 @@ export interface Diagnostics {
   model: { id: string; is_local: boolean } | null;
 }
 
+export const LIVE_ADAPTER = "freecad_live";
+
+/** `freecad_live` in `GET /adapters` (F57): `enabled` when the server switched the live view on, `reason` when it cannot draw now. */
+export interface LiveView {
+  enabled: boolean;
+  available: boolean;
+  reason: string | null;
+}
+
 const P = (id: string) => `/projects/${id}`;
 
 export const chatApi = {
@@ -233,6 +242,11 @@ export const chatApi = {
   projects: () => request<{ items: Project[] }>("GET", "/projects?limit=200").then((r) => r.items),
   createProject: (name: string) => request<Project>("POST", "/projects", { body: { name } }),
   diagnostics: () => request<Diagnostics>("GET", "/diagnostics"),
+  liveView: () =>
+    request<{ items: { id: string; enabled?: boolean; available?: boolean; reason?: string }[] }>("GET", "/adapters").then((r): LiveView => {
+      const row = r.items.find((a) => a.id === LIVE_ADAPTER);
+      return { enabled: row?.enabled ?? false, available: row?.available ?? false, reason: row?.reason ?? null };
+    }),
   create: (project: string, text: string, conversationId: string | null, key: string, adapterId?: string) =>
     request<Accepted>("POST", `${P(project)}/requests`, {
       body: { text, ...(conversationId ? { conversation_id: conversationId } : {}), ...(adapterId ? { adapter_id: adapterId } : {}) },

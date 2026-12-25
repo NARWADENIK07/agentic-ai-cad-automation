@@ -4,7 +4,7 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: **F57 in progress** (stages A, B and C done, stage D next; see Work in progress). **F33 closed on 2026-12-24** (CAD-to-Drawing workspace, branch `feature/F33-drawing-workspace`, tag `F33-done`; contracts 1.33). Not verified on Windows (accepted by the owner). `main` contains F32 and F33 since 2026-12-25. The owner accepted F33 as closed in chat on 2026-12-25, with the 1.33 warning (D-067) and ASME on A4 to A0. What later features need: `features/F33_drawing-workspace.md`, section 8.
+- Feature: **F57 in progress** (stages A to D and the user docs built; CH-7, the add-on install and the owner's recording are next; see Work in progress). **F33 closed on 2026-12-24** (CAD-to-Drawing workspace, branch `feature/F33-drawing-workspace`, tag `F33-done`; contracts 1.33). Not verified on Windows (accepted by the owner). `main` contains F32 and F33 since 2026-12-25. The owner accepted F33 as closed in chat on 2026-12-25, with the 1.33 warning (D-067) and ASME on A4 to A0. What later features need: `features/F33_drawing-workspace.md`, section 8.
 - F32 closed on 2026-12-16. F31 closed on 2026-12-16 (Milestone M7 reached with caveats; tag `v0.1.0-beta.1`). F30 closed on 2026-12-16. F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
 - Next up: **the live demo, [`LIVE_DEMO_PLAN.md`](LIVE_DEMO_PLAN.md)** (ADR D-068): bring `main` up to date, measure a real model (done 2026-12-25: 13/22 on `llama3.1:8b`; 19 to 20 of 22 after chore CH-6), then **F57** (chore **CH-7** before its acceptance recording and before F58), F36 session 1, F58. Name the feature: `/start-feature F57`. After that: **F34** Drawing-to-CAD workspace (parked by the owner on 2026-12-25; detailed spec on its branch, `00f8704`; red tests for its step 1 on `wip/drawing-intake-tests`, not to be merged, deleted or pushed). Chore CH-4 is proposed before it, CH-2 before F38 and F39 (Open issues). F29 is SKIPPED.
 - **Gate before F27: cleared 2026-12-15** by the timing chore on branch `chore/flaky-api-timing` (see the row at the end of Open issues for the cause and the evidence). F27 may start.
@@ -80,38 +80,44 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-**F57, branch `feature/F57-live-view-freecad`** (from `main` at `00eced2`; not pushed). Checkpoint of 2026-12-25, after stages A, B and C.
+**F57, branch `feature/F57-live-view-freecad`** (from `main` at `00eced2`; pushed as a backup at `aae3b36` on 2026-12-25). Stages A to D built.
 
 **Done**
 - Stage A: the Snap FreeCAD 1.1.4 passes all three checks (Environment facts, "F57 stage A"). No AppImage needed.
 - Stage B: add-on `freecad_addon/CADStudioLive/`, adapter `cad_adapters/freecad_live/`, `scripts/install_freecad_addon.py`, registration in `BUILTIN_ADAPTERS` and the CLI, `available` and `reason` in `GET /adapters`, revisions record `freecad` (`agent_core/execution/artifacts.py`). Contracts 1.34 with C23.
 - Stage C: `_box` in `ir_builder.py` plans `base_sketch` and `base_pad`; the FreeCAD box test expects the independent inspection now.
+- The owner's condition of D-070: the server uses the live view only with `CADSTUDIO_LIVE_HOME` set to a full path; `GET /adapters` has `enabled`. Works with bearer tokens (`tests/api/test_live_view_api.py`, with the fake window).
+- Stage D: `LiveSwitch` in `Composer.tsx`, `live`/`drawLive`/`refreshLive`/`setDrawLive` in `stores/chat.ts`, `chatApi.liveView`; `apps/web/e2e/live-view.spec.ts`. No picture baseline changed.
+- User docs: "Draw in your FreeCAD window" in `USER_GUIDE.md` (with why it is off), `TROUBLESHOOTING.md`, `KNOWN_LIMITATIONS.md`.
 - New marker `freecad_gui`: skipped unless `-m` names it (`tests/conftest.py`).
 
 **Test results (Linux, FreeCAD 1.1.4)**
 - Without FreeCAD, three shards: 2883 passed, 13 skipped, 2 expected failures, 1 failed (`test_env_example_lists_every_setting...`: the new `CADSTUDIO_LIVE_HOME` was missing in `.env.example`; added, and that file passes 9 of 9 since). Default database unchanged.
 - Real window on the real display: `tests/gui` 5 of 5, two full runs.
 - FreeCAD parts that the box plan touches: 65 passed, 1 skipped, no failure, one part at a time (agent 5, API 22, desktop 1, bridge 1, e2e 4, four adapter files 32).
-- **Not run yet:** the other FreeCAD parts (drawings, assemblies, conversion), web tests (no web file changed), PostgreSQL, Ollama, Windows, a virtual display (`xvfb-run` is not installed here).
+- Web after stage D: Vitest 171, Playwright 125, `tsc` clean.
+- Drawing part on FreeCAD and pinned hashes: 133 passed in 21 files, one at a time after a 45 s quiet check; pinned hashes 111 passed; every file under `tests/fixtures` unchanged. Without FreeCAD after stage D: 2890 passed, 13 skipped, 2 expected failures. OpenAPI and capability matrix in step; default database unchanged.
+- **Not run yet:** the other FreeCAD parts (assemblies, conversion), PostgreSQL, Ollama, Windows, a virtual display (`xvfb-run` is not installed here).
 
-**Next steps, in order**
-1. An API test that `GET /adapters` shows `freecad_live` with `available: false` and a reason, and `true` with the fake window (`tests/adapters/live_addon_fake.py`, `start_fake_addon`).
-2. Stage D in `apps/web/src/features/chat/Composer.tsx` and `stores/chat.ts`: the switch "Draw in my FreeCAD window", from `GET /adapters` (`available`, `reason`); sends `adapter_id: "freecad_live"`; remembered per user; off with the reason when FreeCAD is not reachable. Read `DESIGN_SYSTEM.md` first. Beware: `chat.ts` sends `adapter ?? undefined` today and takes the default from `/diagnostics`. Playwright and Vitest tests; new picture baselines only after asking the owner.
-3. Decide how the switch behaves for a change to an existing part. The change itself runs on the document's adapter (`freecad`), but the job connects the adapter of the request first, so with the switch on it fails when the window is closed.
-4. User docs (`docs/user/USER_GUIDE.md`, `KNOWN_LIMITATIONS.md`, `TROUBLESHOOTING.md`): install, pause setting, new parts only, Windows not verified, the last copy of each run stays in `~/CADStudioLive/documents`.
-5. **CH-7 before the acceptance recording** (owner). Then the recording of the box and the plate on the owner's desktop.
-6. Full gate, then `/finish-feature`.
+**Next steps, in order** (owner, 2026-12-25)
+1. Push F57 only after the drawing part on FreeCAD and the pinned hashes pass; a changed fixture stops the work.
+2. **CH-7** on `chore/CH-7-...` from `main`: red tests first for D04, D03 and D05, evidence, CI green, then ask the owner before fast-forwarding `main`. Then merge `main` into the F57 branch.
+3. Ask before installing the add-on into the owner's Snap FreeCAD, and say what is copied.
+4. The owner makes the acceptance recording: give the exact steps and wait. Use `CADSTUDIO_AUTH_MODE=required`.
+5. Full gate, one part at a time, then `/finish-feature`. No tag push without approval.
+
+**Known behaviour:** with the switch on, a change to an existing part runs on the document's adapter (`freecad`), but the job connects to the window first. When FreeCAD is closed the switch is off, so this only fails when the window goes away between the click and the job; the error says to start FreeCAD.
 
 **Owner's rules for F57 (chat, 2026-12-25)**
 - Ask the owner to open FreeCAD's window and wait; do not open one. Never close a FreeCAD window or program this session did not start.
 - Ask before installing anything (virtual display, conda, AppImage). Nothing new in the requirement files except what the spec names.
-- **Do not go on with stage C or D until the owner says so.** Stage C was already committed (`706613b`) when this arrived: the owner decides whether it stays.
+- Stage D was started after the owner's word of 2026-12-25; stage C (`706613b`) stays.
 - CH-7 comes before the acceptance recording and before F58.
 - A failed real FreeCAD test stops the work and is shown to the owner. Windows stays unverified.
 - Push only F57 branches, and only when the owner says; a tag needs approval. The F34 spec branch was pushed once as a backup (`00f8704`); `wip/drawing-intake-tests` stays unpushed.
 - Not followed before these rules arrived: the session opened FreeCAD windows by itself (stage A and `tests/gui`, all started and closed by it), and the 45-second quiet check was not made before the FreeCAD parts. `tests/gui` starts its own FreeCAD, so it needs the owner's word each time, or a change so that it uses a window the owner opened.
 
-**Open for the owner:** ADR D-070 is proposed, not accepted (it includes the limits L-23 and L-24 of the security register). The add-on is **not** installed in the owner's FreeCAD; the tests load it from a folder of their own.
+**Open for the owner:** nothing to decide now. ADR D-070 is accepted by the owner with the two limits and the condition. The add-on is **not** installed in the owner's FreeCAD; the tests load it from a folder of their own.
 
 **Commands**
 - `.venv/bin/python -m pytest -p no:cacheprovider tests/adapters/test_live_addon_session.py tests/adapters/test_live_adapter.py tests/adapters/test_conformance_freecad_live.py tests/security/test_live_addon_source.py tests/unit/test_install_freecad_addon.py` (6 s)
@@ -224,7 +230,7 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 
 | Date | Contract | Change | ADR | Features affected |
 |---|---|---|---|---|
-| 2026-12-25 | C23 (new), C7, C8, C11 | Live view messages between the app and the FreeCAD add-on; adapter `freecad_live`; optional `document_adapter_id`; `available` and `reason` in `GET /adapters`. Contracts version 1.34. Additive. | D-070 (proposed) | F57, F58, F52 |
+| 2026-12-25 | C23 (new), C7, C8, C11 | Live view messages between the app and the FreeCAD add-on; adapter `freecad_live`; optional `document_adapter_id`; `available` and `reason` in `GET /adapters`. Contracts version 1.34. Additive. | D-070 | F57, F58, F52 |
 | 2026-12-23 | C22 | A new scale in a `LayoutPatch` keeps the views a person placed; a layout that does not fit is refused with their names. Contracts version 1.23. No shape changed. | D-054 | F33 |
 | 2026-12-23 | C5, C13, C14, C15, C22 | Grouped hole callouts: `hole_indexes` and a measured `count`, checks `dimension_holes_<id>` and `callout_count_<id>`, `body.holes_truncated`, `DIMENSIONS_REGROUPED`. Contracts version 1.24. All additive; drawings without `hole_indexes` do not change. | D-056 | F33 |
 | 2026-12-23 | C13, C14, C15 | `projection_stated`, projection text on plain sheets, `projection_arrangement` on plain sheets, `DXF_OMITS_PROJECTION`. Contracts version 1.25. Additive; a plain sheet whose views do not match its stated projection is now refused. | D-057 | F33 |

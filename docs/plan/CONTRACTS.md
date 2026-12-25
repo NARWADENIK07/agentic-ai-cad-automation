@@ -209,7 +209,7 @@ F17 (D-028): `GET /projects/{pid}/requests/{rid}/artifacts/{aid}/preview` serves
 
 F14 (D-025): every `/api/v1` route needs `Authorization: Bearer <access token>` except `GET /health`, `POST /auth/register`, `/auth/login` and `/auth/refresh`; routes are `/auth/{register,login,refresh,logout,me}`. In local mode (`CADSTUDIO_AUTH_MODE=local`) loopback clients need no token. Actions per role: `backend/app/auth/permissions.py`.
 
-F57 (D-070): `GET /adapters` lists `freecad_live` with `available` and, when it is false, `reason` (a text for the user).
+F57 (D-070): `GET /adapters` lists `freecad_live` with `enabled` (the server has `CADSTUDIO_LIVE_HOME` set), `available` and, when that is false, `reason` (a text for the user).
 
 ## C12 Risk and approval policy
 
@@ -515,7 +515,7 @@ Strict request for a drawing built from a part revision. `drawing_spec_version: 
 
 ## C23 Live view messages (F57, ADR D-070)
 
-Between `cad_adapters/freecad_live/client.py` and the add-on `freecad_addon/CADStudioLive`, over TCP on 127.0.0.1. `~/CADStudioLive/session.json` (mode 0600, `{v, port, token}`) is written at every start of FreeCAD with a new random port and token, and removed at exit. The home folder is `SNAP_REAL_HOME` when that is set.
+Between `cad_adapters/freecad_live/client.py` and the add-on `freecad_addon/CADStudioLive`, over TCP on 127.0.0.1. `~/CADStudioLive/session.json` (mode 0600, `{v, port, token}`) is written at every start of FreeCAD with a new random port and token, and removed at exit. The add-on's home folder is `SNAP_REAL_HOME` when that is set, and `CADSTUDIO_LIVE_HOME` names another folder. The server has no default: without `CADSTUDIO_LIVE_HOME` (a full path) it never looks for a window and answers `SESSION_UNAVAILABLE` with `details.reason = live_view_off`.
 
 One JSON object per line, at most 1 MiB. Every message has `v: 1`, `type` and exactly the fields below; anything else is refused and closes the connection. The add-on logs the code of a refusal, never the content.
 

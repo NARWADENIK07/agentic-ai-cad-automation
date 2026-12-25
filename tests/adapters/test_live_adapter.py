@@ -300,7 +300,13 @@ def test_no_token_or_path_is_logged(adapter, home, caplog):
     assert token not in caplog.text and str(home) not in caplog.text
 
 
-def test_the_home_folder_is_the_real_one_under_snap(monkeypatch, tmp_path):
-    monkeypatch.delenv(client.HOME_ENV, raising=False)
+def test_there_is_no_default_folder_and_a_home_sign_is_expanded(monkeypatch, tmp_path):
+    """The owner's condition in D-070: without the setting the server never looks for a window."""
+    monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("SNAP_REAL_HOME", str(tmp_path))
+    monkeypatch.delenv(client.HOME_ENV, raising=False)
+    with pytest.raises(CADError) as refused:
+        client.live_home()
+    assert refused.value.code == ErrorCode.SESSION_UNAVAILABLE
+    monkeypatch.setenv(client.HOME_ENV, "~/CADStudioLive")
     assert client.live_home() == tmp_path / "CADStudioLive"

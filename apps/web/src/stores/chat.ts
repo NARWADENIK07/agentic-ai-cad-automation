@@ -6,12 +6,15 @@
  */
 import { create } from "zustand";
 import { ApiError } from "../services/api";
-import { chatApi, type Diagnostics, type JobEvent, type PublicError, type RequestView } from "../services/chat-api";
+import { chatApi, LIVE_ADAPTER, type Diagnostics, type JobEvent, type LiveView, type PublicError, type RequestView } from "../services/chat-api";
 import { followJob, type JobStream } from "../services/job-stream";
 import { hasResult, useArtifacts } from "./artifacts";
+import { useAuth } from "./auth";
 import { buildOperations, COPY, NODE_LABEL, tolerancesOf, type ChatItem } from "../features/chat/model";
 
 const PROJECT_KEY = "cadstudio.project";
+/** "Draw in my FreeCAD window" is remembered per user, like the theme. */
+const liveKey = () => `cadstudio.drawLive.${useAuth.getState().profile?.id ?? ""}`;
 const SKIP_NODES = new Set(["clarify", "approval"]); // the user's turn, not agent work
 
 type Run = "idle" | "running" | "waiting";
@@ -36,6 +39,8 @@ interface ChatState {
   model: Diagnostics["model"];
   adapters: string[];
   adapter: string | null;
+  live: LiveView | null; // null until the server has answered
+  drawLive: boolean; // what the user chose; it applies only while `live.available`
   loading: boolean;
 
   init: () => Promise<void>;
@@ -49,6 +54,8 @@ interface ChatState {
   open: (conversationId: string) => Promise<void>;
   reset: () => void;
   refreshRecents: () => Promise<void>;
+  refreshLive: () => Promise<void>;
+  setDrawLive: (on: boolean) => void;
 }
 
 let streamHandle: JobStream | null = null;
@@ -278,6 +285,22 @@ export const useChat = create<ChatState>((set, get) => {
     model: null,
     adapters: [],
     adapter: null,
+    live: null,
+    drawLive: false,
+
+    refreshLive: async () => {
+      try {
+        const live = await chatApi.liveView();
+        set({ live, drawLive: localStorage.getItem(liveKey()) === "on" });
+      } catch {
+        set({ live: null }); // without an answer nothing is sent to the window
+      }
+    },
+
+    setDrawLive: (on) => {
+      localStorage.setItem(liveKey(), on ? "on" : "off");
+      set({ drawLive: on });
+    },
 
     init: async () => {
       try {
@@ -307,7 +330,9 @@ export const useChat = create<ChatState>((set, get) => {
       set({ run: "running", announcement: "" });
       try {
         const projectId = await ensureProject();
-        const accepted = await chatApi.create(projectId, body, get().conversationId, crypto.randomUUID(), get().adapter ?? undefined);
+        const { live, drawLive, adapter, conversationId } = get();
+        const target = drawLive && live?.available ? LIVE_ADAPTER : adapter;
+        const accepted = await chatApi.create(projectId, body, conversationId, crypto.randomUUID(), target ?? undefined);
         chain = Promise.resolve();
         set({ conversationId: accepted.conversation_id ?? get().conversationId, requestId: accepted.id, lastSequence: 0 });
         startStream(accepted.job_id, 0);

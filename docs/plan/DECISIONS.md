@@ -1285,7 +1285,7 @@ Decision:
 **Not solved:** an unsupported shape called a box or a cylinder (CH-6-SHAPE, chore CH-7), a contradiction that the model does not report (CH-6-CONFLICT), numbers joined to a letter (CH-6-GLUED).
 
 ## D-070 F57: how the live view talks to FreeCAD, and what it refuses
-**Status:** proposed 2026-12-25 (F57, stages A to C); waits for the owner. Contracts version 1.34 (C23 new, notes in C7, C8, C11).
+**Status:** accepted by the owner (2026-12-25), with the two limits and one condition (point 9). Contracts version 1.34 (C23 new, notes in C7, C8, C11).
 
 **Context.** D-068 decided an adapter `freecad_live` that draws in an open window and leaves checking to the headless adapter. The details were open. Measured on the owner's machine: Snap FreeCAD 1.1.4, real display.
 
@@ -1297,6 +1297,8 @@ Decision:
 6. **Edits by hand** are found by comparing the undo entries, the redo count, the objects and the sketches with what the last step left. A document that is being edited is a conflict too.
 7. **Revisions record `freecad`** through the optional adapter attributes `document_adapter_id` and `document_adapter_version`; other adapters do not have them.
 8. **A box is planned as sketch and pad** (D-068, point 4). The `box` feature and `create_box` stay for stored workflows.
+9. **Off unless switched on (the owner's condition).** The server uses the live view only when `CADSTUDIO_LIVE_HOME` names the add-on's folder as a full path. There is no default on the server side, so a running window alone is not enough. Without the setting `GET /adapters` says `enabled: false` with the reason, a request to `freecad_live` fails with `SESSION_UNAVAILABLE`, and the web app does not show the switch. The add-on keeps its default folder `~/CADStudioLive`. Works with bearer tokens (`CADSTUDIO_AUTH_MODE=required`), which F58 needs: `tests/api/test_live_view_api.py`.
+10. **The web switch** is remembered per user in the browser. While FreeCAD cannot be reached it is off with the reason, and requests go to the default adapter. The web app asks again when the page gets the focus and when a run starts or ends.
 
 **Rejected.** One connection per run (an answer lost with the connection would lose the run). A path in a message. `runCommand` or macros instead of the registered handlers.
 

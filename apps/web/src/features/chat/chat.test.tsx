@@ -4,11 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "../../components/ui/Toast";
 import type { Approval, JobEvent, Plan, RequestView } from "../../services/chat-api";
 import { ApiError } from "../../services/api";
+import { useAuth } from "../../stores/auth";
 import { settled, useChat } from "../../stores/chat";
+import { Composer } from "./Composer";
 import { PlanCard } from "./PlanCard";
 import { assumedIds, buildOperations, canApprove, formatQuantity, paramLines, provenance } from "./model";
 
-const hoisted = vi.hoisted(() => ({ onEvent: null as null | ((e: unknown) => void), view: null as unknown, calls: [] as string[], approveError: null as unknown }));
+const hoisted = vi.hoisted(() => ({ onEvent: null as null | ((e: unknown) => void), view: null as unknown, calls: [] as string[], approveError: null as unknown, live: null as unknown }));
 
 vi.mock("../../services/job-stream", () => ({
   followJob: (o: { onEvent: (e: unknown) => void }) => {
@@ -25,6 +27,7 @@ vi.mock("../../services/chat-api", async (orig) => {
       projects: () => Promise.resolve([{ id: "proj_1", name: "P" }]),
       createProject: () => Promise.resolve({ id: "proj_1", name: "P" }),
       diagnostics: () => Promise.resolve({ adapters: ["mock"], default_adapter: "mock", model: { id: "m", is_local: true } }),
+      liveView: () => (hoisted.live ? Promise.resolve(hoisted.live) : Promise.reject(new Error("no answer"))),
       list: () => Promise.resolve([]),
       events: () => Promise.resolve([]),
       get: () => Promise.resolve(hoisted.view),
@@ -199,5 +202,70 @@ describe("formatCheckValue with values from a real CAD run", () => {
     expect(formatCheckValue(8.123)).toBe("8.12");
     expect(formatCheckValue([10, 70])).toBe("(10.00, 70.00)");
     expect(formatCheckValue(null)).toBe("—");
+  });
+});
+
+describe("draw in my FreeCAD window", () => {
+  const NAME = "Draw in my FreeCAD window";
+  const as = (id: string) => useAuth.setState({ profile: { id } as never });
+  const send = async () => {
+    await userEvent.type(screen.getByLabelText("Describe a part or a change"), "a box{Enter}");
+    await waitFor(() => expect(hoisted.calls.some((c) => c.startsWith("create:"))).toBe(true));
+    return hoisted.calls.find((c) => c.startsWith("create:"));
+  };
+  beforeEach(() => {
+    localStorage.clear();
+    hoisted.calls = [];
+    hoisted.live = null;
+    useChat.getState().reset();
+    useChat.setState({ projectId: "proj_1", adapter: "mock", live: null, drawLive: false });
+    as("usr_a");
+  });
+
+  it("is absent when the server has not switched the live view on, and the default CAD system is used", async () => {
+    hoisted.live = { enabled: false, available: false, reason: "The live view is not switched on for this server." };
+    render(<Composer />);
+    await waitFor(() => expect(useChat.getState().live).not.toBeNull());
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(await send()).toContain('"mock"');
+  });
+
+  it("is off with the reason while FreeCAD is closed, also when the user had chosen it", async () => {
+    localStorage.setItem("cadstudio.drawLive.usr_a", "on");
+    hoisted.live = { enabled: true, available: false, reason: "Start FreeCAD with the CAD Studio Live add-on." };
+    render(<Composer />);
+    const toggle = await screen.findByRole("switch", { name: NAME });
+    expect(toggle).toBeDisabled();
+    expect(toggle).not.toBeChecked();
+    expect(toggle).toHaveAccessibleDescription("Start FreeCAD with the CAD Studio Live add-on.");
+    expect(await send()).toContain('"mock"');
+  });
+
+  it("comes on when the user returns from FreeCAD, and the request goes to the window", async () => {
+    localStorage.setItem("cadstudio.drawLive.usr_a", "on");
+    hoisted.live = { enabled: true, available: false, reason: "Start FreeCAD with the CAD Studio Live add-on." };
+    render(<Composer />);
+    await screen.findByRole("switch", { name: NAME });
+    hoisted.live = { enabled: true, available: true, reason: null };
+    window.dispatchEvent(new Event("focus"));
+    await waitFor(() => expect(screen.getByRole("switch", { name: NAME })).toBeChecked());
+    expect(await send()).toContain('"freecad_live"');
+  });
+
+  it("starts off and is remembered for this user only", async () => {
+    hoisted.live = { enabled: true, available: true, reason: null };
+    const { unmount } = render(<Composer />);
+    const toggle = await screen.findByRole("switch", { name: NAME });
+    expect(toggle).not.toBeChecked();
+    await userEvent.click(toggle);
+    expect(toggle).toBeChecked();
+    unmount();
+    as("usr_b");
+    const other = render(<Composer />);
+    await waitFor(() => expect(screen.getByRole("switch", { name: NAME })).not.toBeChecked());
+    other.unmount();
+    as("usr_a");
+    render(<Composer />);
+    await waitFor(() => expect(screen.getByRole("switch", { name: NAME })).toBeChecked());
   });
 });

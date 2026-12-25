@@ -36,6 +36,7 @@ const DIAG = { status: "ok", adapters: ["mock"], default_adapter: "mock", model:
 /** Chat endpoints with nothing in them, so shell tests never reach for a backend. */
 export async function mockChatBasics(page: Page) {
   await page.route("**/api/v1/diagnostics", (route) => json(route, 200, DIAG));
+  await page.route("**/api/v1/adapters", (route) => json(route, 200, { items: [{ id: "mock", default: true, known: true }], next_cursor: null }));
   await page.route("**/api/v1/projects**", (route) => {
     const path = new URL(route.request().url()).pathname.replace("/api/v1", "");
     if (path === "/projects" && route.request().method() === "POST") return json(route, 201, { id: "proj_1", name: "My designs" });

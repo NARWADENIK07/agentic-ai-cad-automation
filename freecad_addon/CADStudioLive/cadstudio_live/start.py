@@ -10,7 +10,7 @@ import FreeCAD as App
 from PySide6 import QtCore
 
 RUNTIME_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "freecad_runtime.py")  # fmt: skip
-HOME_ENV = "CADSTUDIO_LIVE_HOME"  # tests only
+HOME_ENV = "CADSTUDIO_LIVE_HOME"  # another folder than the default; the server must name the same one
 _live = {}  # keeps the objects alive; Qt drops what Python forgets
 
 

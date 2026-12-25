@@ -1,7 +1,7 @@
 # Known limitations (beta 0.1.0-beta.1)
 
 What does not work yet or has not been checked, in plain words. The security register with reasons is
-[`docs/plan/security/KNOWN_LIMITATIONS.md`](../plan/security/KNOWN_LIMITATIONS.md) (L-01 to L-22).
+[`docs/plan/security/KNOWN_LIMITATIONS.md`](../plan/security/KNOWN_LIMITATIONS.md) (L-01 to L-24).
 
 ## Not tested at all
 
@@ -31,6 +31,9 @@ What does not work yet or has not been checked, in plain words. The security reg
   **ASME drawings** use the sheets A4 to A0; the US sheets A to D are not offered. All dimensions are in millimetres, not inches.
   ASME was tested on real FreeCAD on A4 and A3 only.
   Drawings are **not verified on Windows**; they were tested on Linux with FreeCAD 1.1.4 only.
+- **Live view in the FreeCAD window:** new parts only, on the computer that runs the server, not from the container. Checked on Linux with
+  the Snap build of FreeCAD 1.1.4 only; not on Windows. Off until the server has `CADSTUDIO_LIVE_HOME` set, because everyone
+  who may create requests can then draw in that window. One plan at a time; others wait up to 30 s.
 - **Imported geometry:** recognised holes and extrusions are guesses. Multi-solid STEP is one shape; IGES must close one shell.
 - **Change requests:** one length per request.
 - **Knowledge search, drawing OCR:** need optional packages that the container image does not include; knowledge search

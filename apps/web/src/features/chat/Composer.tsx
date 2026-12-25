@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { IconButton } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
 import { PlusIcon, SendIcon, StopIcon } from "../../components/ui/icons";
@@ -7,6 +7,30 @@ import { TextArea } from "../../components/ui/TextArea";
 import { useChat } from "../../stores/chat";
 
 const ADAPTER_LABEL: Record<string, string> = { freecad: "FreeCAD", mock: "Simulated CAD" };
+
+/** "Draw in my FreeCAD window" (F57). Absent unless the server switched the live view on; off with the reason while FreeCAD cannot draw. */
+function LiveSwitch() {
+  const { live, drawLive, run, refreshLive, setDrawLive } = useChat();
+  const why = useId();
+  // Ask again when the user comes back from FreeCAD and when a run starts or ends.
+  useEffect(() => {
+    void refreshLive();
+    const again = () => void refreshLive();
+    window.addEventListener("focus", again);
+    return () => window.removeEventListener("focus", again);
+  }, [run, refreshLive]);
+  if (!live?.enabled) return null;
+  const reason = live.available ? null : (live.reason ?? "FreeCAD cannot be reached.");
+  return (
+    <div className="composer__live">
+      <label>
+        <input type="checkbox" role="switch" checked={drawLive && live.available} disabled={!live.available} onChange={(e) => setDrawLive(e.target.checked)} aria-describedby={reason ? why : undefined} />
+        Draw in my FreeCAD window
+      </label>
+      {reason && <span id={why} className="composer__why">{reason}</span>}
+    </div>
+  );
+}
 
 /** Auto-growing field, attach menu, CAD system and model chips, Send that becomes Stop while a job runs (DESIGN_SYSTEM section 5). */
 export function Composer({ placeholder = "Describe a part or a change…", initial = "" }: { placeholder?: string; initial?: string }) {
@@ -52,6 +76,7 @@ export function Composer({ placeholder = "Describe a part or a change…", initi
           </IconButton>
         )}
       </div>
+      <LiveSwitch />
     </form>
   );
 }
