@@ -5,6 +5,7 @@ import { Chip } from "../../components/ui/Chip";
 import { Dialog } from "../../components/ui/Dialog";
 import { WarnIcon } from "../../components/ui/icons";
 import { ImpactReportView } from "../changes/ImpactReport";
+import { changesOf } from "../changes/model";
 import { assumedIds, canApprove, dependsOn, formatQuantity, paramLines, provenance, type ChatItem } from "./model";
 
 type Item = Extract<ChatItem, { kind: "plan" }>;
@@ -167,29 +168,35 @@ function EditPlan({ open, item, onClose, onSubmit }: { open: boolean; item: Item
   );
 }
 
-/** A change plan has one value to edit: the new value. The agent re-runs the impact analysis with it. */
+/** The new values of a change plan, one field per change. The agent runs the impact analysis again with all of them. */
 function EditChange({ open, item, onClose, onSubmit }: { open: boolean; item: Item; onClose: () => void; onSubmit: (a: Record<string, string>) => void }) {
-  const change = item.approval.plan.change!.report.change;
-  const original = `${change.new_mm.toFixed(2)} mm`;
-  const [value, setValue] = useState(original);
-  const typed = value.trim();
+  const changes = changesOf(item.approval.plan.change!.report);
+  const original = changes.map((c) => `${c.new_mm.toFixed(2)} mm`);
+  const [values, setValues] = useState(original);
+  const typed = values.map((v) => v.trim());
+  // Same names as the agent's questions: `new_value`, or `new_value_1`, `new_value_2` ... in the order of the report.
+  const field = (i: number) => (changes.length === 1 ? "new_value" : `new_value_${i + 1}`);
+  const edited = Object.fromEntries(typed.flatMap((v, i) => (v === original[i] ? [] : [[field(i), v]])));
+  const several = changes.length > 1;
   return (
     <Dialog
       open={open}
       onClose={onClose}
-      title="Edit the new value"
+      title={several ? "Edit the new values" : "Edit the new value"}
       description="Enter another value with its unit. The impact is measured again on a copy and you approve the new result."
       actions={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" disabled={typed === "" || typed === original} onClick={() => onSubmit({ new_value: typed })}>Measure again</Button>
+          <Button variant="primary" disabled={typed.includes("") || Object.keys(edited).length === 0} onClick={() => onSubmit(edited)}>Measure again</Button>
         </>
       }
     >
-      <label className="field">
-        <span>New value of {change.feature_id}.{change.parameter}</span>
-        <input className="ask__input mono" value={value} onChange={(e) => setValue(e.target.value)} autoComplete="off" />
-      </label>
+      {changes.map((c, i) => (
+        <label key={field(i)} className="field">
+          <span>New value of {c.feature_id}.{c.parameter}</span>
+          <input className="ask__input mono" value={values[i]} onChange={(e) => setValues((old) => old.map((v, k) => (k === i ? e.target.value : v)))} autoComplete="off" />
+        </label>
+      ))}
     </Dialog>
   );
 }

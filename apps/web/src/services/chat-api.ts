@@ -39,11 +39,14 @@ export interface Expectation {
 /** F21 impact report (CONTRACTS C18). Lengths mm, volumes mm3. */
 export interface ImpactFeature { id: string; type: string; relation: "edited" | "downstream"; state_before: string | null; state_after: string | null; changed: boolean; flags: string[] }
 export interface ImpactHole { diameter_mm: number; center_mm: number[] }
+export interface ParameterChange { feature_id: string; parameter: string; old_mm: number | null; new_mm: number }
 export interface ImpactReportData {
   report_version: number;
   document: string;
   base_revision_id: string | null;
-  change: { feature_id: string; parameter: string; old_mm: number | null; new_mm: number };
+  /** The first change; `changes` (report version 2) lists all of them. */
+  change: ParameterChange;
+  changes?: ParameterChange[];
   outcome: "ok" | "failed";
   error: { code: string; message: string; retryable?: boolean } | null;
   affected_features: ImpactFeature[];
@@ -162,7 +165,7 @@ export interface Report {
   error: { code: string; message: string } | null;
   disclaimer: string;
   inspection?: Inspection | null;
-  change?: { change_id: string; status: string; document: string | null; change: ImpactReportData["change"] | null; affected_features: string[]; volume_delta_mm3: number | null; warnings: string[]; not_analyzed: string[] } | null;
+  change?: { change_id: string; status: string; document: string | null; change: ParameterChange | null; changes?: ParameterChange[]; affected_features: string[]; volume_delta_mm3: number | null; warnings: string[]; not_analyzed: string[] } | null;
 }
 
 export interface PublicError {

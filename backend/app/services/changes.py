@@ -68,6 +68,74 @@ def _error_dict(exc: CADError) -> dict[str, Any]:
     }
 
 
+MAX_CHANGES = 20
+
+
+def _specs(document: str, body: dict[str, Any]) -> list[ChangeSpec]:
+    """The changes of a request body: ``changes[]``, or the three single fields (CH-8, D-072)."""
+    several = body.get("changes")
+    single = [body.get(k) for k in ("feature_id", "parameter", "new_value")]
+    if several is not None and any(v is not None for v in single):
+        raise CADError(
+            ErrorCode.INVALID_PARAMETERS,
+            "Send either changes, or feature_id, parameter and new_value.",
+            details={"field": "changes"},
+        )
+    items = [body] if several is None else list(several)
+    if not 1 <= len(items) <= MAX_CHANGES:
+        raise CADError(
+            ErrorCode.INVALID_PARAMETERS,
+            f"A request holds 1 to {MAX_CHANGES} changes.",
+            details={"field": "changes"},
+        )
+    specs: list[ChangeSpec] = []
+    for item in items:
+        feature_id = str(item.get("feature_id") or "")
+        parameter = str(item.get("parameter") or "")
+        if not _IDENT.match(feature_id) or not _IDENT.match(parameter):
+            raise CADError(
+                ErrorCode.INVALID_PARAMETERS,
+                "feature_id and parameter must be plain names.",
+                details={"field": "feature_id"},
+            )
+        if any((s.feature_id, s.parameter) == (feature_id, parameter) for s in specs):
+            raise CADError(
+                ErrorCode.INVALID_PARAMETERS,
+                f"The request changes {feature_id}.{parameter} twice.",
+                details={"field": "changes"},
+            )
+        value = parse_quantity(item.get("new_value"), name="new_value")
+        specs.append(
+            ChangeSpec(
+                document=document,
+                feature_id=feature_id,
+                parameter=parameter,
+                new_value_mm=value.to_mm(allow_negative=True),
+            )
+        )
+    return specs
+
+
+def _request_row(document: str, specs: list[ChangeSpec]) -> dict[str, Any]:
+    """What ``change_requests.request`` stores. One change keeps the shape it always had."""
+    rows = [
+        {
+            "feature_id": s.feature_id,
+            "parameter": s.parameter,
+            "new_value_mm": s.new_value_mm,
+        }
+        for s in specs
+    ]
+    return {"document": document, **(rows[0] if len(rows) == 1 else {"changes": rows})}
+
+
+def _idempotency_body(asked: dict[str, Any]) -> dict[str, Any]:
+    body = dict(asked)
+    if "new_value_mm" in body:  # the key of a stored single change stays valid
+        body["value"] = body.pop("new_value_mm")
+    return body
+
+
 def change_view(
     row: Any, report_row: Any | None, document_name: str | None
 ) -> dict[str, Any]:
@@ -157,7 +225,7 @@ class ChangeService:
         document: str,
         base_revision_id: str,
         adapter_id: str,
-        spec: ChangeSpec,
+        specs: list[ChangeSpec],
         tag: str,
         change_id: str,
     ) -> tuple[DryRun, Any]:
@@ -170,16 +238,21 @@ class ChangeService:
         try:
             adapter = self.runtime.adapter(adapter_id)
         except CADError as exc:
+            changes = [
+                ChangeRecord(
+                    feature_id=s.feature_id,
+                    parameter=s.parameter,
+                    new_mm=s.new_value_mm,
+                )
+                for s in specs
+            ]
             report = ImpactReport(
                 document=document,
                 base_revision_id=base_revision_id,
                 change_request_id=change_id,
                 outcome="failed",
-                change=ChangeRecord(
-                    feature_id=spec.feature_id,
-                    parameter=spec.parameter,
-                    new_mm=spec.new_value_mm,
-                ),
+                change=changes[0],
+                changes=changes,
                 error=_error_dict(exc),
             ).with_hash()
             return DryRun(report, None, None, None, None), staging
@@ -189,7 +262,7 @@ class ChangeService:
             dry = run_dry_run(
                 adapter,
                 Path(staging.working_path),
-                spec,
+                specs,
                 tag,
                 operation_id=new_id(IdPrefix.OPERATION),
                 base_revision_id=base_revision_id,
@@ -209,19 +282,7 @@ class ChangeService:
     ) -> tuple[dict[str, Any], bool]:
         scope = self.projects.scope(project_id, Action.CHANGE_CREATE)
         name = check_name(str(body.get("document", "")), "document")
-        feature_id, parameter = (
-            str(body.get("feature_id", "")),
-            str(body.get("parameter", "")),
-        )
-        if not _IDENT.match(feature_id) or not _IDENT.match(parameter):
-            raise CADError(
-                ErrorCode.INVALID_PARAMETERS,
-                "feature_id and parameter must be plain names.",
-                details={"field": "feature_id"},
-            )
-        value_mm = parse_quantity(body.get("new_value"), name="new_value").to_mm(
-            allow_negative=True
-        )
+        specs = _specs(name, body)
         with self.runtime.session_factory() as session:
             doc = DocumentRepository(session, scope).find_by_name(name)
             if doc is None:
@@ -238,12 +299,7 @@ class ChangeService:
                 doc.head_revision_id,
                 doc.adapter_id or self.runtime.default_adapter,
             )
-        spec = ChangeSpec(
-            document=name,
-            feature_id=feature_id,
-            parameter=parameter,
-            new_value_mm=value_mm,
-        )
+        asked = _request_row(name, specs)
 
         def create() -> tuple[str, dict[str, Any]]:
             change_id = new_id(IdPrefix.CHANGE)
@@ -254,15 +310,10 @@ class ChangeService:
                     status="draft",
                     base_revision_id=base,
                     created_by=self.actor,
-                    request={
-                        "document": name,
-                        "feature_id": feature_id,
-                        "parameter": parameter,
-                        "new_value_mm": value_mm,
-                    },
+                    request=asked,
                 )
             dry, staging = self._run(
-                scope, name, base, adapter_id, spec, _tag(change_id, "a"), change_id
+                scope, name, base, adapter_id, specs, _tag(change_id, "a"), change_id
             )
             self._discard(staging)
             report = dry.report
@@ -290,10 +341,7 @@ class ChangeService:
                 scope,
                 "change.create",
                 change_id=change_id,
-                document=name,
-                feature_id=feature_id,
-                parameter=parameter,
-                new_value_mm=value_mm,
+                **asked,
                 outcome=report.outcome,
                 base_revision_id=base,
             )
@@ -304,12 +352,7 @@ class ChangeService:
             scope.project_id,
             "change.create",
             idempotency_key,
-            {
-                "document": name,
-                "feature_id": feature_id,
-                "parameter": parameter,
-                "value": value_mm,
-            },
+            _idempotency_body(asked),
             create,
         )
 
@@ -320,6 +363,28 @@ class ChangeService:
 
         Returns ``{"matches": [...], "available": [labels]}``. Zero or several matches are the caller's cue to ask.
         """
+        data = self.inspect_head(project_id, document)
+        return {
+            "matches": find_parameter(data, parameter_name),
+            "available": [p["label"] for p in addressable_parameters(data)],
+            # F22: a document imported from STEP or IGES has no parameters to change; the caller says so
+            "feature_history": (data.get("provenance") or {}).get("feature_history"),
+        }
+
+    def documents(
+        self, project_id: str, conversation_id: str | None
+    ) -> dict[str, list[str]]:
+        """Document names of the project, and those a request of this conversation saved, newest first (CH-8)."""
+        scope = self.projects.scope(project_id, Action.CHANGE_CREATE)
+        with self.runtime.session_factory() as session:
+            repo = DocumentRepository(session, scope)
+            chat = (
+                repo.saved_in_conversation(conversation_id) if conversation_id else []
+            )
+            return {"chat": chat, "all": repo.names()}
+
+    def inspect_head(self, project_id: str, document: str) -> dict[str, Any]:
+        """The C15 inspection of the head revision, made on a staged copy (read-only)."""
         scope = self.projects.scope(project_id, Action.CHANGE_CREATE)
         name = check_name(document, "document")
         with self.runtime.session_factory() as session:
@@ -359,14 +424,7 @@ class ChangeService:
                 )
         finally:
             self._discard(staging)
-        return {
-            "matches": find_parameter(inspected.data, parameter_name),
-            "available": [p["label"] for p in addressable_parameters(inspected.data)],
-            # F22: a document imported from STEP or IGES has no parameters to change; the caller says so
-            "feature_history": (inspected.data.get("provenance") or {}).get(
-                "feature_history"
-            ),
-        }
+        return inspected.data
 
     def list(
         self, project_id: str, limit: int, cursor: str | None
@@ -455,12 +513,15 @@ class ChangeService:
         self._audit(
             scope, "change.approve", change_id=change_id, report_hash=stored_hash
         )
-        spec = ChangeSpec(
-            document=name,
-            feature_id=request["feature_id"],
-            parameter=request["parameter"],
-            new_value_mm=request["new_value_mm"],
-        )
+        specs = [
+            ChangeSpec(
+                document=name,
+                feature_id=item["feature_id"],
+                parameter=item["parameter"],
+                new_value_mm=item["new_value_mm"],
+            )
+            for item in request.get("changes") or [request]
+        ]
         staging = None
         try:
             dry, staging = self._run(
@@ -468,7 +529,7 @@ class ChangeService:
                 name,
                 base,
                 adapter_id or self.runtime.default_adapter,
-                spec,
+                specs,
                 _tag(change_id, "b"),
                 change_id,
             )
@@ -516,7 +577,7 @@ class ChangeService:
                 and dry.after.get("validation"),
                 adapter_id=adapter.adapter_id,
                 adapter_version=adapter.adapter_version,
-                operation_ids=[dry.operation_id] if dry.operation_id else [],
+                operation_ids=list(dry.operation_ids),
                 change_request_id=change_id,
             )
         except Exception as exc:  # noqa: BLE001 - the request must never stay "approved" after a failed apply

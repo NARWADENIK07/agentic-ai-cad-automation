@@ -1,10 +1,10 @@
 import { Chip } from "../../components/ui/Chip";
 import { CheckIcon, CrossIcon, WarnIcon } from "../../components/ui/icons";
 import type { ImpactReportData } from "../../services/chat-api";
-import { changeLine, downstreamRows, featureRows, geometryRows, holeRows, outcomeLine, warningLines } from "./model";
+import { changeLines, downstreamRows, featureRows, geometryRows, holeRows, outcomeLine, warningLines } from "./model";
 import "./changes.css";
 
-/** The impact of one parameter change, measured on a copy (CONTRACTS C18). Used in the plan card and on the document page. */
+/** The impact of one or several parameter changes, measured on a copy (CONTRACTS C18). Used in the plan card and on the document page. */
 export function ImpactReportView({ report }: { report: ImpactReportData }) {
   const failed = report.outcome === "failed";
   const geometry = geometryRows(report);
@@ -13,10 +13,16 @@ export function ImpactReportView({ report }: { report: ImpactReportData }) {
   const warnings = warningLines(report);
   return (
     <section className="impact" aria-label="Impact report" data-testid="impact-report" data-outcome={report.outcome}>
-      <p className="impact__change mono" data-testid="impact-change">{changeLine(report)}</p>
+      {changeLines(report).map((line) => <p key={line} className="impact__change mono" data-testid="impact-change">{line}</p>)}
       <p className={failed ? "impact__outcome impact__outcome--bad" : "impact__outcome"} role={failed ? "alert" : undefined}>
         {failed ? <CrossIcon /> : <CheckIcon />}{outcomeLine(report)}
       </p>
+
+      {warnings.length > 0 && (
+        <ul className="impact__warnings" aria-label="Warnings">
+          {warnings.map((w) => <li key={w}><WarnIcon /> {w}</li>)}
+        </ul>
+      )}
 
       {geometry.length > 0 && (
         <table className="impact__table" aria-label="Geometry before and after">
@@ -56,12 +62,6 @@ export function ImpactReportView({ report }: { report: ImpactReportData }) {
             </tbody>
           </table>
         </>
-      )}
-
-      {warnings.length > 0 && (
-        <ul className="impact__warnings" aria-label="Warnings">
-          {warnings.map((w) => <li key={w}><WarnIcon /> {w}</li>)}
-        </ul>
       )}
 
       <h4 className="card__sub">What else it may touch</h4>

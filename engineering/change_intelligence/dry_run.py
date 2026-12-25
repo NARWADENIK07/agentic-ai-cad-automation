@@ -1,4 +1,4 @@
-"""Dry run of one parameter change on a connected adapter (F21).
+"""Dry run of one or several parameter changes on a connected adapter (F21).
 
 Works on a *copy* of the base revision file that the caller staged: the file is placed in the
 adapter workspace under ``<tag>_base``; ``modify_parameter`` writes ``<tag>_chg``. The base
@@ -8,6 +8,7 @@ Apply uses the same function, then exports ``DryRun.document`` and promotes it.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -20,12 +21,20 @@ from cad_adapters.base import (
 )
 from common.config import Tolerances
 from common.errors import CADError, ErrorCode
+from common.ids import IdPrefix, new_id
+from common.results import ResultEnvelope
 from engineering.change_intelligence.compare import build_report
 from engineering.change_intelligence.graph import owner_of
 from engineering.change_intelligence.models import (
     ChangeRecord,
     ChangeSpec,
     ImpactReport,
+)
+
+from engineering.change_intelligence.requested import (
+    mismatch_message,
+    requested_checks,
+    with_checks,
 )
 
 
@@ -38,13 +47,25 @@ class DryRun:
     operation_id: str | None
     before: dict[str, Any] | None
     after: dict[str, Any] | None
+    operation_ids: tuple[str, ...] = ()  # one per change that ran
 
 
 def _fail_report(
-    spec: ChangeSpec, change: ChangeRecord, error: dict[str, Any], **kw: Any
+    specs: Sequence[ChangeSpec], error: dict[str, Any], **kw: Any
 ) -> DryRun:
+    changes = [
+        ChangeRecord(
+            feature_id=s.feature_id, parameter=s.parameter, new_mm=s.new_value_mm
+        )
+        for s in specs
+    ]
     report = ImpactReport(
-        document=spec.document, change=change, outcome="failed", error=error, **kw
+        document=specs[0].document,
+        change=changes[0],
+        changes=changes,
+        outcome="failed",
+        error=error,
+        **kw,
     ).with_hash()
     return DryRun(report, None, None, None, None)
 
@@ -58,10 +79,16 @@ def _error(code: ErrorCode, message: str, **details: Any) -> dict[str, Any]:
     }
 
 
+def _result_error(res: ResultEnvelope[Any], fallback: str) -> dict[str, Any]:
+    if res.error is None:
+        return _error(ErrorCode.EXECUTION_FAILED, fallback)
+    return res.error.model_dump(mode="json")
+
+
 def run_dry_run(
     adapter: CADAdapter,
     base_file: Path,
-    spec: ChangeSpec,
+    spec: ChangeSpec | Sequence[ChangeSpec],
     tag: str,
     *,
     operation_id: str | None = None,
@@ -69,23 +96,22 @@ def run_dry_run(
     change_request_id: str | None = None,
     tolerances: Tolerances | None = None,
 ) -> DryRun:
-    """Place ``base_file``, inspect, apply the change on a new document, inspect again, build the report.
+    """Place ``base_file``, inspect, apply every change on new documents, inspect again, build one report.
 
-    Never raises for an expected failure: an adapter that cannot import, an unknown parameter or a
-    failed operation all give a ``failed`` report that cannot be approved. ``tag`` must be unique per
-    run (document names ``<tag>_base`` and ``<tag>_chg`` are never overwritten).
+    Several changes run one after the other, in the order given, each on the result of the one before; the
+    first failure fails all of them (CH-8, D-072). Never raises for an expected failure: an adapter that
+    cannot import, an unknown parameter or a failed operation all give a ``failed`` report that cannot be
+    approved. ``tag`` must be unique per run (document names ``<tag>_base``, ``<tag>_chg`` and, between
+    several changes, ``<tag>_c<n>`` are never overwritten).
     """
-    change = ChangeRecord(
-        feature_id=spec.feature_id, parameter=spec.parameter, new_mm=spec.new_value_mm
-    )
+    specs = [spec] if isinstance(spec, ChangeSpec) else list(spec)
     common = {
         "base_revision_id": base_revision_id,
         "change_request_id": change_request_id,
     }
     if not isinstance(adapter, DocumentImporter):
         return _fail_report(
-            spec,
-            change,
+            specs,
             _error(
                 ErrorCode.CAPABILITY_UNSUPPORTED,
                 "This adapter cannot load an existing document for a change.",
@@ -96,103 +122,122 @@ def run_dry_run(
     placed = adapter.import_document(base_name, base_file)
     if not placed.ok:
         return _fail_report(
-            spec,
-            change,
-            placed.error.model_dump(mode="json")
-            if placed.error
-            else _error(
-                ErrorCode.EXECUTION_FAILED, "The document could not be loaded."
-            ),
-            **common,
+            specs, _result_error(placed, "The document could not be loaded."), **common
         )
     inspected = adapter.inspect_document(DocumentRef(name=base_name))
     if not inspected.ok or inspected.data is None:
         return _fail_report(
-            spec,
-            change,
-            inspected.error.model_dump(mode="json")
-            if inspected.error
-            else _error(
-                ErrorCode.EXECUTION_FAILED, "The document could not be inspected."
-            ),
+            specs,
+            _result_error(inspected, "The document could not be inspected."),
             **common,
         )
     before = inspected.data
-    try:
-        edited, old = owner_of(before, spec.feature_id, spec.parameter)
-    except CADError as exc:
-        return _fail_report(
-            spec, change, _error(exc.code, exc.message, **exc.details), **common
-        )
-    change = change.model_copy(update={"old_mm": old})
-    res = adapter.execute_operation(
-        OperationRequest(
-            operation="modify_parameter",
-            params={
-                "feature_id": spec.feature_id,
-                "parameter": spec.parameter,
-                "value": {"value": spec.new_value_mm, "unit": "mm"},
-            },
-            operation_id=operation_id,
-            source=DocumentRef(name=base_name),
-            target_name=target,
-        )
-    )
-    warnings = [w.model_dump(mode="json") for w in res.warnings]
-    if not res.ok:
-        error = (
-            res.error.model_dump(mode="json")
-            if res.error
-            else _error(ErrorCode.EXECUTION_FAILED, "The change failed.")
-        )
-        validation = (error.get("details") or {}).get("validation")
-        report = build_report(
-            document=spec.document,
-            change=change,
-            edited_feature=edited,
-            before=before,
-            after=None,
-            validation=validation,
-            warnings=warnings,
-            error=error,
-            tolerances=tolerances,
-            **common,
-        )
-        return DryRun(report, None, operation_id, before, None)
-    after_res = adapter.inspect_document(DocumentRef(name=target))
-    if not after_res.ok or after_res.data is None:
-        error = (
-            after_res.error.model_dump(mode="json")
-            if after_res.error
-            else _error(
-                ErrorCode.EXECUTION_FAILED,
-                "The changed document could not be inspected.",
+    changes: list[ChangeRecord] = []
+    owners: list[tuple[str, str]] = []
+    for one in specs:
+        try:
+            edited, old = owner_of(before, one.feature_id, one.parameter)
+        except CADError as exc:
+            return _fail_report(
+                specs, _error(exc.code, exc.message, **exc.details), **common
+            )
+        if (edited, one.parameter) in owners:  # e.g. on the pad and on its sketch
+            return _fail_report(
+                specs,
+                _error(
+                    ErrorCode.INVALID_PARAMETERS,
+                    f"The request changes {edited}.{one.parameter} twice.",
+                ),
+                **common,
+            )
+        owners.append((edited, one.parameter))
+        changes.append(
+            ChangeRecord(
+                feature_id=one.feature_id,
+                parameter=one.parameter,
+                old_mm=old,
+                new_mm=one.new_value_mm,
             )
         )
-        report = build_report(
-            document=spec.document,
-            change=change,
-            edited_feature=edited,
-            before=before,
-            after=None,
-            warnings=warnings,
-            error=error,
-            tolerances=tolerances,
-            **common,
+
+    warnings: list[dict[str, Any]] = []
+    operation_ids: list[str] = []
+    after: dict[str, Any] | None = None
+    error: dict[str, Any] | None = None
+    validation = None
+    source = base_name
+    for number, one in enumerate(specs, 1):
+        name = target if number == len(specs) else f"{tag}_c{number}"
+        step_id = operation_id if number == 1 else new_id(IdPrefix.OPERATION)
+        res = adapter.execute_operation(
+            OperationRequest(
+                operation="modify_parameter",
+                params={
+                    "feature_id": one.feature_id,
+                    "parameter": one.parameter,
+                    "value": {"value": one.new_value_mm, "unit": "mm"},
+                },
+                operation_id=step_id,
+                source=DocumentRef(name=source),
+                target_name=name,
+            )
         )
-        return DryRun(report, None, operation_id, before, None)
-    after = after_res.data
+        warnings += [
+            w
+            for w in (x.model_dump(mode="json") for x in res.warnings)
+            if w not in warnings
+        ]
+        if step_id:
+            operation_ids.append(step_id)
+        if not res.ok:
+            error = _result_error(res, "The change failed.")
+            validation = (error.get("details") or {}).get("validation")
+            if len(specs) > 1:
+                where = f"{one.feature_id}.{one.parameter}"
+                error["message"] = (
+                    f"Change {number} of {len(specs)} ({where}) failed: {error['message']}"
+                )
+                error["details"] = {
+                    **(error.get("details") or {}),
+                    "failed_change": number,
+                }
+            break
+        source = name
+    if error is None:
+        after_res = adapter.inspect_document(DocumentRef(name=target))
+        if not after_res.ok or after_res.data is None:
+            error = _result_error(
+                after_res, "The changed document could not be inspected."
+            )
+        else:
+            after = after_res.data
+            tol = (tolerances or Tolerances()).linear_mm
+            checks = requested_checks(before, after, changes, tol)
+            validation = with_checks(after.get("validation"), checks)
+            wrong = mismatch_message(checks, changes)
+            if wrong:
+                error = _error(
+                    ErrorCode.GEOMETRY_VALIDATION_FAILED,
+                    wrong,
+                    failed_checks=[c["id"] for c in checks if c["status"] == "fail"],
+                )
     report = build_report(
-        document=spec.document,
-        change=change,
-        edited_feature=edited,
+        document=specs[0].document,
+        change=changes,
+        edited_feature=list(dict.fromkeys(fid for fid, _ in owners)),
         before=before,
         after=after,
-        validation=after.get("validation"),
+        validation=validation,
         warnings=warnings,
+        error=error,
         tolerances=tolerances,
         **common,
     )
     return DryRun(
-        report, target if report.approvable else None, operation_id, before, after
+        report,
+        target if after is not None and report.approvable else None,
+        operation_id,
+        before,
+        after,
+        tuple(operation_ids),
     )

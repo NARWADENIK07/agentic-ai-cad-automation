@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from agent_core.change_targets import ChangeTarget, apply_target_answers
 from agent_core.graph.state import AgentState
 from agent_core.requirements import MissingItem, Requirement
 from common.errors import CADError, ErrorCode
@@ -63,3 +64,18 @@ def load_items(raw: list[dict[str, Any]] | None) -> list[MissingItem]:
 
 def dump_items(items: list[MissingItem]) -> list[dict[str, Any]]:
     return [i.model_dump(mode="json") for i in items]
+
+
+def load_targets(raw: list[dict[str, Any]] | None) -> list[ChangeTarget]:
+    return [ChangeTarget.model_validate(t) for t in raw or []]
+
+
+def answer_targets(
+    raw: list[dict[str, Any]], answers: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """The change targets (state form) with the user's answers applied."""
+    texts = {str(k): v for k, v in answers.items() if isinstance(v, str)}
+    return [
+        t.model_dump(mode="json")
+        for t in apply_target_answers(load_targets(raw), texts)
+    ]

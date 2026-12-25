@@ -59,3 +59,33 @@ def test_a_real_plate_keeps_its_file_when_one_of_two_changes_breaks_it(world):
     assert failed["error"] is not None, failed["questions"]
     assert failed["error"]["code"] == "GEOMETRY_VALIDATION_FAILED"
     assert len(chat.revisions(plate)) == 1 and chat.file(plate) == before
+
+
+def test_a_plain_change_is_measured_against_the_request_and_saved(world):
+    """One dimension, the right result: the plan carries the measured size and the warning about the holes."""
+    chat, root = world
+    plate = chat.make(PLATE)
+    view = chat.say("Make the plate 12 mm thick.")
+    assert view["awaiting"] == "approval", (view["questions"], view["error"])
+    plan = view["approval"]["plan"]
+    checks = plan["change"]["report"]["validation"]["checks"]
+    (check,) = [c for c in checks if c["id"].startswith("requested_")]
+    assert check["status"] == "pass" and check["expected"] == 12
+    assert check["measured"] == pytest.approx(12, abs=0.01)
+    # CH-8-HOLES-FIXED: the holes do not follow the thickness, and the plan says it in words
+    assert any("mount_holes_sketch" in line for line in plan["limitations"])
+    done = chat.approve(view)
+    assert done["error"] is None
+    assert measured(root, chat.file(plate)) == pytest.approx([120, 80, 12], abs=0.01)
+
+
+def test_a_plain_change_whose_result_is_not_what_was_asked_is_refused(world):
+    """30 mm holes 10 mm from the edges become open notches: FreeCAD calls it valid, but no hole is 30 mm."""
+    chat, _ = world
+    plate = chat.make(PLATE)
+    before = chat.file(plate)
+    failed = chat.say("Set the hole diameter to 30 mm.", {"fields": []})
+    assert failed["error"] is not None, failed["approval"]["plan"]["summary"]
+    assert failed["error"]["code"] == "GEOMETRY_VALIDATION_FAILED"
+    assert "30 mm" in failed["error"]["message"]
+    assert len(chat.revisions(plate)) == 1 and chat.file(plate) == before

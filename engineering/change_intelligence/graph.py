@@ -45,6 +45,14 @@ def affected_by(inspection: Mapping[str, Any], feature_id: str) -> list[str]:
     return [fid for fid in deps if fid in hit]
 
 
+def affected_by_all(
+    inspection: Mapping[str, Any], feature_ids: Sequence[str]
+) -> list[str]:
+    """``affected_by`` for several edited features, each feature once, in the body's order."""
+    found = {fid for edited in feature_ids for fid in affected_by(inspection, edited)}
+    return [fid for fid in feature_map(inspection) if fid in found]
+
+
 def owner_of(
     inspection: Mapping[str, Any], feature_id: str, parameter: str
 ) -> tuple[str, float | None]:
@@ -157,6 +165,54 @@ def _qualified(wanted: str, p: dict[str, Any]) -> bool:
         return False
     context = _norm(p["label"].replace(".", "_")).replace("_used_by_", "_")
     return all(word in context for word in wanted[: -len(param) - 1].split("_") if word)
+
+
+DIMENSION_WORDS = ("length", "width", "height", "thickness")
+_KINDS = {"box": "height", "plate": "thickness"}  # part -> its word for the pad length
+
+
+def studio_part(inspection: Mapping[str, Any]) -> str | None:
+    """``"box"`` or ``"plate"`` for a part whose sketch dimensions carry the studio's names, else ``None``."""
+    names = {p["parameter"] for p in addressable_parameters(inspection)}
+    kinds = [k for k in _KINDS if f"{k}_length" in names]
+    return kinds[0] if len(kinds) == 1 else None
+
+
+def find_dimension(
+    inspection: Mapping[str, Any], name: str
+) -> list[dict[str, Any]] | None:
+    """What a plain size word means on a part (CH-8, D-072), or ``None`` when ``name`` is no such word.
+
+    A part of the studio names its sketch dimensions ``box_length``, ``plate_width`` and so on; the height of
+    a box and the thickness of a plate are the length of its pad. The bare word "length" is never the length
+    of a pad. An empty list means: ask the user.
+    """
+    words = _norm(name).split("_")
+    if words[-1] not in DIMENSION_WORDS or words[:-1] not in ([], ["box"], ["plate"]):
+        return None
+    word, said = words[-1], words[0] if len(words) == 2 else None
+    every = addressable_parameters(inspection)
+    feats = feature_map(inspection)
+    sketch_dims = [p for p in every if feats[p["feature_id"]].get("type") == "sketch"]
+    for kind, upright in _KINDS.items():
+        if said not in (None, kind):
+            continue
+        base = {
+            p["feature_id"] for p in sketch_dims if p["parameter"] == f"{kind}_length"
+        }
+        if len(base) != 1:
+            continue
+        if word in ("length", "width"):
+            return [p for p in sketch_dims if p["parameter"] == f"{kind}_{word}"]
+        if word != upright:
+            return []
+        return [
+            p
+            for p in every
+            if feats[p["feature_id"]].get("type") == "pad"
+            and base & set(feats[p["feature_id"]].get("upstream", []))
+        ]
+    return [p for p in sketch_dims if _norm(p["parameter"]) == "_".join(words)]
 
 
 def find_parameter(inspection: Mapping[str, Any], name: str) -> list[dict[str, Any]]:

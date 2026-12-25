@@ -1836,10 +1836,32 @@ export interface components {
              */
             report_hash: string;
         };
-        /** ChangeCreate */
+        /**
+         * ChangeCreate
+         * @description One change in the three single fields, or 1 to 20 in `changes`; the document is one.
+         */
         ChangeCreate: {
+            /**
+             * Changes
+             * @description Several changes that are analyzed, approved and saved as one.
+             */
+            changes?: components["schemas"]["ChangeItem"][] | null;
             /** Document */
             document: string;
+            /** Feature Id */
+            feature_id?: string | null;
+            /**
+             * New Value
+             * @description A C3 length, e.g. `{"value": 10, "unit": "mm"}`.
+             */
+            new_value?: {
+                [key: string]: number | string;
+            } | null;
+            /** Parameter */
+            parameter?: string | null;
+        };
+        /** ChangeItem */
+        ChangeItem: {
             /** Feature Id */
             feature_id: string;
             /**

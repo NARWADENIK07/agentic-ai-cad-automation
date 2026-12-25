@@ -135,4 +135,31 @@ describe("plan card for a change", () => {
     await userEvent.click(screen.getByRole("button", { name: "Measure again" }));
     expect(fns.onEdit).toHaveBeenCalledWith({ new_value: "12 mm" });
   });
+
+  const three = () => {
+    const of = (feature_id: string, parameter: string, old_mm: number, new_mm: number) => ({ feature_id, parameter, old_mm, new_mm });
+    const changes = [of("base_sketch", "box_length", 100, 120), of("base_sketch", "box_width", 60, 80), of("base_pad", "length", 30, 40)];
+    const p = plan();
+    p.change = { ...p.change!, report: report({ report_version: 2, change: changes[0]!, changes }) };
+    const onEdit = vi.fn();
+    render(<ToastProvider><PlanCard item={{ id: "plan-1", kind: "plan", requestId: "req_1", approval: approval(p), decision: "pending" }} onApprove={vi.fn()} onReject={vi.fn()} onEdit={onEdit} /></ToastProvider>);
+    return onEdit;
+  };
+  it("shows every change of a request with several", () => {
+    three();
+    expect(screen.getAllByTestId("impact-change").map((e) => e.textContent)).toEqual([
+      "base_sketch.box_length: 100.00 mm → 120.00 mm", "base_sketch.box_width: 60.00 mm → 80.00 mm", "base_pad.length: 30.00 mm → 40.00 mm",
+    ]);
+  });
+  it("edits one of several values and sends only that one", async () => {
+    const onEdit = three();
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getAllByLabelText(/^New value of/)).toHaveLength(3);
+    const input = screen.getByLabelText("New value of base_sketch.box_width");
+    await userEvent.clear(input);
+    expect(screen.getByRole("button", { name: "Measure again" })).toBeDisabled();
+    await userEvent.type(input, "70 mm");
+    await userEvent.click(screen.getByRole("button", { name: "Measure again" }));
+    expect(onEdit).toHaveBeenCalledWith({ new_value_2: "70 mm" });
+  });
 });

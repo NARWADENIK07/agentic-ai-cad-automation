@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 
+from agent_core.requirements.change_text import is_no_name, no_name_note
 from agent_core.requirements.fields import FIELDS, INTENTS, FieldSpec, Kind
 from agent_core.requirements.models import MissingItem, Requirement
 from agent_core.requirements.numbers import (
@@ -67,6 +68,8 @@ def _parse(
     if spec.kind is Kind.TEXT:
         if not text or len(text) > MAX_TEXT_LENGTH:
             return _invalid(spec, "The answer must be a short name.")
+        if spec.name == "parameter_name" and is_no_name(text):
+            return _invalid(spec, no_name_note(text))
         return text, None
     pairs = _PAIR.findall(text)
     unit = canonical_unit(_PAIR.sub("", text).strip(" ,;"))
@@ -79,6 +82,14 @@ def _parse(
         ]
         for a, b in pairs
     ], "mm"
+
+
+def parse_answer(field: str, raw: str) -> float | str:
+    """One length answer in mm, or the sentence that says why it cannot be read."""
+    parsed = _parse(FIELDS[field], raw)
+    if isinstance(parsed, MissingItem):
+        return parsed.question.removesuffix(FIELDS[field].question).strip()
+    return float(parsed[0])  # type: ignore[arg-type]
 
 
 def apply_answers(

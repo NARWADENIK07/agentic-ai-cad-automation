@@ -1334,8 +1334,9 @@ Decision:
 6. **Report version 2:** `changes[]` lists every change. `change` stays and holds the first one, so older reports and readers still work. The web shows all of them.
 7. **Number words** are read in English up to 999 ("one hundred and twenty millimeters"). Anything else is asked.
 8. **Answers.** A unit or a bare number is not accepted as a parameter name; the question comes back with the choices.
+9. **Measured against the request** (added by the owner in chat, 2026-12-25, after a FreeCAD test ended with a 2 mm plate when 12 mm was asked). After the trial run and again at approval, each requested value is compared with the solid: the outer size for length, width and height or thickness, the measured holes for a diameter; tolerance C3 (0.01 mm). A difference is `GEOMETRY_VALIDATION_FAILED` and nothing is saved. A value the solid does not show directly (a hole position, a fillet radius, a size of a part that something else sticks out of) is `unmeasured`: the report is `warn`, not `pass`, and can be approved.
 
-**Consequences.** Contracts 1.35 (C18, C11). No migration: `change_requests.request` is JSON. A change that is valid only at the end (for example a smaller plate whose holes move after it) can fail at a step in between; the report says at which.
+**Consequences.** Contracts 1.35 (C18, C11, C14). No migration: `change_requests.request` is JSON. A change that is valid only at the end (for example a smaller plate whose holes move after it) can fail at a step in between; the report says at which.
 
 **Rejected.** One request per dimension (three approvals, and a half-changed part when the second fails). A better prompt alone (the model decides which value belongs to which name).
 

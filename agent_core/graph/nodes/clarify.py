@@ -13,6 +13,7 @@ from langgraph.types import interrupt
 
 from agent_core.graph.deps import AgentDeps
 from agent_core.graph.nodes._util import (
+    answer_targets,
     dump_items,
     dump_requirements,
     error_dict,
@@ -76,7 +77,15 @@ def make_clarify(deps: AgentDeps):
         ]
         kept = {i.field: i for i in old}
         kept.update({i.field: i for i in issues})
+        targets = state.get(
+            "change_targets"
+        )  # CH-8: answers about one of several dimensions
         return {
+            **(
+                {}
+                if targets is None
+                else {"change_targets": answer_targets(targets, answers)}
+            ),
             "requirements": dump_requirements(requirements),
             "extraction_issues": dump_items(list(kept.values())),
             "clarification_round": round_no + 1,

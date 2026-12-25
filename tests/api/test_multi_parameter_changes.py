@@ -225,3 +225,116 @@ def test_the_api_refuses_the_same_parameter_twice(chat):
     error = sent.json()["error"]
     assert error["code"] == "INVALID_PARAMETERS" and "box_length" in str(error)
     assert chat.changes() == [] and len(chat.revisions(box)) == 1
+
+
+def test_the_api_takes_one_form_only(chat):
+    box = chat.make()
+    url = f"{V1}/projects/{chat.project}/changes"
+    one = {
+        "feature_id": "base_pad",
+        "parameter": "length",
+        "new_value": {"value": 40, "unit": "mm"},
+    }
+    for body in (
+        {**one, "changes": [one]},
+        {},
+        {"changes": []},
+        {"changes": [one] * 21},
+    ):
+        sent = chat.api.client.post(url, json={"document": box, **body})
+        assert sent.status_code == 422, sent.text
+    assert chat.changes() == []
+
+
+# ---- questions and edits -------------------------------------------------------------------
+NOTHING: dict = {
+    "fields": []
+}  # the model may read nothing; the user's words are enough
+
+
+def test_a_word_the_part_does_not_have_is_asked_with_the_present_values(chat):
+    box = chat.make()
+    view = chat.say("Set the thickness to 40 mm.", NOTHING)
+    (question,) = view["questions"]
+    assert question["field"] == "parameter_name"
+    assert "base_pad.length 30 mm" in question["question"]
+    assert "base_pad.length" in question["choices"]
+    done = chat.approve(chat.answer(view, parameter_name="base_pad.length"))
+    assert done["error"] is None and sizes_of(chat, box) == [100, 60, 40]
+
+
+def test_a_length_without_a_word_is_asked_beside_the_others(chat):
+    box = chat.make()
+    view = chat.say("Set the length to 120 mm. Also use 45 mm.", NOTHING)
+    (question,) = view["questions"]
+    assert question["field"] == "parameter_name_2" and "45 mm" in question["question"]
+    again = chat.answer(view, parameter_name_2="height")
+    done = chat.approve(again)
+    assert done["error"] is None and sizes_of(chat, box) == [120, 60, 45]
+
+
+def test_a_length_that_is_no_change_can_be_left_out(chat):
+    box = chat.make()
+    view = chat.say("Set the length to 120 mm. The shelf has 45 mm.", NOTHING)
+    choice = view["questions"][0]["choices"][-1]
+    done = chat.approve(chat.answer(view, parameter_name_2=choice))
+    assert done["error"] is None and sizes_of(chat, box) == [120, 60, 30]
+
+
+def test_a_difference_is_asked_and_never_taken_as_the_new_value(chat):
+    box = chat.make()
+    view = chat.say("Increase the length by 20 mm.", NOTHING)
+    (question,) = view["questions"]
+    assert question["field"] == "new_value" and "difference" in question["question"]
+    done = chat.approve(chat.answer(view, new_value="120 mm"))
+    assert done["error"] is None and sizes_of(chat, box) == [120, 60, 30]
+
+
+def test_one_value_of_several_can_be_edited_before_the_approval(chat):
+    box = chat.make()
+    view = chat.say(SENTENCE)
+    edited = chat.api.post_settled(
+        chat.project, view["id"], "edit", {"answers": {"new_value_2": "70 mm"}}
+    )
+    done = chat.approve(edited)
+    assert done["error"] is None and sizes_of(chat, box) == [120, 70, 40]
+    assert sorted(c["status"] for c in chat.changes()) == ["applied", "rejected"]
+
+
+# ---- which document ------------------------------------------------------------------------
+def test_a_document_named_for_sure_wins_over_the_part_of_the_chat(api, chat):
+    other = Chat(api, chat.project)
+    assert (other.make(), chat.make()) == ("box", "box_2")
+    done = chat.approve(chat.say("In document box set the length to 120 mm.", NOTHING))
+    assert done["error"] is None and sizes_of(chat, "box") == [120, 60, 30]
+    assert len(chat.revisions("box_2")) == 1
+
+
+def test_box_and_plate_in_one_chat_are_told_apart(chat):
+    plate, box = chat.make(PLATE), chat.make()
+    done = chat.approve(chat.say("Set the length of the plate to 150 mm.", NOTHING))
+    assert done["error"] is None and sizes_of(chat, plate) == [150, 80, 10]
+    assert len(chat.revisions(box)) == 1
+
+
+def test_a_chat_without_a_part_asks_for_the_document(api, chat):
+    chat.make()
+    view = Chat(api, chat.project).say("Set the length to 120 mm.", NOTHING)
+    (question,) = view["questions"]
+    assert question["field"] == "document_name" and question["choices"] == ["box"]
+
+
+def test_a_plate_in_the_chat_is_not_taken_for_a_box(api, chat):
+    Chat(api, chat.project).make()
+    plate = chat.make(PLATE)
+    view = chat.say("Set the length of the box to 120 mm.", NOTHING)
+    assert view["awaiting"] == "clarification", view["error"]
+    assert view["questions"][0]["field"] == "document_name"
+    assert len(chat.revisions(plate)) == 1
+
+
+def test_parts_of_another_project_are_never_offered(api, chat):
+    stranger = Chat(api, api.project())
+    stranger.make()
+    view = chat.say("Set the length to 120 mm.", NOTHING)
+    assert view["questions"][0]["choices"] == []

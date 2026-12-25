@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from engineering.change_intelligence.graph import affected_by
+from engineering.change_intelligence.graph import affected_by_all
 from engineering.change_intelligence.models import DownstreamItem
 
 #: Kinds every report must list, in order.
@@ -39,6 +39,9 @@ class AnalysisContext:
     document: str
     base_revision_id: str | None = None
     extra: dict[str, Any] = field(default_factory=dict)
+    more_edited: tuple[
+        str, ...
+    ] = ()  # CH-8: further features edited by the same request
 
 
 Analyzer = Callable[[AnalysisContext], DownstreamItem]
@@ -54,7 +57,7 @@ def registered() -> dict[str, Analyzer]:
 
 
 def _features(ctx: AnalysisContext) -> DownstreamItem:
-    ids = affected_by(ctx.inspection_before, ctx.edited_feature)
+    ids = affected_by_all(ctx.inspection_before, (ctx.edited_feature, *ctx.more_edited))
     return DownstreamItem(kind="features", status="analyzed", items=ids)
 
 

@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-REPORT_VERSION = 1
+REPORT_VERSION = 2  # 2: ``changes`` lists every change of the request (CH-8, D-072)
 Triple = tuple[float, float, float]
 
 
@@ -85,7 +85,8 @@ class ImpactReport(_Model):
     change_request_id: str | None = None
     document: str
     base_revision_id: str | None = None
-    change: ChangeRecord
+    change: ChangeRecord  # the first of ``changes``
+    changes: list[ChangeRecord] = Field(default_factory=list)
     outcome: Literal["ok", "failed"] = "ok"
     error: dict[str, Any] | None = None
     affected_features: list[FeatureImpact] = Field(default_factory=list)
@@ -94,6 +95,11 @@ class ImpactReport(_Model):
     warnings: list[dict[str, Any]] = Field(default_factory=list)
     downstream: list[DownstreamItem] = Field(default_factory=list)
     report_hash: str = ""
+
+    @property
+    def all_changes(self) -> list[ChangeRecord]:
+        """Every change; a report of version 1 holds only ``change``."""
+        return self.changes or [self.change]
 
     @property
     def approvable(self) -> bool:

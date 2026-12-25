@@ -34,6 +34,7 @@ def _change_summary(change: dict[str, Any] | None) -> dict[str, Any] | None:
         "status": change.get("status"),
         "document": change.get("document"),
         "change": report.get("change"),
+        "changes": report.get("changes") or [report.get("change")],
         "affected_features": [f["id"] for f in report.get("affected_features", [])],
         "volume_delta_mm3": volume.get("delta"),
         "warnings": [w.get("code") for w in report.get("warnings", [])],

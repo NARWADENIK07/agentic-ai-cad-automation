@@ -1,5 +1,5 @@
 /** Pure helpers for the impact report (F21). No React, no network. Lengths mm, volumes mm3. */
-import type { ImpactFeature, ImpactReportData } from "../../services/chat-api";
+import type { ImpactFeature, ImpactReportData, ParameterChange } from "../../services/chat-api";
 
 const mm = (v: number): string => `${v.toFixed(2)} mm`;
 const mm3 = (v: number): string => `${v.toFixed(1)} mm³`;
@@ -9,11 +9,21 @@ export const STATUS_LABEL: Record<string, string> = {
 };
 
 /** `holes_sketch.diameter: 8.00 mm → 10.00 mm`; the old value is omitted when it is not known. */
-export function changeLine(report: ImpactReportData): string {
-  const c = report.change;
+function lineOf(c: ParameterChange): string {
   const name = `${c.feature_id}.${c.parameter}`;
   return c.old_mm === null ? `${name}: ${mm(c.new_mm)}` : `${name}: ${mm(c.old_mm)} → ${mm(c.new_mm)}`;
 }
+
+/** Every change of a report. A stored report of version 1 has only `change`. */
+export function changesOf(report: { change: ParameterChange; changes?: ParameterChange[] }): ParameterChange[] {
+  return report.changes?.length ? report.changes : [report.change];
+}
+
+/** One line per change of the report. */
+export const changeLines = (report: ImpactReportData): string[] => changesOf(report).map(lineOf);
+
+/** The first change; for a report with one change it is the whole change. */
+export const changeLine = (report: ImpactReportData): string => changeLines(report)[0]!;
 
 export interface Row { label: string; before: string; after: string; changed: boolean }
 
@@ -60,7 +70,7 @@ export function featureRows(report: ImpactReportData): FeatureRow[] {
 
 const WARNING: Record<string, string> = {
   HOLE_LOST: "A hole of the current revision is no longer in the result.",
-  SKETCH_PLANE_NOT_FOLLOWING: "A sketch sits on a fixed plane offset and does not follow this change.",
+  SKETCH_PLANE_NOT_FOLLOWING: "Holes and cuts stay where they were and do not follow this change. They may no longer go through the part: check the result before you approve.",
 };
 
 export function warningLines(report: ImpactReportData): string[] {

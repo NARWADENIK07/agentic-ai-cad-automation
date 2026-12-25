@@ -61,6 +61,9 @@ class AgentState(TypedDict, total=False):
     change: (
         dict[str, Any] | None
     )  # F21: the change request of a modify_parameter run (id, status, report, report_hash)
+    change_targets: list[
+        dict[str, Any]
+    ]  # CH-8: ChangeTarget dumps, read from the user's words by prepare_change
     # F25 drawing intake (ADR D-036): read by code before the graph, never shown to a prompt
     drawing_interpretation: (
         dict[str, Any] | None

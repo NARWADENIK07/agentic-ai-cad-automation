@@ -539,3 +539,231 @@ def test_an_exact_name_beats_a_looser_suffix_match():
     assert labels(find_parameter(data, "hole_diameter")) == [
         "extra_sketch.hole_diameter"
     ]
+
+
+# ---- CH-8 (D-072): several changes in one dry run, and plain size words ----------------------
+def _box(length=100.0, width=60.0, height=30.0, names=("box_length", "box_width")):
+    dims = dict(zip(names, (length, width), strict=True))
+    return {
+        "features": [
+            {"id": "base_sketch", "type": "sketch", "upstream": [], "state": "valid", "parameters": {"dimensions": dims}},
+            {"id": "base_pad", "type": "pad", "upstream": ["base_sketch"], "state": "valid", "parameters": {"length_mm": height}},
+        ],
+        "body": {"volume_mm3": length * width * height, "holes": []},
+        "validation": {"status": "pass", "checks": []},
+    }  # fmt: skip
+
+
+def _box_mock(tmp_path):
+    mock = MockAdapter()
+    assert mock.connect(AdapterConfig(workspace_root=tmp_path.as_posix())).ok
+    base = tmp_path / "base.FCStd"
+    base.write_bytes(b"x")
+    mock.inspections["t1_base"] = _box()
+
+    def effect(src, params):
+        value = params["value"]["value"]
+        if value == 999.0:
+            raise CADError(ErrorCode.GEOMETRY_VALIDATION_FAILED, "It broke.")
+        feats = {f["id"]: f["parameters"] for f in src["features"]}
+        now = {
+            **feats["base_sketch"]["dimensions"],
+            "length": feats["base_pad"]["length_mm"],
+        }
+        now[params["parameter"]] = value
+        return _box(now["box_length"], now["box_width"], now["length"])
+
+    mock.modify_effect = effect
+    return mock, base
+
+
+def _specs(*rows):
+    return [
+        ChangeSpec(document="box", feature_id=f, parameter=p, new_value_mm=v)
+        for f, p, v in rows
+    ]
+
+
+def test_several_changes_are_one_report_measured_at_the_end(tmp_path):
+    mock, base = _box_mock(tmp_path)
+    run = run_dry_run(
+        mock, base,
+        _specs(("base_sketch", "box_length", 120.0), ("base_sketch", "box_width", 80.0), ("base_pad", "length", 40.0)),
+        "t1", operation_id="op_1",
+    )  # fmt: skip
+    r = run.report
+    assert r.outcome == "ok" and run.document == "t1_chg" and r.report_version == 2
+    assert [(c.old_mm, c.new_mm) for c in r.changes] == [(100, 120), (60, 80), (30, 40)]
+    assert r.change == r.changes[0]
+    assert (r.geometry.volume_mm3.before, r.geometry.volume_mm3.after) == (
+        180000,
+        384000,
+    )
+    assert [f.relation for f in r.affected_features] == ["edited", "edited"]
+    assert len(set(run.operation_ids)) == 3 and run.operation_ids[0] == "op_1"
+    ops = [o for o in mock.recorded if o.operation == "modify_parameter"]
+    assert [(o.source.name, o.target_name) for o in ops] == [
+        ("t1_base", "t1_c1"), ("t1_c1", "t1_c2"), ("t1_c2", "t1_chg"),
+    ]  # fmt: skip
+
+
+def test_the_first_failing_change_fails_all_and_is_named(tmp_path):
+    mock, base = _box_mock(tmp_path)
+    run = run_dry_run(
+        mock, base,
+        _specs(("base_sketch", "box_length", 120.0), ("base_sketch", "box_width", 999.0), ("base_pad", "length", 40.0)),
+        "t1",
+    )  # fmt: skip
+    assert run.document is None and not run.report.approvable
+    assert run.report.error["code"] == "GEOMETRY_VALIDATION_FAILED"
+    assert "Change 2 of 3 (base_sketch.box_width)" in run.report.error["message"]
+    assert len([o for o in mock.recorded if o.operation == "modify_parameter"]) == 2
+
+
+def test_the_same_dimension_by_two_names_is_refused(tmp_path):
+    mock, base = _box_mock(tmp_path)
+    run = run_dry_run(
+        mock, base,
+        _specs(("base_sketch", "box_length", 120.0), ("base_pad", "box_length", 130.0)),
+        "t1",
+    )  # fmt: skip
+    assert run.report.outcome == "failed" and run.document is None
+    assert not [o for o in mock.recorded if o.operation == "modify_parameter"]
+
+
+def test_a_report_of_version_1_still_reads_and_compares():
+    from engineering.change_intelligence import ImpactReport, reports_agree
+
+    new = build_report(
+        document="plate", change=CHANGE, edited_feature="hole_1_sketch",
+        before=plate(), after=plate(10.0), validation={"status": "pass", "checks": []},
+    )  # fmt: skip
+    old = new.model_dump(mode="json")
+    old.pop("changes")
+    old["report_version"] = 1
+    stored = ImpactReport.model_validate(old)
+    assert stored.all_changes == [CHANGE] and reports_agree(stored, new)
+
+
+@pytest.mark.parametrize(
+    ("names", "word", "label"),
+    [
+        (("box_length", "box_width"), "Length", "base_sketch.box_length"),
+        (("box_length", "box_width"), "box width", "base_sketch.box_width"),
+        (("box_length", "box_width"), "height", "base_pad.length"),
+        (("plate_length", "plate_width"), "length", "base_sketch.plate_length"),
+        (("plate_length", "plate_width"), "plate_thickness", "base_pad.length"),
+        (("box_length", "box_width"), "thickness", None),
+        (("plate_length", "plate_width"), "height", None),
+        (("side_a", "side_b"), "length", None),
+        (("side_a", "side_b"), "height", None),
+    ],
+)
+def test_a_size_word_means_the_dimension_of_the_part_or_nothing(names, word, label):
+    from engineering.change_intelligence import find_dimension
+
+    found = find_dimension(_box(names=names), word)
+    got = [f"{p['feature_id']}.{p['parameter']}" for p in found]
+    assert got == ([label] if label else [])
+
+
+def test_other_names_are_not_size_words():
+    from engineering.change_intelligence import find_dimension
+
+    assert find_dimension(_box(), "base_pad.length") is None
+    assert find_dimension(_box(), "slot length") is None
+
+
+# ---- CH-8: the measured size is compared with the requested one ------------------------------
+def _sized(size, length=100.0, width=60.0, height=30.0, holes=()):
+    part = _box(length, width, height)
+    part["body"]["bounding_box_mm"] = {"size": list(size)}
+    part["body"]["holes"] = [{"diameter_mm": d, "center_mm": [0, 0, 0]} for d in holes]
+    if holes:
+        part["features"] += [
+            feat("hole_sketch", "sketch", dimensions={"diameter": holes[0], "x0": 5.0}),
+            feat("hole", "pocket", ["hole_sketch"], length_mm=height),
+        ]
+    return part
+
+
+def _run_to(tmp_path, before, after, *rows):
+    mock = MockAdapter()
+    assert mock.connect(AdapterConfig(workspace_root=tmp_path.as_posix())).ok
+    base = tmp_path / "base.FCStd"
+    base.write_bytes(b"x")
+    mock.inspections["t1_base"] = before
+    mock.modify_effect = lambda src, params: copy.deepcopy(after)
+    return run_dry_run(mock, base, _specs(*rows), "t1")
+
+
+def _requested(run):
+    checks = run.report.validation["checks"]
+    return [c["status"] for c in checks if c["id"].startswith("requested_")]
+
+
+@pytest.mark.parametrize(
+    ("feature", "parameter", "asked", "good", "bad"),
+    [
+        ("base_sketch", "box_length", 120.0, (120, 60, 30), (110, 60, 30)),
+        ("base_sketch", "box_width", 80.0, (100, 80, 30), (100, 60, 30)),
+        ("base_pad", "length", 40.0, (100, 60, 40), (100, 60, 2)),
+    ],
+)
+def test_the_measured_size_must_be_the_requested_one(
+    tmp_path, feature, parameter, asked, good, bad
+):
+    before = _sized((100, 60, 30))
+    for size, status in ((good, "pass"), (bad, "fail")):
+        folder = tmp_path / status
+        folder.mkdir()
+        run = _run_to(folder, before, _sized(size), (feature, parameter, asked))
+        assert _requested(run) == [status]
+        assert run.report.approvable == (status == "pass")
+        assert (run.document is None) == (status == "fail")
+        if status == "fail":
+            error = run.report.error
+            assert error["code"] == "GEOMETRY_VALIDATION_FAILED"
+            assert f"{asked:g} mm" in error["message"]
+            assert run.report.geometry is not None  # the user sees what was measured
+
+
+def test_the_size_is_compared_with_the_tolerance(tmp_path):
+    run = _run_to(tmp_path, _sized((100, 60, 30)), _sized((120.009, 60, 30)), ("base_sketch", "box_length", 120.0))  # fmt: skip
+    assert _requested(run) == ["pass"]
+
+
+@pytest.mark.parametrize(
+    ("after", "status"),
+    [
+        ((10.0, 10.0), "pass"),
+        ((10.0,), "fail"),
+        ((), "fail"),
+        ((9.0, 9.0), "fail"),
+    ],
+)
+def test_every_changed_hole_must_have_the_requested_diameter(tmp_path, after, status):
+    size = (100, 60, 30)
+    run = _run_to(tmp_path, _sized(size, holes=(8.0, 8.0)), _sized(size, holes=after), ("hole_sketch", "diameter", 10.0))  # fmt: skip
+    assert _requested(run) == [status]
+
+
+def test_holes_of_another_feature_may_keep_their_diameter(tmp_path):
+    size = (100, 60, 30)
+    run = _run_to(tmp_path, _sized(size, holes=(8.0, 8.0, 8.0)), _sized(size, holes=(10.0, 10.0, 8.0)), ("hole_sketch", "diameter", 10.0))  # fmt: skip
+    assert _requested(run) == ["pass"]
+
+
+def test_what_cannot_be_measured_is_said_and_never_passed(tmp_path):
+    size = (100, 60, 30)
+    part = _sized(size, holes=(8.0,))
+    run = _run_to(tmp_path, part, part, ("hole_sketch", "x0", 7.0))
+    assert _requested(run) == ["unmeasured"] and run.report.approvable
+    assert run.report.validation["status"] == "warn"
+
+
+def test_a_part_that_was_already_larger_than_the_dimension_is_unmeasured(tmp_path):
+    """Something else sticks out: the outer size is not this dimension."""
+    before, after = _sized((150, 60, 30)), _sized((150, 60, 30))
+    run = _run_to(tmp_path, before, after, ("base_sketch", "box_length", 120.0))
+    assert _requested(run) == ["unmeasured"] and run.report.approvable

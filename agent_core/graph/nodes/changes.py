@@ -6,23 +6,41 @@ guess) -> dry run -> impact report in the plan -> pause for approval (always) ->
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from langgraph.types import interrupt
 
+from agent_core.change_targets import (
+    ChangeTarget,
+    lookup_name,
+    merge_same,
+    name_question,
+    read_targets,
+    spoken,
+    sync_requirements,
+    value_questions,
+)
 from agent_core.changes import ChangeGateway, build_change_plan
 from agent_core.graph.deps import AgentDeps
 from agent_core.graph.nodes._util import (
+    answer_targets,
     dump_items,
     dump_requirements,
     error_dict,
     failure_update,
     load_items,
     load_requirements,
+    load_targets,
 )
 from agent_core.graph.state import AgentState
 from agent_core.planning.plan import plan_hash
-from agent_core.requirements import MissingItem, apply_answers
+from agent_core.requirements import FIELDS, MissingItem, Requirement, apply_answers
+from agent_core.requirements.change_text import (
+    PART_WORDS,
+    said_part,
+    written_document,
+)
 from common.errors import CADError, ErrorCode
 from engineering.conversion import HISTORY_FREE_LIMITATION
 
@@ -65,57 +83,196 @@ def _summary(view: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+MAX_COMPARED = 8  # documents of the chat that are opened to see which one fits
+
+
+class _Ask(Exception):
+    """Something only the user can decide."""
+
+    def __init__(self, items: list[MissingItem]) -> None:
+        super().__init__("a question for the user")
+        self.items = items
+
+
+def _document_question(why: str, names: list[str]) -> MissingItem:
+    return MissingItem(
+        field="document_name",
+        reason="missing",
+        question=f"{why}{FIELDS['document_name'].question}",
+        choices=names[:20],
+    )
+
+
+def _choose_document(
+    gateway: ChangeGateway,
+    state: AgentState,
+    reqs: dict[str, Requirement],
+    targets: list[ChangeTarget],
+) -> tuple[str, list[str]]:
+    """The document to change and every document name of the project (D-072, point 4).
+
+    A document the user names for sure is taken. Otherwise a part of this conversation that has the named
+    dimensions; several are a question. Without one, the name that was read from the request.
+    """
+    text = state.get("user_request") or ""
+    read = reqs.get("document_name")
+    lister = getattr(gateway, "documents", None)
+    listed = lister(state.get("conversation_id")) if lister else {}
+    every, chat = list(listed.get("all") or []), list(listed.get("chat") or [])
+    if read is not None and read.source == "answer":
+        return str(read.value), every
+    named = written_document(text, every)
+    if named:
+        return named, every
+    name = None if read is None else str(read.value)
+    if name and (name in every and name.lower() not in PART_WORDS or not lister):
+        return name, every
+    part = said_part(text)
+    if chat:
+        if len(chat) > MAX_COMPARED:
+            raise _Ask([_document_question("This chat has several parts. ", chat)])
+        found = {}
+        for doc in chat:
+            kind = (
+                gateway.resolve(doc, "").get("part") if part or len(chat) > 1 else None
+            )
+            if part is None or kind in (None, part):
+                found[doc] = all(
+                    wanted is None
+                    or len(gateway.resolve(doc, wanted).get("matches") or []) == 1
+                    for wanted in (lookup_name(t, every) for t in targets)
+                )
+        fits = [d for d, ok in found.items() if ok] or list(found)
+        if len(fits) == 1:
+            return fits[0], every
+        if fits:
+            why = "Several parts of this chat have these dimensions. "
+            raise _Ask([_document_question(why, fits)])
+    if name and (name in every or re.fullmatch(r"[\w-]+", name)):
+        return name, every  # an unknown name fails with DOCUMENT_NOT_FOUND
+    raise _Ask([_document_question("", every)])
+
+
+def _resolve_targets(
+    gateway: ChangeGateway,
+    document: str,
+    targets: list[ChangeTarget],
+    every: list[str],
+) -> tuple[list[ChangeTarget], list[dict[str, Any]]]:
+    """The targets (one per dimension) with the parameter each one means, or ``_Ask``."""
+    matches: list[dict[str, Any] | None] = []
+    problems: list[tuple[str, list[str]]] = []
+    for target in targets:
+        wanted = lookup_name(target, every)
+        found = gateway.resolve(document, wanted or "")
+        if found.get("feature_history") == "none":
+            # F22: say what the document is instead of asking "which parameter?"
+            raise CADError(
+                ErrorCode.CAPABILITY_UNSUPPORTED,
+                f"'{document}' was imported as geometry only, so it has no parameters to change. "
+                + HISTORY_FREE_LIMITATION,
+                details={"reason": "history_free"},
+            )
+        hits = (found.get("matches") or []) if wanted else []
+        available = list(found.get("available") or [])
+        if len(hits) == 1:
+            matches.append(hits[0])
+            continue
+        matches.append(None)
+        name = spoken(target)
+        if hits:
+            why = f"'{name}' matches several parameters in '{document}'. Which one do you mean?"
+        elif wanted:
+            why = f"'{name}' is not a parameter of '{document}'. Which one do you mean?"
+        elif target.value_mm is not None:
+            ask = f"Which parameter should become {target.value_mm:g} mm?"
+            why = f"{target.note} {ask}".strip()
+        else:
+            why = FIELDS["parameter_name"].question
+        choices = [m["label"] for m in hits] or available
+        values = found.get("values") or {}
+        present = [
+            f"{c.split(' (', 1)[0]} {values[c]:g} mm"
+            for c in choices[:20]
+            if c in values
+        ]
+        if present:
+            why += f" Present values: {', '.join(present)}."
+        problems.append((why, choices))
+    keys = [m and (m["feature_id"], m["parameter"]) for m in matches]
+    merged = merge_same(targets, keys)
+    if len(merged) != len(targets):
+        kept = [k for i, k in enumerate(keys) if k is None or k not in keys[:i]]
+        matches = [
+            next(m for m, x in zip(matches, keys, strict=True) if x == k) for k in kept
+        ]
+    asks = value_questions(merged)
+    open_at = [i for i, m in enumerate(matches) if m is None]
+    for i, (why, choices) in zip(open_at, problems, strict=True):
+        asks.append(name_question(merged, i, why, choices))
+    if asks:
+        error = _Ask(asks)
+        error.targets = merged  # type: ignore[attr-defined]
+        raise error
+    return merged, [m for m in matches if m is not None]
+
+
 def make_prepare_change(deps: AgentDeps):
     def prepare_change(state: AgentState) -> dict[str, Any]:
         reqs = load_requirements(state)
-        document, name = (
-            str(reqs["document_name"].value),
-            str(reqs["parameter_name"].value),
-        )
-        value_mm = float(reqs["new_value"].value)
         gateway = _gateway(deps)
+        stored = state.get("change_targets")
+        targets = (
+            read_targets(state.get("user_request") or "", reqs)
+            if stored is None
+            else load_targets(stored)
+        )
+        targets = targets or [ChangeTarget()]
+        kept: dict[str, Any] = {}
+
+        def keep() -> None:
+            kept["change_targets"] = [t.model_dump(mode="json") for t in targets]
+            kept["requirements"] = dump_requirements(sync_requirements(reqs, targets))
+
         try:
-            found = gateway.resolve(document, name)
-        except CADError as exc:
-            return _error_update(exc)
-        if (
-            found.get("feature_history") == "none"
-        ):  # F22: say what the document is instead of asking "which parameter?"
-            return failure_update(
-                error_dict(
-                    ErrorCode.CAPABILITY_UNSUPPORTED,
-                    f"'{document}' was imported as geometry only, so it has no parameters to change. "
-                    + HISTORY_FREE_LIMITATION,
-                    reason="history_free",
+            document, every = _choose_document(gateway, state, reqs, targets)
+            targets, matches = _resolve_targets(gateway, document, targets, every)
+            keep()
+            if len(targets) == 1:
+                view = gateway.analyze(
+                    document,
+                    matches[0]["feature_id"],
+                    matches[0]["parameter"],
+                    float(targets[0].value_mm or 0),
                 )
-            )
-        matches = found.get("matches") or []
-        if len(matches) != 1:
-            labels = [m["label"] for m in matches] or list(found.get("available") or [])
-            question = (
-                f"'{name}' matches several parameters in '{document}'. Which one do you mean?"
-                if matches
-                else f"'{name}' is not a parameter of '{document}'. Which one do you mean?"
-            )
-            item = MissingItem(
-                field="parameter_name",
-                reason="invalid_answer",
-                question=question,
-                choices=labels[:20],
-            )
+            else:
+                view = gateway.analyze_many(
+                    document,
+                    [
+                        {
+                            "feature_id": m["feature_id"],
+                            "parameter": m["parameter"],
+                            "new_value_mm": t.value_mm,
+                        }
+                        for t, m in zip(targets, matches, strict=True)
+                    ],
+                )
+        except _Ask as ask:
+            targets = getattr(ask, "targets", targets)
+            keep()
             return {
-                "missing_information": dump_items([item]),
+                **kept,
+                "missing_information": dump_items(ask.items),
                 "status": "needs_clarification",
                 "change": None,
             }
-        match = matches[0]
-        try:
-            view = gateway.analyze(
-                document, match["feature_id"], match["parameter"], value_mm
-            )
         except CADError as exc:
-            return _error_update(exc)
-        update: dict[str, Any] = {"change": _summary(view), "missing_information": []}
+            return {**kept, **_error_update(exc)}
+        update: dict[str, Any] = {
+            **kept,
+            "change": _summary(view),
+            "missing_information": [],
+        }
         if view["status"] != "analyzed":
             update.update(
                 failure_update(
@@ -240,6 +397,9 @@ def make_change_approval(deps: AgentDeps):
             }
             kept.update({i.field: i for i in issues})
             return {
+                "change_targets": answer_targets(
+                    state.get("change_targets") or [], answers
+                ),
                 "requirements": dump_requirements(requirements),
                 "extraction_issues": dump_items(list(kept.values())),
                 "approval_status": "edited",
