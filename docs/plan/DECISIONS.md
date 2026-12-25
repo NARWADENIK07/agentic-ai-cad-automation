@@ -1283,3 +1283,21 @@ Decision:
 **Rejected.** Changing the prompt or the cases (the comparison would be lost). Letting the model check itself.
 
 **Not solved:** an unsupported shape called a box or a cylinder (CH-6-SHAPE, chore CH-7), a contradiction that the model does not report (CH-6-CONFLICT), numbers joined to a letter (CH-6-GLUED).
+
+## D-070 F57: how the live view talks to FreeCAD, and what it refuses
+**Status:** proposed 2026-12-25 (F57, stages A to C); waits for the owner. Contracts version 1.34 (C23 new, notes in C7, C8, C11).
+
+**Context.** D-068 decided an adapter `freecad_live` that draws in an open window and leaves checking to the headless adapter. The details were open. Measured on the owner's machine: Snap FreeCAD 1.1.4, real display.
+
+1. **The window draws, the headless adapter decides.** The add-on saves a copy after each step and reports name, size and SHA-256. The adapter compares them, copies the file into its workspace, and everything after that is the existing headless path.
+2. **Inspect, validate and export stay in the capability report**, as the headless adapter reports them. The spec said "everything else unsupported", but these three do work on such a part. All other operations are `unsupported` with a reason.
+3. **A run is named by the operation id of its first step.** So a first step that is sent again finds its run, and C7 needs no new method. The first inspection, validation or export of the last document ends the run.
+4. **Every step is one connection.** One client and one run at a time; others wait up to 30 s (`RATE_LIMITED` in between). A run that nobody continues for 120 s no longer blocks.
+5. **A sketch is shown in FreeCAD's sketch editor**, because only the editor shows dimensions. The copy is saved before the editor opens, and the editor opens and closes inside the step's undo entry: measured, one entry per step. Leaving the editor outside of it adds an entry of its own ("Sketch recompute").
+6. **Edits by hand** are found by comparing the undo entries, the redo count, the objects and the sketches with what the last step left. A document that is being edited is a conflict too.
+7. **Revisions record `freecad`** through the optional adapter attributes `document_adapter_id` and `document_adapter_version`; other adapters do not have them.
+8. **A box is planned as sketch and pad** (D-068, point 4). The `box` feature and `create_box` stay for stored workflows.
+
+**Rejected.** One connection per run (an answer lost with the connection would lose the run). A path in a message. `runCommand` or macros instead of the registered handlers.
+
+**Accepted limits.** Another program of the same user can read the token file (security register L-23). Everyone who may create requests on a server draws in the window of the person at that computer (L-24).

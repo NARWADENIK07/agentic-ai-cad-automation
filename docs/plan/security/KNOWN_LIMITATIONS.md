@@ -27,4 +27,6 @@ Published 2026-12-16. What is still true after the F30 review, why it was accept
 | L-20 | The desktop gateway does not enforce the 50 MiB upload limit (the API does) and sets no Content-Security-Policy | low | The API refuses oversize bodies while streaming (`tests/security/test_upload_abuse.py`) | F31 (F20 row) |
 | L-21 | The bridge status-port token is printed to the console; Windows credential-file permissions rely on the user profile ACLs | low | Loopback only, bearer token required | a Windows session (F19 row) |
 | L-22 | The revision manifest is trusted (only revision files are checksummed); the JWT signing secret is a shared `HS256` secret held per process | low | Needs write access to the workspace or the server environment | F31 or later (F05, F14 rows) |
+| L-23 | Live view (F57): another program of the same user can read `~/CADStudioLive/session.json` and draw in the FreeCAD window | low | Loopback only, new token at every start, file mode 0600, registered operations only; such a program can already control FreeCAD | accepted (D-070) |
+| L-24 | Live view (F57): with FreeCAD and the add-on open on the computer that runs the server, every user who may create requests can draw in that window | low | New documents and approved plans only; without the add-on the adapter is not available | before the server is shared by several people |
 
