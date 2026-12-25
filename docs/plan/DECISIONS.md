@@ -1341,3 +1341,35 @@ Decision:
 **Rejected.** One request per dimension (three approvals, and a half-changed part when the second fails). A better prompt alone (the model decides which value belongs to which name).
 
 **Not solved here:** changes are not drawn in the FreeCAD window (F57-LIVE-CHANGES).
+
+## D-073 CH-8-HOLES-FIXED: holes and cuts on the top face follow the thickness
+**Status:** accepted by the owner (2026-12-26), in chat, with option A, before the fix was built. Chore CH-8-HOLES-FIXED, branch `chore/CH-8-holes-follow-thickness`, red tests in `6528724`.
+
+**Context.** The sketch of a hole on the top face is stored at a fixed height, the thickness of the plate on the day the hole was made. The cut goes down from there. When the plate gets thicker, the new material above the sketch is not cut. Measured on FreeCAD 1.1.4, plate 120 x 80 x 10 mm, four 8 mm holes, today:
+
+- through holes: 12 mm closes them (2 mm of material on top), 8 and 4 mm are right;
+- holes 5 mm deep: at 12 mm they are closed cavities inside the plate, at 8 mm they are only 3 mm deep, at 4 mm they are gone; the size check of D-072 passes each time, because the thickness itself is right;
+- holes from the bottom face are right in every case, their sketch is at height 0.
+
+**Proposal.**
+
+1. **What moves.** When the length of a pad changes, `modify_parameter` moves every sketch that is (a) the profile of a cut (`Pocket`, which is also what a hole is), (b) attached parallel to the XY plane without a turn, and (c) at the old height of the top face of that pad, within the C3 tolerance. It goes to the new height of that face. Only for a pad that goes up from its sketch, not reversed and not symmetric. The rule runs at the time of the change, so plates that were saved earlier are covered too. Diameters, positions in the plane and depths do not change.
+2. **Holes that go all the way through** (`through_all`) stay open through the whole new thickness.
+3. **Holes that do not go all the way through.** Options:
+   - **A. They follow the top face and keep their depth (recommended).** 5 mm deep stays 5 mm deep, measured from the face it was drilled in. The depth is a value the user gave; the height of the sketch is not, the code chose it.
+   - B. They stay where they are and the warning stays. Leaves the closed cavities and the 3 mm depth of today, and the user has to repair the part.
+   - C. They follow and the depth changes in proportion, or so that the floor under the hole stays equally thick. Changes an engineering value nobody asked to change (CLAUDE.md rule 5).
+   - D. The change is refused. Safe, but a plate with one blind hole could never change its thickness.
+4. **When keeping the depth changes the kind of hole.** With A, a 5 mm hole in a plate that becomes 4 mm goes through, and a hole given as 10 mm deep (not as `through_all`) in a 10 mm plate that becomes 12 mm no longer goes through. The change is not refused; the plan warns, and the user decides at the approval. Measured on the holes of the solid before and after, not read from the settings.
+5. **What the plan says.**
+   - Cut moved, still the same kind of hole: **no warning**. `SKETCH_PLANE_NOT_FOLLOWING` is not given for a sketch that moved. The report still lists the cut under affected features.
+   - Kind of hole changed: new warning code **`HOLE_END_CHANGED`**, once per feature, with one of two texts: "The holes of mount_holes did not go through the part before. After this change they do." or "The holes of mount_holes went through the part before. After this change they do not." Plan and web show the text as it is.
+   - Sketch that does not move (a cut that starts at another height, a pad on top of the plate, a reversed or symmetric pad): `SKETCH_PLANE_NOT_FOLLOWING` with today's text, unchanged.
+6. **Proof.** One more check in the result of `modify_parameter` for every moved sketch: `sketch_on_face_<sketch>` (expected and measured height, C3 tolerance); a `fail` is `GEOMETRY_VALIDATION_FAILED` and nothing is saved.
+7. **Contract number: 1.36**, additive. C18: the warning code `HOLE_END_CHANGED`, and when `SKETCH_PLANE_NOT_FOLLOWING` is still given. C14: the check `sketch_on_face_<sketch>` and the optional list `moved_sketches: [{sketch_id, from_mm, to_mm}]` in the result of `modify_parameter`. No new C2 error code, no new route, no migration, the report version stays 2. `affected_features` keeps its meaning and does not list the moved sketch.
+
+**Existing tests.** Two of them expect the old warning for 10 to 12 mm. Inputs stay, in each one the expectation changes from `assert any(` to `assert not any(`: `tests/adapters/test_features_freecad.py` (F04) and `tests/api/test_multi_parameter_changes_freecad.py` (CH-8).
+
+**Consequences.** The shared runtime changes, so the pinned drawing tests, the FreeCAD drawing tests and the fixtures are compared before and after (before: 111 passed, 133 passed, fixtures `f9b43b63fd60db1b`). The add-on for the open FreeCAD window holds a copy of the runtime and refuses to connect when it differs, so it has to be installed again before the next live demo. A user's own document is covered by the same rule when its cut starts exactly at the top of the changed pad. New tests: 5 mm deep holes at 12, 8 and 4 mm, 10 mm deep holes at 12 mm, a cut at another height that must not move.
+
+**Rejected.** Attaching the sketch to the top face of the solid (FreeCAD can renumber faces after a change, the hole could jump to another face). A formula in the document that ties the height to the pad (helps only plates made from now on, changes every new file and what the drawings read). Extending the cut upwards as well (hides the fault for through holes and does nothing for the others).
