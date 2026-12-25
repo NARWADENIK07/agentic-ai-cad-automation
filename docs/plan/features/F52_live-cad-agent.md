@@ -12,6 +12,8 @@
 > **Outline spec** from the v2 blueprint (`docs/plan/BLUEPRINT.md`, 2026-12-17). `/start-feature F52` inspects the code, rewrites this file into a detailed spec with the same headings, and waits for a go-ahead before building (WORKFLOW.md). Cold start: read `CLAUDE.md`, `PROGRESS.md`, `CONTRACTS.md`, `CODEMAP.md`, then only section 2.
 
 > **F57 builds the first part of this feature** (ADR D-068): the add-on, the local connection and drawing **new** documents. When F52 starts, remove what F57 already did. F52 keeps the chat panel, the selection and editing an open document.
+>
+> **From F57-LIVE-CHANGES** (deferred here by the owner, 2026-12-25; details in PROGRESS → Open issues): changes to an existing part must be visible in the FreeCAD window. Today they run in the background, also when the switch is on. Proposal: trial run in the background; after approval replay the steps on a copy in the window, compare with the approved report, save one revision. Needs an ADR and new C23 messages.
 
 ## 1. Goal
 
