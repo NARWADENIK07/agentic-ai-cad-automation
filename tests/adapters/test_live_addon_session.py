@@ -202,7 +202,7 @@ def test_an_edit_while_the_sketch_is_shown_is_a_conflict(window):
     window.drawer.shown = True
     answers = window.post("step", **step(0))
     window.timers.pop(0)[1]()  # drawn; now it is on the screen
-    assert answers == [] and window.timers[0][0] == 400
+    assert answers == [] and window.timers[0][0] == 1200
     window.drawer.edit(1)
     window.run_timers()
     assert code(answers[0][0]) == "CONFLICT"

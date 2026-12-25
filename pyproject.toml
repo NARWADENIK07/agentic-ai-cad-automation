@@ -17,6 +17,7 @@ pythonpath = ["."]
 markers = [
     "unit: no external dependency; runs everywhere",
     "freecad: needs a working FreeCAD command-line executable (skipped when absent)",
+    "freecad_gui: opens a FreeCAD window (F57); runs only with -m freecad_gui, never by default",
     "integration: needs an external service such as PostgreSQL",
     "ollama: needs a running Ollama model server",
     "onshape: needs a live Onshape account (ONSHAPE_ACCESS_KEY and ONSHAPE_SECRET_KEY); never run by default",

@@ -8,10 +8,12 @@ import os
 
 import FreeCAD as App
 import FreeCADGui as Gui
+from PySide6 import QtCore
 
 from .session import Refusal
 
 LABEL = "CAD Studio part"
+CAMERA_MS = 350  # the sketch editor turns the camera first; a zoom during that is lost
 
 
 class FreeCADDrawer:
@@ -107,12 +109,21 @@ class FreeCADDrawer:
             gui = Gui.getDocument(doc.Name)
             if sketch:
                 gui.setEdit(data["feature_id"])  # ``finish`` closes it
+                QtCore.QTimer.singleShot(CAMERA_MS, lambda: self._zoom(handle))
             else:
                 gui.activeView().viewIsometric()
-            gui.activeView().fitAll()
+                gui.activeView().fitAll()
         except Exception:
             pass  # the picture is not the result
         return sketch
+
+    def _zoom(self, handle):
+        doc = self._document(handle)
+        try:
+            if doc is not None and Gui.getDocument(doc.Name).getInEdit():
+                Gui.getDocument(doc.Name).activeView().fitAll()
+        except Exception:
+            pass  # the picture is not the result
 
     def finish(self, handle):
         """Close the sketch editor and the undo entry of the step."""

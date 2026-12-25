@@ -112,7 +112,7 @@ class LiveServer(QtCore.QObject):
         if socket.state() != QtNetwork.QAbstractSocket.SocketState.ConnectedState:
             socket.deleteLater()
             return
-        socket.readyRead.connect(socket.readAll)
+        socket.readyRead.connect(lambda s=socket: s.readAll())
         socket.readAll()
         socket.flush()
         QtCore.QTimer.singleShot(LINGER_MS, socket, socket.disconnectFromHost)

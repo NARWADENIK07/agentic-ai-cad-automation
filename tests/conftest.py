@@ -2,6 +2,7 @@
 
 - Tests marked ``freecad`` are skipped when no FreeCAD command-line
   executable can be found (see ``find_freecad_cmd``).
+- Tests marked ``freecad_gui`` run only when ``-m`` names them.
 - Every test without an external-service marker is tagged ``unit``, so
   ``python -m pytest -m unit`` selects the dependency-free suite.
 """
@@ -15,8 +16,16 @@ EXTERNAL_MARKERS = ("integration", "ollama")
 
 def pytest_collection_modifyitems(config, items):
     freecad_missing = find_freecad_cmd() is None
+    gui_wanted = "freecad_gui" in (config.option.markexpr or "")
 
     for item in items:
+        if item.get_closest_marker("freecad_gui"):
+            # They open a FreeCAD window, so only an explicit "-m freecad_gui" runs them (F57).
+            if not gui_wanted or freecad_missing:
+                reason = "opens a FreeCAD window; run with -m freecad_gui"
+                item.add_marker(pytest.mark.skip(reason=reason))
+            continue
+
         if item.get_closest_marker("freecad"):
             if freecad_missing:
                 item.add_marker(

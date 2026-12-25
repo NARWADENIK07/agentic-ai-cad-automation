@@ -23,6 +23,7 @@ RUN_IDLE_SECONDS = (
     120.0  # a run that nobody continued for this long no longer blocks a new one
 )
 MAX_RUNS_KEPT = 20
+SHOW_FACTOR = 3  # a sketch with its dimensions stays on the screen for this many pauses
 LIVE_OPERATIONS = (
     "create_sketch",
     "add_pad",
@@ -393,7 +394,8 @@ class LiveSession:
             refusal = self._unexpected(exc)
             self._answer(run, failure(refusal.code, refusal.message))
             return
-        self.schedule(self.pause_ms() if shown else 0, lambda: self._finish(run))
+        wait = SHOW_FACTOR * self.pause_ms() if shown else 0
+        self.schedule(wait, lambda: self._finish(run))
 
     def _finish(self, run):
         step = run.current
