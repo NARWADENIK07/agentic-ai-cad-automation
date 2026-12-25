@@ -6,7 +6,7 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 - Feature: none in progress. **F33 closed on 2026-12-24** (CAD-to-Drawing workspace, branch `feature/F33-drawing-workspace`, tag `F33-done`; contracts 1.33). Not verified on Windows (accepted by the owner). `main` does not contain F32 and F33 yet. What later features need: `features/F33_drawing-workspace.md`, section 8.
 - F32 closed on 2026-12-16. F31 closed on 2026-12-16 (Milestone M7 reached with caveats; tag `v0.1.0-beta.1`). F30 closed on 2026-12-16. F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
-- Next up: **F34** Drawing-to-CAD workspace (outline: write its detailed spec first). Chore CH-4 is proposed before it, CH-2 before F38 and F39 (Open issues). F29 is SKIPPED.
+- Next up: **the live demo, [`LIVE_DEMO_PLAN.md`](LIVE_DEMO_PLAN.md)** (ADR D-068): bring `main` up to date, measure a real model, then **F57**, F36 session 1, F58. Name the feature: `/start-feature F57`. After that: **F34** Drawing-to-CAD workspace (outline: write its detailed spec first). Chore CH-4 is proposed before it, CH-2 before F38 and F39 (Open issues). F29 is SKIPPED.
 - **Gate before F27: cleared 2026-12-15** by the timing chore on branch `chore/flaky-api-timing` (see the row at the end of Open issues for the cause and the evidence). F27 may start.
 - Previous: F27 closed on 2026-12-15 (Milestone M5 reached); F26 closed on 2026-12-15; F25 closed on 2026-12-15; F24 closed on 2026-12-15; F23 closed on 2026-12-15; F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
 
@@ -73,6 +73,8 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F54 | [Team collaboration](features/F54_team-collaboration.md) | 14 Team and production | F14, F18 | outline | NOT_STARTED | | | |
 | F55 | [Production platform: durable workers, storage and shared limits](features/F55_production-platform.md) | 14 Team and production | F13, F11 | outline | NOT_STARTED | | | |
 | F56 | [Observability, operations and hardening v2](features/F56_observability-hardening-v2.md) | 14 Team and production | F55, F30 | outline | NOT_STARTED | | | |
+| F57 | [Live view: approved plans drawn in an open FreeCAD window](features/F57_live-view-freecad.md) | 13 Live agent and desktop | F07, F10, F16 | detailed | NOT_STARTED | | | |
+| F58 | [MCP server: assistants propose, a person approves](features/F58_mcp-server.md) | 13 Live agent and desktop | F12, F14, F16, F57 | detailed | NOT_STARTED | | | |
 
 ## Work in progress
 

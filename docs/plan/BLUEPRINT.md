@@ -105,6 +105,8 @@ This blueprint **extends** the existing plan; it does not replace it. `00_MASTER
 | **M13 Live agent and desktop** | F51 Desktop v2 (Windows installer), F52 Live CAD Agent, F53 Multi-CAD verification (blocked on an account) | In-FreeCAD live copilot on an installed Windows app |
 | **M14 Team and production** | F54 Collaboration, F55 Production platform, F56 Observability and hardening v2 | Self-hosted team server with workers, backups and metrics |
 
+**Amended 2026-12-25 (ADR D-068):** F57 (live view, new documents only) and F58 (MCP server) are added to M13 and built before F34, with F36 session 1 between them. See [`LIVE_DEMO_PLAN.md`](LIVE_DEMO_PLAN.md).
+
 ### 5.2 Dependency graph
 
 ```mermaid

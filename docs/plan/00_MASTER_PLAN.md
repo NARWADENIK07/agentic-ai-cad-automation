@@ -153,6 +153,8 @@ Sequence is fixed by dependencies. There are no calendar dates here: a feature t
 | F54 | [Team collaboration](features/F54_team-collaboration.md) | 14 Team and production | F14, F18 | outline |
 | F55 | [Production platform: durable workers, storage and shared limits](features/F55_production-platform.md) | 14 Team and production | F13, F11 | outline |
 | F56 | [Observability, operations and hardening v2](features/F56_observability-hardening-v2.md) | 14 Team and production | F55, F30 | outline |
+| F57 | [Live view: approved plans drawn in an open FreeCAD window](features/F57_live-view-freecad.md) | 13 Live agent and desktop | F07, F10, F16 | detailed |
+| F58 | [MCP server: assistants propose, a person approves](features/F58_mcp-server.md) | 13 Live agent and desktop | F12, F14, F16, F57 | detailed |
 
 ## 7. The flagship test
 

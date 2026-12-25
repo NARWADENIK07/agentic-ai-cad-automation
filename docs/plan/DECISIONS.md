@@ -1252,3 +1252,18 @@ Decision:
 3. An old drawing has this warning and `FCSTD_SAMPLE_TITLE_BLOCK` (D-066).
 
 **Other decisions of the owner on that day:** holes on side faces are deferred, and the user guide says that they are listed as skipped; F33 may close without the Windows lines, and the known limits say "not verified on Windows"; ASME stays on the sheets A4 to A0 in F33, the sheets A to D are not built, and the known limits say so.
+
+## D-068 Live view and MCP before F34, in this repository
+**Status:** proposed 2026-12-25; accepted when the owner commits it.
+
+**Context.** Two outside plans proposed a new repository with a FreeCAD add-on, an MCP server, the OpenAI Agents SDK and a new state machine. This repository already has the contracts, the approval by plan hash, the executor, the web app and revisions. It does not have a visible FreeCAD, MCP, or any run with a real model. F52 waited for F51, F39 and F40 because it edits the user's open document.
+
+1. No new repository, no second orchestration framework. LangGraph stays.
+2. **F57** takes the part of F52 that needs none of those features: draw an approved plan in a **new** document in an open FreeCAD window. CLAUDE.md rule 7 is not amended. The reason for "live agent late" (BLUEPRINT 5.3) is about open files of the user, so it still holds for F52.
+3. The live window is an adapter (`freecad_live`) that draws in the window and leaves inspection, validation and export to the headless `FreeCADAdapter` on a saved copy. A spike showed that it works (`spikes/F57`).
+4. A box is planned as sketch and pad, like the plate, instead of a Part primitive. It gains constraints and an independent inspection. Built in F57.
+5. **F58** is a thin MCP client of our API for outside assistants, with a token that can propose, answer and read, and cannot approve. No tool per CAD step. Our own agent does not go through MCP.
+6. F36 is built in two sessions; the provider and the evaluation come first.
+7. Order: `main` up to date, measure a local model, F57, F36 session 1, F58, then F34 as before.
+
+**Not decided here:** contract numbers and versions (set in F57 and F58), the cloud model used for the demo.

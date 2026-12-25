@@ -23,6 +23,8 @@
 4. Each request records provider, model, prompt version, tokens, cost and latency.
 5. `python -m agent_core.eval --suite golden --model <id>` writes a report under `docs/plan/reports/`.
 
+**Two sessions (ADR D-068, 2026-12-25).** Session 1: the OpenAI-compatible provider, then Anthropic, the evaluation harness and the report, behind the existing gate `allow_external_data_transfer`. Session 2: project policy, consent text, budgets, usage ledger and the Settings panel. `/checkpoint` between them; F36 is DONE only after both. Check the model ids in `configs/model_providers.yaml` first: they were placeholders for the stubs.
+
 ## 2. Read first
 
 - `llm_gateway/`
