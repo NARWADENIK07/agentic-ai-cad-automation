@@ -10,6 +10,8 @@ Contracts version 1.15.
 ### Fixed
 - An assembly whose joint was not solved could pass validation (seen on FreeCAD 1.0.0). Every joint is now also checked
   against the two selected faces (`joint_faces_<joint_id>`).
+- A unit or a size that the request does not state is no longer taken from the language model; the person is asked. Numbers
+  that the model writes as text are read.
 - Assemblies are solved on FreeCAD 1.0.x, so they are no longer refused there. Drawings still need 1.1.
 
 ## [0.1.0-beta.1] - 2026-12-16

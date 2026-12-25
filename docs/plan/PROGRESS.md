@@ -4,9 +4,9 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: none in progress. **F33 closed on 2026-12-24** (CAD-to-Drawing workspace, branch `feature/F33-drawing-workspace`, tag `F33-done`; contracts 1.33). Not verified on Windows (accepted by the owner). `main` does not contain F32 and F33 yet. What later features need: `features/F33_drawing-workspace.md`, section 8.
+- Feature: none in progress. **F33 closed on 2026-12-24** (CAD-to-Drawing workspace, branch `feature/F33-drawing-workspace`, tag `F33-done`; contracts 1.33). Not verified on Windows (accepted by the owner). `main` contains F32 and F33 since 2026-12-25. The owner accepted F33 as closed in chat on 2026-12-25, with the 1.33 warning (D-067) and ASME on A4 to A0. What later features need: `features/F33_drawing-workspace.md`, section 8.
 - F32 closed on 2026-12-16. F31 closed on 2026-12-16 (Milestone M7 reached with caveats; tag `v0.1.0-beta.1`). F30 closed on 2026-12-16. F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
-- Next up: **the live demo, [`LIVE_DEMO_PLAN.md`](LIVE_DEMO_PLAN.md)** (ADR D-068): bring `main` up to date, measure a real model (done 2026-12-25: 13/22 on `llama3.1:8b`), then **F57**, F36 session 1, F58. Name the feature: `/start-feature F57`. After that: **F34** Drawing-to-CAD workspace (outline: write its detailed spec first). Chore CH-4 is proposed before it, CH-2 before F38 and F39 (Open issues). F29 is SKIPPED.
+- Next up: **the live demo, [`LIVE_DEMO_PLAN.md`](LIVE_DEMO_PLAN.md)** (ADR D-068): bring `main` up to date, measure a real model (done 2026-12-25: 13/22 on `llama3.1:8b`; 19 to 20 of 22 after chore CH-6), then **F57**, F36 session 1, F58. Name the feature: `/start-feature F57`. After that: **F34** Drawing-to-CAD workspace (parked by the owner on 2026-12-25; detailed spec on its branch, `00f8704`; red tests for its step 1 on `wip/drawing-intake-tests`, not to be merged, deleted or pushed). Chore CH-4 is proposed before it, CH-2 before F38 and F39 (Open issues). F29 is SKIPPED.
 - **Gate before F27: cleared 2026-12-15** by the timing chore on branch `chore/flaky-api-timing` (see the row at the end of Open issues for the cause and the evidence). F27 may start.
 - Previous: F27 closed on 2026-12-15 (Milestone M5 reached); F26 closed on 2026-12-15; F25 closed on 2026-12-15; F24 closed on 2026-12-15; F23 closed on 2026-12-15; F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
 
@@ -106,7 +106,7 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 
 **The owner's databases (rule of 2026-12-23):** never run a migration on `output/cadstudio.sqlite3` or on the stopped container `agentic-ai-cad-automation-postgres-1` and its volume. **Starting the app migrates the default database by itself** (`runtime_from_environment`), so set `CADSTUDIO_DATABASE_URL` to a scratch file for every run that could start it. PostgreSQL test: `docker run -d --name <own name> --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD=... -p 127.0.0.1::5432 postgres:16`, then `CADSTUDIO_TEST_POSTGRES_URL=postgresql+psycopg://... pytest -m integration tests/unit/test_migration_0009.py`, then remove only that container.
 
-- FreeCAD parts ran one at a time up to the close-out of F33. **From F34 on (owner, 2026-12-24): four groups at the same time, then the time-sensitive tests alone, one after another:** `tests/api/test_drawing_layout_freecad.py`, `tests/api/test_drawing_flow_freecad.py`, `tests/api/test_batches_freecad.py`, `tests/bridge/test_bridge_freecad.py`. Each group has a database of its own; use `-p no:cacheprovider`. Before the start: memory above 3 GB and load under 4 for 45 seconds. No time limit is changed.
+- FreeCAD parts ran one at a time up to the close-out of F33. **One part at a time still holds (owner, 2026-12-25); this replaces the line of 2026-12-24 that allowed four groups at the same time.** The time-sensitive tests are: `tests/api/test_drawing_layout_freecad.py`, `tests/api/test_drawing_flow_freecad.py`, `tests/api/test_batches_freecad.py`, `tests/bridge/test_bridge_freecad.py`. Each part has a database of its own; use `-p no:cacheprovider`. **Pushing a tag needs the owner's approval in chat (2026-12-25).** Before the start: memory above 3 GB and load under 4 for 45 seconds. No time limit is changed.
 - The tests without FreeCAD may run as three shards with a database each.
 - A failed real FreeCAD test stops the work and is shown to the owner. No picture baseline is updated without asking.
 
@@ -139,6 +139,24 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 
 - The test compares status and missing fields only. `plate_explicit_positions` and `plate_positions_count_mismatch` pass although the model gave `plate_edges` for "lower-left corner".
 - Earlier run: `eval/ollama-baseline` (`56c7bfd`, 2026-12-23), same model and same agent code, 30 other cases, stricter scoring, through to the built part: 13/30. The two rates cannot be compared directly; the failure patterns are the same.
+
+### CH-6: stricter checks on extracted values, before and after (2026-12-25, D-069)
+
+Model `llama3.1:8b`, digest `46e0c10c039e`, temperature 0. Cases, prompts and scoring scripts unchanged. Code: `deedc3e`.
+
+| Measurement | Before | After |
+|---|---|---|
+| 22 golden requests, official test | 13 | **19** (three more runs: 20, 20, 19) |
+| 30 cases of `eval/ollama-baseline` | 13 (`e0164aa`, 2026-12-23) | **19** |
+| Same recorded replies of 2026-12-23, first answer of the agent only | 13 | **21** |
+| Same recorded replies of 2026-12-25, first answer of the agent only | 13 | **19** |
+
+- The model's replies differ between runs although the temperature is 0, so single runs differ by a case or two. The two replay rows compare the code alone. In them the new code lost no correct value; the values it removed were B03's hole diameter and B05's height, both invented.
+- **Wrong part built and reported as completed: before B03 and D04, now D04 only** (CH-6-SHAPE). C01 and C05 were completed without asking about a contradiction in the request (CH-6-CONFLICT).
+- Golden cases that still fail: `plate_missing_hole_diameter` (the model leaves out the 10 mm distance; the invented diameter is now refused), `plate_conflicting_units`, and `modify_complete` in 2 of 4 runs (the model left out the new value in the run whose reply was recorded).
+- 30 cases that still fail: A01, A02, A04, B03, C01, C02, C04, C05, D03, D04, D05. The script approves every plan; a person can refuse one.
+- Tests on `deedc3e`, Linux, FreeCAD 1.1.4: without FreeCAD 2802 passed, 5 skipped, 2 expected failures; FreeCAD 287 passed, 1 skipped, one part at a time. Default database unchanged. Web tests not run (no web or API file changed).
+- Raw files, not in git: `output/evals/ch6/`.
 
 ### CH-1L: Linux baseline with FreeCAD 1.1.x (2026-12-22)
 
@@ -319,9 +337,13 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | F08 | Repair makes a second full-price call; usage sums both. No cost/budget limit yet | low | F10 |
 | F08 | ~~Text scrub covers `sk-` keys and `Bearer` tokens only~~ Partly resolved in F30: log text and exceptions are scrubbed for more shapes (L-02); the gateway's own prompt scrub was not changed | low | F30 |
 
-| F09 | ~~Ollama golden pass rate not measured: the live run was aborted after over 20 min on `qwen3:30b-a3b` (2 calls per case)~~ Measured 2026-12-25: **13/22 on `llama3.1:8b`**, below the 19 of `LIVE_DEMO_PLAN.md`, so F36 session 1 comes before the demo recording. Failed cases: Environment facts, "Golden set on a real model" | medium | F36 session 1 |
-| F09 | Numbers the model writes as text (`"12"`) pass the schema, then `_build_one` in `agent_core/requirements/verify.py` drops them without a note, so the user is asked again. 2 golden cases (`modify_complete`, `attachment_values_are_extracted`); also A06 and B06 of `eval/ollama-baseline` | medium | own chore or F36 session 1 |
-| F09 | The checks accept two kinds of invented input: a number reused for another field (edge distance as hole diameter) and a unit that is not in the quoted words. Golden cases `plate_missing_hole_diameter`, `plate_values_without_units` | high | F36 session 1 (check for invented values) |
+| F09 | ~~Ollama golden pass rate not measured~~ Measured 2026-12-25 on `llama3.1:8b`: 13/22 before CH-6, 19, 20, 20 and 19 of 22 in four runs after it. The limit of `LIVE_DEMO_PLAN.md` is 19, so it is reached without a margin. Failed cases: Environment facts, "Golden set on a real model" and "CH-6" | medium | F36 session 1 |
+| F09 | **RESOLVED 2026-12-25 by CH-6 (D-069).** Numbers the model writes as text (`"12"`) were dropped without a note. They are read now; `"1,000"` is still refused, because it can mean one or one thousand | - | done |
+| F09 | **RESOLVED 2026-12-25 by CH-6 (D-069)** for the cases found: a unit that the text does not state, and a number that the text gives to another field, are no longer accepted. Not every invention can be seen this way: see CH-6-SHAPE and CH-6-CONFLICT | - | done |
+| CH-6-SHAPE | The model calls an unsupported shape a supported one, and nothing checks it. Case D04 ("L-shaped bracket, 60 mm by 40 mm, 5 mm thick") is still built as a solid 60 x 40 x 5 mm block and reported as completed. D03 (tube) and D05 (sphere) are read as cylinders and stop only at a question. The person sees it only in the plan | high | F36 session 1, or an own chore before the demo |
+| CH-6-CONFLICT | A second value that the model does not report is not noticed: C05 ("10 cm long (120 mm)") is built 100 mm long, and in one run C01 used 150 mm and did not ask about 120 mm. Same cause: golden case `plate_conflicting_units` | medium | F36 session 1 |
+| CH-6-GLUED | Older than CH-6: numbers joined to a letter are not read (`30x50x20 mm` reads only 30; `Ø8 mm`), so the person is asked again. Expected failures in `tests/unit/test_written_values.py` | low | as needed |
+| F33-WIZARD-SECTION | Step 9 of the F33 demonstration (logged on the owner's request, 2026-12-25): the wizard proposes no section for the mounting plate, because it has through holes only, and offers no way to add one. The section and the detail of the demonstration were made through the API | low | next change of the drawing wizard |
 | F09 | Prompts untuned against a real model; extraction needs span/number discipline that small models may miss | medium | F10 / prompt tuning after the pass rate is known |
 | F09 | Attachments are plain text only; no PDF/drawing parsing | low | F25 |
 | F09 | Hole positions from offsets are not expanded to coordinates; `hole_reference` is not tied to a CAD-IR coordinate system | medium | F10 |

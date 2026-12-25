@@ -1267,3 +1267,19 @@ Decision:
 7. Order: `main` up to date, measure a local model, F57, F36 session 1, F58, then F34 as before.
 
 **Not decided here:** contract numbers and versions (set in F57 and F58), the cloud model used for the demo.
+
+## D-069 CH-6: a value is kept only when the text states it, with that unit, for that field
+**Status:** proposed 2026-12-25, approval by the owner pending. Chore CH-6, branch `chore/CH-6-extraction-guards`. No contract change: the same fields, reasons and error codes.
+
+**Context.** `llama3.1:8b` added units that the user did not write, used one number for two fields, and wrote numbers as text, which our code dropped. The checks looked only for the number inside the quoted words. The owner supplied a patch (`ac2564c`); its review found new faults in it, corrected in `deedc3e` with a test for each.
+
+1. **Unit.** The unit of a length and of hole positions must be written in the source: after the number, shared by a list ("120 x 80 x 10 mm", "50, 30 and 20 mm"), before it ("length in mm: 50") or for all ("dimensions in mm"). No unit written: `unit_missing`. Another unit written: the value is dropped and asked.
+2. **Field.** The words after a number can give it to a use: distance ("from the edges"), hole ("8 mm holes") or size ("10 mm thick"). Another field may not take it. `new_value` may take any.
+3. **One number, one field.** Thickness, hole diameter and edge distance may not share one written number with another size. Two sides of a square plate or a cube may.
+4. **Numbers as text** are read when they are only a number. `1,000` is refused: it can mean one or one thousand.
+5. **Reference.** When the model leaves out `hole_reference`, code reads it from "<distance> from the edges" in the request. Not when the text also measures from a corner or the center, and not when the model reported two references: that stays a conflict. "From the center" is never stored as edges, and the reverse.
+6. The checks look at patterns of English words. An unknown wording leads to a question, not to a value.
+
+**Rejected.** Changing the prompt or the cases (the comparison would be lost). Letting the model check itself.
+
+**Not solved:** an unsupported shape called a box or a cylinder (CH-6-SHAPE), a contradiction that the model does not report (CH-6-CONFLICT), numbers joined to a letter (CH-6-GLUED).
