@@ -72,8 +72,8 @@ def test_a_plain_change_is_measured_against_the_request_and_saved(world):
     (check,) = [c for c in checks if c["id"].startswith("requested_")]
     assert check["status"] == "pass" and check["expected"] == 12
     assert check["measured"] == pytest.approx(12, abs=0.01)
-    # CH-8-HOLES-FIXED: the holes do not follow the thickness, and the plan says it in words
-    assert any("mount_holes_sketch" in line for line in plan["limitations"])
+    # CH-8-HOLES-FIXED: the holes follow the thickness (D-073), so the plan does not warn about them
+    assert not any("mount_holes_sketch" in line for line in plan["limitations"])
     done = chat.approve(view)
     assert done["error"] is None
     assert measured(root, chat.file(plate)) == pytest.approx([120, 80, 12], abs=0.01)

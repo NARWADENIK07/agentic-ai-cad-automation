@@ -39,7 +39,9 @@ What does not work yet or has not been checked, in plain words. The security reg
   one revision, and nothing is saved when one of them fails. Plain size words work on boxes and plates the studio made; for other
   parts use the parameter's full name. Give the new value, not a difference ("by 20 mm"). Check the document and the old and new
   values in the plan before you approve. The result is measured: a part that does not have the size you asked for is refused. When
-  a plate gets thicker its holes keep their old height and may be closed; the plan warns about it. Changes are not drawn in the FreeCAD window.
+  a plate gets thicker or thinner, the holes and cuts on its top face follow and keep their depth; the plan warns when a hole goes
+  through after the change and did not before, or the other way round. Cuts that start at another height do not follow; the plan
+  warns about them. Changes are not drawn in the FreeCAD window.
 - **Knowledge search, drawing OCR:** need optional packages that the container image does not include; knowledge search
   against the Compose Ollama service is not wired (the embedder address is fixed to localhost).
 
