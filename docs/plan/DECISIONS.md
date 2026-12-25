@@ -1269,7 +1269,7 @@ Decision:
 **Not decided here:** contract numbers and versions (set in F57 and F58), the cloud model used for the demo.
 
 ## D-069 CH-6: a value is kept only when the text states it, with that unit, for that field
-**Status:** proposed 2026-12-25, approval by the owner pending. Chore CH-6, branch `chore/CH-6-extraction-guards`. No contract change: the same fields, reasons and error codes.
+**Status:** accepted by the owner (2026-12-25), the patch `ac2564c` and the corrections `deedc3e`. Chore CH-6, branch `chore/CH-6-extraction-guards`. No contract change: the same fields, reasons and error codes.
 
 **Context.** `llama3.1:8b` added units that the user did not write, used one number for two fields, and wrote numbers as text, which our code dropped. The checks looked only for the number inside the quoted words. The owner supplied a patch (`ac2564c`); its review found new faults in it, corrected in `deedc3e` with a test for each.
 
@@ -1282,4 +1282,4 @@ Decision:
 
 **Rejected.** Changing the prompt or the cases (the comparison would be lost). Letting the model check itself.
 
-**Not solved:** an unsupported shape called a box or a cylinder (CH-6-SHAPE), a contradiction that the model does not report (CH-6-CONFLICT), numbers joined to a letter (CH-6-GLUED).
+**Not solved:** an unsupported shape called a box or a cylinder (CH-6-SHAPE, chore CH-7), a contradiction that the model does not report (CH-6-CONFLICT), numbers joined to a letter (CH-6-GLUED).
