@@ -25,7 +25,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agent_core.requirements.fields import FIELDS, INTENTS, FieldSpec, Kind
 from agent_core.requirements.models import MissingItem, Requirement
-from agent_core.requirements.numbers import canonical_unit, number_in_text
+from agent_core.requirements.numbers import (
+    canonical_unit,
+    number_in_text,
+    plain_number,
+    written_lengths,
+)
 from common.config import Tolerances
 from common.units import LENGTH_TO_MM
 
@@ -71,6 +76,16 @@ class Source:
         return "user" if self.label == "request" else "extracted"
 
 
+# A number followed by "from the edges" is a distance. Only these fields may use it.
+DISTANCE_FIELDS = frozenset({"hole_edge_offset", "hole_offset_x", "hole_offset_y"})
+# "10 mm from the edges" states the reference. "Equally spaced from the edges" has no distance and still asks.
+_FROM_EDGES = re.compile(
+    r"\d\s*(?:mm|cm|m|in|inch|inches|ft|\")?\s*"
+    r"(from\s+(?:the\s+|each\s+|all\s+)?(?:plate\s+)?edges?\b)",
+    re.IGNORECASE,
+)
+
+
 def _norm(text: str) -> str:
     return _WS.sub(" ", text).strip().lower()
 
@@ -97,6 +112,9 @@ def _build_one(
     base = {"field": spec.name, "kind": spec.kind.value, "provenance": source.provenance,
             "source": source.label, "span": span.strip()}  # fmt: skip
 
+    if spec.kind in (Kind.LENGTH, Kind.COUNT):
+        value = plain_number(value)  # some models write 12 as "12"
+
     if spec.kind is Kind.LENGTH:
         if (
             isinstance(value, bool)
@@ -119,6 +137,19 @@ def _build_one(
                 "unit_invalid",
                 f"The unit {item.unit!r} for the {spec.label} is not supported. Use mm, cm, m, in or ft.",
             )
+        written = written_lengths(float(value), span, source.text)
+        if spec.name not in DISTANCE_FIELDS:
+            written = [w for w in written if not w.is_distance]
+        if not written:
+            return None
+        if all(w.unit is None for w in written):
+            return _issue(
+                spec.name,
+                "unit_missing",
+                f"The {spec.label} was given as {value:g} without a unit. Which unit: mm, cm, m, in or ft?",
+            )
+        if unit not in {w.unit for w in written}:
+            return None
         mm = float(value) * LENGTH_TO_MM[unit]
         if mm <= 0:
             return None
@@ -194,6 +225,21 @@ def _display(req: Requirement) -> str:
     return f'{req.value} ("{req.span}")'
 
 
+def _drop_borrowed_diameter(requirements: dict[str, Requirement], request: str) -> None:
+    """Drop a hole diameter whose only written number already belongs to another size of the part."""
+    hole = requirements.get("hole_diameter")
+    if hole is None or hole.source != "request":
+        return
+    others = [
+        r for n, r in requirements.items()
+        if n != "hole_diameter" and n not in DISTANCE_FIELDS and r.kind == Kind.LENGTH.value and _same(r, hole)
+    ]  # fmt: skip
+    free = [w for w in written_lengths(None, request, request) if not w.is_distance and w.mm is not None
+            and abs(w.mm - float(hole.value)) <= Tolerances().linear_mm]  # type: ignore[arg-type]  # fmt: skip
+    if others and len(free) <= len(others):
+        del requirements["hole_diameter"]
+
+
 def build_requirements(
     intent: str,
     extraction: ExtractionResult,
@@ -247,6 +293,14 @@ def build_requirements(
                     f"{_display(other)}. Which one is correct?",
                 )
             )
+    _drop_borrowed_diameter(requirements, request)
+    if "hole_reference" in allowed and "hole_reference" not in requirements:
+        found = _FROM_EDGES.search(request)
+        if found:  # the user's own words, read by code
+            requirements["hole_reference"] = Requirement(
+                field="hole_reference", kind=Kind.ENUM.value, value="plate_edges",
+                provenance="user", source="request", span=found.group(1),
+            )  # fmt: skip
     # A unit problem on a field that another entry already settled is noise.
     issues = [
         i for i in issues if i.reason == "conflict" or i.field not in requirements
