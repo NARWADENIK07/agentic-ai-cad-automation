@@ -102,6 +102,15 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 5. **CH-7 before the acceptance recording** (owner). Then the recording of the box and the plate on the owner's desktop.
 6. Full gate, then `/finish-feature`.
 
+**Owner's rules for F57 (chat, 2026-12-25)**
+- Ask the owner to open FreeCAD's window and wait; do not open one. Never close a FreeCAD window or program this session did not start.
+- Ask before installing anything (virtual display, conda, AppImage). Nothing new in the requirement files except what the spec names.
+- **Do not go on with stage C or D until the owner says so.** Stage C was already committed (`706613b`) when this arrived: the owner decides whether it stays.
+- CH-7 comes before the acceptance recording and before F58.
+- A failed real FreeCAD test stops the work and is shown to the owner. Windows stays unverified.
+- Push only F57 branches, and only when the owner says; a tag needs approval. The F34 spec branch was pushed once as a backup (`00f8704`); `wip/drawing-intake-tests` stays unpushed.
+- Not followed before these rules arrived: the session opened FreeCAD windows by itself (stage A and `tests/gui`, all started and closed by it), and the 45-second quiet check was not made before the FreeCAD parts. `tests/gui` starts its own FreeCAD, so it needs the owner's word each time, or a change so that it uses a window the owner opened.
+
 **Open for the owner:** ADR D-070 is proposed, not accepted (it includes the limits L-23 and L-24 of the security register). The add-on is **not** installed in the owner's FreeCAD; the tests load it from a folder of their own.
 
 **Commands**
