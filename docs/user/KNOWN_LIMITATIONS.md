@@ -35,7 +35,8 @@ What does not work yet or has not been checked, in plain words. The security reg
   the Snap build of FreeCAD 1.1.4 only; not on Windows. Off until the server has `CADSTUDIO_LIVE_HOME` set, because everyone
   who may create requests can then draw in that window. One plan at a time; others wait up to 30 s.
 - **Imported geometry:** recognised holes and extrusions are guesses. Multi-solid STEP is one shape; IGES must close one shell.
-- **Change requests:** one length per request.
+- **Change requests:** one length per request. Use the parameter's full name: on a box or plate the plain word "length" means the
+  height or thickness. Check the old and new value in the plan before you approve. Changes are not drawn in the FreeCAD window.
 - **Knowledge search, drawing OCR:** need optional packages that the container image does not include; knowledge search
   against the Compose Ollama service is not wired (the embedder address is fixed to localhost).
 

@@ -130,7 +130,16 @@ Measured on a copy: 1689 tests in `tests/agent`, `tests/unit` and `tests/api/tes
 
 ## 8. Handoff
 
-Record in PROGRESS: Snap findings, time per step on the owner's machine, open issues, and what F52 can reuse.
+Closed 2026-12-25. Results and the rehearsal: PROGRESS, ledger row F57 and Environment facts ("F57 stage A", "F57 acceptance").
+
+- **Switch it on:** the server needs `CADSTUDIO_LIVE_HOME` (a full path, normally `/home/<user>/CADStudioLive`); without it the window is never used (D-070). Install: `scripts/install_freecad_addon.py`. After a change to `cad_engine/runtime/freecad_runtime.py` install again, because `hello` compares the hash of that file.
+- **Time:** plate from approval to revision 4.5 s with pauses of 400 ms, of which 2 s are pauses; saving a copy about 8 ms.
+- **Snap:** the add-on folder is `~/snap/freecad/common/Mod/`; Snap FreeCAD cannot read `/tmp`; the real home is in `SNAP_REAL_HOME`.
+- **Stored documents** carry the adapter `freecad` (`document_adapter_id`), so changes, exports and drawings run without the window.
+- **F52 can reuse:** `session.py` (rules, no Qt or FreeCAD), `server.py`, the one undo entry per step in `drawer.py`, the check for edits by hand, and the C23 messages. Missing for it: opening a saved file and `modify_parameter`.
+- **F58:** the live view works with bearer tokens (`tests/api/test_live_view_api.py`).
+- **Tests:** `-m freecad_gui tests/gui` opens a FreeCAD window of its own (20 s); ask the owner first.
+- **Open issues:** `CH-8`, `F57-LIVE-CHANGES`, `F57-MIDPLANE`, `F57-REFUSAL-HINT`.
 
 ## 9. Complexity and risks
 
