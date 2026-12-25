@@ -1320,3 +1320,23 @@ Decision:
 **Rejected.** Changing the prompt (the comparison would be lost, and the model still decides). Asking the model a second time. Asking "did you mean a box?" (it invites a wrong part).
 
 **Not solved:** a shape described without any of these words ("a box with one corner missing"), a second value that the model does not report (CH-6-CONFLICT).
+
+## D-072 CH-8: several dimensions are one change, read from the user's words, on the part of the chat
+**Status:** accepted by the owner (2026-12-25), in chat, before the fix was built. Chore CH-8, branch `chore/CH-8-multi-parameter-changes`.
+
+**Context.** Found in the F57 rehearsal. A change request holds one name and one value, so "length 120, width 80, height 40" is read as a contradiction. The recorded answers of `llama3.1:8b` show that the model cannot be asked for the pairs: it left out the third value, changed the quoted words, and for "Set the length to 120 mm" named no parameter. On a box "length" matched only `base_pad.length`, so the height became 120 mm.
+
+1. **Code reads the pairs.** Each length in the request belongs to the dimension word written next to it ("length to 120 mm", "Width: 80 mm", "12 mm thick"). The model still chooses the intent. Its name and value are used only when the text gives no pair and they are one name and one value. A length that belongs to no word is asked, never dropped.
+2. **A contradiction** is two different values for the same dimension. The question names the dimension and both values.
+3. **Words to dimensions**, for parts the studio made: length and width are `box_length`, `box_width`, `plate_length`, `plate_width`; height of a box and thickness of a plate are the length of `base_pad`. "Thickness" of a box, "height" of a plate, and any part without these names: the user is asked, with the choices and their present values. `find_parameter` stays as it is for exact names.
+4. **Document.** A name that the user calls a document ("document box") counts as written. Otherwise the parts made or changed in this chat come first: one that fits is used, several are asked. Only without any does the old rule apply. The plan shows the document.
+5. **One change.** `POST /changes` takes `changes: [{feature_id, parameter, new_value}]`, 1 to 20, as an alternative to the three single fields, which stay. The same parameter twice is `INVALID_PARAMETERS`. All steps run on one staged copy, in the order written; the first failure fails the whole request and nothing is saved. One report, one hash, one approval, one revision. Approval runs all steps again and compares, as today.
+6. **Report version 2:** `changes[]` lists every change. `change` stays and holds the first one, so older reports and readers still work. The web shows all of them.
+7. **Number words** are read in English up to 999 ("one hundred and twenty millimeters"). Anything else is asked.
+8. **Answers.** A unit or a bare number is not accepted as a parameter name; the question comes back with the choices.
+
+**Consequences.** Contracts 1.35 (C18, C11). No migration: `change_requests.request` is JSON. A change that is valid only at the end (for example a smaller plate whose holes move after it) can fail at a step in between; the report says at which.
+
+**Rejected.** One request per dimension (three approvals, and a half-changed part when the second fails). A better prompt alone (the model decides which value belongs to which name).
+
+**Not solved here:** changes are not drawn in the FreeCAD window (F57-LIVE-CHANGES).
