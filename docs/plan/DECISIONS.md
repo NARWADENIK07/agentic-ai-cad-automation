@@ -1285,7 +1285,7 @@ Decision:
 **Not solved:** an unsupported shape called a box or a cylinder (CH-6-SHAPE, chore CH-7), a contradiction that the model does not report (CH-6-CONFLICT), numbers joined to a letter (CH-6-GLUED).
 
 ## D-071 CH-7: a shape that the studio cannot build is refused, from the user's own words
-**Status:** proposed 2026-12-25; waits for the owner. Chore CH-7, branch `chore/CH-7-unsupported-shapes`. No contract change: the code `CAPABILITY_UNSUPPORTED` with the new `details.reason` value `unsupported_shape`. (D-070 is on the F57 branch.)
+**Status:** accepted by the owner (2026-12-25). Chore CH-7, branch `chore/CH-7-unsupported-shapes`. No contract change: the code `CAPABILITY_UNSUPPORTED` with the new `details.reason` value `unsupported_shape`. (D-070 is on the F57 branch.)
 
 **Context.** `llama3.1:8b` calls an L-shaped bracket a box, and a tube and a sphere cylinders. Nothing compared that with the request. Replayed with the recorded answers and a person who answers and approves, all three were built and reported as completed. The geometry check compares the part with the plan, so it cannot see that the plan is wrong.
 
