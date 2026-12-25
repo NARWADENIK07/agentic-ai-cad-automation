@@ -17,6 +17,9 @@ reach a plan.
 
 ## Chat and approval
 
+The chat can build three things: a rectangular plate with holes, a box and a plain cylinder. Name the one you want, in English.
+Anything else (an L-shaped bracket, a tube, a sphere, a box with a slot or rounded edges) is refused with the word that ruled it out.
+
 Needs a model server (Ollama by default). Say what you want; answer the questions it asks; read the plan card; **Approve**,
 **Edit** or **Reject**. **Stop** cancels a running job and kills the CAD process. Values the assistant assumed are marked
 and must be ticked before you can approve.

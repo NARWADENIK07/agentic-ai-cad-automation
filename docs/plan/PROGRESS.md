@@ -4,9 +4,9 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 ## Current focus
 
-- Feature: **F57 in progress** (stages A to D and the user docs built; CH-7, the add-on install and the owner's recording are next; see Work in progress). **F33 closed on 2026-12-24** (CAD-to-Drawing workspace, branch `feature/F33-drawing-workspace`, tag `F33-done`; contracts 1.33). Not verified on Windows (accepted by the owner). `main` contains F32 and F33 since 2026-12-25. The owner accepted F33 as closed in chat on 2026-12-25, with the 1.33 warning (D-067) and ASME on A4 to A0. What later features need: `features/F33_drawing-workspace.md`, section 8.
+- Feature: **F57 in progress** (stages A to D and the user docs built, CH-7 merged; the add-on install and the owner's recording are next; see Work in progress). **F33 closed on 2026-12-24** (CAD-to-Drawing workspace, branch `feature/F33-drawing-workspace`, tag `F33-done`; contracts 1.33). Not verified on Windows (accepted by the owner). `main` contains F32 and F33 since 2026-12-25. The owner accepted F33 as closed in chat on 2026-12-25, with the 1.33 warning (D-067) and ASME on A4 to A0. What later features need: `features/F33_drawing-workspace.md`, section 8.
 - F32 closed on 2026-12-16. F31 closed on 2026-12-16 (Milestone M7 reached with caveats; tag `v0.1.0-beta.1`). F30 closed on 2026-12-16. F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
-- Next up: **the live demo, [`LIVE_DEMO_PLAN.md`](LIVE_DEMO_PLAN.md)** (ADR D-068): bring `main` up to date, measure a real model (done 2026-12-25: 13/22 on `llama3.1:8b`; 19 to 20 of 22 after chore CH-6), then **F57** (chore **CH-7** before its acceptance recording and before F58), F36 session 1, F58. Name the feature: `/start-feature F57`. After that: **F34** Drawing-to-CAD workspace (parked by the owner on 2026-12-25; detailed spec on its branch, `00f8704`; red tests for its step 1 on `wip/drawing-intake-tests`, not to be merged, deleted or pushed). Chore CH-4 is proposed before it, CH-2 before F38 and F39 (Open issues). F29 is SKIPPED.
+- Next up: **the live demo, [`LIVE_DEMO_PLAN.md`](LIVE_DEMO_PLAN.md)** (ADR D-068): bring `main` up to date, measure a real model (done 2026-12-25: 13/22 on `llama3.1:8b`; 19 to 20 of 22 after chore CH-6), then **F57** (chore **CH-7** done, D-071; it must be merged into the F57 branch before the recording), F36 session 1, F58. Name the feature: `/start-feature F57`. After that: **F34** Drawing-to-CAD workspace (parked by the owner on 2026-12-25; detailed spec on its branch, `00f8704`; red tests for its step 1 on `wip/drawing-intake-tests`, not to be merged, deleted or pushed). Chore CH-4 is proposed before it, CH-2 before F38 and F39 (Open issues). F29 is SKIPPED.
 - **Gate before F27: cleared 2026-12-15** by the timing chore on branch `chore/flaky-api-timing` (see the row at the end of Open issues for the cause and the evidence). F27 may start.
 - Previous: F27 closed on 2026-12-15 (Milestone M5 reached); F26 closed on 2026-12-15; F25 closed on 2026-12-15; F24 closed on 2026-12-15; F23 closed on 2026-12-15; F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
 
@@ -97,11 +97,12 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 - FreeCAD parts that the box plan touches: 65 passed, 1 skipped, no failure, one part at a time (agent 5, API 22, desktop 1, bridge 1, e2e 4, four adapter files 32).
 - Web after stage D: Vitest 171, Playwright 125, `tsc` clean.
 - Drawing part on FreeCAD and pinned hashes: 133 passed in 21 files, one at a time after a 45 s quiet check; pinned hashes 111 passed; every file under `tests/fixtures` unchanged. Without FreeCAD after stage D: 2890 passed, 13 skipped, 2 expected failures. OpenAPI and capability matrix in step; default database unchanged.
+- **After merging `main` with CH-7 (`8f5ba32`), before the push:** without FreeCAD 2938 passed, 13 skipped, 2 expected failures; Vitest 171; drawing part again 133 passed, pinned hashes 111, fixtures unchanged; the other FreeCAD parts that go through the chat passed. `tests/gui` not run again: it needs a window the owner opens.
 - **Not run yet:** the other FreeCAD parts (assemblies, conversion), PostgreSQL, Ollama, Windows, a virtual display (`xvfb-run` is not installed here).
 
 **Next steps, in order** (owner, 2026-12-25)
 1. Push F57 only after the drawing part on FreeCAD and the pinned hashes pass; a changed fixture stops the work.
-2. **CH-7** on `chore/CH-7-...` from `main`: red tests first for D04, D03 and D05, evidence, CI green, then ask the owner before fast-forwarding `main`. Then merge `main` into the F57 branch.
+2. **CH-7** done (D-071 accepted by the owner), in `main` and merged into this branch.
 3. Ask before installing the add-on into the owner's Snap FreeCAD, and say what is copied.
 4. The owner makes the acceptance recording: give the exact steps and wait. Use `CADSTUDIO_AUTH_MODE=required`.
 5. Full gate, one part at a time, then `/finish-feature`. No tag push without approval.
@@ -209,6 +210,22 @@ FreeCAD 1.1.4 (Snap, revision 2904), the owner's desktop (Wayland session; FreeC
 - Undo: one entry per step, undo to an empty document and redo to the same volume.
 - Flagship plate from approval to the saved revision: 4.5 s, of which 2 s are the pauses (400 ms setting; a sketch stays for three pauses). Saving a copy of a small document takes about 8 ms.
 - FreeCAD prints that `Midplane` is deprecated in favour of `SideType` (`_extrude`, `_op_add_hole`); for F37.
+
+### CH-7: unsupported shapes are refused, before and after (2026-12-25, D-071)
+
+Same model, cases, prompts and scoring scripts as for CH-6.
+
+| Measurement | After CH-6 | After CH-7 |
+|---|---|---|
+| D03 tube, D04 L-shaped bracket, D05 sphere: recorded answers, a person who answers and approves | all three built and reported as completed | **all three refused** (`CAPABILITY_UNSUPPORTED`, `unsupported_shape`) |
+| 30 cases of `eval/ollama-baseline`, real model | 19 | **22**; the difference is exactly D03, D04 and D05 |
+| 22 golden requests, real model | 19, 20, 20, 19 | 19 (the same three known failures) |
+
+- The model still answers `create_cylinder`, `create_box` and `create_cylinder` for the three; the code refuses after one model call. No request that should be built was refused in either set.
+- The 30-case script ran without its `--scored` flag, which wants every file committed: documents were being edited. The agent code was committed and unchanged.
+- Tests on Linux, FreeCAD 1.1.4: without FreeCAD 2850 passed, 5 skipped, 2 expected failures; the FreeCAD parts that go through the chat 33 passed, one part at a time (agent 5, desktop 1, bridge 1, e2e 4, API 22). The adapter tests on FreeCAD were not run: no adapter or engine file changed. Web tests not run: no web or API file changed. Default database unchanged.
+- Still failing in the 30 cases: A01, A02, A04, B03, C01, C02, C04, C05 (questions too many or a contradiction not seen, CH-6-CONFLICT).
+- Raw files, not in git: `output/evals/ch7/`.
 
 ### CH-1L: Linux baseline with FreeCAD 1.1.x (2026-12-22)
 
@@ -393,8 +410,9 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | F09 | ~~Ollama golden pass rate not measured~~ Measured 2026-12-25 on `llama3.1:8b`: 13/22 before CH-6, 19, 20, 20 and 19 of 22 in four runs after it. The limit of `LIVE_DEMO_PLAN.md` is 19, so it is reached without a margin. Failed cases: Environment facts, "Golden set on a real model" and "CH-6" | medium | F36 session 1 |
 | F09 | **RESOLVED 2026-12-25 by CH-6 (D-069).** Numbers the model writes as text (`"12"`) were dropped without a note. They are read now; `"1,000"` is still refused, because it can mean one or one thousand | - | done |
 | F09 | **RESOLVED 2026-12-25 by CH-6 (D-069)** for the cases found: a unit that the text does not state, and a number that the text gives to another field, are no longer accepted. Not every invention can be seen this way: see CH-6-SHAPE and CH-6-CONFLICT | - | done |
-| CH-6-SHAPE | The model calls an unsupported shape a supported one, and nothing checks it. Case D04 ("L-shaped bracket, 60 mm by 40 mm, 5 mm thick") is still built as a solid 60 x 40 x 5 mm block and reported as completed. D03 (tube) and D05 (sphere) are read as cylinders and stop only at a question. The person sees it only in the plan | high | CH-7 |
-| CH-7 | **New chore, not started (owner, 2026-12-25).** A shape that the studio cannot build, such as an L-shaped bracket, must be refused or asked about; it must never be built as a box and reported as completed (CH-6-SHAPE, case D04 of `eval/ollama-baseline`; D03 and D05 are the same fault). **Must be done before the F57 acceptance recording and before F58.** | high | before the F57 recording and F58 |
+| CH-6-SHAPE | **RESOLVED 2026-12-25 by CH-7 (D-071).** The model called an unsupported shape a supported one, and nothing checked it. Replayed with a person who answers and approves, D03 (tube) and D05 (sphere) were built as cylinders and reported as completed too, not only D04 | - | done with CH-7 |
+| CH-7 | **DONE 2026-12-25** (branch `chore/CH-7-unsupported-shapes`, D-071 accepted by the owner, who also approved the fast-forward of `main`). A shape that the studio cannot build is refused from the user's own words. Evidence: Environment facts, "CH-7". Merge `main` into the F57 branch before the F57 recording | - | done |
+| CH-7-REST | Not caught by D-071: a shape described without any of the listed words ("a box with one corner missing"). Refused although harmless: a request that is not in English, and "a box for an L-shaped bracket" | medium | F36 |
 | CH-6-CONFLICT | A second value that the model does not report is not noticed: C05 ("10 cm long (120 mm)") is built 100 mm long, and in one run C01 used 150 mm and did not ask about 120 mm. Same cause: golden case `plate_conflicting_units` | medium | F36 session 1 |
 | CH-6-GLUED | Older than CH-6: numbers joined to a letter are not read (`30x50x20 mm` reads only 30; `Ø8 mm`), so the person is asked again. Expected failures in `tests/unit/test_written_values.py` | low | as needed |
 | F33-WIZARD-SECTION | Step 9 of the F33 demonstration (logged on the owner's request, 2026-12-25): the wizard proposes no section for the mounting plate, because it has through holes only, and offers no way to add one. The section and the detail of the demonstration were made through the API | low | next change of the drawing wizard |

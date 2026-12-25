@@ -57,6 +57,7 @@ tokens, or your documents unless asked. Logs redact known secret shapes, not eve
 
 ## Common problems
 
+- **"The studio cannot build this shape yet"** or **"does not name a shape"** (`CAPABILITY_UNSUPPORTED`): the chat builds a rectangular plate with holes, a box or a plain cylinder. If your part is one of them, name it and leave out the quoted word, for example what the part is for.
 - **Compose will not start, says a variable is missing:** set `CADSTUDIO_AUTH_SECRET` in `.env`.
 - **Blank page at `http://127.0.0.1:8000`:** the image has no web build, or `CADSTUDIO_WEB_DIST` points at an empty folder. The server prints a message naming the variable at start.
 - **Port in use:** set `CADSTUDIO_PORT` in `.env`.

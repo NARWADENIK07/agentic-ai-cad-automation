@@ -1,0 +1,139 @@
+"""Does the user's own text ask for a shape the studio can build? (CH-7, ADR D-071)
+
+The model picks the intent, and a small model calls an L-shaped bracket a box and a sphere a cylinder. Code therefore
+checks the request, in two ways:
+
+1. no word may ask for something the intent cannot build: another shape ("sphere", "L-shaped"), a change of the shape
+   ("hollow", "tapered") or an extra feature ("slot", "chamfer", a hole in a box);
+2. the text must name the shape that the intent builds, so an unknown word ("gusset") is refused too.
+
+English words only, like the other text checks (D-069). A wrong refusal costs the user a new sentence; a wrong part
+costs more. Nothing here chooses another intent or fills in a value.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+BUILDABLE = "a rectangular plate with holes, a box or a plain cylinder"
+
+_FLAT = r"box|block|cube|cuboid|brick|slab|plate|panel|rectangular (?:prism|solid|bar)|square bar"
+_ROUND = r"cylinder|cylindrical|rod|round bar|round stock|shaft|dis[ck]|dowel|pin"
+_NAMED = {
+    "create_box": _FLAT,
+    "create_mounting_plate": _FLAT,
+    "create_cylinder": _ROUND,
+}
+
+# Other things. They count only as the thing to make, not in "a plate for a gear motor" or "bolt holes".
+_THINGS = (
+    r"sphere|ball|dome|hemisphere|cone|pyramid|wedge|prism|torus|donut|doughnut|ellipsoid|egg|helix|coil|spring"
+    r"|tube|tubing|pipe|ring|washer|bush|bushing|sleeve|bearing|bracket|gusset|clamp|clip|hinge|hook|handle|knob"
+    r"|gear|gearbox|sprocket|pulley|wheel|cam|crank|crankshaft|camshaft|impeller|propeller|turbine|nut|bolt|screw|stud"
+    r"|flange|housing|enclosure|casing|container|tray|lid|cup|bottle|tank|vase|bowl|funnel|frame|channel|beam|angle iron"
+    r"|heat ?sink|manifold|valve|piston|nozzle|adapter|coupling|yoke|fork|lever|arm|stand|holder|mount|table|chair"
+)
+# Shapes and features that no intent has. "round" and "circular" are fine before "hole".
+_CHANGED = (
+    r"hollow|tapered|conical|spherical|domed|curved|bent|folded|twisted|triangular|hexagonal|octagonal|pentagonal"
+    r"|trapezoidal|oval|elliptical|rounded|stepped|lofted|swept|sheet metal|semi-?circular"
+    r"|slots?|slotted|pockets?|grooves?|grooved|notch(?:es|ed)?|cut-?outs?|recess(?:es|ed)?|cavity|cavities|keyways?"
+    r"|chamfers?|chamfered|bevels?|beveled|bevelled|fillets?|filleted|threads?|threaded|tapped|knurled"
+    r"|counter-?s[iu]nks?|counter-?bores?|counter-?bored|blind holes?|ribs?|ribbed|bosses|lips?|engraved|embossed"
+    r"|(?:inner|inside|internal) (?:diameter|radius)|wall thickness|thin-?walled|walls|shelled|open top"
+)
+_LETTER = (
+    r"(?:in the )?shape of an? (?!(?:" + _FLAT + "|" + _ROUND + r")\b)\w+"
+    r"|(?!(?:a|an|the|and|rectangular|square|cylindrical|"
+    + _FLAT
+    + "|"
+    + _ROUND
+    + r")[\s-])\w+[\s-]shaped"
+    r"|[b-z][\s-](?:shape|bracket|profile|section|beam|channel)"
+)
+_HOLES = {"create_box": r"holes?|drilled|bored?", "create_cylinder": r"holes?|drilled|bored?"}  # fmt: skip
+_OTHER = {
+    "create_box": _ROUND + r"|round|circular",
+    "create_mounting_plate": _ROUND + r"|round|circular",
+    "create_cylinder": _FLAT + r"|square|rectangular",
+}
+
+# "without holes", "no slot or chamfer", "not hollow": the word is ruled out by the user.
+_NEGATED = re.compile(r"\b(?:no|not|without|non)[\s-]+(?:(?:a|an|any)\s+)?(?:\w+\s+(?:or|nor)\s+)?$")  # fmt: skip
+# "pin holes", "round 8 mm holes": the word describes the holes.
+_OF_HOLES = re.compile(r"^[\s-]+(?:\d+(?:\.\d+)?\s*(?:mm|cm|m|in|inch|inches)?\s+|(?:through|clearance|mounting)[\s-]+)*holes?\b")  # fmt: skip
+# "for an M8 bolt", "to hold a pipe": what the part is for, up to the next comma or full stop.
+_PURPOSE = re.compile(r"\b(?:for|to (?:hold|fit|mount|support|carry|cover|attach|fix|fasten))\b[^,;:\n]*?(?=[,;:\n]|\.(?!\d)|\bwith\b|$)")  # fmt: skip
+
+
+@dataclass(frozen=True)
+class ShapeProblem:
+    """Why the request is refused. ``words``: the user's words, empty when no shape that can be built is named."""
+
+    words: str
+
+    @property
+    def message(self) -> str:
+        if self.words:
+            return (
+                f'The studio cannot build this shape yet: the request says "{self.words}". '
+                f"It can build {BUILDABLE}. Nothing was built."
+            )
+        return (
+            f"The request does not name a shape that the studio can build. It can build {BUILDABLE}. "
+            "Name the one you want, with its dimensions. Nothing was built."
+        )
+
+
+def _first(pattern: str, text: str, *, may_describe_holes: bool = False) -> str | None:
+    for match in re.finditer(rf"\b(?:{pattern})\b", text, re.IGNORECASE):
+        if _NEGATED.search(text[max(match.start() - 60, 0) : match.start()].lower()):
+            continue
+        if may_describe_holes and _OF_HOLES.match(
+            text[match.end() : match.end() + 60].lower()
+        ):
+            continue
+        return match.group()
+    return None
+
+
+def _not_buildable(intent: str, text: str) -> str | None:
+    bare = _PURPOSE.sub(" ", text)
+    return (
+        _first(_LETTER, text)
+        or _first(_CHANGED, text)
+        or (_first(_HOLES[intent], text) if intent in _HOLES else None)
+        or _first(rf"(?:{_THINGS})s?", bare, may_describe_holes=True)
+        or _first(_OTHER[intent], bare, may_describe_holes=True)
+    )
+
+
+def shape_problem(
+    intent: str, request: str, attachments: list[str] | None = None, *, drawing: bool = False
+) -> ShapeProblem | None:  # fmt: skip
+    """``None`` when ``request`` asks for what ``intent`` builds, else why it does not.
+
+    Args:
+        intent: The accepted intent. Only the three ``create_*`` intents are checked.
+        request: The user's own text.
+        attachments: Texts of uploaded files (untrusted). They are read only when the request itself names no shape,
+            and can only add a refusal or name the shape.
+        drawing: The part comes from a drawing that a person confirms value by value (F25). The request need not
+            name the shape then.
+    """
+    named = _NAMED.get(intent)
+    if named is None:
+        return None
+    words = _not_buildable(intent, request)
+    if words:
+        return ShapeProblem(words)
+    if drawing or _first(named, request):
+        return None
+    for text in attachments or []:
+        words = _not_buildable(intent, text)
+        if words:
+            return ShapeProblem(words)
+    if any(_first(named, text) for text in attachments or []):
+        return None
+    return ShapeProblem("")

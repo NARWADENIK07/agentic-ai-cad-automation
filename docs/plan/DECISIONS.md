@@ -1303,3 +1303,20 @@ Decision:
 **Rejected.** One connection per run (an answer lost with the connection would lose the run). A path in a message. `runCommand` or macros instead of the registered handlers.
 
 **Accepted limits.** Another program of the same user can read the token file (security register L-23). Everyone who may create requests on a server draws in the window of the person at that computer (L-24).
+
+## D-071 CH-7: a shape that the studio cannot build is refused, from the user's own words
+**Status:** accepted by the owner (2026-12-25). Chore CH-7, branch `chore/CH-7-unsupported-shapes`. No contract change: the code `CAPABILITY_UNSUPPORTED` with the new `details.reason` value `unsupported_shape`. (D-070 is on the F57 branch.)
+
+**Context.** `llama3.1:8b` calls an L-shaped bracket a box, and a tube and a sphere cylinders. Nothing compared that with the request. Replayed with the recorded answers and a person who answers and approves, all three were built and reported as completed. The geometry check compares the part with the plan, so it cannot see that the plan is wrong.
+
+1. **Where.** Code checks the request right after the model has chosen the intent, before anything is extracted. It is `agent_core/requirements/shapes.py`; only the three `create_*` intents are checked.
+2. **Ruled out by a word.** Another shape ("sphere", "L-shaped", "star-shaped"), a change of the shape ("hollow", "tapered", "round" plate) or a feature that the intent does not have ("slot", "chamfer", "rounded", a hole in a box). "Without holes", "bolt holes" and "a plate for a gear motor" do not count.
+3. **The shape must be named.** A request that names no shape the intent builds is refused too, so unknown words ("gizmo") do not become a box.
+4. **Refused, not asked.** No answer to a question can make the studio build a tube. The message quotes the word, says what can be built, and that nothing was built.
+5. **Attachments** (untrusted) are read only when the request itself names no shape. They can only name the shape or add a refusal. A part from a confirmed drawing (F25) need not be named, but another shape in the request is refused.
+
+**Consequences.** A block with a slot is refused as a whole; before, it was built without the slot. English words only: a request in another language is refused with the same message. Some harmless requests are refused ("a box for an L-shaped bracket"); the user can say it in other words.
+
+**Rejected.** Changing the prompt (the comparison would be lost, and the model still decides). Asking the model a second time. Asking "did you mean a box?" (it invites a wrong part).
+
+**Not solved:** a shape described without any of these words ("a box with one corner missing"), a second value that the model does not report (CH-6-CONFLICT).

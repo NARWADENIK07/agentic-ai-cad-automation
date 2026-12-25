@@ -2,7 +2,8 @@
 
 Only the user's request is sent. Attachments are never shown to this step, so
 uploaded text cannot influence the intent. An unknown or low-confidence intent
-becomes ``unsupported``, never an executable category.
+becomes ``unsupported``, never an executable category. A shape the intent cannot build
+is refused by code from the user's words (CH-7), whatever the model answered.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from agent_core.graph.nodes._util import (
 from agent_core.graph.state import AgentState
 from agent_core.prompts import load_prompt, wrap_request
 from agent_core.requirements import INTENTS
+from agent_core.requirements.shapes import shape_problem
 from common.errors import ErrorCode
 from common.logging import get_logger
 from llm_gateway import Message
@@ -75,6 +77,32 @@ def make_classify_intent(deps: AgentDeps):
                         ErrorCode.CAPABILITY_UNSUPPORTED,
                         "This request is not something the studio can build yet.",
                         reason="unsupported_intent",
+                    )
+                ),
+            }
+        problem = shape_problem(
+            name,
+            state["user_request"],
+            [a["text"] for a in state.get("attachments") or []],
+            drawing=bool(state.get("drawing_interpretation")),
+        )
+        if problem is not None:
+            _log.info(
+                "request asks for a shape that cannot be built",
+                extra={"fields": {"request_id": state.get("request_id")}},
+            )
+            return {
+                "intent": {
+                    "name": "unsupported",
+                    "confidence": got.confidence,
+                    "reason": got.reason,
+                },
+                "audit_context": audit,
+                **failure_update(
+                    error_dict(
+                        ErrorCode.CAPABILITY_UNSUPPORTED,
+                        problem.message,
+                        reason="unsupported_shape",
                     )
                 ),
             }

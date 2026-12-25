@@ -12,6 +12,8 @@ Contracts version 1.15.
   against the two selected faces (`joint_faces_<joint_id>`).
 - A unit or a size that the request does not state is no longer taken from the language model; the person is asked. Numbers
   that the model writes as text are read.
+- A shape that the studio cannot build (an L-shaped bracket, a tube, a sphere, a box with a slot) is refused. Before, it could be
+  built as a box or a cylinder and reported as completed.
 - Assemblies are solved on FreeCAD 1.0.x, so they are no longer refused there. Drawings still need 1.1.
 
 ## [0.1.0-beta.1] - 2026-12-16
