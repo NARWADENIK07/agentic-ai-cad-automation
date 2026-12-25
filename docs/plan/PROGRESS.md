@@ -6,7 +6,7 @@ Updated only by `/checkpoint` and `/finish-feature`. If this file and a conversa
 
 - Feature: none in progress. **F33 closed on 2026-12-24** (CAD-to-Drawing workspace, branch `feature/F33-drawing-workspace`, tag `F33-done`; contracts 1.33). Not verified on Windows (accepted by the owner). `main` does not contain F32 and F33 yet. What later features need: `features/F33_drawing-workspace.md`, section 8.
 - F32 closed on 2026-12-16. F31 closed on 2026-12-16 (Milestone M7 reached with caveats; tag `v0.1.0-beta.1`). F30 closed on 2026-12-16. F29 SKIPPED on 2026-12-16 (no SOLIDWORKS access, see Ledger). F28 closed on 2026-12-16.
-- Next up: **the live demo, [`LIVE_DEMO_PLAN.md`](LIVE_DEMO_PLAN.md)** (ADR D-068): bring `main` up to date, measure a real model, then **F57**, F36 session 1, F58. Name the feature: `/start-feature F57`. After that: **F34** Drawing-to-CAD workspace (outline: write its detailed spec first). Chore CH-4 is proposed before it, CH-2 before F38 and F39 (Open issues). F29 is SKIPPED.
+- Next up: **the live demo, [`LIVE_DEMO_PLAN.md`](LIVE_DEMO_PLAN.md)** (ADR D-068): bring `main` up to date, measure a real model (done 2026-12-25: 13/22 on `llama3.1:8b`), then **F57**, F36 session 1, F58. Name the feature: `/start-feature F57`. After that: **F34** Drawing-to-CAD workspace (outline: write its detailed spec first). Chore CH-4 is proposed before it, CH-2 before F38 and F39 (Open issues). F29 is SKIPPED.
 - **Gate before F27: cleared 2026-12-15** by the timing chore on branch `chore/flaky-api-timing` (see the row at the end of Open issues for the cause and the evidence). F27 may start.
 - Previous: F27 closed on 2026-12-15 (Milestone M5 reached); F26 closed on 2026-12-15; F25 closed on 2026-12-15; F24 closed on 2026-12-15; F23 closed on 2026-12-15; F22 closed on 2026-12-15; F21 closed on 2026-12-15; F20 closed the same day (Milestone M4 reached)
 
@@ -25,7 +25,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F06 | [CAD-IR v0.1 and translator](features/F06_cad-ir.md) | 1 CAD core | F04 | detailed | DONE | 2026-12-14 | see tag `F06-done` | 399 passed with FreeCAD (347 non-FreeCAD + 52 freecad); 347 passed with FreeCAD hidden; ruff clean; smoke test passes; 31 unit + 1 FreeCAD new |
 | F07 | [Adapter layer, FreeCAD adapter, mock adapter, capabilities](features/F07_adapter-layer.md) | 1 CAD core | F05, F06 | detailed | DONE | 2026-12-14 | see tag `F07-done` | 447 passed, 4 skipped with FreeCAD (380 passed + 3 skipped non-FreeCAD; 67 passed + 1 skipped FreeCAD); ruff clean; smoke test passes; 48 new (23 unit, 13+13 conformance, 3 probe) |
 | F08 | [LLM gateway with Ollama and a fake provider](features/F08_llm-gateway.md) | 2 Agent | F01 | detailed | DONE | 2026-12-14 | see tag `F08-done` | 478 passed, 3 skipped with FreeCAD and live Ollama (410 passed + 2 skipped non-FreeCAD; 67 passed + 1 skipped FreeCAD; 1 ollama); ruff clean; 30 new (29 unit, 1 ollama) |
-| F09 | [Agent graph part 1: intent, requirements, clarification](features/F09_agent-requirements.md) | 2 Agent | F06, F08 | detailed | DONE | 2026-12-15 | see tag `F09-done` | 529 passed, 2 skipped with FreeCAD (462 passed + 1 skipped non-FreeCAD; 67 passed + 1 skipped FreeCAD); ruff clean; 52 new (23 golden, 9 flow, 20 unit) + 1 ollama test; Ollama golden pass rate not measured |
+| F09 | [Agent graph part 1: intent, requirements, clarification](features/F09_agent-requirements.md) | 2 Agent | F06, F08 | detailed | DONE | 2026-12-15 | see tag `F09-done` | 529 passed, 2 skipped with FreeCAD (462 passed + 1 skipped non-FreeCAD; 67 passed + 1 skipped FreeCAD); ruff clean; 52 new (23 golden, 9 flow, 20 unit) + 1 ollama test; Ollama golden pass rate measured 2026-12-25: 13/22 on `llama3.1:8b` |
 | F10 | [Agent graph part 2: plan, approve, execute, validate, report (Milestone M1)](features/F10_agent-execution.md) **(M1)** | 2 Agent | F05, F07, F09 | detailed | DONE | 2026-12-15 | see tag `F10-done` | 582 passed, 2 skipped with FreeCAD (512 passed + 1 skipped non-FreeCAD; 70 passed + 1 skipped FreeCAD); ruff clean; 53 new (25 planning/policy/recovery/measure unit, 18 execution with MockAdapter, 6 CLI, 2 FreeCAD flagship + box, 1 FreeCAD STEP export, 1 STEP capability unit); no Ollama run; flagship passes on MockAdapter and FreeCAD (M1) |
 | F11 | [Persistence, repositories and audit log](features/F11_persistence.md) | 3 Platform | F10 | detailed | DONE | 2026-12-15 | see tag `F11-done` | 600 passed, 2 skipped with FreeCAD (529 passed + 1 skipped non-FreeCAD, ollama excluded; 71 passed + 1 skipped FreeCAD); ruff clean; 18 new (17 unit, 1 PostgreSQL integration, passed against postgres:16) + 1 FreeCAD DB flagship; agent suite also passes on the DB sinks (56) |
 | F12 | [Backend API v1](features/F12_api-v1.md) | 3 Platform | F11 | detailed | DONE | 2026-12-15 | see tag `F12-done` | 643 passed, 2 skipped with FreeCAD (572 passed + 1 skipped non-FreeCAD, ollama and integration excluded; 71 passed + 1 skipped FreeCAD); ruff clean; 43 new in `tests/api` (flow with MockAdapter, envelope over 26 routes, idempotency, traversal, oversized upload); legacy 24 pass; PostgreSQL not run |
@@ -122,6 +122,23 @@ Filled by F00 on 2026-12-14, measured on the development machine used for F00 (L
 - One FreeCAD process launch: median **0.182 s** (0.182 to 0.202, n = 10).
 - Flagship drawing with its SVG, PDF and DXF exports, 31 processes: **10.82, 11.19 and 11.09 s**; median 11.09 s. Limit 30 s: **pass**. This includes the TechDraw wait.
 - Windows: not measured (deferred, CH-1).
+
+### Golden set on a real model (2026-12-25, step 2 of `LIVE_DEMO_PLAN.md`)
+
+`OLLAMA_MODEL=llama3.1:8b python -m pytest tests/agent/test_golden_ollama.py -m ollama -s`, on `71bc1b4`. Model 8.0B Q4_K_M, digest `46e0c10c039e`, temperature 0, Ollama 0.40.22, fully on the GPU, 74 s.
+
+**13 of 22 passed (59%).** A second run that also recorded the raw replies gave the same 13. No wrong intent and no invalid JSON in the failed cases.
+
+| Failed case | Cause |
+|---|---|
+| `plate_complete`, `plate_missing_thickness`, `plate_missing_hole_count`, `plate_inches` | Missed value: the model left out `hole_reference` although the request says "from the edges". The only problem in these four |
+| `plate_conflicting_units` | Missed values: ignored "(that is 6 in)", so the conflict was not seen; left out `hole_reference`; quoted "8 mm holes" as "eight mm holes", so the checks dropped the diameter |
+| `plate_values_without_units` | Invented unit: added "mm" to 120 x 80 x 10, and the checks accepted it; also left out `hole_reference` |
+| `plate_missing_hole_diameter` | Invented value: used the 10 mm corner distance as the hole diameter, and the checks accepted it; missed `hole_edge_offset` |
+| `modify_complete`, `attachment_values_are_extracted` | Agent, not model: right numbers written as text (`"12"`) were dropped by our code |
+
+- The test compares status and missing fields only. `plate_explicit_positions` and `plate_positions_count_mismatch` pass although the model gave `plate_edges` for "lower-left corner".
+- Earlier run: `eval/ollama-baseline` (`56c7bfd`, 2026-12-23), same model and same agent code, 30 other cases, stricter scoring, through to the built part: 13/30. The two rates cannot be compared directly; the failure patterns are the same.
 
 ### CH-1L: Linux baseline with FreeCAD 1.1.x (2026-12-22)
 
@@ -302,7 +319,9 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | F08 | Repair makes a second full-price call; usage sums both. No cost/budget limit yet | low | F10 |
 | F08 | ~~Text scrub covers `sk-` keys and `Bearer` tokens only~~ Partly resolved in F30: log text and exceptions are scrubbed for more shapes (L-02); the gateway's own prompt scrub was not changed | low | F30 |
 
-| F09 | Ollama golden pass rate not measured: the live run was aborted after over 20 min on `qwen3:30b-a3b` (2 calls per case) | low | run `-m ollama` with a smaller model or fewer cases |
+| F09 | ~~Ollama golden pass rate not measured: the live run was aborted after over 20 min on `qwen3:30b-a3b` (2 calls per case)~~ Measured 2026-12-25: **13/22 on `llama3.1:8b`**, below the 19 of `LIVE_DEMO_PLAN.md`, so F36 session 1 comes before the demo recording. Failed cases: Environment facts, "Golden set on a real model" | medium | F36 session 1 |
+| F09 | Numbers the model writes as text (`"12"`) pass the schema, then `_build_one` in `agent_core/requirements/verify.py` drops them without a note, so the user is asked again. 2 golden cases (`modify_complete`, `attachment_values_are_extracted`); also A06 and B06 of `eval/ollama-baseline` | medium | own chore or F36 session 1 |
+| F09 | The checks accept two kinds of invented input: a number reused for another field (edge distance as hole diameter) and a unit that is not in the quoted words. Golden cases `plate_missing_hole_diameter`, `plate_values_without_units` | high | F36 session 1 (check for invented values) |
 | F09 | Prompts untuned against a real model; extraction needs span/number discipline that small models may miss | medium | F10 / prompt tuning after the pass rate is known |
 | F09 | Attachments are plain text only; no PDF/drawing parsing | low | F25 |
 | F09 | Hole positions from offsets are not expanded to coordinates; `hole_reference` is not tied to a CAD-IR coordinate system | medium | F10 |
@@ -314,7 +333,7 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | F10 | Edge-offset layouts support exactly 4 corner holes; other counts need explicit positions | low | as needed |
 | F10 | FreeCAD box/cylinder documents cannot be re-inspected (F07); validation uses the operation's own report and says so | low | F22 or inspect for primitives |
 | F10 | STEP export is verified by re-reading it in FreeCAD (volume), not by a full geometric round-trip; no IGES or import | low | F22 |
-| F10 | Not run against a real model: the live Ollama path (`python -m agent_core.cli`) and the F09 golden pass rate are unmeasured; configured model `llama3.1:8b` is not installed here | medium | prompt tuning / first live session |
+| F10 | Not run against a real model: the live Ollama path (`python -m agent_core.cli`) is unmeasured on `main`. The F09 golden pass rate was measured on 2026-12-25 (13/22); `llama3.1:8b` is installed now | medium | prompt tuning / first live session |
 | F10 | `ExecutionDeps.adapter` is one already-connected adapter; no routing between adapters in a run (out of scope) | low | F28 |
 | F10 | Scratch documents `<tag>_sN` stay in the adapter workspace after a run (revisions are separate); no cleanup | low | F11 |
 | F10 | CLI keeps the checkpoint in memory; a pending approval does not survive a CLI restart (`sqlite_checkpointer` exists) | low | F12 / F16 |
