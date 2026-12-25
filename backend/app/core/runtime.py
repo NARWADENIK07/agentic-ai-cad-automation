@@ -5,7 +5,7 @@ factory; the default factory builds one from the environment on the first reques
 
 * database: ``CADSTUDIO_DATABASE_URL`` or ``output/cadstudio.sqlite3``, migrated on start
 * workspace: ``CADSTUDIO_API_WORKSPACE`` or ``output/api``
-* adapters: ``freecad`` and ``mock`` (connected lazily, on first use)
+* adapters: ``BUILTIN_ADAPTERS`` (connected lazily, on first use)
 * model: ``llm_gateway.build_gateway()`` (configs/model_providers.yaml), built per request
 * jobs: one in-process queue (F13), created on first use; ``close()`` stops it
 
@@ -56,6 +56,7 @@ MAX_UNPACKED_BYTES = 500 * 1024 * 1024
 # adapter id -> (module, class); imported lazily, by name.
 BUILTIN_ADAPTERS = {
     "freecad": ("cad_adapters.freecad", "FreeCADAdapter"),
+    "freecad_live": ("cad_adapters.freecad_live", "FreeCADLiveAdapter"),
     "mock": ("cad_adapters.mock", "MockAdapter"),
     "onshape": ("cad_adapters.onshape", "OnshapeAdapter"),
 }

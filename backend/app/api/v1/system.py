@@ -10,6 +10,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from backend.app.api.deps import Actor, Organization, Runtime
 from backend.app.core.runtime import BUILTIN_ADAPTERS
+from cad_adapters.freecad_live.client import LiveWindow
 from cad_adapters.onshape.client import credentials_from_environment
 from common.errors import CADError
 from common.version import app_version
@@ -48,6 +49,12 @@ def diagnostics(runtime: Runtime) -> dict[str, Any]:
     }
 
 
+def _live_status() -> dict[str, Any]:
+    """F57: is a FreeCAD window with the add-on running on this computer, and if not, why."""
+    available, reason = LiveWindow().status()
+    return {"available": available, **({"reason": reason} if reason else {})}
+
+
 @router.get("/adapters", tags=["Adapters"])
 def list_adapters(runtime: Runtime, actor: Actor) -> dict[str, Any]:
     """Registered CAD adapters, plus `bridge` (F19): the CAD on your own computer, `available` while one of your bridges is online.
@@ -62,6 +69,7 @@ def list_adapters(runtime: Runtime, actor: Actor) -> dict[str, Any]:
                 if i == "onshape"
                 else {}
             ),
+            **(_live_status() if i == "freecad_live" else {}),
         }
         for i in runtime.adapters.discover()
     ]  # F28: onshape is available only with credentials in the environment

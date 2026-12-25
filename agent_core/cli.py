@@ -47,6 +47,7 @@ from storage.revisions import FilesystemRevisionStore
 # adapter id -> (module, class). Loaded lazily by name: agent code never imports an adapter.
 ADAPTERS = {
     "freecad": ("cad_adapters.freecad", "FreeCADAdapter"),
+    "freecad_live": ("cad_adapters.freecad_live", "FreeCADLiveAdapter"),
     "mock": ("cad_adapters.mock", "MockAdapter"),
 }
 InputFn = Callable[[str], str]

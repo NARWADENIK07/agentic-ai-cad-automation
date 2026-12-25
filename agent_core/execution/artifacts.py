@@ -85,8 +85,15 @@ def create_artifacts(
                 native_file,
                 actor=deps.actor,
                 validation_report=validation,
-                adapter_id=capabilities.adapter_id,
-                adapter_version=capabilities.adapter_version,
+                # The live window names the adapter that later opens the document (F57); others are their own.
+                adapter_id=getattr(
+                    deps.adapter, "document_adapter_id", capabilities.adapter_id
+                ),
+                adapter_version=getattr(
+                    deps.adapter,
+                    "document_adapter_version",
+                    capabilities.adapter_version,
+                ),
                 operation_ids=operation_ids,
             )
         except CADError as exc:

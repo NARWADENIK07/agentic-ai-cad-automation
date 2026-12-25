@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
+  <name>CAD Studio Live</name>
+  <description>Draws plans that a person approved in Agentic CAD Studio in this FreeCAD window.</description>
+  <version>0.1.0</version>
+  <content>
+    <workbench>
+      <classname>CADStudioLive</classname>
+      <subdirectory>./</subdirectory>
+    </workbench>
+  </content>
+</package>
