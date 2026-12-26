@@ -6,6 +6,7 @@ import type { Approval, ImpactReportData, Plan } from "../../services/chat-api";
 import { PlanCard } from "../chat/PlanCard";
 import { ImpactReportView } from "./ImpactReport";
 import { changeLine, downstreamRows, featureRows, geometryRows, holeRows, outcomeLine, warningLines } from "./model";
+import { STATUS_LABEL } from "./model";
 
 const hole = (d: number, x: number) => ({ diameter_mm: d, center_mm: [x, 10, 0] });
 const NOT = (kind: string, reason: string) => ({ kind, status: "not_analyzed" as const, reason, items: [] });
@@ -92,6 +93,15 @@ describe("impact report view", () => {
       affected_features: [{ id: "holes", type: "pocket", relation: "downstream", state_before: "valid", state_after: "error", changed: true, flags: ["failed"] }] })} />);
     expect(screen.getByRole("alert")).toHaveTextContent("The change cannot be applied: Geometry validation failed.");
     expect(screen.getByRole("row", { name: /holes/ })).toHaveTextContent("Failed");
+  });
+  it("shows an unchanged request as a finished answer, not as a failure (D-074)", () => {
+    const message = "Nothing to change: base_pad.length of plate is already 12 mm. No new revision was saved.";
+    const unchanged = report({ outcome: "unchanged", warnings: [{ code: "NOTHING_TO_CHANGE", message }] });
+    expect(STATUS_LABEL["unchanged"]).toBe("Nothing to change");
+    expect(outcomeLine(unchanged)).toBe(message);
+    render(<ImpactReportView report={unchanged} />);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(/cannot be applied/)).not.toBeInTheDocument();
   });
   it("lists warnings", () => {
     render(<ImpactReportView report={report({ warnings: [{ code: "HOLE_LOST" }] })} />);

@@ -93,3 +93,85 @@ def test_a_small_difference_is_still_a_change(chat):
     assert chat.approve(view)["error"] is None
     assert saved_sizes(chat.file(plate)) == [120, 80, 10.1]
     assert len(chat.revisions(plate)) == 2
+
+
+# ---- the answer and its limits (D-074) -----------------------------------------------------
+def length_change(document: str, value: float) -> dict[str, Any]:
+    return {
+        "document": document,
+        "feature_id": "base_pad",
+        "parameter": "length",
+        "new_value": {"value": value, "unit": "mm"},
+    }
+
+
+def test_the_answer_uses_the_words_of_the_user(chat):
+    plate = chat.make(PLATE)
+    view = chat.say("Make the plate 10 mm thick.", {"fields": []})
+    assert view["status"] == "completed" and view["error"] is None
+    assert view["revision"] is None and view["plan"] is None
+    assert view["report"]["outcome"] == (
+        f"Nothing to change: the thickness of {plate} is already 10 mm. No new revision was saved."
+    )
+    assert view["report"]["validated"] == []
+    assert view["report"]["change"]["status"] == "unchanged"
+
+
+def test_the_answer_for_three_sizes(chat):
+    box = chat.make()
+    chat.approve(chat.say(SENTENCE))
+    assert chat.say(SENTENCE)["report"]["outcome"] == (
+        f"Nothing to change: in {box} the length is already 120 mm, the width is already 80 mm "
+        "and the height is already 40 mm. No new revision was saved."
+    )
+
+
+def test_an_unchanged_request_runs_no_operation_and_cannot_be_approved(chat):
+    box = chat.make()
+    url = f"{V1}/projects/{chat.project}/changes"
+    ran: list[Any] = []
+    chat.api.adapter.modify_effect = lambda *a: ran.append(a)
+    answer = chat.api.client.post(url, json=length_change(box, 30))
+    view = answer.json()
+    assert answer.status_code == 201 and view["status"] == "unchanged"
+    assert view["report"]["outcome"] == "unchanged" and view["error"] is None
+    assert view["report"]["warnings"] == [
+        {
+            "code": "NOTHING_TO_CHANGE",
+            "message": f"Nothing to change: base_pad.length of {box} is already 30 mm. No new revision was saved.",
+        }
+    ]
+    assert ran == []
+    refused = chat.api.client.post(
+        f"{url}/{view['id']}/approve", json={"report_hash": view["report_hash"]}
+    )
+    assert refused.json()["error"]["code"] == "INVALID_OPERATION"
+    assert len(chat.revisions(box)) == 1
+
+
+@pytest.mark.parametrize(
+    ("value", "status"),
+    [(30.009, "unchanged"), (30.02, "analyzed")],
+    ids=["inside-tolerance", "outside-tolerance"],
+)
+def test_the_same_means_within_the_tolerance_of_0_01_mm(chat, value, status):
+    box = chat.make()
+    url = f"{V1}/projects/{chat.project}/changes"
+    view = chat.api.client.post(url, json=length_change(box, value)).json()
+    assert view["status"] == status
+
+
+def test_a_value_the_solid_does_not_show_runs_as_before(chat):
+    """The settings hold 30 mm, the solid measures 28 mm: the app must not say that all is right."""
+    box = chat.make()
+    real = chat.api.adapter.inspect_document
+
+    def shorter(ref):  # noqa: ANN001, ANN202
+        result = real(ref)
+        result.data["body"]["bounding_box_mm"]["size"][2] = 28.0
+        return result
+
+    chat.api.adapter.inspect_document = shorter
+    url = f"{V1}/projects/{chat.project}/changes"
+    view = chat.api.client.post(url, json=length_change(box, 30)).json()
+    assert view["status"] == "analyzed"

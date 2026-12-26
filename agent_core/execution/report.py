@@ -126,8 +126,11 @@ def build_report(
         limitations.append(
             "Rule pack results are configured checks against limits your project chose. They are not a compliance result."
         )
+    change = state.get("change") or {}
+    unchanged = change.get("message") if change.get("status") == "unchanged" else None
     return {
-        "outcome": (CHANGE_OUTCOMES if state.get("change") else OUTCOMES).get(
+        "outcome": unchanged
+        or (CHANGE_OUTCOMES if state.get("change") else OUTCOMES).get(
             status, OUTCOMES.get(status, status)
         ),
         "status": status,

@@ -38,7 +38,8 @@ What does not work yet or has not been checked, in plain words. The security reg
 - **Change requests:** several lengths fit in one request ("length 120 mm, width 80 mm, height 40 mm"): one plan, one approval,
   one revision, and nothing is saved when one of them fails. Plain size words work on boxes and plates the studio made; for other
   parts use the parameter's full name. Give the new value, not a difference ("by 20 mm"). Check the document and the old and new
-  values in the plan before you approve. The result is measured: a part that does not have the size you asked for is refused. When
+  values in the plan before you approve. When every size is already there, the app says so and saves nothing; for
+  sizes it cannot measure on the part (a fillet radius, a hole position) it still makes a plan. The result is measured: a part that does not have the size you asked for is refused. When
   a plate gets thicker or thinner, the holes and cuts on its top face follow and keep their depth; the plan warns when a hole goes
   through after the change and did not before, or the other way round. Cuts that start at another height do not follow; the plan
   warns about them. Changes are not drawn in the FreeCAD window.

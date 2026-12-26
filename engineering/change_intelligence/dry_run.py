@@ -8,7 +8,7 @@ Apply uses the same function, then exports ``DryRun.document`` and promotes it.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -36,6 +36,9 @@ from engineering.change_intelligence.requested import (
     requested_checks,
     with_checks,
 )
+
+
+NOTHING_TO_CHANGE = "NOTHING_TO_CHANGE"
 
 
 @dataclass(frozen=True)
@@ -95,6 +98,7 @@ def run_dry_run(
     base_revision_id: str | None = None,
     change_request_id: str | None = None,
     tolerances: Tolerances | None = None,
+    skip: Callable[[dict[str, Any], list[ChangeRecord]], str | None] | None = None,
 ) -> DryRun:
     """Place ``base_file``, inspect, apply every change on new documents, inspect again, build one report.
 
@@ -103,6 +107,10 @@ def run_dry_run(
     cannot import, an unknown parameter or a failed operation all give a ``failed`` report that cannot be
     approved. ``tag`` must be unique per run (document names ``<tag>_base``, ``<tag>_chg`` and, between
     several changes, ``<tag>_c<n>`` are never overwritten).
+
+    ``skip`` gets the present inspection and the changes before anything runs. When it returns a text, no change
+    runs and the report has the outcome ``unchanged`` with that text (D-074). The caller decides; without it every
+    change runs.
     """
     specs = [spec] if isinstance(spec, ChangeSpec) else list(spec)
     common = {
@@ -158,6 +166,30 @@ def run_dry_run(
                 old_mm=old,
                 new_mm=one.new_value_mm,
             )
+        )
+
+    reason = skip(before, changes) if skip is not None else None
+    if reason is not None:
+        tol = (tolerances or Tolerances()).linear_mm
+        same = build_report(
+            document=specs[0].document,
+            change=changes,
+            edited_feature=list(dict.fromkeys(fid for fid, _ in owners)),
+            before=before,
+            after=before,
+            validation=with_checks(
+                before.get("validation"), requested_checks(before, before, changes, tol)
+            ),
+            warnings=[{"code": NOTHING_TO_CHANGE, "message": reason}],
+            tolerances=tolerances,
+            **common,
+        )
+        return DryRun(
+            same.model_copy(update={"outcome": "unchanged"}).with_hash(),
+            None,
+            None,
+            before,
+            before,
         )
 
     warnings: list[dict[str, Any]] = []

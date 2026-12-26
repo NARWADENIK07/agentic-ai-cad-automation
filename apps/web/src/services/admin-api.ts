@@ -45,7 +45,7 @@ export interface Rev {
 export interface ChangeView {
   id: string;
   document: string | null;
-  status: "draft" | "analyzed" | "approved" | "rejected" | "applied" | "stale" | "failed";
+  status: "draft" | "analyzed" | "approved" | "rejected" | "applied" | "stale" | "failed" | "unchanged";
   base_revision_id: string | null;
   result_revision_id: string | null;
   created_by: string;

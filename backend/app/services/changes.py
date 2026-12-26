@@ -1,7 +1,8 @@
 """Change requests and impact reports (F21, ADR D-032).
 
 Flow: ``create`` stages the head revision, runs the change on a copy through the adapter (dry run),
-stores the impact report and leaves the request ``analyzed`` (or ``failed``). ``approve`` records the
+stores the impact report and leaves the request ``analyzed`` (or ``failed``, or ``unchanged`` when the document
+already has every requested size and nothing was run, D-074). ``approve`` records the
 decision, runs the change again on a fresh staged copy, refuses to promote unless the new result agrees
 with the approved report, then promotes a new revision linked to the request. The base revision file and
 every earlier revision are never modified. ``reject`` changes nothing in the document.
@@ -33,6 +34,7 @@ from backend.app.services.pagination import Page, paginate
 from backend.app.services.projects import ProjectService
 from cad_adapters.base import DocumentImporter, DocumentRef, ExportRequest
 from common.cancellation import use_call_timeout
+from common.config import Tolerances
 from common.errors import CADError, ErrorCode
 from common.ids import IdPrefix, new_id
 from common.logging import get_logger, redact
@@ -42,7 +44,9 @@ from engineering.change_intelligence import (
     ChangeSpec,
     DryRun,
     addressable_parameters,
+    already_there,
     find_parameter,
+    nothing_to_change,
     ImpactReport,
     check_transition,
     reports_agree,
@@ -162,6 +166,20 @@ def change_view(
     }
 
 
+def _nothing_new(
+    document: str, inspection: dict[str, Any], changes: list[ChangeRecord]
+) -> str | None:
+    """The answer when the document already has every requested size, else ``None`` (D-074)."""
+    if (inspection.get("validation") or {}).get("status") == "fail" or not (
+        already_there(inspection, changes, Tolerances().linear_mm)
+    ):
+        return None
+    return nothing_to_change(
+        document,
+        [(f"{c.feature_id}.{c.parameter}", float(c.old_mm or 0)) for c in changes],
+    )
+
+
 class ChangeService:
     def __init__(self, runtime: ApiRuntime, actor: str) -> None:
         self.runtime, self.actor = runtime, actor
@@ -228,6 +246,7 @@ class ChangeService:
         specs: list[ChangeSpec],
         tag: str,
         change_id: str,
+        may_be_unchanged: bool = False,
     ) -> tuple[DryRun, Any]:
         """Stage the base revision and run the change on it. Returns the dry run and the (still open) staging.
 
@@ -267,6 +286,9 @@ class ChangeService:
                 operation_id=new_id(IdPrefix.OPERATION),
                 base_revision_id=base_revision_id,
                 change_request_id=change_id,
+                skip=(lambda now, changes: _nothing_new(document, now, changes))
+                if may_be_unchanged
+                else None,
             )
         return dry, staging
 
@@ -313,7 +335,14 @@ class ChangeService:
                     request=asked,
                 )
             dry, staging = self._run(
-                scope, name, base, adapter_id, specs, _tag(change_id, "a"), change_id
+                scope,
+                name,
+                base,
+                adapter_id,
+                specs,
+                _tag(change_id, "a"),
+                change_id,
+                may_be_unchanged=True,
             )
             self._discard(staging)
             report = dry.report
@@ -324,7 +353,9 @@ class ChangeService:
                     report=report.model_dump(mode="json"),
                     report_hash=report.report_hash,
                 )
-            if report.approvable:
+            if report.outcome == "unchanged":
+                self._set(scope, change_id, "unchanged")
+            elif report.approvable:
                 self._set(scope, change_id, "analyzed")
             else:
                 self._set(

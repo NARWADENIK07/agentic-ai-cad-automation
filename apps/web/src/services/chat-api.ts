@@ -47,7 +47,7 @@ export interface ImpactReportData {
   /** The first change; `changes` (report version 2) lists all of them. */
   change: ParameterChange;
   changes?: ParameterChange[];
-  outcome: "ok" | "failed";
+  outcome: "ok" | "failed" | "unchanged";
   error: { code: string; message: string; retryable?: boolean } | null;
   affected_features: ImpactFeature[];
   geometry: {

@@ -100,6 +100,36 @@ def requested_checks(
     return out
 
 
+def already_there(
+    inspection: Mapping[str, Any], changes: Sequence[ChangeRecord], tolerance_mm: float
+) -> bool:
+    """True when every requested value is the present one and the solid shows it (D-074).
+
+    A value that the solid does not show (``unmeasured``) or contradicts is never called "already there".
+    """
+    return all(
+        c.old_mm is not None and abs(c.new_mm - c.old_mm) <= tolerance_mm
+        for c in changes
+    ) and all(
+        c["status"] == "pass"
+        for c in requested_checks(inspection, inspection, changes, tolerance_mm)
+    )
+
+
+def nothing_to_change(document: str, values: Sequence[tuple[str, float]]) -> str:
+    """The answer for a request that asks for what is there. ``values``: the name of each size and its mm."""
+    parts = [
+        (name if "." in name or "_" in name else f"the {name}", f"{mm:g} mm")
+        for name, mm in values
+    ]
+    if len(parts) == 1:
+        said = f"{parts[0][0]} of {document} is already {parts[0][1]}"
+    else:
+        each = [f"{name} is already {value}" for name, value in parts]
+        said = f"in {document} {', '.join(each[:-1])} and {each[-1]}"
+    return f"Nothing to change: {said}. No new revision was saved."
+
+
 def with_checks(
     validation: Mapping[str, Any] | None, checks: list[dict[str, Any]]
 ) -> dict[str, Any]:

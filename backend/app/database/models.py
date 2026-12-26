@@ -418,7 +418,7 @@ class AuditLog(Base):
 
 @_scoped
 class ChangeRequest(Base):  # F21
-    """Status values: ``engineering.change_intelligence.states`` (draft analyzed approved rejected applied stale failed)."""
+    """Status values: ``engineering.change_intelligence.states`` (draft analyzed approved rejected applied stale failed unchanged)."""
 
     __tablename__ = "change_requests"
     id: Mapped[str] = mapped_column(String(48), primary_key=True)  # chg_

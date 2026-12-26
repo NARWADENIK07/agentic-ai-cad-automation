@@ -1382,7 +1382,7 @@ Decision:
 **Proposal.**
 
 1. **When.** After the present part is inspected and before any CAD operation runs, every requested value is compared with the present one. All of them within the C3 tolerance (0.01 mm): nothing to change. The change is not run, no approval is asked, no revision is saved.
-2. **Measured, not only read.** The present solid must also show the requested sizes (the checks of D-072 on the present part). If one of them fails, the change runs as today, so a part whose solid does not match its own parameters is never called right.
+2. **Measured, not only read.** The present solid must also show the requested sizes (the checks of D-072 on the present part). If one of them fails or cannot be measured on the solid (a fillet radius, a hole position), the change runs as today, so a part whose solid does not match its own parameters is never called right.
 3. **What the user sees.** A normal, finished answer in the chat, no red card:
    - one value: "Nothing to change: the thickness of mounting_plate is already 12 mm. No new revision was saved."
    - several: "Nothing to change: in box the length is already 120 mm, the width is already 80 mm and the height is already 40 mm. No new revision was saved."
@@ -1394,7 +1394,7 @@ Decision:
 5. **Some values new, some already right.** Still one change, with approval, as today. The plan says for each value that is already right "base_sketch.box_length stays 100 mm." instead of "Change ... from 100 mm to 100 mm.".
 6. **Contract number: 1.37**, additive. C18: change request status `unchanged` (`draft -> unchanged`, final, cannot be approved: `INVALID_OPERATION`), report `outcome: "unchanged"`, warning code `NOTHING_TO_CHANGE` with the message in `warnings[]`. `POST /changes` still answers 201 with the view. C9: a `modify_parameter` request may go from `classified` to `completed` without approval, only in this case. No new C2 error code, no new route, no migration, the report version stays 2.
 
-**Existing tests.** None asks for a value that is already there in the tests without FreeCAD that use changes (measured with a probe). The FreeCAD tests were not probed; if one does, the build stops and the owner is asked. No existing test line should change. The web page needs no change: a completed request without checks is already shown as a plain message.
+**Existing tests.** None asks for a value that is already there in the tests without FreeCAD that use changes (measured with a probe). The FreeCAD tests were not probed; if one does, the build stops and the owner is asked. No existing test line should change. The chat needs no change: a completed request without checks is already shown as a plain message. Found while building: the web app has its own list of change statuses, so `unchanged` got its label and its headline there.
 
 **Consequences.** Repeating a request is safe. "Approval is always required" for `modify_parameter` stays true for everything that changes a document. A plate saved before D-073 whose holes were closed is not repaired by asking for the same thickness again.
 

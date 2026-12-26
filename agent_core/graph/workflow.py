@@ -113,8 +113,8 @@ def _after_validate_changes(
 def _after_prepare_change(
     state: AgentState,
 ) -> Literal["clarify", "change_approval", "report"]:
-    if state.get("error") or state.get("status") == "failed":
-        return "report"
+    if state.get("error") or state.get("status") in ("failed", "completed"):
+        return "report"  # completed: every size was already there (D-074)
     return "clarify" if state.get("missing_information") else "change_approval"
 
 

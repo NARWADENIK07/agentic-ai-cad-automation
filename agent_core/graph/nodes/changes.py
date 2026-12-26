@@ -42,6 +42,7 @@ from agent_core.requirements.change_text import (
     written_document,
 )
 from common.errors import CADError, ErrorCode
+from engineering.change_intelligence import nothing_to_change
 from engineering.conversion import HISTORY_FREE_LIMITATION
 
 POLICY = {
@@ -273,6 +274,17 @@ def make_prepare_change(deps: AgentDeps):
             "change": _summary(view),
             "missing_information": [],
         }
+        if (
+            view["status"] == "unchanged"
+        ):  # D-074: a finished answer, nothing to approve
+            rows = (view.get("report") or {}).get("changes") or []
+            said = [
+                (spoken(t) or f"{r['feature_id']}.{r['parameter']}", float(r["old_mm"]))
+                for t, r in zip(targets, rows, strict=True)
+            ]
+            update["change"]["message"] = nothing_to_change(document, said)
+            update["status"] = "completed"
+            return update
         if view["status"] != "analyzed":
             update.update(
                 failure_update(

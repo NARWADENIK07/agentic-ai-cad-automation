@@ -159,6 +159,21 @@ describe("chat store", () => {
     expect(s.announcement).toMatch(/finished/);
   });
 
+  it("a change that changes nothing is a plain answer: no plan, no checks, no error, no revision (D-074)", async () => {
+    const text = "Nothing to change: the thickness of plate is already 12 mm. No new revision was saved.";
+    await useChat.getState().send("Make the plate 12 mm thick");
+    hoisted.view = view({ status: "completed", job_status: "completed", report: {
+      outcome: text, status: "completed", requested: "", plan: { plan_id: "", summary: "", steps: [] }, executed: [], attempts: 0, validated: [],
+      change: { change_id: "chg_1", status: "unchanged", document: "plate", change: { feature_id: "base_pad", parameter: "length", old_mm: 12, new_mm: 12 }, affected_features: [], volume_delta_mm3: 0, warnings: ["NOTHING_TO_CHANGE"], not_analyzed: [] },
+      revision: null, limitations: [], error: null, disclaimer: "",
+    } });
+    await deliver(ev(1, "queued"), ev(2, "completed", { request_status: "completed" }));
+    const { items, run } = useChat.getState();
+    expect(items.filter((i) => i.kind !== "steps").map((i) => i.kind)).toEqual(["user", "assistant"]);
+    expect(items.at(-1)).toMatchObject({ kind: "assistant", text });
+    expect(run).toBe("idle");
+  });
+
   it("a failed job becomes an error card with a retry for a retryable error", async () => {
     await useChat.getState().send("Create a plate");
     hoisted.view = view({ job_status: "failed" });

@@ -87,7 +87,7 @@ class ImpactReport(_Model):
     base_revision_id: str | None = None
     change: ChangeRecord  # the first of ``changes``
     changes: list[ChangeRecord] = Field(default_factory=list)
-    outcome: Literal["ok", "failed"] = "ok"
+    outcome: Literal["ok", "failed", "unchanged"] = "ok"
     error: dict[str, Any] | None = None
     affected_features: list[FeatureImpact] = Field(default_factory=list)
     geometry: GeometryDelta | None = None

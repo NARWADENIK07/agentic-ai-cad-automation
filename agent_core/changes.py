@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any, Literal, Protocol
 
 from agent_core.planning.plan import ExecutionPlan, PlanParameter, PlanStep, plan_hash
+from common.config import Tolerances
 from common.ids import IdPrefix, new_id
 
 
@@ -68,6 +69,8 @@ def _sentence(change: dict[str, Any]) -> str:
     where, old = f"{change['feature_id']}.{change['parameter']}", change.get("old_mm")
     if old is None:
         return f"Set {where} to {_mm(change['new_mm'])} mm."
+    if abs(float(change["new_mm"]) - float(old)) <= Tolerances().linear_mm:
+        return f"{where} stays {_mm(old)} mm."
     return f"Change {where} from {_mm(old)} mm to {_mm(change['new_mm'])} mm."
 
 

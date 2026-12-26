@@ -5,7 +5,7 @@ const mm = (v: number): string => `${v.toFixed(2)} mm`;
 const mm3 = (v: number): string => `${v.toFixed(1)} mm³`;
 
 export const STATUS_LABEL: Record<string, string> = {
-  draft: "Draft", analyzed: "Waiting for approval", approved: "Approved", applied: "Applied", rejected: "Rejected", stale: "Out of date", failed: "Failed",
+  draft: "Draft", analyzed: "Waiting for approval", approved: "Approved", applied: "Applied", rejected: "Rejected", stale: "Out of date", failed: "Failed", unchanged: "Nothing to change",
 };
 
 /** `holes_sketch.diameter: 8.00 mm → 10.00 mm`; the old value is omitted when it is not known. */
@@ -93,5 +93,6 @@ export function downstreamRows(report: ImpactReportData): Downstream[] {
 }
 
 export function outcomeLine(report: ImpactReportData): string {
+  if (report.outcome === "unchanged") return report.warnings.find((w) => w.code === "NOTHING_TO_CHANGE")?.message ?? "Nothing to change.";
   return report.outcome === "ok" ? "The change works on a copy of the current revision." : `The change cannot be applied: ${report.error?.message ?? "the dry run failed."}`;
 }
