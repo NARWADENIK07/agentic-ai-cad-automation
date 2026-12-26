@@ -129,7 +129,7 @@ With `CADSTUDIO_AUTH_MODE=local` every program on the computer may call every ro
 
 ## 8. Handoff
 
-Record in PROGRESS: which clients were tried and their versions, open issues, and any tool an assistant used wrongly.
+Closed 2026-12-26. Test counts: PROGRESS, ledger row F58. The tests with Claude Desktop: PROGRESS, Environment facts, F58.
 
 **Clients tried:** Claude Desktop 19.56994.1 on Linux, by the owner on 2026-12-26. Claude Code was not tried.
 
@@ -144,6 +144,16 @@ Record in PROGRESS: which clients were tried and their versions, open issues, an
 **What this does not show.** The approval endpoint does not prove that a human is there. Automated tests approve with a person's session token (`tests/e2e/test_mcp_stdio.py`) and by a program in a signed-in browser (`assistants.spec.ts`); a one-time check approved in local mode without sign-in. So nothing technical is known to stop an assistant that has the person's session, password or browser (L-25).
 
 **Open issue:** `F58-PART-NAME`, the name asked for in the request of a new part is not used; it stays open until it is fixed and tested. **Tools used wrongly:** none observed.
+
+**Facts for later features:**
+
+- **Two closed lists.** A new route or a new `Action` is refused for an assistant until it is added to `ASSISTANT_ROUTES` (`backend/app/auth/assistants.py`) or `ASSISTANT_ACTIONS` (`backend/app/auth/permissions.py`). `tests/security/test_assistant_tokens.py` reads every route of the app and every action, so it fails when one is opened by accident.
+- **Who asks:** `Principal.assistant` is set for an assistant token. `decide_policy(by_assistant=)` makes a plan for a new part wait, also with low-risk auto-run; a change of an existing part always waits (`agent_core/graph/nodes/changes.py`). A new way to run a plan without an approval must keep both.
+- **An assistant works in its own conversations and requests only**, on the default CAD system or `freecad_live`, without a drawing (`_check_proposal`).
+- **`mcp_server/` imports no backend, agent or CAD module.** A new tool needs an allowed route, C25 and the exact list in `test_exactly_the_six_tools_and_none_that_decides`.
+- **Migration 0012** (`assistant_tokens`, `agent_requests.assistant_token_id`) follows 0011 of F36, so this branch contains F36. An existing database needs `upgrade`; starting the app does it.
+- **Web build:** a server with `CADSTUDIO_WEB_DIST=apps/web/dist` serves that folder. `npm run build` or Playwright in the repository replaces its pages; run them on a copy while such a server is in use.
+- **Not run:** `pip-audit` with `requirements-mcp.txt` (`F58-CI`), Windows, Claude Code as client.
 
 ## 9. Complexity and risks
 
