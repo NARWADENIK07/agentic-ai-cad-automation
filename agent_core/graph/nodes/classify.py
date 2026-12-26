@@ -3,7 +3,8 @@
 Only the user's request is sent. Attachments are never shown to this step, so
 uploaded text cannot influence the intent. An unknown or low-confidence intent
 becomes ``unsupported``, never an executable category. A shape the intent cannot build
-is refused by code from the user's words (CH-7), whatever the model answered.
+is refused by code from the user's words (CH-7), whatever the model answered. A request that opens with a shape and
+all its dimensions is a new part, also when the model calls it a change (F36).
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from agent_core.graph.nodes._util import (
 from agent_core.graph.state import AgentState
 from agent_core.prompts import load_prompt, wrap_request
 from agent_core.requirements import INTENTS
-from agent_core.requirements.shapes import shape_problem
+from agent_core.requirements.shapes import new_part_intent, shape_problem
 from common.errors import ErrorCode
 from common.logging import get_logger
 from llm_gateway import Message
@@ -56,6 +57,8 @@ def make_classify_intent(deps: AgentDeps):
             state, prompt.ref, res.data.usage, deps.gateway.provider.info.model_id
         )
         name = got.intent.strip().lower()
+        if name == "modify_parameter":
+            name = new_part_intent(state["user_request"]) or name
         if (
             name not in INTENTS
             or not INTENTS[name].executable
