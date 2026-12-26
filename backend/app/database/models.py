@@ -360,7 +360,7 @@ class ExecutionJob(Base):
     id: Mapped[str] = mapped_column(String(48), primary_key=True)  # job_
     project_id: Mapped[str] = _project_fk()
     request_id: Mapped[str | None] = mapped_column(String(48), default=None, index=True)
-    status: Mapped[str] = mapped_column(String(16), default="queued")
+    status: Mapped[str] = mapped_column(String(32), default="queued")
     idempotency_key: Mapped[str | None] = mapped_column(String(128), default=None)
     created_by: Mapped[str] = mapped_column(String(64), default="")
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
