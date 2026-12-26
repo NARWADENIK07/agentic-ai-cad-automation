@@ -11,6 +11,8 @@ from sqlalchemy import select
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "api"))
 from api_support import ANSWERS, FLAGSHIP, V1, Api, flagship_script  # noqa: E402
+from changes_chat import Chat  # noqa: E402
+from parts_support import PartMock, saved_sizes  # noqa: E402
 from test_auth import BODIES, PUBLIC, fill, openapi_routes  # noqa: E402
 
 from backend.app.auth import permissions  # noqa: E402
@@ -30,6 +32,7 @@ from backend.app.database.models import (  # noqa: E402
 from backend.app.repositories import ProjectRepository  # noqa: E402
 from common.errors import CADError, ErrorCode  # noqa: E402
 from common.logging import redact  # noqa: E402
+from llm_gateway import FakeProvider  # noqa: E402
 
 LISTED = {
     "project.read",
@@ -238,6 +241,98 @@ def test_a_person_edits_and_it_still_waits_with_auto_run_on(api: Api, monkeypatc
         project, view["id"], "edit", {"answers": {"plate_length": "130 mm"}}
     )
     assert edited["awaiting"] == "approval"
+
+
+def test_a_proposal_outlives_its_token_and_still_waits_for_an_approval(api: Api):
+    """The approval at the end is made with a user account. That it is a human who uses it is not shown here."""
+    project = api.project()
+    made = token_for(api)
+    helper = assistant(api, made["token"])
+    view = to_plan(api, helper, project)
+    base = f"{V1}/projects/{project}/requests/{view['id']}"
+    plan = {"plan_hash": view["approval"]["plan_hash"]}
+    assert view["awaiting"] == "approval"
+
+    revoked = api.client.delete(f"{V1}/assistant-tokens/{made['id']}")
+    assert revoked.status_code == 204
+    assert helper.post(f"{base}/approve", json=plan).status_code in (401, 403)
+    after = api.settle(project, view["id"])
+    assert after["awaiting"] == "approval" and after["job_status"] == "approval_required"  # fmt: skip
+    assert after["approval"]["plan_hash"] == view["approval"]["plan_hash"]
+    assert after["proposed_by"]["id"] == made["id"]
+    documents = f"{V1}/projects/{project}/documents"
+    assert api.client.get(documents).json()["items"] == []
+
+    done = api.post_settled(project, view["id"], "approve", plan)
+    assert done["job_status"] == "completed" and done["error"] is None
+
+
+def test_a_change_of_an_existing_part_waits_and_changes_nothing_before(
+    tmp_path: Path, monkeypatch
+):
+    from backend.app.services import agent_graph
+
+    real = agent_graph.build_execution_deps
+    api = Api(tmp_path, adapter=PartMock(tmp_path / "exports"))
+    try:
+        project = api.project()
+        chat = Chat(api, project)
+        box = chat.make()
+        monkeypatch.setattr(  # also with the setting that lets a low-risk plan of a person run by itself
+            agent_graph,
+            "build_execution_deps",
+            lambda *a, **k: agent_graph.replace(real(*a, **k), auto_run_low_risk=True),
+        )
+        documents = f"{V1}/projects/{project}/documents"
+        content, revisions = chat.file(box), chat.revisions(box)
+        listed = api.client.get(documents).json()
+        assert saved_sizes(content) == [100, 60, 30] and len(revisions) == 1
+
+        fields = (
+            ("document_name", box, None, box),
+            ("parameter_name", "box_length", None, "box_length"),
+            ("new_value", 120.0, "mm", "120 mm"),
+        )
+        names = ("field", "value", "unit", "source_span")
+        api.provider = FakeProvider(
+            [
+                {"intent": "modify_parameter", "confidence": 1.0, "reason": "test"},
+                {"fields": [dict(zip(names, f, strict=True)) for f in fields]},
+            ]
+        )
+        helper = assistant(api, token_for(api)["token"])
+        sent = helper.post(
+            f"{V1}/projects/{project}/requests",
+            json={"text": f"In document {box} set box_length to 120 mm."},
+        )
+        assert sent.status_code == 202, sent.text
+        view = api.settle(project, sent.json()["id"])
+        assert view["awaiting"] == "approval", (view["questions"], view["error"])
+        assert view["proposed_by"]["name"] == "Claude Desktop"
+        assert view["approval"]["plan"]["document_name"] == box
+
+        def nothing_changed() -> None:
+            assert chat.file(box) == content
+            assert chat.revisions(box) == revisions
+            assert api.client.get(documents).json() == listed
+
+        nothing_changed()
+        base = f"{V1}/projects/{project}/requests/{view['id']}"
+        plan = {"plan_hash": view["approval"]["plan_hash"]}
+        assert helper.post(f"{base}/approve", json=plan).status_code == 403
+        (change,) = chat.changes()
+        direct = f"{V1}/projects/{project}/changes/{change['id']}/approve"
+        assert helper.post(direct, json={"report_hash": "x" * 16}).status_code == 403
+        assert api.settle(project, view["id"])["awaiting"] == "approval"
+        nothing_changed()
+
+        done = chat.approve(
+            view
+        )  # with a user account: now the same plan does change it
+        assert done["error"] is None and saved_sizes(chat.file(box)) == [120, 60, 30]
+        assert [r["number"] for r in chat.revisions(box)] == [1, 2]
+    finally:
+        api.runtime.close()
 
 
 def test_answers_only_to_its_own_requests(api: Api):

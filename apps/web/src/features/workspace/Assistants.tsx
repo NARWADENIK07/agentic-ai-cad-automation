@@ -117,7 +117,7 @@ export function Assistants() {
   const local = useAuth((s) => s.profile?.mode === "local");
   return (
     <>
-      <p>Let Claude or another assistant propose parts in your projects. It can read, propose and answer questions. It cannot approve: you do that here.</p>
+      <p>Let Claude or another assistant propose parts in your projects. It can read, propose and answer questions. Its token cannot approve: you do that here, signed in.</p>
       {local ? <p className="muted">This server runs in local mode, without sign-in. Assistants need a server where you sign in, because in local mode they could approve their own plans.</p> : <Tokens />}
     </>
   );
