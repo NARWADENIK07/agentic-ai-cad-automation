@@ -80,7 +80,14 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-**F36, session 1** (branch `feature/F36-llm-providers-evaluation`, started 2026-12-26). The detailed spec was approved by the owner in chat on 2026-12-26. Session 1 is steps 1 to 6 of section 3 in the feature file; session 2 is steps 7 to 11.
+**F36, session 1 is built** (branch `feature/F36-llm-providers-evaluation`, from `main` at `b0f0d20`, last code commit `f076f48`, not pushed). The detailed spec was approved by the owner in chat on 2026-12-26. Session 1 is steps 1 to 6 of section 3 in the feature file; session 2 is steps 7 to 11.
+
+- **Done:** provider settings, strict schema, Anthropic and OpenAI-compatible providers, `Retry-After`, evaluation package with 72 cases, CH-6-CONFLICT, marker `cloudllm`, Contracts 1.40, ADR D-078.
+- **Measured** on `llama3.1:8b` (three runs): golden 20/22 in each run (before 17, 18, 18), new cases 41/50 (before 40), invented values 0 golden and 1 new. Report: `reports/F36_model_eval.md`. Default stays `ollama`.
+- **Tests, 2026-12-26:** `tests/unit` 1869 passed, `tests/agent` 265 passed, the other folders without FreeCAD 165 + 135 + 153 + 790 passed, no failures; `tests/agent -m freecad` 5 passed. ruff check and format clean. Not run: the other FreeCAD tests, `tests/gui`, web tests. The default database is unchanged.
+- **Next, session 2:** steps 7 to 11 (database and migration 0010 on a scratch database only, project policy, budgets, API, web panel, ADR D-079). Read section 3 of the feature file first.
+- **Open for the owner:** accept or change ADR D-078 (still "Proposed"); no API key, so what happens to the two cloud criteria (F36-CLOUD); the one invented value left (F36-BOX-NAME); did opening earlier versions in the FreeCAD window (F57-LIVE-CHANGES) work.
+- **Resume:** `.venv/bin/python -m pytest -q tests/unit tests/agent -m "not freecad and not integration and not ollama and not onshape"`
 
 ## Environment facts
 
@@ -243,6 +250,7 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 
 | Date | Contract | Change | ADR | Features affected |
 |---|---|---|---|---|
+| 2026-12-26 | C2 | More `details.reason` values for cloud model calls. Contracts version 1.40. Additive. | D-078 (proposed) | F36 |
 | 2026-12-26 | C23, C11 | Messages `name_tab` and `show_revision` (add-on 0.2.0); lines "Not shown in FreeCAD: ..." and "Shown in a new tab in FreeCAD, ..." in `limitations`. Contracts version 1.39. Additive. | D-077 | F57 |
 | 2026-12-26 | C11 | An applied change carries the artifacts `native_revision` and `preview_mesh`; without a mesh a line "No 3D preview: ..." in `limitations`. Contracts version 1.38. Additive. | D-075 | F17, F21 |
 | 2026-12-26 | C9, C18 | A change whose values are already there: change status and report outcome `unchanged`, warning code `NOTHING_TO_CHANGE`; the agent request completes without approval or revision. Contracts version 1.37. Additive. | D-074 | F21, F17 |
@@ -402,7 +410,7 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | F07 | `doctor.py` vs executor FreeCAD path lookup difference (F00 note) not revisited | low | F11 or doctor rework |
 | F07 | Agent-side isolation test skips `agent_core`/`llm_gateway` until they exist | low | active automatically in F08/F09 |
 
-| F08 | Cloud providers are stubs (no real Anthropic/OpenAI call) | low | when a feature needs them |
+| F08 | ~~Cloud providers are stubs~~ Real since F36 session 1 (D-078), but never called: see F36-CLOUD | - | done |
 | F08 | No streaming, no token-count estimation before a call (context overflow surfaces as a provider 4xx) | low | F16 / F09 if needed |
 | F08 | `configs/model_providers.yaml` default model `llama3.1:8b` is not installed on the dev machine (has `qwen3:30b-a3b`); set it before real use | low | F09 |
 | F08 | Repair makes a second full-price call; usage sums both. No cost/budget limit yet | low | F10 |
@@ -426,7 +434,10 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 | CH-8-NO-PREVIEW | **DONE 2026-12-26.** Found in the owner's try in the app (2026-12-26). After a change the Preview tab shows "No 3D preview for this result"; a new part has one. The changed part can only be seen by opening its file in FreeCAD. The Files tab is empty after a change too. Branch `chore/CH-8-no-preview`: red tests written, ADR D-075 accepted by the owner with option A, contracts 1.38. The fix is committed locally with the owner's approval, the owner's try in the app worked. Pull request 8, in `main` at `b47cb04` by fast-forward with the owner's approval, no tag | low | done |
 | CH-8-LABEL-HEIGHT | Found by the owner in the app (2026-12-25). The parameter label "Base pad.length" should read height | low | open |
 | F57-LIVE-CHANGES | Changes to an existing part run in the background although the switch is on: the change service uses the adapter stored with the document (`freecad`), `freecad_live` refuses `modify_parameter`, and the add-on cannot open a saved part. As specified for F57, but the owner wants CAD work to be visible. Proposal: trial run in the background, after approval replay the steps on a copy in the window, compare with the approved report, save one revision. Needs an ADR and new C23 messages. Until then the app does not say that a change runs in the background. Deferred to F52 by the owner in chat (2026-12-25). **Brought forward by the owner in chat (2026-12-26): it is done before F36, after CH-8-NO-PREVIEW.** The owner's wish: a new part is drawn in the window, a change shows on the same part in the same window, and an earlier version can be opened in that window too. Idea to decide in the ADR: an earlier version opens in its own tab, and going back saves a new revision, so the history stays complete. **IN PROGRESS** (branch `feature/F57-live-changes`): ADR D-077 accepted by the owner; part (a), changes in the same tab, is committed (`4dacfeb`) and tried by the owner; part (b), opening earlier versions from the History tab, is built and tested; the owner's try is next | medium | in progress |
-| CH-6-CONFLICT | A second value that the model does not report is not noticed: C05 ("10 cm long (120 mm)") is built 100 mm long, and in one run C01 used 150 mm and did not ask about 120 mm. Same cause: golden case `plate_conflicting_units` | medium | F36 session 1 |
+| CH-6-CONFLICT | **RESOLVED 2026-12-26 in F36 (D-078)** for the two forms that code reads: a value right after the first, and a later sentence "the ... must/should be ...". Other wordings still depend on the model. Before: a second value that the model does not report is not noticed: C05 ("10 cm long (120 mm)") is built 100 mm long, and in one run C01 used 150 mm and did not ask about 120 mm. Same cause: golden case `plate_conflicting_units` | medium | F36 session 1 |
+| F36-CLOUD | No cloud model is measured: the owner has no API key (2026-12-26). The acceptance criterion "at least one cloud model" and the flagship run with a cloud model cannot be met; the owner decides before `/finish-feature` whether they are dropped or wait. The live test is ready: `python -m pytest -m cloudllm` | medium | F36 session 2 |
+| F36-BOX-NAME | Case `conflict_box_height` ("Box 80 mm long, ... 20 mm high. The height should be 35 mm.") is read as a change of a document named "Box". Nothing is built, the agent asks, but it is an invented value, so the criterion "0 invented on both suites" is not met on `llama3.1:8b` | medium | F36, owner decides |
+| F36-LOOPBACK | An Ollama or a proxy on this machine counts as local even when it passes requests on to a cloud model (for example Ollama cloud models) | medium | F36 session 2 |
 | CH-6-GLUED | Older than CH-6: numbers joined to a letter are not read (`30x50x20 mm` reads only 30; `Ø8 mm`), so the person is asked again. Expected failures in `tests/unit/test_written_values.py` | low | as needed |
 | F33-WIZARD-SECTION | Step 9 of the F33 demonstration (logged on the owner's request, 2026-12-25): the wizard proposes no section for the mounting plate, because it has through holes only, and offers no way to add one. The section and the detail of the demonstration were made through the API | low | next change of the drawing wizard |
 | F09 | Prompts untuned against a real model; extraction needs span/number discipline that small models may miss | medium | F10 / prompt tuning after the pass rate is known |

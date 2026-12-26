@@ -1456,3 +1456,25 @@ Decision:
 **Rejected.** Reading the part back from the window as the new revision (hand edits would get in unchecked). Closing the old tab and opening the new version each time (simple, but the part does not change before the eyes, and undo is lost).
 
 **Left for later.** "Go back to version 1" as a sentence in the chat, which saves a new revision equal to the old one. Taking over work done by hand (F52). Drawings and assemblies in the window.
+
+## D-078 F36, session 1: cloud models over plain HTTP, and models are measured with fixed cases
+**Status:** Proposed. The owner approved the detailed F36 spec and the start of session 1 in chat (2026-12-26), and the change of one gateway test. This record itself has not been shown to the owner.
+Date: 2026-12-26 · Feature: F36
+
+**Context.** The cloud providers were stubs, and the quality of a model was known only from the 22 golden cases.
+
+**Decision.**
+
+1. **No vendor SDK.** `httpx` is there already. One module per interface: Anthropic Messages, and OpenAI chat completions, which also serves other hosts and local servers (`openai_compatible`). `providers/cloud.py` stays as the old import path.
+2. **Local means this machine.** `openai_compatible` is local only on a loopback address; Anthropic is always external, also behind a local proxy. Other addresses need `https`. Redirects are not followed.
+3. **A strict copy of the schema is sent** (`llm_gateway/schema.py`): no limits, every property required, null for "not stated". The answer is still checked with the original model. An optional number that cannot be null is refused, because the model would have to invent it.
+4. **No switch to another model.** A refusal or a cut-off answer is `LLM_OUTPUT_INVALID` with a reason. An answer that the vendor threw away (`schema_not_met`) is asked for once more.
+5. **Vendor error texts are never shown**, because they can quote the request. Only the vendor's error code is.
+6. **Evaluation** (`python -m agent_core.eval`): 22 golden and 50 new cases, committed before any model ran on them. What a text states is written down for each case, and any other value counts as invented. The model alone and the agent after its checks are scored apart. A paid run stops before a call that could exceed the limit.
+7. **CH-6-CONFLICT.** Code reads a second value for the same length in two forms: right after the first ("10 cm long (120 mm)", "120 mm, i.e. 6 in"), and in a later sentence ("The height should be 35 mm"). Equal values are not asked, and up to 0.5 mm of rounding is accepted between metric and inches. "From the corner" is recorded as `plate_corner` when the model says `plate_edges`; the holes are the same.
+
+**Consequences.** The gate `allow_external_data_transfer` stays false and Ollama stays the default. Contracts 1.40, additive. No new dependency.
+
+**Not done.** No cloud model was called: the owner has no API key. The cloud providers are tested against a scripted server only.
+
+**Rejected.** Vendor SDKs (two dependencies for one call each). Asking a second model when the first refuses (the measured model would not be the one that answers).
