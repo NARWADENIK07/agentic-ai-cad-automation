@@ -1401,3 +1401,28 @@ Decision:
 **Rejected.** Comparing the two files or the two solids after the run (costs a full CAD run and an approval to learn that nothing happened). Dropping the values that are already right from a mixed request (the stored request would no longer be what the user asked).
 
 **Not solved.** The text for screen readers after every finished job is "The job finished. Validation results are below.", also when there are none. It goes into Open issues with the fix and is not changed here, because it is in `apps/web`.
+
+## D-075 CH-8-NO-PREVIEW: a changed part gets its preview and its file, like a new part
+**Status:** accepted by the owner (2026-12-26), in chat, with option A, before the fix was built. Chore CH-8-NO-PREVIEW, branch `chore/CH-8-no-preview`, red tests `tests/api/test_preview_after_change.py` and `tests/api/test_preview_after_change_freecad.py`.
+
+**Context.** Found by the owner in the app: after a change the Preview tab says "No 3D preview for this result". A new part goes through `create_artifacts`, which records the native file, a STEP copy and the preview mesh. A change is applied by the change service, which saves the revision and records no artifact at all. So the Files tab is empty after a change too.
+
+**Proposal.**
+
+1. **When.** After the approved change is promoted, the change service exports the preview (`GLB`) of the same document it just saved, before the staging is removed. One more CAD call for each applied change, none for the analysis, a rejected change or `unchanged`.
+2. **A preview never stops a change.** If the export fails or the adapter has no preview meshes, the revision stays saved and the answer says "No 3D preview: ..." with the reason, as for a new part (D-028).
+3. **One file per revision:** `artifacts/<project>/<document>/<revision_id>.glb`. The preview of a new part is stored under the name of the part; writing there again would break the checksum of the older answer, and every answer in a chat keeps its own picture.
+4. **What the answer carries. Options:**
+   - **A. The preview and the native file (recommended).** The Preview tab shows the new shape and the Files tab offers the changed `.FCStd`. The native file is the stored revision itself, so it costs no CAD call, and the preview names it as its source, as D-028 says.
+   - B. As A, and a STEP copy too, exactly like a new part. One more CAD call for each change.
+   - C. Only the preview. The Files tab then lists the mesh and not the part.
+5. **Paths stay inside.** The view of the changes API (`/changes`) does not change and still holds no path. The change service hands the files to the agent separately; the request view shows them through the existing artifact and preview routes.
+6. **Contract number: 1.38**, additive. C11: a finished `modify_parameter` request may carry the artifacts `native_revision` and `preview_mesh`. No new route, status, error code or migration.
+
+**Existing tests.** No existing test line should change. If one does, the build stops and the owner is asked.
+
+**Consequences.** Applying a change takes one more FreeCAD start. Answers from before this fix keep "No 3D preview", because nothing is made afterwards for them. The web page needs no change: it already shows a preview when the answer has one, and takes the size from it when the report has none.
+
+**Rejected.** Making the preview when the page asks for it (starts CAD from a read, and the file would have no recorded checksum). Showing the preview before approval (useful, but a feature of its own).
+
+**Not solved.** The change page outside the chat has no 3D view.
