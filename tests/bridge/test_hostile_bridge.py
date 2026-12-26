@@ -212,9 +212,13 @@ def test_a_file_over_the_limit_is_refused_before_any_byte_is_stored(
     outcome = bridge.outcome()
     assert outcome["error"]["code"] == "EXPORT_FAILED"
     assert not list((live.api.runtime.workspace / "bridge_cache").rglob("*.step"))
-    assert any(
-        e.data["reason"] == "file_refused"
-        for e in auth_events(live.api, "bridge_message_rejected")
+    # The hub answers first and writes the log entry a moment later.
+    eventually(
+        lambda: any(
+            e.data["reason"] == "file_refused"
+            for e in auth_events(live.api, "bridge_message_rejected")
+        ),
+        what="the log entry of the refused file",
     )
 
 

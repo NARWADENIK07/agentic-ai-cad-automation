@@ -4,8 +4,14 @@ on:
   push:
   pull_request:
 jobs:
-  python:
+  # The tests without FreeCAD, in groups that run side by side (CH-9). scripts/ci_tests.py says which file is in which
+  # group; tests/unit/test_ci_tests.py proves that every file is in exactly one. The security suite is a group of its own.
+  tests:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ["1", "2", "3", "4", "security"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -19,12 +25,28 @@ jobs:
           libasound2t64 libdbus-1-3 libegl1 libgbm1 libgl1 libglib2.0-0t64 libnspr4 libnss3 libxcb-dri3-0 libxcomposite1
           libxdamage1 libxfixes3 libxkbcommon0 libxkbfile1 libxrandr2 libxtst6
       - run: pip install -r requirements-dev.txt
+      - name: Tests of this group (no FreeCAD, no services)
+        run: |
+          files=$(python scripts/ci_tests.py ${{ matrix.group }})
+          python -m pytest -m "not freecad and not integration and not ollama and not onshape" -q $files
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: pip install -r requirements-dev.txt
       - run: python -m ruff check .
       - run: python -m ruff format --check .
-      - name: Unit and security tests (no FreeCAD, no services)
-        run: python -m pytest -m "not freecad and not integration and not ollama and not onshape" -q
-      - name: Security suite alone
-        run: python -m pytest tests/security -q
+  # The one result to look at: green only when lint and every test group are green, also when one was cancelled.
+  python:
+    runs-on: ubuntu-24.04
+    needs: [lint, tests]
+    if: always()
+    steps:
+      - name: Lint and every test group passed
+        run: test "${{ needs.lint.result }} ${{ needs.tests.result }}" = "success success"
   dependency-audit:
     runs-on: ubuntu-latest
     steps:
