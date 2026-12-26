@@ -85,9 +85,10 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 - **Session 1:** cloud providers, evaluation package with 72 cases, CH-6-CONFLICT and the Box case fixed, Contracts 1.40, ADR D-078.
 - **Session 2:** migration 0010 (`project_settings`, `llm_calls`), model policy, daily budget and ledger, API, Settings → Model, Contracts 1.41, ADR D-079.
 - **Measured** on the final code, `llama3.1:8b`, three runs: golden 19, 20, 20 of 22, new cases 42 of 50 in each run, no invented value. `qwen3:14b`, one run: 19 and 44, no invented value, about twelve times slower. The owner chose `llama3.1:8b` as the default (chat, 2026-12-26). Report: `reports/F36_model_eval.md`.
-- **Tests, 2026-12-26, session 2:** without FreeCAD: unit 1885 passed and 2 failed, agent 265 passed, API 485 passed and 1 failed, the other folders 790 passed. **The 3 failures are fixed lists in existing tests** (`test_common_ids.py`, `test_persistence.py`, `test_auth.py`) that need the new names; the change waits for the owner and passes in a scratch copy (70 passed). Vitest 186 and Playwright 128 passed. On a scratch PostgreSQL 16: migration 0010 passed, 31 of 32 policy tests passed (the other: F36-PG-STATUS). ruff clean. Not run: the FreeCAD tests on this code, `tests/gui`.
-- **Next:** the three lists, then the full gate with FreeCAD, then `/finish-feature`.
-- **Open for the owner:** the three test lists; ADR D-078 and D-079 (both "Proposed"); F36-PG-STATUS; whether the two cloud criteria are dropped or wait (F36-CLOUD); did opening earlier versions in the FreeCAD window (F57-LIVE-CHANGES) work.
+- **After the owner's answers (chat, 2026-12-26):** D-078 and D-079 accepted with three known limits written down; a cloud model is always chosen by name; four lines added to three existing tests; migration 0011 (F36-PG-STATUS), proven up and down on a scratch PostgreSQL 16.
+- **Full gate on `8afa466`, one part at a time, no failures:** static checks clean; Python without FreeCAD 3454 passed, 8 skipped, 3 expected failures; Vitest 187; Playwright 128; local model 3; FreeCAD drawings and hole positions 140; other FreeCAD tests 170 passed, 1 skipped. The default database is unchanged. Not run: `tests/gui` (needs the owner's word), `cloudllm`, `onshape`.
+- **Next:** `/finish-feature`, when the owner says so. The two cloud criteria close as "not verified: no real cloud call" (F36-CLOUD, F36-REAL-CALL).
+- **Open for the owner:** did opening earlier versions in the FreeCAD window (F57-LIVE-CHANGES) work.
 - **Resume:** `.venv/bin/python -m pytest -q tests/api/test_model_policy.py tests/unit/test_migration_0010.py`
 
 ## Environment facts
