@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 import pytest
 from api_support import ANSWERS, V1, Api, flagship_script
 
-from backend.app.database.models import LLMCall
+from backend.app.database.models import LLMCall, ProjectSettings
 from backend.app.repositories.base import Scope
 from backend.app.services.model_access import gateway_for
 from common.errors import CADError, ErrorCode
@@ -380,3 +380,33 @@ def test_every_member_sees_where_the_text_goes(world):
     assert viewer.get(world.url).json()["model"] == {"id": "fake-model", "is_local": True}  # fmt: skip
     world.put()
     assert viewer.get(world.url).json()["model"] == {"id": "cloud-1", "is_local": False}
+
+
+# ---- a cloud model is always chosen by name (D-079) --------------------------------------
+def _cloud_is_the_server_default(world) -> None:
+    world.api.runtime.gateway_factory = lambda: LLMGateway(
+        world.cloud,
+        policy=PrivacyPolicy(allow_external_data_transfer=True),
+        sleep=lambda _: None,
+    )
+
+
+def test_consent_and_budget_do_not_choose_a_cloud_server_default(world):
+    _cloud_is_the_server_default(world)
+    with world.api.runtime.session_factory.begin() as s:  # past the API on purpose
+        policy = {"allow_external": True, "provider": None, "daily_budget_usd": 5.0}
+        s.add(ProjectSettings(project_id=world.project, llm_policy=policy))
+    world.cloud.queue("never")
+    result = world.ask()
+    assert world.cloud.calls == [] and world.rows() == []
+    assert result.error.code == ErrorCode.PERMISSION_DENIED
+
+
+def test_consent_without_a_named_model_is_not_saved(world):
+    _cloud_is_the_server_default(world)
+    refused = world.put(provider=None)
+    assert refused.json()["error"]["code"] == "INVALID_PARAMETERS"
+    assert "by name" in refused.json()["error"]["message"]
+    assert world.put().status_code == 200  # the same model, chosen by name
+    world.cloud.queue("hi")
+    assert world.ask().ok

@@ -2,8 +2,8 @@
 
 ``gateway_for`` is the only way the server gets a gateway for project work:
 
-* two gates: ``allow_external_data_transfer`` of the server file and ``allow_external`` of the project. No policy
-  means local models only, also when the default of the server is a cloud model;
+* two gates: ``allow_external_data_transfer`` of the server file and ``allow_external`` of the project, which must also
+  name the model. Without a name only local models answer, also when the default of the server is a cloud model;
 * every call is written to ``llm_calls``. For a cloud model the most that the call can cost is reserved before it
   is sent, so jobs that run at the same time cannot spend the same money. The day is the UTC day.
 """
@@ -242,10 +242,6 @@ def gateway_for(
         provider, entry = _provider_and_entry(
             runtime, policy, runtime.providers_config(), policy.provider
         )
-    elif not provider.info.is_local and policy.allow_external:
-        provider, entry = _provider_and_entry(
-            runtime, policy, runtime.providers_config(), provider.info.provider_id
-        )
     server = base.policy
     return base.rebind(
         MeteredProvider(
@@ -257,8 +253,10 @@ def gateway_for(
             budget_usd=policy.daily_budget_usd,
         ),
         PrivacyPolicy(
+            # A cloud model is chosen by name: the default of the server can change later without anyone here knowing.
             allow_external_data_transfer=server.allow_external_data_transfer
-            and policy.allow_external,
+            and policy.allow_external
+            and policy.provider is not None,
             log_content=server.log_content,
         ),
     )
@@ -383,6 +381,11 @@ class ModelSettingsService:
                 "This server does not allow cloud models. The person who runs the server can change that in "
                 "configs/model_providers.yaml.",
                 field="allow_external",
+            )
+        if policy.allow_external and policy.provider is None:
+            raise _invalid(
+                "A cloud model must be chosen by name. The server's default can change later.",
+                field="provider",
             )
         if policy.allow_external and policy.daily_budget_usd is None:
             raise _invalid(

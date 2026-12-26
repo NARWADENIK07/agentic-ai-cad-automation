@@ -69,6 +69,13 @@ describe("ProjectModel", () => {
     expect(screen.getByText(/switched off on this server/)).toBeInTheDocument();
   });
 
+  it("gives no consent to a server default that is a cloud model", async () => {
+    vi.spyOn(adminApi, "modelSettings").mockResolvedValue(settings({ server_default: { provider: "cloud", model: "cloud-1", is_local: false } }));
+    show("owner");
+    expect(await screen.findByText(/until you choose a model here by name/)).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
   it("shows the refusal of the server", async () => {
     vi.spyOn(adminApi, "saveModelSettings").mockRejectedValue(new ApiError(422, "INVALID_PARAMETERS", "Not offered."));
     show("owner");

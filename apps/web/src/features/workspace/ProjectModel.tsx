@@ -20,7 +20,7 @@ export function ModelForm({ projectId, start }: { projectId: string; start: Mode
   const toast = useToast();
 
   const choice = saved.choices.find((c) => c.name === provider);
-  const cloud = provider === "" ? !saved.server_default.is_local : choice ? !choice.is_local : false;
+  const cloud = choice !== undefined && !choice.is_local;
   const ready = !cloud || (consent && Number(budget) > 0);
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -65,6 +65,7 @@ export function ModelForm({ projectId, start }: { projectId: string; start: Mode
           </select>
         </label>
         {!saved.external_allowed_by_server && <p className="muted">Cloud models are switched off on this server, so nothing leaves it. The person who runs the server can change that in <span className="mono">configs/model_providers.yaml</span>.</p>}
+        {provider === "" && !saved.server_default.is_local && <p className="note">The server's default is a cloud model. Requests of this project are refused until you choose a model here by name.</p>}
         {cloud && (
           <fieldset className="fieldset">
             <legend>Cloud model</legend>
