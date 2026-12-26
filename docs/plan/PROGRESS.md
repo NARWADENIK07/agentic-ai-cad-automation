@@ -52,7 +52,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 | F33 | [CAD-to-Drawing workspace](features/F33_drawing-workspace.md) | 8 Product surface | F24, F18, F13 | detailed | DONE | 2026-12-24 | see tag `F33-done` | Linux, FreeCAD 1.1.4, on `f869b08`: without FreeCAD 2751 passed, 5 skipped (on `3955b7d`; after it only one web test and one FreeCAD test file changed; the 4 Ollama tests left out, as in CI); FreeCAD 287 passed, 1 skipped, one part at a time (drawings 105, adapters 130, API 22, the rest 30); Vitest 167; Playwright 122 of 122; web drawing flow on real FreeCAD 1 of 1; type check, web build, ruff, format, openapi and capability matrix clean; F24 hashes and the default database unchanged. No test id of `F32-done` is lost except the old 16-hole limit test (D-059). **Not run:** Windows, live Onshape, Ollama, PostgreSQL in the close-out gate |
 | F34 | [Drawing-to-CAD workspace](features/F34_drawing-intake-workspace.md) | 8 Product surface | F25, F18, F16 | outline | NOT_STARTED | | | |
 | F35 | [Engineering knowledge workspace and cited answers](features/F35_knowledge-workspace.md) | 8 Product surface | F26, F16, F18 | outline | NOT_STARTED | | | |
-| F36 | [LLM providers, budgets and evaluation harness](features/F36_llm-providers-evaluation.md) | 9 General modeling | F08, F09, F10 | outline | NOT_STARTED | | | |
+| F36 | [LLM providers, budgets and evaluation harness](features/F36_llm-providers-evaluation.md) | 9 General modeling | F08, F09, F10 | detailed | IN_PROGRESS | | | |
 | F37 | [Runtime v2: modular FreeCAD runtime and batched execution](features/F37_runtime-v2.md) | 9 General modeling | F07, F13 | outline | NOT_STARTED | | | |
 | F38 | [Modeling vocabulary v2 and CAD-IR 0.3](features/F38_modeling-vocabulary-v2.md) | 9 General modeling | F37, F06, F04 | outline | NOT_STARTED | | | |
 | F39 | [Text-to-CAD v2: model-proposed feature graphs](features/F39_text-to-cad-v2.md) | 9 General modeling | F36, F38 | outline | NOT_STARTED | | | |
@@ -80,7 +80,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-Nothing in progress.
+**F36, session 1** (branch `feature/F36-llm-providers-evaluation`, started 2026-12-26). The detailed spec was approved by the owner in chat on 2026-12-26. Session 1 is steps 1 to 6 of section 3 in the feature file; session 2 is steps 7 to 11.
 
 ## Environment facts
 
