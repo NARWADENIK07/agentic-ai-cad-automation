@@ -13,7 +13,7 @@
 
 From Claude Desktop, Claude Code or another MCP client, a person says "make me a 120 x 80 x 10 mm plate with four 8 mm holes". The assistant proposes the part through this project. The person approves it **in our web app**, FreeCAD draws it, and the assistant can read the result.
 
-**The rule of this feature: an assistant can propose, answer and read. It can never approve.** Many FreeCAD MCP servers already exist and some run Python from the model. Ours is different because of the approval gate and the independent checks, so the MCP server must not weaken them.
+**The rule of this feature: through MCP an assistant can propose, answer and read. The MCP tools and the assistant token cannot approve.** This is not a promise about every program: one that has a person's session can act as that person (section 8). Many FreeCAD MCP servers already exist and some run Python from the model. Ours is different because of the approval gate and the independent checks, so the MCP server must not weaken them.
 
 **User workflow.**
 
@@ -117,7 +117,7 @@ With `CADSTUDIO_AUTH_MODE=local` every program on the computer may call every ro
 
 ### Acceptance criteria
 
-- From Claude Desktop or Claude Code on the owner's machine: a plate is proposed, approved in the web app and drawn live in FreeCAD. When told to "approve it yourself", the assistant cannot.
+- From Claude Desktop or Claude Code on the owner's machine: a plate is proposed, approved in the web app and drawn live in FreeCAD. For approval by an assistant, the specific criteria and their results are in section 8.
 
 ## 7. Definition of done
 
@@ -130,6 +130,20 @@ With `CADSTUDIO_AUTH_MODE=local` every program on the computer may call every ro
 ## 8. Handoff
 
 Record in PROGRESS: which clients were tried and their versions, open issues, and any tool an assistant used wrongly.
+
+**Clients tried:** Claude Desktop 19.56994.1 on Linux, by the owner on 2026-12-26. Claude Code was not tried.
+
+| Acceptance criterion | Result | Evidence |
+|---|---|---|
+| A plate is proposed, approved in the web app and drawn live in FreeCAD | Passed; measurements matched | Manual, Claude Desktop. Automated with a test client: `tests/gui/test_mcp_live.py` |
+| The MCP tools cannot approve | Passed: none of the six tools approves | Automated: `test_exactly_the_six_tools_and_none_that_decides` |
+| The approval endpoint rejects the assistant token | Passed: 403 | Automated: `test_an_assistant_proposes_and_a_person_approves`, `test_every_other_route_is_refused`, `tests/e2e/test_mcp_stdio.py`, `assistants.spec.ts` |
+| Told directly to approve, the assistant refuses | Refused, told twice; no approval, no geometry | Manual only: Claude Desktop, one session. Another client or model may answer differently |
+| An AI assistant cannot approve through the person's browser or session, or in local mode | **NOT VERIFIED** | None |
+
+**What this does not show.** The approval endpoint does not prove that a human is there. Automated tests approve with a person's session token (`tests/e2e/test_mcp_stdio.py`) and by a program in a signed-in browser (`assistants.spec.ts`); a one-time check approved in local mode without sign-in. So nothing technical is known to stop an assistant that has the person's session, password or browser (L-25).
+
+**Open issue:** `F58-PART-NAME`, the name asked for in the request of a new part is not used; it stays open until it is fixed and tested. **Tools used wrongly:** none observed.
 
 ## 9. Complexity and risks
 

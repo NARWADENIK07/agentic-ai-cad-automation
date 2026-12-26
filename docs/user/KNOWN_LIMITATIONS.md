@@ -60,12 +60,18 @@ tamper-evident. Nothing is purged automatically: scratch documents, exports and 
 
 ## Assistants (MCP)
 
-- An assistant with a shell or your signed-in browser can act as you, and so approve. The token does not protect against that.
+- The server checks that a signed-in account with the right role approves, not that a human is there. In our tests a script with a
+  user's session and a program that controls a signed-in browser could approve. We did not test an AI assistant doing this. Do not give
+  one your password, session or signed-in browser.
+- In local mode a program on the same computer can approve without signing in. Assistant tokens are refused there.
 - A token reads every project of its organization that you can read, until it is revoked or 90 days old. The number of its proposals is
   not limited, and they use the project's model budget.
 - It proposes from text only: no drawings, no files, no follow-up in a conversation of yours. To change a part, it names the part.
 - The MCP server runs on the assistant's computer from the source folder; there is no remote (HTTP) version and no installer.
-- Tested with the MCP Python SDK's own client on Linux. Not verified on Windows.
+- A name that you ask for is not used yet, in the chat either: a new part is called `box`, `cylinder` or `mounting_plate`, with a number
+  when that name is taken. The plan shows the name.
+- Tested on Linux with Claude Desktop 19.56994.1 (one plate drawn live; told to approve a design itself, it refused) and with the MCP
+  Python SDK's own client. Other clients, Claude Code included, were not tried. Not verified on Windows.
 
 ## Cloud models: where the three switches do not apply
 

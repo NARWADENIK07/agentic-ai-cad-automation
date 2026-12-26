@@ -38,7 +38,7 @@ model by itself. Reviewers, admins and owners see calls, tokens and estimated co
 ## Let Claude or another assistant propose parts
 
 An assistant that speaks MCP (Claude Desktop, Claude Code and others) can propose a part, answer questions and read the result.
-**It cannot approve.** You read the plan in the web app and approve it there; the card says which assistant proposed it.
+**Its tools and its token cannot approve.** You read the plan in the web app and approve it there; the card says which assistant proposed it.
 
 You need the project's source folder on the computer where the assistant runs, and a server where you sign in
 (not `CADSTUDIO_AUTH_MODE=local`).
@@ -80,8 +80,12 @@ claude mcp add cad-studio -e PYTHONPATH=/path/to/agentic-ai-cad-automation -e CA
 
 **Check the dimensions in the plan.** The assistant writes the request text, so a wrong number there looks like your own.
 
-**Do not give an assistant your password or your signed-in browser.** With those it is you, and can approve. A token can be
-revoked at any time under Settings → Assistants; what it proposed stays and still needs your approval.
+**Do not give an assistant your password, your session or your signed-in browser.** The server checks the account, not that a human is
+there. In our tests a script with a user's session and a program that controls a signed-in browser could approve. We did not test an AI
+assistant doing this.
+
+A token can be revoked at any time under Settings → Assistants. A plan that it proposed stays and still waits for an approval from a
+signed-in account.
 
 ## Draw in your FreeCAD window
 
