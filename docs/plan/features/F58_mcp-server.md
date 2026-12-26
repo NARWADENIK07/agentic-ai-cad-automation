@@ -153,7 +153,7 @@ Closed 2026-12-26. Test counts: PROGRESS, ledger row F58. The tests with Claude 
 - **`mcp_server/` imports no backend, agent or CAD module.** A new tool needs an allowed route, C25 and the exact list in `test_exactly_the_six_tools_and_none_that_decides`.
 - **Migration 0012** (`assistant_tokens`, `agent_requests.assistant_token_id`) follows 0011 of F36, so this branch contains F36. An existing database needs `upgrade`; starting the app does it.
 - **Web build:** a server with `CADSTUDIO_WEB_DIST=apps/web/dist` serves that folder. `npm run build` or Playwright in the repository replaces its pages; run them on a copy while such a server is in use.
-- **Not run:** `pip-audit` with `requirements-mcp.txt` (`F58-CI`), Windows, Claude Code as client.
+- `pip-audit` with `requirements-mcp.txt` passed in CI on `d33b882` (`F58-CI`). **Not run:** Windows, Claude Code as client.
 
 ## 9. Complexity and risks
 
