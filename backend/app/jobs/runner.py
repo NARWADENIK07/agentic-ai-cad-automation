@@ -126,7 +126,9 @@ class JobRunner:
             if current.questions or current.drawing_confirmation is not None:
                 return resume_request(graph, rid, None)
             return current
-        graph = build_request_graph(self.runtime, scope, adapter_id, connect=True)
+        graph = build_request_graph(
+            self.runtime, scope, adapter_id, connect=True, request_id=rid
+        )
         observer = self._observer(job.id, token)
         if action == "start":
             drawing = (

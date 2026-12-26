@@ -21,6 +21,7 @@ from backend.app.services.knowledge import KnowledgeService
 from backend.app.services.workflow_runs import WorkflowRunService
 from backend.app.services.workflows import WorkflowService
 from backend.app.services.jobs import JobService
+from backend.app.services.model_access import ModelSettingsService
 from backend.app.services.organization import OrganizationService
 from backend.app.services.pagination import DEFAULT_LIMIT, MAX_LIMIT
 from backend.app.services.projects import ProjectService
@@ -158,6 +159,11 @@ def organization_service(runtime: Runtime, actor: Actor) -> OrganizationService:
     return OrganizationService(runtime, actor)
 
 
+def model_settings_service(runtime: Runtime, actor: Actor) -> ModelSettingsService:
+    return ModelSettingsService(runtime, actor)
+
+
+ModelSettings = Annotated[ModelSettingsService, Depends(model_settings_service)]
 Projects = Annotated[ProjectService, Depends(projects_service)]
 Documents = Annotated[DocumentService, Depends(documents_service)]
 Changes = Annotated[ChangeService, Depends(changes_service)]

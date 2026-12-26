@@ -23,6 +23,7 @@ from backend.app.jobs.batch_run import finish, mark_items
 from backend.app.repositories.base import Scope
 from backend.app.repositories.workflows import BatchRepository
 from backend.app.services import idempotency
+from backend.app.services.model_access import gateway_for
 from backend.app.services.agent_graph import build_execution_deps
 from backend.app.services.jobs import JobService, check_timeout
 from backend.app.services.pagination import Page, paginate
@@ -149,7 +150,7 @@ class BatchService:
         adapter = body.get("adapter_id") or self.runtime.default_adapter
         execution = build_execution_deps(self.runtime, scope, adapter, connect=True)
         checked = make_capability_check(
-            AgentDeps(gateway=self.runtime.gateway_factory(), execution=execution)
+            AgentDeps(gateway=gateway_for(self.runtime, scope), execution=execution)
         )(
             {"execution_plan": plans[0].model_dump(mode="json")}
         )  # every item has the same operations

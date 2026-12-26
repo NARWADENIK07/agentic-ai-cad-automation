@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import time
 from collections.abc import Callable
 from typing import Any
@@ -23,6 +22,7 @@ from llm_gateway import (
     PrivacyPolicy,
     RetryPolicy,
     Usage,
+    worst_case_usage,
 )
 
 _SCHEMAS = {s.__name__: s for s in (IntentClassification, ExtractionResult)}
@@ -63,14 +63,9 @@ class RecordingProvider:
         return self._inner.info
 
     def _worst_case(self, messages: list[Message], schema: Any) -> int:
-        """More than the next call can cost: two characters per token, and the whole output limit."""
         assert self._price is not None
-        size = sum(len(m.content) for m in messages) + len(json.dumps(schema or {}))
         return self._price.cost_microusd(
-            Usage(
-                prompt_tokens=size // 2 + 1000,
-                completion_tokens=self._max_output_tokens,
-            )
+            worst_case_usage(messages, schema, self._max_output_tokens)
         )
 
     def chat(

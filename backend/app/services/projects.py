@@ -73,7 +73,12 @@ class ProjectService:
         self.scope(project_id, Action.PROJECT_READ)
         with self.runtime.session_factory() as session:
             repo = ProjectRepository(session, self.actor)
-            return project_view(repo.get(project_id), repo.role_in(project_id))
+            view = project_view(repo.get(project_id), repo.role_in(project_id))
+        from backend.app.services.model_access import (
+            project_model,  # local: that module imports this one
+        )
+
+        return {**view, "model": project_model(self.runtime, project_id)}
 
     def create(
         self, name: str, description: str = "", organization_id: str | None = None

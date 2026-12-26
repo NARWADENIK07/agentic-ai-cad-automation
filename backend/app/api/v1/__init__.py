@@ -18,6 +18,7 @@ from backend.app.api.v1 import (
     drawings,
     jobs,
     knowledge,
+    model_settings,
     organization,
     projects,
     requests,
@@ -47,6 +48,7 @@ for module in (
     bridge,
     changes,
     knowledge,
+    model_settings,
     workflows,
     batches,
 ):

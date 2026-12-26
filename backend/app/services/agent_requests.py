@@ -30,6 +30,7 @@ from backend.app.services.agent_graph import (
 )
 from backend.app.services.drawings import load_interpretation
 from backend.app.services.jobs import JobService
+from backend.app.services.model_access import request_model
 from backend.app.services.pagination import Page, paginate
 from backend.app.services.projects import ProjectService
 from common.errors import CADError, ErrorCode
@@ -267,6 +268,7 @@ class AgentRequestService:
             texts = {
                 "conversation_id": row.conversation_id,
                 **self._texts(session, scope, row),
+                "model": request_model(session, scope, request_id),
             }
         view = self._view(
             read_result(self._graph(scope, row.adapter_id), request_id), project_id

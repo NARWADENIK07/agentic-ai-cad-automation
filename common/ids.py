@@ -36,6 +36,7 @@ class IdPrefix(StrEnum):
     AUDIT = "aud_"
     WORKFLOW = "wf_"  # saved workflow (F27, D-038)
     BATCH = "bat_"  # batch run (F27, D-038)
+    LLM_CALL = "llm_"  # one model call in the ledger (F36, D-079)
     DRAWING_SPEC = "drw_"  # the spec that made a drawing revision (F33, D-051)
 
 

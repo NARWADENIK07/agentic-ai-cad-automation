@@ -13,6 +13,7 @@ from typing import Any
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     CheckConstraint,
     Float,
@@ -591,3 +592,41 @@ class BatchItem(Base):
     error: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
     started_at: Mapped[str | None] = mapped_column(String(40), default=None)
     finished_at: Mapped[str | None] = mapped_column(String(40), default=None)
+
+
+# ---- models (F36) ------------------------------------------------------------------------
+@_scoped
+class ProjectSettings(Base):
+    """One row for a project whose settings were changed. No row: the defaults, local models only."""
+
+    __tablename__ = "project_settings"
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), primary_key=True)
+    llm_policy: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    updated_by: Mapped[str] = mapped_column(String(64), default="")
+    updated_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+
+
+@_scoped
+class LLMCall(Base):
+    """One call to a model: counts, cost and outcome. Never a prompt or an answer.
+
+    ``outcome`` is ``reserved`` while the call runs; ``cost_microusd`` is then the most it can cost.
+    """
+
+    __tablename__ = "llm_calls"
+    __table_args__ = (
+        Index("ix_llm_calls_project_created", "project_id", "created_at"),
+    )
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)  # llm_
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"))
+    request_id: Mapped[str | None] = mapped_column(String(48), default=None, index=True)
+    provider: Mapped[str] = mapped_column(String(64))
+    model: Mapped[str] = mapped_column(String(128))
+    is_local: Mapped[bool] = mapped_column(Boolean)
+    step: Mapped[str] = mapped_column(String(64), default="")
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cost_microusd: Mapped[int] = mapped_column(BigInteger, default=0)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0)
+    outcome: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)

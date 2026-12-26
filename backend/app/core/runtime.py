@@ -6,7 +6,8 @@ factory; the default factory builds one from the environment on the first reques
 * database: ``CADSTUDIO_DATABASE_URL`` or ``output/cadstudio.sqlite3``, migrated on start
 * workspace: ``CADSTUDIO_API_WORKSPACE`` or ``output/api``
 * adapters: ``BUILTIN_ADAPTERS`` (connected lazily, on first use)
-* model: ``llm_gateway.build_gateway()`` (configs/model_providers.yaml), built per request
+* model: ``llm_gateway.build_gateway()`` (configs/model_providers.yaml), built per request; a project may choose
+  another entry of that file (F36, ``services/model_access.py``)
 * jobs: one in-process queue (F13), created on first use; ``close()`` stops it
 
 Authentication (F14): ``CADSTUDIO_AUTH_MODE`` = ``required`` (default: every route needs a bearer
@@ -38,7 +39,14 @@ from cad_adapters.base import AdapterConfig, AdapterRegistry, CADAdapter
 from common.config import Tolerances
 from common.errors import CADError, ErrorCode
 from agent_core.graph import sqlite_checkpointer
-from llm_gateway import LLMGateway, build_gateway
+from llm_gateway import (
+    LLMGateway,
+    LLMProvider,
+    ProvidersConfig,
+    build_gateway,
+    build_provider,
+    load_providers_config,
+)
 
 LOCAL_ACTOR = "usr_local"
 LOCAL_ORG = "org_local"
@@ -67,6 +75,7 @@ class ApiRuntime:
     session_factory: sessionmaker[Session]
     workspace: Path
     adapters: AdapterRegistry
+    # The server's default model. Project work goes through ``services.model_access.gateway_for`` (F36), never this.
     gateway_factory: Callable[[], LLMGateway] = build_gateway
     default_adapter: str = DEFAULT_ADAPTER
     max_upload_bytes: int = MAX_UPLOAD_BYTES
@@ -106,6 +115,9 @@ class ApiRuntime:
         default_factory=lambda: threading.BoundedSemaphore(2)
     )
     measure_wait_seconds: float = 5.0
+    # F36: the models a project may choose from, and how one is built.
+    providers_config: Callable[[], ProvidersConfig] = load_providers_config
+    provider_factory: Callable[[str, ProvidersConfig], LLMProvider] = build_provider
     measure_timeout_seconds: float = 30.0  # the whole measurement
     _knowledge_ready: set[tuple[str, str, str]] = field(
         default_factory=set

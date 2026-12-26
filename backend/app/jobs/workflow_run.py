@@ -28,6 +28,7 @@ from agent_core.planning.plan import ExecutionPlan, plan_hash
 from agent_core.policy import decide_policy
 from backend.app.core.runtime import ApiRuntime
 from backend.app.repositories.base import Scope
+from backend.app.services.model_access import gateway_for
 from backend.app.services.agent_graph import build_execution_deps
 from common.errors import ErrorCode
 
@@ -81,7 +82,7 @@ def drive_workflow(
         state["status"] = "cancelled"
         return _result(state)
     execution = build_execution_deps(runtime, scope, adapter_id, connect=True)
-    deps = AgentDeps(gateway=runtime.gateway_factory(), execution=execution)
+    deps = AgentDeps(gateway=gateway_for(runtime, scope), execution=execution)
     audit, actor = execution.audit, execution.actor
     if action == "decide" and command.get("decision") == "reject":
         audit.record(

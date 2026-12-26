@@ -71,6 +71,20 @@ class LLMGateway:
     def provider(self) -> LLMProvider:
         return self._provider
 
+    @property
+    def policy(self) -> PrivacyPolicy:
+        return self._policy
+
+    def rebind(self, provider: LLMProvider, policy: PrivacyPolicy) -> LLMGateway:
+        """A gateway with the same retries and time limit for another provider and policy (F36: one per project)."""
+        return LLMGateway(
+            provider,
+            policy=policy,
+            retry=self._retry,
+            sleep=self._sleep,
+            timeout_seconds=self._timeout,
+        )
+
     # ------------------------------------------------------------------ public
     def chat(
         self, messages: list[Message], *, temperature: float = 0.0

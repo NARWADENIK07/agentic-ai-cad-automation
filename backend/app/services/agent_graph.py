@@ -18,6 +18,7 @@ from backend.app.repositories.revision_store import DbRevisionStore
 from backend.app.services.change_gateway import ServiceChangeGateway
 from backend.app.services.knowledge import load_active_packs
 from backend.app.services.knowledge_source import ServiceKnowledgeSource
+from backend.app.services.model_access import gateway_for
 
 PRIVATE_KEYS = {"path", "file", "storage_key", "directory", "working_path"}
 
@@ -78,13 +79,21 @@ def build_execution_deps(
 
 
 def build_request_graph(
-    runtime: ApiRuntime, scope: Scope, adapter_id: str, *, connect: bool
+    runtime: ApiRuntime,
+    scope: Scope,
+    adapter_id: str,
+    *,
+    connect: bool,
+    request_id: str | None = None,
 ) -> Any:
     """The compiled graph. ``connect=False`` is for reading checkpoints only: the adapter is
-    created but never connected, so no CAD process is started (workers pass ``connect=True``)."""
+    created but never connected, so no CAD process is started (workers pass ``connect=True``).
+    ``request_id`` is written beside the model calls of the run (F36)."""
     execution = build_execution_deps(runtime, scope, adapter_id, connect=connect)
     deps = AgentDeps(
-        gateway=runtime.gateway_factory(),
+        gateway=gateway_for(runtime, scope, request_id=request_id)
+        if connect
+        else runtime.gateway_factory(),
         execution=execution,
         changes=ServiceChangeGateway(
             runtime, scope.actor, scope.project_id, execution.adapter

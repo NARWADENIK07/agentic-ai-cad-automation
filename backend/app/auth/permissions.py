@@ -54,6 +54,9 @@ class Action(StrEnum):
 
     DRAWING_CREATE = "drawing.create"  # F33: make a drawing document from a part
     DRAWING_EDIT = "drawing.edit"  # F33: change a drawing's layout and texts
+    SETTINGS_READ = "settings.read"  # F36: model policy; admin and owner only
+    SETTINGS_WRITE = "settings.write"  # F36, admin and owner only
+    USAGE_READ = "usage.read"  # F36: model calls and cost; engineers do not have it
 
 
 _READ = frozenset(
@@ -76,9 +79,10 @@ _REVIEW = _READ | {
     Action.AUDIT_READ,
     Action.CHANGE_DECIDE,
     Action.BATCH_CONFIRM,
+    Action.USAGE_READ,
 }
 # An engineer starts batches but cannot confirm them (D-038 D-2); reviewer, admin and owner can.
-_ENGINEER = (_REVIEW - {Action.BATCH_CONFIRM}) | {
+_ENGINEER = (_REVIEW - {Action.BATCH_CONFIRM, Action.USAGE_READ}) | {
     Action.PROJECT_CREATE,
     Action.DOCUMENT_IMPORT,
     Action.REQUEST_CREATE,
