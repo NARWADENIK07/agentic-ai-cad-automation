@@ -210,10 +210,11 @@ def test_the_adapter_names_the_tab_and_shows_a_change(adapter, home, tmp_path): 
     assert adapter.execute_operation(pad()).ok
     adapter.document_saved("a_s1", "rev_1", "plate r0001")
     assert show_from_app(adapter, tmp_path, "rev_1", "rev_2") == ("same_tab", None)
-    assert not (home / "documents" / "rev_2.FCStd").exists()  # not needed in this case
+    assert not list((home / "documents").glob("rev_2*"))  # not needed in this case
     # a version the window does not know opens from the copy, which stays
     assert show_from_app(adapter, tmp_path, "rev_7", "rev_8") == ("new_tab", "not_open")
-    assert (home / "documents" / "rev_8.FCStd").read_bytes() == b"saved rev_8"
+    (copy,) = (home / "documents").glob("rev_8*.FCStd")
+    assert copy.read_bytes() == b"saved rev_8"
 
 
 def test_naming_a_part_that_was_not_drawn_here_does_nothing(adapter):  # noqa: F811
@@ -236,4 +237,46 @@ def test_a_window_that_has_gone_is_session_unavailable(adapter, home, tmp_path):
     with pytest.raises(CADError) as caught:
         show_from_app(adapter, tmp_path, "rev_1", "rev_2")
     assert caught.value.code == ErrorCode.SESSION_UNAVAILABLE
-    assert not (home / "documents" / "rev_2.FCStd").exists()
+    assert not list((home / "documents").glob("rev_2*"))
+
+
+# ------------------------------------------------- part (b): earlier versions
+def open_version(w: Window, revision: str, name: str) -> dict:
+    fields = change(w, None, revision, changes=[], file=saved(w, name))
+    answer = w.ask("show_revision", **fields)
+    assert answer["ok"], answer
+    return answer["data"]
+
+
+def test_an_earlier_version_opens_beside_the_present_one(window):
+    show(window)
+    assert open_version(window, "rev_1", "copy_a")["shown"] == "new_tab"
+    assert window.drawer.titles == {1: "plate r0002", 2: "plate r0001"}
+    # asked again it comes to the front, and the present one still follows changes
+    assert open_version(window, "rev_1", "copy_b")["shown"] == "already_open"
+    assert window.drawer.front == 2 and len(window.drawer.documents) == 2
+    assert show(window, "rev_2", "rev_3")["shown"] == "same_tab"
+
+
+def test_a_version_changed_by_hand_is_opened_again_as_it_was_saved(window):
+    show(window)
+    open_version(window, "rev_1", "copy_a")
+    window.drawer.edit(2)
+    assert open_version(window, "rev_1", "copy_b")["shown"] == "new_tab"
+    assert window.drawer.documents[2] == ["opened", "by hand"]
+    assert window.drawer.documents[3] == ["opened"]
+
+
+def test_every_opened_copy_has_a_file_of_its_own(adapter, home, tmp_path):  # noqa: F811
+    """FreeCAD answers a second open of the same file with the tab that is already there, edited or not."""
+    file = tmp_path / "r1.FCStd"
+    file.write_bytes(b"saved")
+    copies = home / "documents"
+    shown = adapter.show_revision(file, revision="rev_1", title="plate r0001")
+    assert shown == ("new_tab", "not_open")
+    (first,) = copies.glob("rev_1*.FCStd")
+    first.write_bytes(b"saved by the person with Ctrl+S")
+    again = adapter.show_revision(file, revision="rev_1", title="plate r0001")
+    assert again[0] == "already_open"
+    assert list(copies.glob("rev_1*.FCStd")) == [first]  # the unused copy is removed
+    assert first.read_bytes() == b"saved by the person with Ctrl+S"

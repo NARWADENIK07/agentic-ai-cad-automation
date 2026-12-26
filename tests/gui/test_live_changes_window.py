@@ -1,6 +1,6 @@
 """D-077 against a real FreeCAD window: a change shows on the same part in the same tab.
 
-    python -m pytest -m freecad_gui tests/gui/test_live_changes.py
+    python -m pytest -m freecad_gui tests/gui/test_live_changes_window.py
 
 Opens a FreeCAD window of its own, like ``test_live_view.py``; the person's FreeCAD is not changed.
 """
@@ -20,7 +20,7 @@ from cad_adapters.freecad import FreeCADAdapter
 from cad_adapters.freecad_live import FreeCADLiveAdapter, LiveWindow
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "api"))
-from api_support import Api  # noqa: E402
+from api_support import V1, Api  # noqa: E402
 from changes_chat import PLATE, SENTENCE, Chat  # noqa: E402
 
 pytestmark = pytest.mark.freecad_gui
@@ -95,3 +95,37 @@ def test_three_sizes_of_a_box_change_in_one_tab(window, chat):  # noqa: F811
     assert now["documents"] == before and now["tabs"][f"{box} r0002"] == 40
     assert now["volume"] == pytest.approx(120 * 80 * 40, rel=1e-6)
     assert len(now["undo"]) == 5
+
+
+def test_an_earlier_version_opens_beside_the_present_one(window, chat):  # noqa: F811
+    plate = chat.make(PLATE)
+    assert chat.approve(chat.say(TWELVE))["error"] is None
+    before = window.hand("state")["documents"]
+    first = min(chat.revisions(plate), key=lambda r: r["number"])
+
+    def show() -> str:
+        answer = chat.api.client.post(
+            f"{V1}/projects/{chat.project}/documents/{plate}/revisions/{first['id']}/show"
+        )
+        assert answer.status_code == 200, answer.text
+        return answer.json()["shown"]
+
+    assert show() == "new_tab"
+    now = window.hand("state")
+    assert now["documents"] == before + 1 and now["active"] == f"{plate} r0001"
+    assert now["tabs"][f"{plate} r0001"] == 10 and now["tabs"][f"{plate} r0002"] == 12
+    assert show() == "already_open"
+    # changed by hand: a clean copy opens, the edited one stays
+    window.hand("edit")
+    assert show() == "new_tab"
+    again = window.hand("state")
+    assert again["documents"] == before + 2 and "ByHand" not in again["names"]
+    # the present part still follows the next change in its own tab
+    fields = [
+        {"field": "document_name", "value": "plate", "unit": None, "source_span": "plate"},
+        {"field": "parameter_name", "value": "14", "unit": "mm", "source_span": "14 mm"},
+    ]  # fmt: skip
+    assert chat.approve(chat.say("Make the plate 14 mm thick.", {"fields": fields}))["error"] is None  # fmt: skip
+    last = window.hand("state")
+    assert last["documents"] == before + 2 and last["active"] == f"{plate} r0003"
+    assert last["tabs"][f"{plate} r0003"] == 14

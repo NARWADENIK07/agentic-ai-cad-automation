@@ -57,6 +57,10 @@ in the same tab. The tab says which version you see, for example "mounting_plate
 counts too), are editing it or closed its tab, the app leaves your tab alone and opens the new version in a tab of its own. Your work by
 hand is not read back into the project. Uploaded parts are never opened in the window.
 
+**Earlier versions.** With the switch on, open the History tab of a result and choose "Open in FreeCAD" beside a version. It opens as a
+copy in a tab of its own, for example "mounting_plate r0001", beside the present one. Nothing in the project changes, and what you
+change in the copy is not read back.
+
  The last copy of each run stays in `CADStudioLive/documents`; delete old ones when you like.
 
 ## Projects, documents and revisions

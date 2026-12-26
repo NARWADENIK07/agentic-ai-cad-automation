@@ -278,3 +278,24 @@ test("layout at 1024 px (panel overlays) and 390 px (full-screen sheet from the 
   expect(sheet.width).toBeGreaterThanOrEqual(388);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test("History opens an earlier version in FreeCAD, by keyboard and without accessibility problems (D-077)", async ({ page }) => {
+  const asked: string[] = [];
+  await page.addInitScript(() => localStorage.setItem("cadstudio.drawLive.usr_test", "on"));
+  await openFixture(page);
+  await page.route("**/api/v1/adapters", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [{ id: "freecad_live", default: false, known: true, enabled: true, available: true }], next_cursor: null }) }),
+  );
+  await page.route("**/api/v1/projects/proj_1/documents/mounting_plate/revisions/*/show", (route) => {
+    asked.push(`${route.request().method()} ${new URL(route.request().url()).pathname.split("/").at(-2)}`);
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ document: "mounting_plate", number: 1, shown: "new_tab" }) });
+  });
+  await panel(page).getByRole("tab", { name: "History" }).click();
+  const button = page.getByRole("button", { name: "Open r0001 in FreeCAD" });
+  await expect(button).toBeEnabled();
+  await axe(page, "history with the FreeCAD button");
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("mounting_plate r0001 is open in FreeCAD")).toBeVisible();
+  expect(asked).toEqual(["POST rev_1"]);
+});

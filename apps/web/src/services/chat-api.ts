@@ -242,6 +242,9 @@ const P = (id: string) => `/projects/${id}`;
 export const chatApi = {
   revisions: (project: string, document: string) =>
     request<{ items: RevisionView[] }>("GET", `${P(project)}/documents/${encodeURIComponent(document)}/revisions?limit=200`).then((r) => r.items),
+  /** Open a saved version in the FreeCAD window, in a tab of its own (D-077). Nothing in the project changes. */
+  showRevision: (project: string, document: string, revision: string) =>
+    request<{ document: string; number: number; shown: "new_tab" | "already_open" | "same_tab" }>("POST", `${P(project)}/documents/${encodeURIComponent(document)}/revisions/${revision}/show`),
   projects: () => request<{ items: Project[] }>("GET", "/projects?limit=200").then((r) => r.items),
   createProject: (name: string) => request<Project>("POST", "/projects", { body: { name } }),
   diagnostics: () => request<Diagnostics>("GET", "/diagnostics"),

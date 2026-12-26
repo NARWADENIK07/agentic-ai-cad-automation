@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 
 from backend.app.api.deps import (
     DEFAULT_PAGE,
+    Actor,
     Cursor,
     Documents,
     IdempotencyKey,
@@ -18,6 +19,7 @@ from backend.app.api.deps import (
 )
 from backend.app.api.v1.schemas import ExportBody, RollbackBody
 from backend.app.services.conversion import ConversionService
+from backend.app.services.live_view import open_revision
 from backend.app.services.uploads import save_stream
 
 router = APIRouter(prefix="/projects/{project_id}/documents", tags=["Documents"])
@@ -127,6 +129,16 @@ def rollback_revision(
         response.status_code = 200
         response.headers["Idempotent-Replay"] = "true"
     return view
+
+
+@router.post("/{name}/revisions/{revision_id}/show")
+def show_revision(
+    project_id: str, name: str, revision_id: str, runtime: Runtime, actor: Actor
+) -> dict[str, Any]:
+    """Open a saved revision in the FreeCAD window (live view, D-077), in a tab of its own. The project does not
+    change. `shown` is `new_tab`, or `already_open` when its unchanged tab came to the front. 503 when the live view is
+    off or FreeCAD is closed; 422 for a document that the studio did not make."""
+    return open_revision(runtime, actor, project_id, name, revision_id)
 
 
 @router.get("/{name}/revisions/{revision_id}/download")

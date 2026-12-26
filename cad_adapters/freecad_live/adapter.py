@@ -14,6 +14,7 @@ import shutil
 import time
 import zipfile
 from collections import OrderedDict
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -426,17 +427,19 @@ class FreeCADLiveAdapter:
         self,
         file: Path,
         *,
-        base: str | None,
         revision: str,
         title: str,
-        changes: list[tuple[str, str, float]],
-        size_mm: list[float],
-        volume_mm3: float,
+        base: str | None = None,
+        changes: Sequence[tuple[str, str, float]] = (),
+        size_mm: Sequence[float] = (0.0, 0.0, 0.0),
+        volume_mm3: float = 0.0,
     ) -> tuple[str, str | None]:
         """Show a saved revision in the window: ``(shown, reason)`` as in C23. Raises ``CADError`` when it cannot.
 
         ``changes`` are ``(feature, parameter, mm)`` that lead from ``base`` to ``revision``. They are applied in the
-        tab that shows ``base``; when that is not possible, a copy of ``file`` opens in a new tab.
+        tab that shows ``base``; when that is not possible, a copy of ``file`` opens in a new tab. Without changes the
+        revision just opens, and size and volume are not used. Every copy has a file name of its own: FreeCAD answers
+        a second open of the same file with the tab that is already there, also when the person changed it.
         """
         tolerances = self._executor.tolerances if self._executor else Tolerances()
         rows = [
@@ -455,10 +458,9 @@ class FreeCADLiveAdapter:
         try:
             with self._window.link() as link:
                 self._can_show(link.hello.data if link.hello else None)
-                target = self._window.documents / f"{revision}.FCStd"
-                if not target.exists():
-                    shutil.copyfile(file, target)
-                    copy = target
+                name = f"{revision}_{os.urandom(4).hex()}"
+                copy = self._window.documents / f"{name}.FCStd"
+                shutil.copyfile(file, copy)
                 message = {
                     "type": "show_revision",
                     "base": base,
@@ -469,11 +471,11 @@ class FreeCADLiveAdapter:
                         "linear_mm": tolerances.linear_mm,
                         "volume_relative": tolerances.volume_relative,
                     },
-                    "expected": {"size_mm": size_mm, "volume_mm3": volume_mm3},
+                    "expected": {"size_mm": list(size_mm), "volume_mm3": volume_mm3},
                     "file": {
-                        "name": revision,
-                        "size_bytes": target.stat().st_size,
-                        "sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
+                        "name": name,
+                        "size_bytes": copy.stat().st_size,
+                        "sha256": hashlib.sha256(copy.read_bytes()).hexdigest(),
                     },
                 }
                 answer = self._window.when_free(

@@ -1445,9 +1445,9 @@ Decision:
 
 **Order of building.** (a) name the tabs and show changes, (b) open earlier versions. Each part: red tests first with the fake add-on, then in a real FreeCAD window. The tests in `tests/gui` open a window of their own; the owner is asked before each run.
 
-**Measured before building** (background FreeCAD 1.1.4): a change on the drawn document is one undo entry, undo gives back the exact old volume, and a saved part can be opened and changed without touching the first one. **In a real window** (`tests/gui/test_live_changes.py`): the same tab, a tab changed by hand, a closed tab, three sizes at once.
+**Measured before building** (background FreeCAD 1.1.4): a change on the drawn document is one undo entry, undo gives back the exact old volume, and a saved part can be opened and changed without touching the first one. **In a real window** (`tests/gui/test_live_changes_window.py`): the same tab, a tab changed by hand, a closed tab, three sizes at once.
 
-**Found while building.** The copy put into the shared folder is removed again when it was not opened. Whether the studio made a part is read from its revisions: each needs operation ids and no import provenance.
+**Found while building.** The copy put into the shared folder is removed again when it was not opened. Whether the studio made a part is read from its revisions: each needs operation ids and no import provenance. Every copy gets a file name of its own, because FreeCAD answers a second open of the same file with the tab that is already there, also when it was changed by hand. The server cannot see the switch of the chat (it lives in the browser), so the web page keeps the button off while the switch is off; the route itself checks the rights and `CADSTUDIO_LIVE_HOME`.
 
 **Existing tests.** No existing test line should change. If one does, the build stops and the owner is asked.
 

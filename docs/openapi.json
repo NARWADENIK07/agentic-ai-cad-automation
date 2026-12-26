@@ -4947,6 +4947,69 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/documents/{name}/revisions/{revision_id}/show": {
+      "post": {
+        "description": "Open a saved revision in the FreeCAD window (live view, D-077), in a tab of its own. The project does not\nchange. `shown` is `new_tab`, or `already_open` when its unchanged tab came to the front. 503 when the live view is\noff or FreeCAD is closed; 422 for a document that the studio did not make.",
+        "operationId": "show_revision_api_v1_projects__project_id__documents__name__revisions__revision_id__show_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Show Revision Api V1 Projects  Project Id  Documents  Name  Revisions  Revision Id  Show Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Show Revision",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/documents/{name}/sheet": {
       "get": {
         "description": "The drawing of a revision: views, dimensions with their sources, title block, notes, checks. `stale` is\ntrue when the part has changed since (`stale_reason`: `source_changed` or `source_missing`). `layout` has the\ncenter of each view; `layout_frames` its `size_mm` (width, height) and the `room_mm` its dimensions and labels\nneed on each side; `layout_area` is where views may go (x0, y0, x1, y1). All in sheet mm, as stored with the\nrevision; the last two are null for a drawing saved before they were recorded.",

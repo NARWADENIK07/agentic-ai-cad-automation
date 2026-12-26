@@ -7,6 +7,7 @@ import { CheckIcon, CrossIcon, DashIcon, WarnIcon } from "../../components/ui/ic
 import { ApiError, requestBytes } from "../../services/api";
 import { chatApi, type ArtifactView, type RevisionView } from "../../services/chat-api";
 import { previewOf, type Shown } from "../../stores/artifacts";
+import { useChat } from "../../stores/chat";
 import { checkLabel, formatCheckValue, tolerancesOf } from "../chat/model";
 import { fileLabel, fileName, formatSize, modelSize, revisionTag, sizeText, summarize, textAlternative, treeRows } from "./model";
 import { PREVIEW_LABEL } from "./viewer-label";
@@ -163,6 +164,9 @@ export function FilesTab({ shown }: { shown: Shown | null }) {
 export function HistoryTab({ shown }: { shown: Shown | null }) {
   const [rows, setRows] = useState<RevisionView[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+  const toast = useToast();
+  const { live, drawLive, refreshLive } = useChat();
   const project = shown?.projectId;
   const name = shown?.documentName;
   const head = shown?.report.revision?.revision_id;
@@ -175,10 +179,31 @@ export function HistoryTab({ shown }: { shown: Shown | null }) {
       live = false;
     };
   }, [project, name, head]);
+  useEffect(() => {
+    if (head) void refreshLive();
+  }, [refreshLive, head]);
+  const open = async (r: RevisionView) => {
+    if (!project || !name) return;
+    const title = `${name} ${revisionTag(r.number)}`;
+    setOpening(r.id);
+    try {
+      const { shown: where } = await chatApi.showRevision(project, name, r.id);
+      toast.show(where === "already_open" ? `${title} is already open in FreeCAD` : `${title} is open in FreeCAD`);
+    } catch (e) {
+      toast.show(e instanceof ApiError ? e.message : "FreeCAD could not be reached. Retry in a moment.");
+      void refreshLive();
+    } finally {
+      setOpening(null);
+    }
+  };
   if (!shown || !head) return <p className="muted">{shown ? "This result was not saved as a revision, so it has no history." : EMPTY.history}</p>;
   if (problem) return <p role="alert" className="result result--bad">{problem}</p>;
   if (!rows) return <Skeleton width="100%" height={48} />;
+  // D-077: only with the switch of the chat on; the reason is on the page, because a disabled button has no focus for a tooltip
+  const off = !live?.enabled ? null : !live.available ? (live.reason ?? "FreeCAD cannot be reached.") : drawLive ? null : 'To open a version in FreeCAD, turn on "Draw in my FreeCAD window" in the chat.';
   return (
+    <>
+    {off && <p className="muted" id="history-freecad-off">{off}</p>}
     <ol className="history" aria-label="Revisions, newest first" data-testid="history">
       {rows.map((r) => (
         <li key={r.id} className="history__row">
@@ -186,8 +211,12 @@ export function HistoryTab({ shown }: { shown: Shown | null }) {
           {r.id === head && <Chip tone="selected">Active</Chip>}
           <span className="muted">{r.kind === "initial" ? "Created" : r.kind} · {new Date(r.created_at).toLocaleString()}</span>
           <span className="muted">Checks: {r.validation_status ?? "not recorded"}{r.id === head ? "" : " · read-only"}</span>
+          {live?.enabled && (
+            <Button onClick={() => void open(r)} disabled={off !== null || opening !== null} aria-describedby={off ? "history-freecad-off" : undefined} aria-label={`Open ${revisionTag(r.number)} in FreeCAD`}>Open in FreeCAD</Button>
+          )}
         </li>
       ))}
     </ol>
+    </>
   );
 }

@@ -35,6 +35,7 @@ from backend.app.repositories.runs import (
     RevisionRepository,
 )
 from backend.app.services import idempotency
+from backend.app.services.live_view import ONLY_STUDIO_PARTS, made_here
 from backend.app.services.pagination import Page, paginate
 from backend.app.services.projects import ProjectService
 from cad_adapters.base import CADAdapter, DocumentImporter, DocumentRef, ExportRequest
@@ -574,32 +575,10 @@ class ChangeService:
             notes += [shown] if shown else []
         return view, [native] + ([preview] if preview else []), notes
 
-    def _made_here(self, scope: Scope, document: str, revision_id: str) -> bool:
-        """Did the studio make every revision up to this one? An upload or an imported geometry file is not."""
-        with self.runtime.session_factory() as session:
-            doc = DocumentRepository(session, scope).find_by_name(document)
-            rows = (
-                []
-                if doc is None
-                else RevisionRepository(session, scope).for_document(doc.id)
-            )
-            for row in rows:
-                came_in = (
-                    not row.operation_ids
-                    or "provenance" in (row.validation_report or {})
-                ) and row.kind != "rollback"
-                if came_in:
-                    return False
-                if row.id == revision_id:
-                    return True
-        return False
-
     def _show(self, scope: Scope, window: Any, saved: _Saved, file: Path) -> str | None:
         """Show the saved change in the person's FreeCAD window. Returns a note for the user, never an error."""
-        if not self._made_here(scope, saved.name, saved.revision_id):
-            return (
-                "Not shown in FreeCAD: only parts made by the studio are opened there."
-            )
+        if not made_here(self.runtime, scope, saved.name, saved.revision_id):
+            return f"Not shown in FreeCAD: {ONLY_STUDIO_PARTS}"
         try:
             _, reason = window.show_revision(
                 file,

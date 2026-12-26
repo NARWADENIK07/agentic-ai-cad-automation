@@ -22,6 +22,8 @@ def state(doc):
         "objects": len(doc.Objects) if doc else 0,
         "undo": list(doc.UndoNames) if doc else [],
         "volume": body.Shape.Volume if solid else 0.0,
+        "active": doc.Label if doc else "",
+        "names": [o.Name for o in doc.Objects] if doc else [],
         "tabs": {
             d.Label: round(d.getObject("Body").Shape.BoundBox.ZLength, 3)
             for d in App.listDocuments().values()
