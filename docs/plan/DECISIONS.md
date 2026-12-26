@@ -1401,3 +1401,19 @@ Decision:
 **Rejected.** Comparing the two files or the two solids after the run (costs a full CAD run and an approval to learn that nothing happened). Dropping the values that are already right from a mixed request (the stored request would no longer be what the user asked).
 
 **Not solved.** The text for screen readers after every finished job is "The job finished. Validation results are below.", also when there are none. It goes into Open issues with the fix and is not changed here, because it is in `apps/web`.
+
+## D-075 CH-10: the build map is generated from PROGRESS.md
+**Status:** proposed (2026-12-26). The owner asked in chat for the map in the main project, changing by itself when work is finished. Chore CH-10, branch `chore/CH-10-build-map`. No contract change, no app code changed.
+
+**Context.** The map was a page made by hand on 2026-12-25. CH-8 was finished the same night, so the page was wrong the next morning.
+
+1. **One source.** States, dates, counts, needs and the next step come from PROGRESS.md: the ledger, and the first word of a chore in Open issues (DONE, RESOLVED or Fixed, IN PROGRESS, else open). Nothing in the page or in `content.json` repeats them.
+2. **Words apart.** `docs/build-map/content.json` holds the plain words. A limit, a problem or a decision there names a feature or an issue and disappears when that is done. A feature without words is shown with its ledger title.
+3. **A generated file, not a live read.** A page opened from disk may not fetch PROGRESS.md, so `scripts/gen_build_map.py` writes `data.js`, like the capability matrix. Same input, same file: no clock, no git hash.
+4. **The commit hook runs it** when PROGRESS.md, the map or the screenshots are in the commit, and adds the result to that commit. `tests/unit/test_build_map.py` fails when the map is stale, for clones without the hook.
+5. **A status outside the five of the ledger stops the commit** with the feature's id, so the map never guesses.
+6. **Outside the product.** It lives in `docs`, not in `apps/web`: users of the studio do not need the roadmap.
+
+**Rejected.** A GitHub Action that commits to `main` (pushes to `main` need the owner). A page inside the web app.
+
+**Not automatic:** the test counts and a track step without an id (the demo video) are written by hand in `content.json`, with their date.

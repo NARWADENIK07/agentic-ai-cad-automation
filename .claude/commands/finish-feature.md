@@ -13,6 +13,7 @@ Close out the IN_PROGRESS feature so the next session can start with zero conver
    - The feature file's "Handoff" section: facts the later features need (paths, names, numbers, gotchas). Facts only.
    - `CLAUDE.md`: only if default commands or conventions changed.
 4. Update `docs/plan/PROGRESS.md`: status DONE, date, test counts, commit hash; clear the "Work in progress" block; set "Next up"; add open issues or tech debt.
+   The build map follows by itself: the commit hook rebuilds `docs/build-map/data.js` from PROGRESS.md (by hand: `python scripts/gen_build_map.py`). Check the words in `docs/build-map/content.json`: new test counts, a `done` date for a track step without an id, plain words for a new feature or problem.
 5. Commit as `feat(<id>): <title>` and tag `<id>-done`. Do not push unless the user asks.
 6. If this feature completes a milestone (see 00_MASTER_PLAN.md), say so and list the milestone's acceptance checks with their results.
 7. Finish with exactly this message, filled in:
