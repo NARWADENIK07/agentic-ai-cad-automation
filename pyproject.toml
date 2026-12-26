@@ -20,6 +20,7 @@ markers = [
     "freecad_gui: opens a FreeCAD window (F57); runs only with -m freecad_gui, never by default",
     "integration: needs an external service such as PostgreSQL",
     "ollama: needs a running Ollama model server",
+    "cloudllm: sends test texts to a paid cloud model (F36); runs only with -m cloudllm, never by default",
     "onshape: needs a live Onshape account (ONSHAPE_ACCESS_KEY and ONSHAPE_SECRET_KEY); never run by default",
     "slow: takes more than a few seconds",
 ]
