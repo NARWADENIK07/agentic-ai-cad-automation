@@ -13,7 +13,12 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.auth.permissions import Action, allows
+from backend.app.auth.permissions import (
+    ASSISTANT_ACTIONS,
+    Action,
+    AssistantGrant,
+    allows,
+)
 from backend.app.database.base import utc_now
 from backend.app.database.models import Membership, Organization, Project, User
 from backend.app.repositories.base import Scope, not_found
@@ -57,19 +62,27 @@ class AccountRepository:
 
 
 class ProjectRepository:
-    def __init__(self, session: Session, actor: str) -> None:
+    def __init__(
+        self, session: Session, actor: str, assistant: AssistantGrant | None = None
+    ) -> None:
         if not actor:
             raise CADError(ErrorCode.INVALID_PARAMETERS, "An actor is required.")
         self.session = session
         self.actor = actor
+        self.assistant = assistant  # F58: limits projects and actions further
 
     def _visible(self):
         member_orgs = select(Membership.organization_id).where(
             Membership.user_id == self.actor
         )
-        return select(Project).where(
+        query = select(Project).where(
             Project.organization_id.in_(member_orgs), Project.deleted_at.is_(None)
         )
+        if self.assistant is not None:
+            query = query.where(
+                Project.organization_id == self.assistant.organization_id
+            )
+        return query
 
     def get(self, project_id: str) -> Project:
         row = self.session.scalars(
@@ -95,7 +108,7 @@ class ProjectRepository:
                 Membership.user_id == self.actor,
             )
         ).first()
-        if not allows(role, Action.PROJECT_CREATE):
+        if self.assistant is not None or not allows(role, Action.PROJECT_CREATE):
             raise CADError(
                 ErrorCode.PERMISSION_DENIED,
                 "You cannot create projects in this organization.",
@@ -123,8 +136,15 @@ class ProjectRepository:
         ).one()
 
     def scope_for(self, project_id: str, action: Action) -> Scope:
-        """The only way to get a ``Scope``: membership check, then the role check for ``action``."""
+        """The only way to get a ``Scope``: membership check, then the role check for ``action``. An assistant also needs
+        the action in ``ASSISTANT_ACTIONS``."""
         role = self.role_in(project_id)
+        if self.assistant is not None and action not in ASSISTANT_ACTIONS:
+            raise CADError(
+                ErrorCode.PERMISSION_DENIED,
+                "An assistant cannot do this. A person does it in the web app.",
+                details={"action": action.value, "role": role, "reason": "assistant"},
+            )
         if not allows(role, action):
             raise CADError(
                 ErrorCode.PERMISSION_DENIED,

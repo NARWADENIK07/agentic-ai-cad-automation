@@ -9,6 +9,7 @@ export interface ProjectRow {
   id: string;
   name: string;
   description: string;
+  organization_id?: string;
   created_at: string;
   role: Role | null;
   /** The model that answers in this project; only on the single-project call. */
@@ -232,7 +233,28 @@ export interface Usage {
   total: { calls: number; failed_calls: number; input_tokens: number; output_tokens: number; cost_usd: number };
 }
 
+/** An assistant token (F58): a program that may propose, never approve. */
+export interface AssistantToken {
+  id: string;
+  name: string;
+  organization_id: string;
+  status: "active" | "expired" | "revoked";
+  created_at: string;
+  expires_at: string;
+  revoked_at: string | null;
+  last_used_at: string | null;
+}
+
+/** The answer of the creation: the only one that holds the token. */
+export interface NewAssistantToken extends AssistantToken {
+  token: string;
+}
+
 export const adminApi = {
+  assistantTokens: () => items(request<{ items: AssistantToken[] }>("GET", "/assistant-tokens")),
+  createAssistantToken: (name: string, organizationId?: string) =>
+    request<NewAssistantToken>("POST", "/assistant-tokens", { body: { name, ...(organizationId ? { organization_id: organizationId } : {}) } }),
+  revokeAssistantToken: (id: string) => request<void>("DELETE", `/assistant-tokens/${encodeURIComponent(id)}`),
   modelSettings: (id: string) => request<ModelSettings>("GET", `${P(id)}/settings/models`),
   saveModelSettings: (id: string, policy: ModelPolicy) => request<ModelSettings>("PUT", `${P(id)}/settings/models`, { body: policy }),
   usage: (id: string) => request<Usage>("GET", `${P(id)}/usage`),

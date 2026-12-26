@@ -37,6 +37,7 @@ class IdPrefix(StrEnum):
     WORKFLOW = "wf_"  # saved workflow (F27, D-038)
     BATCH = "bat_"  # batch run (F27, D-038)
     LLM_CALL = "llm_"  # one model call in the ledger (F36, D-079)
+    ASSISTANT_TOKEN = "ast_"  # the id of an assistant token, not the token (F58, D-080)
     DRAWING_SPEC = "drw_"  # the spec that made a drawing revision (F33, D-051)
 
 

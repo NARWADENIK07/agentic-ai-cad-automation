@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from backend.app.auth.permissions import Action
+from backend.app.auth.permissions import Action, AssistantGrant
 from backend.app.core.runtime import ApiRuntime
 from backend.app.repositories import ProjectRepository
 from backend.app.repositories.base import Scope
@@ -18,6 +18,7 @@ from backend.app.repositories.runs import (
     AuditRepository,
     DocumentRepository,
     DrawingSpecRepository,
+    OperationRepository,
     RevisionRepository,
 )
 from backend.app.services import idempotency
@@ -55,9 +56,14 @@ def revision_view(row: Any) -> dict[str, Any]:
 
 
 class DocumentService:
-    def __init__(self, runtime: ApiRuntime, actor: str) -> None:
+    def __init__(
+        self,
+        runtime: ApiRuntime,
+        actor: str,
+        assistant: AssistantGrant | None = None,
+    ) -> None:
         self.runtime, self.actor = runtime, actor
-        self.projects = ProjectService(runtime, actor)
+        self.projects = ProjectService(runtime, actor, assistant)
 
     def _store(self) -> DbRevisionStore:
         return DbRevisionStore(
@@ -77,7 +83,10 @@ class DocumentService:
             return row
 
     @staticmethod
-    def _view(doc: Any, revisions: int, sources: dict[str, str]) -> dict[str, Any]:
+    def _view(
+        doc: Any, revisions: list[Any], sources: dict[str, str]
+    ) -> dict[str, Any]:
+        head = next((r for r in revisions if r.id == doc.head_revision_id), None)
         return {
             "id": doc.id,
             "name": doc.name,
@@ -86,7 +95,9 @@ class DocumentService:
             "source_document": sources.get(doc.head_revision_id or ""),
             "adapter_id": doc.adapter_id,
             "head_revision_id": doc.head_revision_id,
-            "revision_count": revisions,
+            "revision_count": len(revisions),
+            "head_revision_number": head.number if head else None,
+            "validation_status": head.validation_status if head else None,
             "created_at": doc.created_at,
         }
 
@@ -105,7 +116,7 @@ class DocumentService:
             )
             views = [
                 {
-                    **self._view(d, len(revisions.for_document(d.id)), sources),
+                    **self._view(d, revisions.for_document(d.id), sources),
                     "role": role,
                 }
                 for d in docs
@@ -144,7 +155,7 @@ class DocumentService:
         with self.runtime.session_factory() as session:
             view = self._view(
                 doc,
-                len(RevisionRepository(session, scope).for_document(doc.id)),
+                RevisionRepository(session, scope).for_document(doc.id),
                 DrawingSpecRepository(session, scope).source_names(
                     [doc.head_revision_id or ""]
                 ),
@@ -182,6 +193,7 @@ class DocumentService:
                 )
             view = revision_view(row)
             report = row.validation_report
+            features = self._features(session, scope, repo.for_document(doc.id), row)
         self._store().revision_path(
             scope.project_id, name, view["id"]
         )  # raises on a tampered or missing file
@@ -193,12 +205,29 @@ class DocumentService:
             "validation_report": report,
             "integrity": "verified",
             "source": "stored_revision",
+            "features": features,
             # F22: only what was stored; a revision with no stored provenance is "unknown", never assumed native
             "provenance": provenance or {"feature_history": "unknown"},
         }
         if isinstance(report, dict) and report.get("recognized") is not None:
             out["recognized"] = report["recognized"]
         return out
+
+    @staticmethod
+    def _features(
+        session: Any, scope: Scope, revisions: list[Any], row: Any
+    ) -> list[dict[str, str]]:
+        """Which feature the studio made with which operation, up to this revision, in order (F58). Names only: a size
+        may have changed since, so sizes come from the measured checks. Empty for a document that was imported."""
+        made = [i for r in revisions if r.number <= row.number for i in r.operation_ids or []]  # fmt: skip
+        rows = {
+            o.operation_id: o for o in OperationRepository(session, scope).done(made)
+        }
+        features: dict[str, str] = {}
+        for operation in (rows[i] for i in made if i in rows):
+            if operation.feature_id:
+                features.setdefault(operation.feature_id, operation.operation)
+        return [{"id": k, "operation": v} for k, v in features.items()]
 
     def _revision_row(
         self, session: Any, scope: Scope, doc: Any, revision_id: str

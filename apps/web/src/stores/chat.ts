@@ -150,7 +150,7 @@ export const useChat = create<ChatState>((set, get) => {
         if (view?.awaiting === "approval" && view.approval) {
           const approval = view.approval;
           patch((items) => items.map((i) => (i.kind === "plan" && i.decision === "pending" ? { ...i, decision: "edited" as const } : i)));
-          push({ id: `plan-${e.sequence}`, kind: "plan", requestId: view.id, approval, decision: "pending" });
+          push({ id: `plan-${e.sequence}`, kind: "plan", requestId: view.id, proposedBy: view.proposed_by?.name ?? null, approval, decision: "pending" });
           set({ run: "waiting" });
           say(COPY.planReady);
         }
@@ -235,10 +235,10 @@ export const useChat = create<ChatState>((set, get) => {
     if (v.awaiting === "clarification" && v.questions.length > 0) {
       out.push({ id: `clar-${v.id}`, kind: "clarification", requestId: v.id, questions: v.questions, answered: null });
     } else if (v.awaiting === "approval" && v.approval) {
-      out.push({ id: `plan-${v.id}`, kind: "plan", requestId: v.id, approval: v.approval, decision: "pending" });
+      out.push({ id: `plan-${v.id}`, kind: "plan", requestId: v.id, proposedBy: v.proposed_by?.name ?? null, approval: v.approval, decision: "pending" });
     } else if (v.plan) {
       const rejected = v.report?.outcome?.toLowerCase().startsWith("rejected") ?? false;
-      out.push({ id: `plan-${v.id}`, kind: "plan", requestId: v.id, approval: { plan: v.plan, plan_hash: "", policy: null }, decision: rejected ? "rejected" : "approved" });
+      out.push({ id: `plan-${v.id}`, kind: "plan", requestId: v.id, proposedBy: v.proposed_by?.name ?? null, approval: { plan: v.plan, plan_hash: "", policy: null }, decision: rejected ? "rejected" : "approved" });
     }
     if (v.report && v.awaiting === null) {
       const steps = buildOperations(v.report, v.plan);
@@ -263,7 +263,7 @@ export const useChat = create<ChatState>((set, get) => {
       if (e instanceof ApiError && e.code === "APPROVAL_REQUIRED") {
         // the plan changed since it was shown: show the new one instead of approving blindly
         const view = await fetchView();
-        if (view?.approval) push({ id: uid("plan"), kind: "plan", requestId: view.id, approval: view.approval, decision: "pending" });
+        if (view?.approval) push({ id: uid("plan"), kind: "plan", requestId: view.id, proposedBy: view.proposed_by?.name ?? null, approval: view.approval, decision: "pending" });
       }
       failFrom(e, null);
       throw e;

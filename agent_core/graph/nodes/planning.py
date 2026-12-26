@@ -192,7 +192,9 @@ def make_policy_check(deps: AgentDeps):
         assert deps.execution is not None
         plan = ExecutionPlan.model_validate(state["execution_plan"])
         decision = decide_policy(
-            plan, auto_run_low_risk=deps.execution.auto_run_low_risk
+            plan,
+            auto_run_low_risk=deps.execution.auto_run_low_risk,
+            by_assistant=deps.execution.proposed_by is not None,
         )
         deps.execution.audit.record(
             state["request_id"],

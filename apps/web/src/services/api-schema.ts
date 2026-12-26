@@ -46,6 +46,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assistant-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Assistant Tokens
+         * @description Your assistant tokens: status `active`, `expired` or `revoked`. Never the token itself.
+         */
+        get: operations["list_assistant_tokens_api_v1_assistant_tokens_get"];
+        put?: never;
+        /**
+         * Create Assistant Token
+         * @description A new token, valid 90 days, for one of your organizations (default: your first). `token` is shown only here.
+         *     Refused in local mode: there every program on the computer may approve, so a token would protect nothing.
+         */
+        post: operations["create_assistant_token_api_v1_assistant_tokens_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant-tokens/{token_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Assistant Token
+         * @description Revoke a token: its next call is refused. What it proposed stays, and still needs a person's approval.
+         */
+        delete: operations["revoke_assistant_token_api_v1_assistant_tokens__token_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -1829,6 +1874,13 @@ export interface components {
              */
             plan_hash?: string | null;
         };
+        /** AssistantTokenCreate */
+        AssistantTokenCreate: {
+            /** Name */
+            name: string;
+            /** Organization Id */
+            organization_id?: string | null;
+        };
         /** BatchConfirm */
         BatchConfirm: {
             /**
@@ -2802,6 +2854,92 @@ export interface operations {
                         [key: string]: unknown;
                     };
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_assistant_tokens_api_v1_assistant_tokens_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    create_assistant_token_api_v1_assistant_tokens_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantTokenCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_assistant_token_api_v1_assistant_tokens__token_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

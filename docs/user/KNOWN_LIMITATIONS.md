@@ -1,7 +1,7 @@
 # Known limitations (beta 0.1.0-beta.1)
 
 What does not work yet or has not been checked, in plain words. The security register with reasons is
-[`docs/plan/security/KNOWN_LIMITATIONS.md`](../plan/security/KNOWN_LIMITATIONS.md) (L-01 to L-24).
+[`docs/plan/security/KNOWN_LIMITATIONS.md`](../plan/security/KNOWN_LIMITATIONS.md) (L-01 to L-26).
 
 ## Not tested at all
 
@@ -57,6 +57,15 @@ installer or auto-update; no code signing.
 Registration is open by default (`CADSTUDIO_REGISTRATION=closed` to stop it). The server speaks plain HTTP: keep it on
 loopback or put TLS in front. Rate limits and sessions are per process. Audit logs are append-only by convention, not
 tamper-evident. Nothing is purged automatically: scratch documents, exports and uploads stay until you delete the volume.
+
+## Assistants (MCP)
+
+- An assistant with a shell or your signed-in browser can act as you, and so approve. The token does not protect against that.
+- A token reads every project of its organization that you can read, until it is revoked or 90 days old. The number of its proposals is
+  not limited, and they use the project's model budget.
+- It proposes from text only: no drawings, no files, no follow-up in a conversation of yours. To change a part, it names the part.
+- The MCP server runs on the assistant's computer from the source folder; there is no remote (HTTP) version and no installer.
+- Tested with the MCP Python SDK's own client on Linux. Not verified on Windows.
 
 ## Cloud models: where the three switches do not apply
 

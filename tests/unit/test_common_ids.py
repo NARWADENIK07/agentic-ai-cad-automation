@@ -12,7 +12,7 @@ from common.ids import IdPrefix, new_correlation_id, new_id, parse_id
 C4_PREFIXES = {
     "usr_", "org_", "proj_", "doc_", "rev_", "conv_", "req_",
     "plan_", "op_", "job_", "art_", "chg_", "imp_", "aud_", "wf_", "bat_", "drw_",
-    "llm_",
+    "llm_", "ast_",
 }  # fmt: skip
 
 

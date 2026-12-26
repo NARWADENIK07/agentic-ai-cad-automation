@@ -117,6 +117,22 @@ class BridgeDevice(Base):
     )  # last hello: bridge version, adapter, CAD version
 
 
+class AssistantToken(Base):
+    """A program that proposes work for a person (F58). Acts as its user in one organization, only for the actions in
+    ``ASSISTANT_ACTIONS``. The token is stored only as a SHA-256 digest; rows are revoked, never deleted."""
+
+    __tablename__ = "assistant_tokens"
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)  # ast_
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"))
+    name: Mapped[str] = mapped_column(String(80))
+    secret_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+    expires_at: Mapped[str] = mapped_column(String(40))
+    revoked_at: Mapped[str | None] = mapped_column(String(40), default=None)
+    last_used_at: Mapped[str | None] = mapped_column(String(40), default=None)
+
+
 class BridgeSession(Base):
     """One connection of a device (F19)."""
 
@@ -528,6 +544,9 @@ class AgentRequest(Base):
     adapter_id: Mapped[str] = mapped_column(String(64))
     created_by: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now)
+    assistant_token_id: Mapped[str | None] = mapped_column(
+        String(48), default=None
+    )  # F58: the assistant that proposed it; None = a person
 
 
 # ---- workflows and batches (F27, ADR D-038) -----------------------------------------------

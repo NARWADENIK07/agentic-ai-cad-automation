@@ -3,3 +3,5 @@
 ruff==0.17.7
 # The drawing export tests read the PDF with a second, independent reader (same pin as requirements-vision.txt).
 pypdf==7.4.0
+# The MCP server and its tests (F58).
+-r requirements-mcp.txt

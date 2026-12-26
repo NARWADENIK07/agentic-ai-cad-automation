@@ -18,6 +18,7 @@ class ExecutionDeps:
     """``adapter`` must already be connected. ``artifacts_dir`` receives exported copies (e.g. STEP).
 
     ``auto_run_low_risk`` is the user's C12 setting; it is off unless the caller turns it on.
+    ``proposed_by`` names the assistant that made the request (F58); then every plan waits for a person.
     """
 
     adapter: CADAdapter
@@ -26,6 +27,7 @@ class ExecutionDeps:
     artifacts_dir: Path
     actor: str = "agent"
     auto_run_low_risk: bool = False
+    proposed_by: str | None = None
     recovery: RecoveryPolicy = field(default_factory=RecoveryPolicy)
     tolerances: Tolerances = field(default_factory=Tolerances)
     rules: tuple[

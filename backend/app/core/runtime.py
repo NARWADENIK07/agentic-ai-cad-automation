@@ -99,6 +99,7 @@ class ApiRuntime:
         None  # None: a random per-process secret (tokens die with the process)
     )
     _auth: AuthService | None = None
+    _assistants: Any = None
     bridge_options: dict[str, Any] = field(
         default_factory=dict
     )  # F19: ``BridgeHub``/``BridgeService`` keyword arguments (tests)
@@ -201,6 +202,15 @@ class ApiRuntime:
                 )
                 self._auth = AuthService(self.session_factory, settings)
             return self._auth
+
+    def assistants(self) -> Any:
+        """The assistant tokens (F58, ``AssistantTokenService``), created on first use."""
+        with self._lock:
+            if self._assistants is None:
+                from backend.app.auth.assistants import AssistantTokenService
+
+                self._assistants = AssistantTokenService(self.session_factory)
+            return self._assistants
 
     def bridge(self) -> Any:
         """The local-CAD-bridge hub (F19), created on first use. ``hub.service`` holds the pairing and device rules."""

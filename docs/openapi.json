@@ -41,6 +41,34 @@
         "title": "ApprovalBody",
         "type": "object"
       },
+      "AssistantTokenCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "organization_id": {
+            "anyOf": [
+              {
+                "maxLength": 48,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Id"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "AssistantTokenCreate",
+        "type": "object"
+      },
       "BatchConfirm": {
         "additionalProperties": false,
         "properties": {
@@ -2473,6 +2501,108 @@
         "summary": "Adapter Capabilities",
         "tags": [
           "Adapters"
+        ]
+      }
+    },
+    "/api/v1/assistant-tokens": {
+      "get": {
+        "description": "Your assistant tokens: status `active`, `expired` or `revoked`. Never the token itself.",
+        "operationId": "list_assistant_tokens_api_v1_assistant_tokens_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Assistant Tokens Api V1 Assistant Tokens Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Assistant Tokens",
+        "tags": [
+          "Assistants"
+        ]
+      },
+      "post": {
+        "description": "A new token, valid 90 days, for one of your organizations (default: your first). `token` is shown only here.\nRefused in local mode: there every program on the computer may approve, so a token would protect nothing.",
+        "operationId": "create_assistant_token_api_v1_assistant_tokens_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantTokenCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Assistant Token Api V1 Assistant Tokens Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Assistant Token",
+        "tags": [
+          "Assistants"
+        ]
+      }
+    },
+    "/api/v1/assistant-tokens/{token_id}": {
+      "delete": {
+        "description": "Revoke a token: its next call is refused. What it proposed stays, and still needs a person's approval.",
+        "operationId": "revoke_assistant_token_api_v1_assistant_tokens__token_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token_id",
+            "required": true,
+            "schema": {
+              "title": "Token Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Assistant Token",
+        "tags": [
+          "Assistants"
         ]
       }
     },

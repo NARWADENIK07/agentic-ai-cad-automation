@@ -5,7 +5,11 @@ All notable changes to CAD Studio. Format: [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
-Contracts version 1.15.
+Contracts version 1.42.
+
+### Added
+- MCP server (`python -m mcp_server`) and assistant tokens (Settings, Assistants): Claude and other assistants can propose parts,
+  answer questions and read results. They cannot approve.
 
 ### Fixed
 - An assembly whose joint was not solved could pass validation (seen on FreeCAD 1.0.0). Every joint is now also checked

@@ -12,9 +12,10 @@ from pathlib import Path
 from typing import Any
 
 from agent_core.graph import AgentResult, read_result
-from backend.app.auth.permissions import Action
+from backend.app.auth.permissions import Action, AssistantGrant
 from backend.app.core.runtime import ApiRuntime
 from backend.app.jobs import JobStatus
+from backend.app.repositories.audit_sink import DbAuditSink
 from backend.app.repositories.base import Scope, not_found
 from backend.app.repositories.runs import (
     AgentRequestRepository,
@@ -25,6 +26,7 @@ from backend.app.services import idempotency
 from backend.app.services.agent_graph import (
     PRIVATE_KEYS,
     build_request_graph,
+    proposed_by,
     public_error,
     scrub,
 )
@@ -40,6 +42,7 @@ from storage.revisions.store import sha256_of
 
 MAX_TEXT_CHARS = 20000
 PREVIEW_KIND = "preview_mesh"
+LIVE_ADAPTER = "freecad_live"
 DECISION_ACTIONS = {
     "approve": Action.REQUEST_APPROVE,
     "reject": Action.REQUEST_REJECT,
@@ -49,10 +52,16 @@ __all__ = ["PRIVATE_KEYS", "AgentRequestService", "public_error", "scrub"]
 
 
 class AgentRequestService:
-    def __init__(self, runtime: ApiRuntime, actor: str) -> None:
+    def __init__(
+        self,
+        runtime: ApiRuntime,
+        actor: str,
+        assistant: AssistantGrant | None = None,
+    ) -> None:
         self.runtime, self.actor = runtime, actor
-        self.projects = ProjectService(runtime, actor)
-        self.jobs = JobService(runtime, actor)
+        self.assistant = assistant
+        self.projects = ProjectService(runtime, actor, assistant)
+        self.jobs = JobService(runtime, actor, assistant)
 
     # ---- wiring --------------------------------------------------------------------
     def _graph(self, scope: Scope, adapter_id: str) -> Any:
@@ -63,6 +72,20 @@ class AgentRequestService:
         parse_id(request_id, IdPrefix.REQUEST)
         with self.runtime.session_factory() as session:
             return AgentRequestRepository(session, scope).get(request_id)
+
+    def _trace(self, scope: Scope, request_id: str, kind: str, **data: Any) -> None:
+        """What an assistant did, in the project's audit log (F58)."""
+        assert self.assistant is not None
+        DbAuditSink(self.runtime.session_factory, scope).record(
+            request_id,
+            kind,
+            self.actor,
+            {
+                "assistant_id": self.assistant.token_id,
+                "assistant_name": self.assistant.name,
+                **data,
+            },
+        )
 
     def _job_fields(self, scope: Scope, request_id: str) -> dict[str, Any]:
         job = self.jobs.for_request(scope, request_id)
@@ -132,6 +155,32 @@ class AgentRequestService:
             "error": public_error(result.error),
         }
 
+    def _check_proposal(
+        self,
+        adapter_id: str | None,
+        conversation_id: str | None,
+        drawing_id: str | None,
+    ) -> None:
+        """An assistant sends a text, for the default CAD system or the live view, in a conversation of its own (F58).
+
+        The chat page decides about the last request of a conversation. In a conversation that a person is reading, an
+        assistant could put another plan under the Approve button.
+        """
+        for field, bad in (
+            ("conversation_id", conversation_id is not None),
+            ("drawing_id", drawing_id is not None),
+            (
+                "adapter_id",
+                adapter_id not in (None, self.runtime.default_adapter, LIVE_ADAPTER),
+            ),
+        ):
+            if bad:
+                raise CADError(
+                    ErrorCode.PERMISSION_DENIED,
+                    f"An assistant cannot choose `{field}` here.",
+                    details={"reason": "assistant", "field": field},
+                )
+
     # ---- use cases -----------------------------------------------------------------
     def create(
         self,
@@ -145,6 +194,8 @@ class AgentRequestService:
     ) -> tuple[dict[str, Any], bool]:
         """Record the request and queue its job. The response says where to watch (`job_id`)."""
         scope = self.projects.scope(project_id, Action.REQUEST_CREATE)
+        if self.assistant is not None:
+            self._check_proposal(adapter_id, conversation_id, drawing_id)
         text = text.strip()
         if not text or len(text) > MAX_TEXT_CHARS:
             raise CADError(
@@ -179,8 +230,13 @@ class AgentRequestService:
                     conv, "user", text, {"request_id": request_id}
                 )
                 AgentRequestRepository(session, scope).create(
-                    request_id, conv, adapter_id
+                    request_id,
+                    conv,
+                    adapter_id,
+                    self.assistant.token_id if self.assistant else None,
                 )
+            if self.assistant is not None:
+                self._trace(scope, request_id, "request_proposed")
             command = {
                 "action": "start",
                 "text": text,
@@ -236,6 +292,7 @@ class AgentRequestService:
                     "adapter_id": r.adapter_id,
                     "created_at": r.created_at,
                     **self._texts(session, scope, r),
+                    "proposed_by": proposed_by(session, r),
                 }
                 for r in rows
             ]
@@ -268,6 +325,7 @@ class AgentRequestService:
             texts = {
                 "conversation_id": row.conversation_id,
                 **self._texts(session, scope, row),
+                "proposed_by": proposed_by(session, row),
                 "model": request_model(session, scope, request_id),
             }
         view = self._view(
@@ -281,6 +339,15 @@ class AgentRequestService:
         """Answer the pending questions; ``answers=None`` cancels the request. Queues the job."""
         scope = self.projects.scope(project_id, Action.REQUEST_CLARIFY)
         row = self._row(scope, request_id)
+        if (
+            self.assistant is not None
+            and row.assistant_token_id != self.assistant.token_id
+        ):  # its answers would stand in a plan that names no assistant
+            raise CADError(
+                ErrorCode.PERMISSION_DENIED,
+                "An assistant answers only the questions of a request it proposed itself.",
+                details={"reason": "assistant"},
+            )
         if (
             answers is not None
             and read_result(
@@ -299,6 +366,13 @@ class AgentRequestService:
             JobStatus.NEEDS_CLARIFICATION,
             {"action": "clarify", "answers": answers, "adapter_id": row.adapter_id},
         )
+        if self.assistant is not None:
+            self._trace(
+                scope,
+                request_id,
+                "assistant_answered",
+                fields=sorted(answers) if answers is not None else None,
+            )
         return self._accepted(project_id, request_id, job.id)
 
     def confirm_drawing(

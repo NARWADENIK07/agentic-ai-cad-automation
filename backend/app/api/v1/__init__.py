@@ -8,6 +8,7 @@ from fastapi import APIRouter
 
 from backend.app.api.deps import Authenticated
 from backend.app.api.v1 import (
+    assistants,
     audit,
     auth,
     batches,
@@ -46,6 +47,7 @@ for module in (
     audit,
     organization,
     bridge,
+    assistants,
     changes,
     knowledge,
     model_settings,

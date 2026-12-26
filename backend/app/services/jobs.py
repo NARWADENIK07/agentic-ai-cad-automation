@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.app.auth.permissions import Action
+from backend.app.auth.permissions import Action, AssistantGrant
 from backend.app.core.runtime import ApiRuntime
 from backend.app.database.models import ExecutionJob
 from backend.app.jobs import EventType, JobStatus, JobStore
@@ -57,9 +57,14 @@ def check_timeout(value: float | None) -> float | None:
 
 
 class JobService:
-    def __init__(self, runtime: ApiRuntime, actor: str) -> None:
+    def __init__(
+        self,
+        runtime: ApiRuntime,
+        actor: str,
+        assistant: AssistantGrant | None = None,
+    ) -> None:
         self.runtime, self.actor = runtime, actor
-        self.projects = ProjectService(runtime, actor)
+        self.projects = ProjectService(runtime, actor, assistant)
         self.store = JobStore(runtime.session_factory)
 
     # ---- enqueue (used by AgentRequestService) ---------------------------------------

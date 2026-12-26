@@ -1517,3 +1517,27 @@ Date: 2026-12-26 · Feature: F36
 **Rejected.** A budget checked after the call (two jobs can pass together). Keys entered in the web page (keys stay in the server's environment).
 
 **Not done.** No cloud model was called. All tests use scripted models.
+
+## D-080 F58: an assistant can propose, answer and read; a person approves
+**Status:** Proposed (2026-12-26), waits for the owner.
+Date: 2026-12-26 · Feature: F58
+
+**Context.** Claude and other MCP clients should be able to ask for parts. An assistant can be wrong, or misled by a text it read. The approval gate must hold also when the assistant tries to go around it.
+
+**Decision.**
+
+1. **A token of its own**, not the person's session: `cas_...`, 90 days, stored as SHA-256, revocable, for one organization.
+2. **Two closed gates.** The routes an assistant may call are a list (`ASSISTANT_ROUTES`), checked where a request becomes a `Principal`; the actions are a second list (`ASSISTANT_ACTIONS`), checked where a `Scope` is made. The first is needed because an action can cover more than one thing: `request.clarify` also decides drawing values, which is a person's confirmation. Both are tested from the code: every value of `Action`, every route of the app.
+3. **An assistant's request always waits for a person**, also with low-risk auto-run. The name of the assistant is on the approval card and in the audit log.
+4. **Only its own requests.** Answers to the questions of a person's request would stand in a plan that names no assistant.
+5. **Only its own conversation.** The chat page decides about the last request of a conversation. In a conversation that a person has open, an assistant could have put another plan under the Approve button.
+6. **Only the default CAD system or the live view.** Another one could send the part to an outside service.
+7. **Local mode is refused** on both sides. There a call needs no token, so an assistant with a shell could approve. The MCP server finds out by asking for the project list without a token.
+8. **The MCP server is a thin HTTP client** (`mcp_server/`, SDK `mcp==2.4.1`, stdio only). It imports nothing of the backend, so authorization stays in one place.
+9. **A repeated proposal is the same request while the first is open.** MCP clients repeat a call when an answer takes long.
+
+**Consequences.** Migration 0012. Contracts 1.42, additive. Ten packages in `requirements-mcp.txt`, all pinned so that the audit sees them; `requirements-dev.txt` includes them, so CI runs the MCP tests. The server itself does not need them. A request that a person makes and an assistant's request look the same to the agent, apart from the approval.
+
+**Existing tests.** Three fixed lists got one new name each: the tables in `test_persistence.py` and the id prefixes in `test_common_ids.py` (approved by the owner in chat, 2026-12-26), and the known route parameters in `test_cross_project.py`.
+
+**Rejected.** One MCP tool per CAD step (approval covers a whole plan). The person's own token in the MCP client (it could approve). A foreign key on `agent_requests.assistant_token_id` (SQLite would rebuild the table; tokens are never deleted).

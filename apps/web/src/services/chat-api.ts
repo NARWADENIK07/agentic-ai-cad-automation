@@ -188,6 +188,8 @@ export interface RequestView {
   plan: Plan | null;
   report: Report | null;
   artifacts?: ArtifactView[];
+  /** The assistant that proposed the request (F58); null when a person did. */
+  proposed_by?: { kind: "assistant"; id: string; name: string } | null;
   /** The model that answered (F36); null when none was called. */
   model?: { id: string; provider: string; is_local: boolean; calls: number; cost_usd: number } | null;
   error: PublicError | null;

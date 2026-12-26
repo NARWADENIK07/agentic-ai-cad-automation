@@ -21,7 +21,7 @@ export type ChatItem =
   | { id: string; kind: "assistant"; text: string; animate: boolean }
   | { id: string; kind: "steps"; nodes: StepNode[]; operations: Operation[]; open: boolean; startedAt: string; endedAt: string | null; live: boolean }
   | { id: string; kind: "clarification"; requestId: string; questions: Question[]; answered: Record<string, string> | null }
-  | { id: string; kind: "plan"; requestId: string; approval: Approval; decision: "pending" | "approved" | "rejected" | "edited" }
+  | { id: string; kind: "plan"; requestId: string; proposedBy?: string | null; approval: Approval; decision: "pending" | "approved" | "rejected" | "edited" }
   | { id: string; kind: "validation"; report: Report; tolerances: Record<string, { tolerance: number; unit: string | null }> }
   | { id: string; kind: "error"; error: PublicError; retryText: string | null };
 

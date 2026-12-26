@@ -5,6 +5,7 @@ project's scope, so its revision store and audit sink write to this project only
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from agent_core.execution import ExecutionDeps
@@ -12,9 +13,11 @@ from agent_core.graph import AgentDeps, build_graph
 from cad_adapters.base import AdapterConfig
 from common.errors import CADError
 from backend.app.core.runtime import ApiRuntime
+from backend.app.database.models import AssistantToken
 from backend.app.repositories.audit_sink import DbAuditSink
 from backend.app.repositories.base import Scope
 from backend.app.repositories.revision_store import DbRevisionStore
+from backend.app.repositories.runs import AgentRequestRepository
 from backend.app.services.change_gateway import ServiceChangeGateway
 from backend.app.services.knowledge import load_active_packs
 from backend.app.services.knowledge_source import ServiceKnowledgeSource
@@ -39,6 +42,18 @@ def public_error(error: dict[str, Any] | None) -> dict[str, Any] | None:
         "code": error.get("code"),
         "message": error.get("message"),
         "retryable": bool(error.get("retryable", False)),
+    }
+
+
+def proposed_by(session: Any, row: Any) -> dict[str, Any] | None:
+    """The assistant that proposed a request (F58); ``None`` when a person made it."""
+    if row.assistant_token_id is None:
+        return None
+    token = session.get(AssistantToken, row.assistant_token_id)
+    return {
+        "kind": "assistant",
+        "id": row.assistant_token_id,
+        "name": token.name if token else "unknown",
     }
 
 
@@ -88,8 +103,15 @@ def build_request_graph(
 ) -> Any:
     """The compiled graph. ``connect=False`` is for reading checkpoints only: the adapter is
     created but never connected, so no CAD process is started (workers pass ``connect=True``).
-    ``request_id`` is written beside the model calls of the run (F36)."""
+    ``request_id`` is written beside the model calls of the run (F36), and tells who proposed the request (F58)."""
     execution = build_execution_deps(runtime, scope, adapter_id, connect=connect)
+    if request_id is not None:
+        with runtime.session_factory() as session:
+            assistant = proposed_by(
+                session, AgentRequestRepository(session, scope).get(request_id)
+            )
+        if assistant is not None:  # F58: such a plan always waits for a person
+            execution = replace(execution, proposed_by=assistant["name"])
     deps = AgentDeps(
         gateway=gateway_for(runtime, scope, request_id=request_id)
         if connect

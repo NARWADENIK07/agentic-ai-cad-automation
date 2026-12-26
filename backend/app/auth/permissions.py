@@ -8,6 +8,7 @@ member, but your role does not allow this action".
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from enum import StrEnum
 
 
@@ -107,6 +108,30 @@ ROLE_ACTIONS: dict[Role, frozenset[Action]] = {
     Role.ADMIN: frozenset(Action),
     Role.OWNER: frozenset(Action),
 }
+
+
+# F58 (D-080): all that an assistant token may do, together with the role of its user. A new action is refused until it
+# is added here. Approving, editing, confirming and applying stay with a person.
+ASSISTANT_ACTIONS = frozenset(
+    {
+        Action.PROJECT_READ,
+        Action.DOCUMENT_READ,
+        Action.REQUEST_READ,
+        Action.REQUEST_CREATE,
+        Action.REQUEST_CLARIFY,
+        Action.JOB_READ,
+    }
+)
+
+
+@dataclass(frozen=True)
+class AssistantGrant:
+    """A call made with an assistant token: the user it acts for, in this organization only."""
+
+    token_id: str
+    name: str
+    user_id: str
+    organization_id: str
 
 
 def allows(role: str | None, action: Action) -> bool:

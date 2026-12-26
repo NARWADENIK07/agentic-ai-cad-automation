@@ -280,7 +280,8 @@ def test_every_route_with_a_project_parameter_is_in_the_sweep(world: World):
         "{export_id}",
         "{device_id}",
         "{user_id}",
-    }  # the last two are user-level routes with their own tests below
+        "{token_id}",
+    }  # the last three are user-level routes with their own tests: below, and test_assistant_tokens.py
     import re
 
     unknown = {

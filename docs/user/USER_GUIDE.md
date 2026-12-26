@@ -35,6 +35,54 @@ attached notes is sent. CAD files, drawings and images are not.
 When the budget does not cover another call, requests stop with a message until 00:00 UTC. The app does not change to another
 model by itself. Reviewers, admins and owners see calls, tokens and estimated cost under **Usage**. The provider's invoice counts.
 
+## Let Claude or another assistant propose parts
+
+An assistant that speaks MCP (Claude Desktop, Claude Code and others) can propose a part, answer questions and read the result.
+**It cannot approve.** You read the plan in the web app and approve it there; the card says which assistant proposed it.
+
+You need the project's source folder on the computer where the assistant runs, and a server where you sign in
+(not `CADSTUDIO_AUTH_MODE=local`).
+
+1. Install the extra packages: `.venv/bin/python -m pip install -r requirements-mcp.txt`
+2. In the web app, **Settings → Assistants → Create token**. Copy it; it is shown once and works for 90 days.
+3. Add the server to your assistant.
+
+   Claude Desktop, in `claude_desktop_config.json`:
+
+   ```json
+   {
+     "mcpServers": {
+       "cad-studio": {
+         "command": "/path/to/agentic-ai-cad-automation/.venv/bin/python",
+         "args": ["-m", "mcp_server"],
+         "env": {
+           "PYTHONPATH": "/path/to/agentic-ai-cad-automation",
+           "CADSTUDIO_URL": "http://127.0.0.1:8000",
+           "CADSTUDIO_ASSISTANT_TOKEN": "paste the token here"
+         }
+       }
+     }
+   }
+   ```
+
+   Claude Code:
+
+<!-- no-run: needs Claude Code and a token -->
+```bash
+claude mcp add cad-studio -e PYTHONPATH=/path/to/agentic-ai-cad-automation -e CADSTUDIO_URL=http://127.0.0.1:8000 \
+  -e CADSTUDIO_ASSISTANT_TOKEN=paste-the-token-here -- /path/to/agentic-ai-cad-automation/.venv/bin/python -m mcp_server
+```
+
+   When the web app has another address than the API (for example `http://127.0.0.1:5173` during development), set
+   `CADSTUDIO_WEB_URL` too, so that the links open the right page.
+4. Ask: "Make me a 120 x 80 x 10 mm plate with four 8 mm holes, 10 mm from the edges." Open the link you get, read the plan and approve.
+   "Draw it live" uses your FreeCAD window (next section).
+
+**Check the dimensions in the plan.** The assistant writes the request text, so a wrong number there looks like your own.
+
+**Do not give an assistant your password or your signed-in browser.** With those it is you, and can approve. A token can be
+revoked at any time under Settings → Assistants; what it proposed stays and still needs your approval.
+
 ## Draw in your FreeCAD window
 
 Watch an approved plan being drawn, step by step, in a FreeCAD window that is open on the computer that runs the server:

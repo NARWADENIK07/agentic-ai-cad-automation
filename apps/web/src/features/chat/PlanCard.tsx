@@ -42,6 +42,7 @@ export function PlanCard({ item, onApprove, onReject, onEdit }: Props) {
         <h3 className="card__title">Plan</h3>
         <Chip tone={plan.risk === "low" || plan.risk === "read" ? "neutral" : "warning"}>Risk: {plan.risk}</Chip>
       </header>
+      {item.proposedBy && <p data-testid="proposed-by"><Chip tone="warning" icon={<WarnIcon />}>Proposed by assistant: {item.proposedBy}</Chip></p>}
       <p className="prose">{plan.summary}</p>
       <p className="muted">Document <span className="mono">{plan.document_name}</span></p>
 

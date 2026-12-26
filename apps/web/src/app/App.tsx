@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { Shell } from "../components/shell/Shell";
 import { Skeleton } from "../components/ui/Skeleton";
 import { ToastProvider } from "../components/ui/Toast";
@@ -19,6 +19,9 @@ import { useAuth } from "../stores/auth";
 
 function RequireAuth() {
   const status = useAuth((s) => s.status);
+  const { pathname, search } = useLocation();
+  // Only a link to a plan (F58) is remembered over the sign-in; everything else starts at the home page.
+  const back = pathname.startsWith("/c/") && new URLSearchParams(search).has("project") ? pathname + search : null;
   if (status === "loading") {
     return (
       <div role="status" aria-label="Loading" style={{ padding: 32, display: "grid", gap: 12 }}>
@@ -28,7 +31,7 @@ function RequireAuth() {
       </div>
     );
   }
-  return status === "signed_in" ? <Outlet /> : <Navigate to="/login" replace />;
+  return status === "signed_in" ? <Outlet /> : <Navigate to="/login" replace state={back} />;
 }
 
 export function App() {

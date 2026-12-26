@@ -8,6 +8,8 @@ from typing import Annotated
 from fastapi import Depends, Header, Query
 from starlette.requests import HTTPConnection
 
+from backend.app.auth.assistants import is_assistant_token
+from backend.app.auth.permissions import AssistantGrant
 from backend.app.auth.service import record_event
 from backend.app.core.runtime import LOCAL_ACTOR, ApiRuntime
 from backend.app.services.agent_requests import AgentRequestService
@@ -37,6 +39,9 @@ class Principal:
 
     user_id: str
     session_id: str | None = None
+    assistant: AssistantGrant | None = (
+        None  # F58: the call was made with an assistant token
+    )
 
 
 def client_host(connection: HTTPConnection) -> str | None:
@@ -56,7 +61,11 @@ def authenticate_connection(
 
     ``required`` mode: a valid bearer token of a live session. ``local`` mode: no token, but only
     loopback clients (the socket peer address; forwarded headers are never trusted) act, as the local user.
+
+    An assistant token (F58) works only in ``required`` mode and only for the routes of ``ASSISTANT_ROUTES``; every other
+    route, and every WebSocket, answers ``PERMISSION_DENIED``.
     """
+    presented = token if token is not None else bearer_token(connection)
     if runtime.auth_mode == "local":
         host = client_host(connection)
         if host not in LOOPBACK_HOSTS:
@@ -66,10 +75,22 @@ def authenticate_connection(
                 "Local mode accepts connections from this computer only.",
                 details={"reason": "not_loopback"},
             )
+        if is_assistant_token(presented):  # it would act with every right of the person
+            raise CADError(
+                ErrorCode.PERMISSION_DENIED,
+                "This server runs in local mode, where an assistant could approve its own plans. Start it with sign-in.",
+                details={"reason": "local_mode"},
+            )
         return Principal(LOCAL_ACTOR)
-    claims = runtime.auth().authenticate(
-        token if token is not None else bearer_token(connection)
-    )
+    if is_assistant_token(presented):
+        grant = runtime.assistants().authenticate(
+            presented,
+            connection.scope.get("method", connection.scope["type"]),
+            connection.scope["path"],
+            client_host(connection),
+        )
+        return Principal(grant.user_id, assistant=grant)
+    claims = runtime.auth().authenticate(presented)
     return Principal(claims.user_id, claims.session_id)
 
 
@@ -107,20 +128,22 @@ Authenticated = [
 ]  # router-level guard: ``APIRouter(dependencies=Authenticated)``
 
 
-def projects_service(runtime: Runtime, actor: Actor) -> ProjectService:
-    return ProjectService(runtime, actor)
+# Only these four know about assistants. The other services are out of reach for one: their routes are not in
+# ``ASSISTANT_ROUTES``.
+def projects_service(runtime: Runtime, caller: Current) -> ProjectService:
+    return ProjectService(runtime, caller.user_id, caller.assistant)
 
 
 def changes_service(runtime: Runtime, actor: Actor) -> ChangeService:
     return ChangeService(runtime, actor)
 
 
-def documents_service(runtime: Runtime, actor: Actor) -> DocumentService:
-    return DocumentService(runtime, actor)
+def documents_service(runtime: Runtime, caller: Current) -> DocumentService:
+    return DocumentService(runtime, caller.user_id, caller.assistant)
 
 
-def requests_service(runtime: Runtime, actor: Actor) -> AgentRequestService:
-    return AgentRequestService(runtime, actor)
+def requests_service(runtime: Runtime, caller: Current) -> AgentRequestService:
+    return AgentRequestService(runtime, caller.user_id, caller.assistant)
 
 
 def drawings_service(runtime: Runtime, actor: Actor) -> DrawingService:
@@ -147,8 +170,8 @@ def batches_service(runtime: Runtime, actor: Actor) -> BatchService:
     return BatchService(runtime, actor)
 
 
-def jobs_service(runtime: Runtime, actor: Actor) -> JobService:
-    return JobService(runtime, actor)
+def jobs_service(runtime: Runtime, caller: Current) -> JobService:
+    return JobService(runtime, caller.user_id, caller.assistant)
 
 
 def audit_service(runtime: Runtime, actor: Actor) -> AuditService:

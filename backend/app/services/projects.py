@@ -6,7 +6,7 @@ from typing import Any
 
 from sqlalchemy import select
 
-from backend.app.auth.permissions import Action
+from backend.app.auth.permissions import Action, AssistantGrant
 from backend.app.auth.service import record_event
 from backend.app.core.runtime import ApiRuntime
 from backend.app.database.models import Membership, Project
@@ -29,15 +29,21 @@ def project_view(row: Project, role: str | None = None) -> dict[str, Any]:
 
 
 class ProjectService:
-    def __init__(self, runtime: ApiRuntime, actor: str) -> None:
+    def __init__(
+        self,
+        runtime: ApiRuntime,
+        actor: str,
+        assistant: AssistantGrant | None = None,
+    ) -> None:
         self.runtime, self.actor = runtime, actor
+        self.assistant = assistant
 
     def scope(self, project_id: str, action: Action) -> Scope:
         """Membership- and role-checked scope. ``NOT_FOUND`` for a project the actor cannot see,
         ``PERMISSION_DENIED`` (audited) when the role does not allow ``action``."""
         try:
             with self.runtime.session_factory() as session:
-                return ProjectRepository(session, self.actor).scope_for(
+                return ProjectRepository(session, self.actor, self.assistant).scope_for(
                     project_id, action
                 )
         except CADError as exc:
@@ -49,12 +55,17 @@ class ProjectService:
                     project_id=project_id,
                     action=action.value,
                     role=exc.details.get("role"),
+                    **(
+                        {"assistant_id": self.assistant.token_id}
+                        if self.assistant
+                        else {}
+                    ),
                 )
             raise
 
     def list(self, limit: int, cursor: str | None) -> Page[dict[str, Any]]:
         with self.runtime.session_factory() as session:
-            repo = ProjectRepository(session, self.actor)
+            repo = ProjectRepository(session, self.actor, self.assistant)
             roles = dict(
                 session.execute(
                     select(Membership.organization_id, Membership.role).where(
@@ -72,7 +83,7 @@ class ProjectService:
     def get(self, project_id: str) -> dict[str, Any]:
         self.scope(project_id, Action.PROJECT_READ)
         with self.runtime.session_factory() as session:
-            repo = ProjectRepository(session, self.actor)
+            repo = ProjectRepository(session, self.actor, self.assistant)
             view = project_view(repo.get(project_id), repo.role_in(project_id))
         from backend.app.services.model_access import (
             project_model,  # local: that module imports this one
@@ -112,7 +123,7 @@ class ProjectService:
                 raise CADError(
                     ErrorCode.PERMISSION_DENIED, "You do not belong to an organization."
                 )
-            row = ProjectRepository(session, self.actor).create(
+            row = ProjectRepository(session, self.actor, self.assistant).create(
                 org, name.strip(), description
             )
             return project_view(
