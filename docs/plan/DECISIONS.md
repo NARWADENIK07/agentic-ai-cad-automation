@@ -1458,7 +1458,7 @@ Decision:
 **Left for later.** "Go back to version 1" as a sentence in the chat, which saves a new revision equal to the old one. Taking over work done by hand (F52). Drawings and assemblies in the window.
 
 ## D-078 F36, session 1: cloud models over plain HTTP, and models are measured with fixed cases
-**Status:** Proposed. The owner approved the detailed F36 spec and the start of session 1 in chat (2026-12-26), and the change of one gateway test. This record itself has not been shown to the owner.
+**Status:** Accepted by the owner in chat (2026-12-26), on condition that the known limits below are written here and in the limitations page.
 Date: 2026-12-26 · Feature: F36
 
 **Context.** The cloud providers were stubs, and the quality of a model was known only from the 22 golden cases.
@@ -1478,17 +1478,23 @@ Date: 2026-12-26 · Feature: F36
 
 **Not done.** No cloud model was called: the owner has no API key. The cloud providers are tested against a scripted server only.
 
+**Known limits** (named by the owner as the condition of the acceptance). The rule "a cloud model answers only with the server setting, the consent of the project and a daily budget" holds for the app. Three things are outside of it:
+
+- the command-line agent (`python -m agent_core.cli`) has no project: it checks the server setting only, with no consent and no budget;
+- the measuring tool (`python -m agent_core.eval`) has its own switch `--allow-external`, which does not look at the server setting. It sends only the made-up texts of the test cases, and stops at `--max-cost-usd`;
+- an Ollama or a proxy on this computer counts as local, even when it passes the text on to a cloud model (F36-LOOPBACK).
+
 **Rejected.** Vendor SDKs (two dependencies for one call each). Asking a second model when the first refuses (the measured model would not be the one that answers).
 
 ## D-079 F36, session 2: a project chooses its model, and pays from a daily budget
-**Status:** Proposed. The owner approved the F36 spec and the start of session 2 in chat (2026-12-26). This record itself has not been shown to the owner.
+**Status:** Accepted by the owner in chat (2026-12-26), on the same condition as D-078, and with the change that a cloud model is always chosen by name.
 Date: 2026-12-26 · Feature: F36
 
 **Context.** The model was one setting for the whole server. A cloud model costs money and receives the text of requests, so each project has to decide, and jobs run at the same time.
 
 **Decision.**
 
-1. **Two gates.** A cloud model answers only when the server file has `allow_external_data_transfer: true` and the project has `allow_external: true`. A project without a policy uses local models only, also when the server's default is a cloud model.
+1. **Two gates.** A cloud model answers only when the server file has `allow_external_data_transfer: true` and the project has `allow_external: true`. The project must also **name** the model: with "server default" only local models answer, whatever consent and budget say, because the default can change later without anyone in the project knowing.
 2. **Only what the server file offers.** A cloud entry needs a price and an output limit, and the project a daily budget; otherwise the cost could not be limited. A project may lower the output limit, not raise it. An entry that was removed from the file is an error, never another model.
 3. **Reserve, then pay.** Before a cloud call the most it can cost is written to `llm_calls`; the real cost replaces it afterwards. The transaction first writes to the settings row, which makes other jobs wait, so two jobs cannot spend the same money. When nobody knows whether a call was billed (a lost connection, a crash), the reserved amount stays. The day is the UTC day.
 4. **An empty budget is `RATE_LIMITED`, not retryable,** `details.reason=budget_exceeded`. There is no silent change to a local model: the person would not know who answered.
@@ -1496,9 +1502,17 @@ Date: 2026-12-26 · Feature: F36
 6. **`step` instead of `prompt_id` and `prompt_version`** (differs from the spec): the ledger sits below the prompts and knows only the name of the answer's schema. The prompt versions are in the audit log of the request.
 7. **Roles.** `settings.read` and `settings.write`: admin and owner. `usage.read`: reviewer, admin and owner. An engineer has no access to costs. Every member sees whether the project's model is local or in the cloud, because the text they type goes there.
 
+8. **Migration 0011** (F36-PG-STATUS, approved by the owner in chat): `execution_jobs.status` holds 32 characters instead of 16. `approval_required` and `needs_clarification` did not fit, so on PostgreSQL no request could wait for a person. `tests/unit/test_job_status_column.py` compares every column that has a fixed list of values with the longest one. On SQLite the table is rebuilt with the foreign keys at rest and every link checked. The downgrade is refused on PostgreSQL while a paused job exists.
+
 **Consequences.** Migration 0010, two new tables. Contracts 1.41, additive. Every model call for a project writes two short transactions. Costs are estimates from the list price in the server file; the invoice counts.
 
-**Existing tests.** Three fixed lists need the new names: the table set in `test_persistence.py`, the id prefixes in `test_common_ids.py`, and the request bodies in `test_auth.py`.
+**Existing tests.** Three fixed lists have the new names, four added lines, approved by the owner: the table set in `test_persistence.py`, the id prefixes in `test_common_ids.py`, and the request bodies in `test_auth.py`.
+
+**Known limits** (named by the owner as the condition of the acceptance). The rule "a cloud model answers only with the server setting, the consent of the project and a daily budget" holds for the app. Three things are outside of it:
+
+- the command-line agent (`python -m agent_core.cli`) has no project: it checks the server setting only, with no consent and no budget;
+- the measuring tool (`python -m agent_core.eval`) has its own switch `--allow-external`, which does not look at the server setting. It sends only the made-up texts of the test cases, and stops at `--max-cost-usd`;
+- an Ollama or a proxy on this computer counts as local, even when it passes the text on to a cloud model (F36-LOOPBACK).
 
 **Rejected.** A budget checked after the call (two jobs can pass together). Keys entered in the web page (keys stay in the server's environment).
 

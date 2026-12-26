@@ -7,7 +7,8 @@ What does not work yet or has not been checked, in plain words. The security reg
 
 - **Windows and macOS.** Everything was run on Linux. The desktop shell was run on a virtual (offscreen) display only.
 - **Cloud models.** They are built and tested against scripted servers, but none has been called. Only local models are measured
-  (`docs/plan/reports/F36_model_eval.md`): with `llama3.1:8b`, about one request in seven gets a question that was not needed, and a real model might follow instructions quoted in an upload (L-06).
+  (`docs/plan/reports/F36_model_eval.md`): with `llama3.1:8b`, about one request in seven gets a question that was not needed,
+  and a real model might follow instructions quoted in an upload (L-06).
 - **Live Onshape.** The adapter was tested against a synthetic server. **SOLIDWORKS:** no adapter.
 - **CI covers only part of the tests.** It passes (since 2026-12-16), but runs no FreeCAD, `ollama` or Onshape tests, no
   web (Vitest, Playwright) or desktop screenshot tests, and skips tests that need `pypdf`, OpenCV, Pillow, `python-docx` or
@@ -56,3 +57,14 @@ installer or auto-update; no code signing.
 Registration is open by default (`CADSTUDIO_REGISTRATION=closed` to stop it). The server speaks plain HTTP: keep it on
 loopback or put TLS in front. Rate limits and sessions are per process. Audit logs are append-only by convention, not
 tamper-evident. Nothing is purged automatically: scratch documents, exports and uploads stay until you delete the volume.
+
+## Cloud models: where the three switches do not apply
+
+In the app, text goes to a cloud model only when the server allows it, the project has agreed and named the model, and a daily
+budget is set. Three things are outside of this rule:
+
+- **The command-line agent** (`python -m agent_core.cli`) checks the server setting only. It knows no project, so it asks for no
+  consent and keeps no budget.
+- **The measuring tool** (`python -m agent_core.eval`) has its own switch, `--allow-external`. It sends only its made-up test texts.
+- **A local Ollama that forwards to a cloud model counts as local.** The app sees an address on this computer and cannot see
+  where the text goes next. Do not choose Ollama's cloud models if the text must stay here.

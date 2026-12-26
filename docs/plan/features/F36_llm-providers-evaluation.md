@@ -167,7 +167,7 @@ Red first for every behavior change.
 
 ### Acceptance criteria
 
-- `docs/plan/reports/F36_model_eval.md` has numbers for at least one local and one cloud model, three runs each.
+- `docs/plan/reports/F36_model_eval.md` has numbers for at least one local and one cloud model, three runs each. **Not verified: no real cloud call** (owner, 2026-12-26: the criterion stays; F36-REAL-CALL).
 - The chosen default has an agent invented-value rate of 0 on both suites, in all runs. If no model reaches it, F36 stays open and the owner decides; the metric is not changed.
 - PROGRESS records the numbers.
 
@@ -175,7 +175,7 @@ Red first for every behavior change.
 
 - Every test in section 6 passes; existing tests do not regress (collected test ids compared with `main` at `b0f0d20`).
 - Surface rule: after session 2 the capability is reachable from the API and the web app.
-- F36 touches no CAD code. One flagship request with the cloud model through to real FreeCAD on Linux, approved by the owner, is recorded. Windows is not verified (deferred, PROGRESS Open issues).
+- F36 touches no CAD code. One flagship request with the cloud model through to real FreeCAD on Linux, approved by the owner, is recorded. Windows is not verified (deferred, PROGRESS Open issues). **Not verified: no real cloud call** (owner, 2026-12-26: the criterion stays; F36-REAL-CALL).
 - `ruff check .`, `ruff format --check .` and (session 2) `tsc --noEmit` are clean; `docs/openapi.json` and `apps/web/src/services/api-schema.ts` are regenerated when they change.
 - Errors use the C2 codes and the C1/C11 envelopes; no secrets in logs; untrusted content stays data.
 - ADR, CONTRACTS version, CODEMAP, PROGRESS, `.env.example`, user guide, `docs/release/TELEMETRY.md` and known limitations updated; committed. Pushes, `main` and the tag only with the owner's approval.

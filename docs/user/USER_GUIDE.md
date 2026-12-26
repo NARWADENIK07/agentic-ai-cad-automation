@@ -28,7 +28,7 @@ and must be ticked before you can approve.
 
 **Settings → Model** (admin and owner). Without a change, a project uses the server's default model, and only if it is local.
 
-A cloud model needs all of this: the person who runs the server allows cloud models in `configs/model_providers.yaml` and sets
+A cloud model needs all of this: you choose it by name; the person who runs the server allows cloud models in `configs/model_providers.yaml` and sets
 the key there; you tick that the request text may be sent to the provider; you set a daily budget. The text of requests and
 attached notes is sent. CAD files, drawings and images are not.
 
