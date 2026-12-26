@@ -1426,3 +1426,31 @@ Decision:
 **Rejected.** Making the preview when the page asks for it (starts CAD from a read, and the file would have no recorded checksum). Showing the preview before approval (useful, but a feature of its own).
 
 **Not solved.** The change page outside the chat has no 3D view.
+
+## D-077 F57-LIVE-CHANGES: a change shows on the same part in the FreeCAD window, and earlier versions open beside it
+**Status:** accepted by the owner (2026-12-26), in chat, before anything was built. Branch `feature/F57-live-changes`. (D-076 is left free for the build map of pull request 7, which first used D-075 too.)
+
+**Context.** The owner wants a part to be made, changed and looked back at in one FreeCAD window. Today the window draws new parts only. A change is made and checked in the background on a saved copy, so the window keeps the old size. The add-on cannot open a saved part, does not know which part and version a tab shows, and refuses `modify_parameter`, although it holds the code for it.
+
+**Proposal.**
+
+1. **Save first, then show.** The change runs as today: trial, approval, second run, checks, new revision, preview. Only then the same steps are done in the window. The window never decides whether a change is saved. (The earlier idea in Open issues was the other way round: draw in the window, then save. Then a closed window or a hand edit would stop a change that is right.)
+2. **Same part, same tab.** When the tab still shows the version the change started from, each new size is applied there, one undo entry for each size, with the usual pause. Afterwards size and volume are compared with the saved revision. If they differ, the steps are undone and the saved revision is opened in a new tab.
+3. **The tab says what it shows:** "mounting_plate r0002". After a new part is saved, its tab gets its name and version too.
+4. **Work done by hand is never touched.** If the tab was changed since the app last drew in it (also by Ctrl+Z), or is being edited, it stays as it is, and the new version opens in its own tab. The same when the tab was closed or FreeCAD was restarted.
+5. **Earlier versions.** The History tab of the web page gets a button "Open in FreeCAD" for every version. It opens a copy in its own tab, for example "mounting_plate r0001", beside the present one. A version that is already open and not changed is brought to the front. Nothing in the project changes, and work in an opened copy is not read back.
+6. **When.** Only with the switch "Draw in my FreeCAD window" on and `CADSTUDIO_LIVE_HOME` set. If the window cannot show the change, the change stays saved and the answer says why ("Not shown in FreeCAD: ...").
+7. **Files.** No message carries a path (C23 stays). The app puts a copy into the shared folder `documents` and names it with size and SHA-256; the add-on compares both before it opens the file. Only revisions of parts the studio made are opened, never an uploaded file or a revision that comes from one, because a full FreeCAD window opens such a file with more rights than the background process.
+8. **Contract number: 1.39**, additive. C23: messages to name a tab, to open a saved version and to apply a change. C11: one route that opens a revision in the window, and the note in `limitations`. The protocol number stays 1; the app reads `addon_version` from `hello` and says "Run the install script again" to an older add-on. No migration, no new error code.
+
+**Order of building.** (a) name the tabs and show changes, (b) open earlier versions. Each part: red tests first with the fake add-on, then in a real FreeCAD window. The tests in `tests/gui` open a window of their own; the owner is asked before each run.
+
+**Not measured yet.** Opening a saved part in the window and changing it there. This is tried first; if it does not work as described, the build stops and the owner is asked.
+
+**Existing tests.** No existing test line should change. If one does, the build stops and the owner is asked.
+
+**Consequences.** The add-on must be installed again, with the owner's approval. A change takes a moment longer when the switch is on.
+
+**Rejected.** Reading the part back from the window as the new revision (hand edits would get in unchecked). Closing the old tab and opening the new version each time (simple, but the part does not change before the eyes, and undo is lost).
+
+**Left for later.** "Go back to version 1" as a sentence in the chat, which saves a new revision equal to the old one. Taking over work done by hand (F52). Drawings and assemblies in the window.
