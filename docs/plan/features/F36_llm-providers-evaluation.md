@@ -118,7 +118,7 @@ Sources: [schema rules](https://platform.claude.com/docs/en/build-with-claude/st
 
 - None.
 
-### Decisions (ADR D-078 for session 1, D-079 for session 2; proposed, the owner accepts them)
+### Decisions (ADR D-078 for session 1, D-079 for session 2; accepted by the owner 2026-12-26)
 
 - **`httpx` instead of the vendor SDKs.** The providers need one POST each, the gateway already owns retries, tests use `MockTransport`, and no dependency is added. The cost: API changes have to be followed by hand.
 - **Temperature is not sent to cloud models**, so their runs differ more; that is why each model is run three times.
@@ -182,7 +182,20 @@ Red first for every behavior change.
 
 ## 8. Handoff
 
-Record in PROGRESS: the measured numbers, the chosen default and why, open issues found, and what this unblocks (F58 next; F39 and F42 later). After session 1 also: which steps of session 2 are left.
+Closed 2026-12-26. Results: PROGRESS, ledger row F36; measured models: `docs/plan/reports/F36_model_eval.md`.
+
+- **Not verified: no real cloud call.** Two criteria (a measured cloud model, the flagship request with one). F36-REAL-CALL, only when the owner asks: key in the environment, then `python -m pytest -m cloudllm`.
+- **Default model:** `ollama`, `llama3.1:8b`, chosen by the owner for its speed. Final code, three runs: golden 19, 20, 20 of 22; new cases 42 of 50; no invented value; about 0.7 s per call. `qwen3:14b`, one run: 19 and 44, about 9 s per call.
+- **Measure again** after a change of a prompt, a model or `agent_core/requirements/`: `python -m agent_core.eval --suite all --provider ollama --runs 3` (about 10 minutes, one GPU). Reports go to `output/evals/F36/`.
+- **A gateway for project work comes from `gateway_for(runtime, scope, request_id=)`** (`backend/app/services/model_access.py`), never from `runtime.gateway_factory()`: only the first has consent, budget and ledger. F39 and F42 must use it.
+- **A cloud model answers only** with the server setting, the consent, a daily budget, and the model chosen by name. Known limits: the agent CLI, `--allow-external` of the eval, F36-LOOPBACK.
+- **Budget:** the highest cost of a call is reserved first (`worst_case_usage`: text bytes / 2 + 1000 tokens, plus the output limit). A long output limit with a small budget blocks calls early.
+- **Differs from section 3:** `llm_calls` has `step` (the name of the answer's schema) instead of `prompt_id` and `prompt_version`; the prompt versions are in the audit log.
+- **Images** are not sent by the server. `agent_core/drawing_vision.py` is used by the CLI only; F42 needs its own consent text before it sends drawings.
+- **Migrations:** 0010 and 0011. An existing database needs `upgrade`. On SQLite, a rebuild of a table that others point to needs the foreign keys off outside of the transaction; `0011_job_status_width.py` shows how.
+- **A new column with a fixed list of values** must be named in `tests/unit/test_job_status_column.py`.
+- **Tests with models:** `Api(tmp_path, providers_config=, provider_factory=)`, see `World` in `tests/api/test_model_policy.py`.
+- **Unblocks:** F58 next; F39 and F42 later.
 
 ## 9. Complexity and risks
 
