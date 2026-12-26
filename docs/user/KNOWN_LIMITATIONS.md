@@ -6,8 +6,8 @@ What does not work yet or has not been checked, in plain words. The security reg
 ## Not tested at all
 
 - **Windows and macOS.** Everything was run on Linux. The desktop shell was run on a virtual (offscreen) display only.
-- **A real language model against real prompts.** Tests use scripted model answers. The quality of extraction and planning with
-  a real model is unmeasured, and a real model might follow instructions quoted in an upload (L-06).
+- **Cloud models.** They are built and tested against scripted servers, but none has been called. Only local models are measured
+  (`docs/plan/reports/F36_model_eval.md`): with `llama3.1:8b`, about one request in seven gets a question that was not needed, and a real model might follow instructions quoted in an upload (L-06).
 - **Live Onshape.** The adapter was tested against a synthetic server. **SOLIDWORKS:** no adapter.
 - **CI covers only part of the tests.** It passes (since 2026-12-16), but runs no FreeCAD, `ollama` or Onshape tests, no
   web (Vitest, Playwright) or desktop screenshot tests, and skips tests that need `pypdf`, OpenCV, Pillow, `python-docx` or

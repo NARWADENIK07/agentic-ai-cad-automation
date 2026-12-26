@@ -1472,9 +1472,34 @@ Date: 2026-12-26 · Feature: F36
 5. **Vendor error texts are never shown**, because they can quote the request. Only the vendor's error code is.
 6. **Evaluation** (`python -m agent_core.eval`): 22 golden and 50 new cases, committed before any model ran on them. What a text states is written down for each case, and any other value counts as invented. The model alone and the agent after its checks are scored apart. A paid run stops before a call that could exceed the limit.
 7. **CH-6-CONFLICT.** Code reads a second value for the same length in two forms: right after the first ("10 cm long (120 mm)", "120 mm, i.e. 6 in"), and in a later sentence ("The height should be 35 mm"). Equal values are not asked, and up to 0.5 mm of rounding is accepted between metric and inches. "From the corner" is recorded as `plate_corner` when the model says `plate_edges`; the holes are the same.
+8. **A new part from the person's words** (`121da80`). When the model says "change a parameter" but the text names a shape and gives all its dimensions, it is a new part (`new_part_intent`). Case `conflict_box_height`.
 
 **Consequences.** The gate `allow_external_data_transfer` stays false and Ollama stays the default. Contracts 1.40, additive. No new dependency.
 
 **Not done.** No cloud model was called: the owner has no API key. The cloud providers are tested against a scripted server only.
 
 **Rejected.** Vendor SDKs (two dependencies for one call each). Asking a second model when the first refuses (the measured model would not be the one that answers).
+
+## D-079 F36, session 2: a project chooses its model, and pays from a daily budget
+**Status:** Proposed. The owner approved the F36 spec and the start of session 2 in chat (2026-12-26). This record itself has not been shown to the owner.
+Date: 2026-12-26 · Feature: F36
+
+**Context.** The model was one setting for the whole server. A cloud model costs money and receives the text of requests, so each project has to decide, and jobs run at the same time.
+
+**Decision.**
+
+1. **Two gates.** A cloud model answers only when the server file has `allow_external_data_transfer: true` and the project has `allow_external: true`. A project without a policy uses local models only, also when the server's default is a cloud model.
+2. **Only what the server file offers.** A cloud entry needs a price and an output limit, and the project a daily budget; otherwise the cost could not be limited. A project may lower the output limit, not raise it. An entry that was removed from the file is an error, never another model.
+3. **Reserve, then pay.** Before a cloud call the most it can cost is written to `llm_calls`; the real cost replaces it afterwards. The transaction first writes to the settings row, which makes other jobs wait, so two jobs cannot spend the same money. When nobody knows whether a call was billed (a lost connection, a crash), the reserved amount stays. The day is the UTC day.
+4. **An empty budget is `RATE_LIMITED`, not retryable,** `details.reason=budget_exceeded`. There is no silent change to a local model: the person would not know who answered.
+5. **The ledger has no text.** Counts, cost, time and outcome only.
+6. **`step` instead of `prompt_id` and `prompt_version`** (differs from the spec): the ledger sits below the prompts and knows only the name of the answer's schema. The prompt versions are in the audit log of the request.
+7. **Roles.** `settings.read` and `settings.write`: admin and owner. `usage.read`: reviewer, admin and owner. An engineer has no access to costs. Every member sees whether the project's model is local or in the cloud, because the text they type goes there.
+
+**Consequences.** Migration 0010, two new tables. Contracts 1.41, additive. Every model call for a project writes two short transactions. Costs are estimates from the list price in the server file; the invoice counts.
+
+**Existing tests.** Three fixed lists need the new names: the table set in `test_persistence.py`, the id prefixes in `test_common_ids.py`, and the request bodies in `test_auth.py`.
+
+**Rejected.** A budget checked after the call (two jobs can pass together). Keys entered in the web page (keys stay in the server's environment).
+
+**Not done.** No cloud model was called. All tests use scripted models.

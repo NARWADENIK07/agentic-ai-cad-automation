@@ -24,6 +24,17 @@ Needs a model server (Ollama by default). Say what you want; answer the question
 **Edit** or **Reject**. **Stop** cancels a running job and kills the CAD process. Values the assistant assumed are marked
 and must be ticked before you can approve.
 
+## Choose the model of a project
+
+**Settings → Model** (admin and owner). Without a change, a project uses the server's default model, and only if it is local.
+
+A cloud model needs all of this: the person who runs the server allows cloud models in `configs/model_providers.yaml` and sets
+the key there; you tick that the request text may be sent to the provider; you set a daily budget. The text of requests and
+attached notes is sent. CAD files, drawings and images are not.
+
+When the budget does not cover another call, requests stop with a message until 00:00 UTC. The app does not change to another
+model by itself. Reviewers, admins and owners see calls, tokens and estimated cost under **Usage**. The provider's invoice counts.
+
 ## Draw in your FreeCAD window
 
 Watch an approved plan being drawn, step by step, in a FreeCAD window that is open on the computer that runs the server:
