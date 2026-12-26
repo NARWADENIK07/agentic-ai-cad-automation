@@ -97,7 +97,23 @@ class LLMGateway:
             self._check_privacy()
             json_schema = schema.model_json_schema()
             usage = Usage()
-            first = self._call(messages, json_schema, temperature)
+            try:
+                first = self._call(messages, json_schema, temperature)
+            except CADError as exc:
+                if exc.details.get("reason") != "schema_not_met":
+                    raise
+                # F36: the provider threw the answer away, so there is no text to repair. The same question once more.
+                usage = Usage(**exc.details["usage"], calls=1)
+                again = self._call(messages, json_schema, temperature)
+                value, problems = self._parse(again.text, schema)
+                if value is None:
+                    raise self._invalid(schema, problems) from exc
+                return ResultEnvelope.ok_result(
+                    StructuredResult(
+                        value=value, usage=usage.add(again.usage), repaired=True
+                    ),
+                    diagnostics=self._diag(started),
+                )
             usage = usage.add(first.usage)
             value, problems = self._parse(first.text, schema)
             if value is not None:
@@ -125,20 +141,24 @@ class LLMGateway:
                     StructuredResult(value=value, usage=usage, repaired=True),
                     diagnostics=self._diag(started),
                 )
-            raise CADError(
-                ErrorCode.LLM_OUTPUT_INVALID,
-                "The model did not return a valid structured answer.",
-                retryable=False,
-                details={
-                    "schema": schema.__name__,
-                    "attempts": 2,
-                    "problems": problems,
-                },
-            )
+            raise self._invalid(schema, problems)
         except CADError as exc:
             return ResultEnvelope.from_error(exc, diagnostics=self._diag(started))
 
     # ----------------------------------------------------------------- helpers
+    @staticmethod
+    def _invalid(schema: type[BaseModel], problems: list[str]) -> CADError:
+        return CADError(
+            ErrorCode.LLM_OUTPUT_INVALID,
+            "The model did not return a valid structured answer.",
+            retryable=False,
+            details={
+                "schema": schema.__name__,
+                "attempts": 2,
+                "problems": problems,
+            },
+        )
+
     def _diag(self, started: float) -> Diagnostics:
         return Diagnostics(
             adapter_id=self._provider.info.provider_id,
@@ -187,7 +207,8 @@ class LLMGateway:
                         },
                     )
                     raise
-                self._sleep(min(delay, self._retry.max_backoff_seconds))
+                wait = max(delay, exc.details.get("retry_after_seconds", 0.0))
+                self._sleep(min(wait, self._retry.max_backoff_seconds))
                 delay *= 2
                 continue
             self._log_exchange(messages, result, attempt)

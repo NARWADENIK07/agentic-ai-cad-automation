@@ -5,6 +5,8 @@ Token counts are plain integers (tokens). Timeouts are seconds.
 
 from __future__ import annotations
 
+import math
+from datetime import date
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -59,6 +61,24 @@ class Usage(BaseModel):
             completion_tokens=self.completion_tokens + other.completion_tokens,
             calls=self.calls + other.calls,
         )
+
+
+class Price(BaseModel):
+    """List price of a model, US dollars per million tokens, as read on ``as_of``. Long-prompt rates are not modelled."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    input_usd_per_mtok: float = Field(ge=0)
+    output_usd_per_mtok: float = Field(ge=0)
+    as_of: date
+
+    def cost_microusd(self, usage: Usage) -> int:
+        """Cost of ``usage`` in millionths of a US dollar, rounded up."""
+        cost = (
+            usage.prompt_tokens * self.input_usd_per_mtok
+            + usage.completion_tokens * self.output_usd_per_mtok
+        )
+        return math.ceil(round(cost, 6))
 
 
 class ChatResult(BaseModel):

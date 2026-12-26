@@ -9,6 +9,7 @@ from llm_gateway.models import (
     ImagePart,
     Message,
     ModelInfo,
+    Price,
     PrivacyPolicy,
     RetryPolicy,
     StructuredResult,
@@ -19,6 +20,7 @@ from llm_gateway.providers import (
     FakeProvider,
     LLMProvider,
     OllamaProvider,
+    OpenAICompatibleProvider,
     OpenAIProvider,
 )
 from llm_gateway.service import LLMGateway
@@ -33,7 +35,9 @@ __all__ = [
     "Message",
     "ModelInfo",
     "OllamaProvider",
+    "OpenAICompatibleProvider",
     "OpenAIProvider",
+    "Price",
     "PrivacyPolicy",
     "RetryPolicy",
     "StructuredResult",

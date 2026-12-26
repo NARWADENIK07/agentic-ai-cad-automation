@@ -22,11 +22,29 @@ providers:
     base_url: http://localhost:11434
     model: llama3.1:8b
     context_size: 8192
+  # Cloud models (F36). Nothing is sent while `allow_external_data_transfer` is false. Model ids are pinned: after a
+  # change, run the evaluation again (python -m agent_core.eval) and record the numbers in docs/plan/PROGRESS.md.
+  # `max_output_tokens` includes the model's thinking. Prices: US dollars per million tokens, from the vendor's list.
   anthropic:
     kind: anthropic
-    model: claude-sonnet-5-5
+    model: claude-sonnet-5-6
     api_key_env: ANTHROPIC_API_KEY
-  openai:
+    context_size: 1000000
+    max_output_tokens: 8000
+    effort: medium
+    price: {input_usd_per_mtok: 2.0, output_usd_per_mtok: 10.0, as_of: 2026-12-26}
+  anthropic_haiku:
+    kind: anthropic
+    model: claude-haiku-5-5
+    api_key_env: ANTHROPIC_API_KEY
+    context_size: 100000  # the model reads more, but longer prompts cost five times as much
+    max_output_tokens: 8000
+    effort: medium
+    price: {input_usd_per_mtok: 0.1, output_usd_per_mtok: 0.5, as_of: 2026-12-26}
+  openai:  # not measured yet
     kind: openai
     model: gpt-4.1
     api_key_env: OPENAI_API_KEY
+    max_output_tokens: 4096
+    send_temperature: true
+    price: {input_usd_per_mtok: 2.0, output_usd_per_mtok: 8.0, as_of: 2026-12-26}
