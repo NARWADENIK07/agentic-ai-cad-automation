@@ -1519,7 +1519,7 @@ Date: 2026-12-26 · Feature: F36
 **Not done.** No cloud model was called. All tests use scripted models.
 
 ## D-080 F58: an assistant can propose, answer and read; a person approves
-**Status:** Proposed (2026-12-26), waits for the owner.
+**Status:** accepted by the owner (in chat, 2026-12-26).
 Date: 2026-12-26 · Feature: F58
 
 **Context.** Claude and other MCP clients should be able to ask for parts. An assistant can be wrong, or misled by a text it read. The approval gate must hold also when the assistant tries to go around it.
@@ -1538,6 +1538,6 @@ Date: 2026-12-26 · Feature: F58
 
 **Consequences.** Migration 0012. Contracts 1.42, additive. Ten packages in `requirements-mcp.txt`, all pinned so that the audit sees them; `requirements-dev.txt` includes them, so CI runs the MCP tests. The server itself does not need them. A request that a person makes and an assistant's request look the same to the agent, apart from the approval.
 
-**Existing tests.** Three fixed lists got one new name each: the tables in `test_persistence.py` and the id prefixes in `test_common_ids.py` (approved by the owner in chat, 2026-12-26), and the known route parameters in `test_cross_project.py`.
+**Existing tests.** Three fixed lists got one new name each: the tables in `test_persistence.py` and the id prefixes in `test_common_ids.py` and the known route parameters in `test_cross_project.py`. All three approved by the owner in chat, 2026-12-26.
 
 **Rejected.** One MCP tool per CAD step (approval covers a whole plan). The person's own token in the MCP client (it could approve). A foreign key on `agent_requests.assistant_token_id` (SQLite would rebuild the table; tokens are never deleted).

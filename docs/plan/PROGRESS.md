@@ -80,7 +80,17 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-None.
+**F58, 2026-12-26.** Code, web part and documents are written (commit `3fb4405`, local only).
+
+Seen to pass on Linux: without FreeCAD 3545 passed, 22 skipped, 3 expected failures; Vitest 191; type check; Playwright 128 of 129 and the last one (`assistants.spec.ts`) after its axe check was scoped like the others; migration 0012 on PostgreSQL 16 (own container); the whole MCP way with real FreeCAD without a window (`tests/e2e/test_mcp_stdio.py`); ruff, format, openapi. Test ids compared with `F57-done`: one is gone, removed by F36 (`f076f48`). `cad_engine`, `cad_adapters` and `storage` are unchanged since `F36-done`, so the F24 hashes were not run.
+
+FreeCAD 1.1.4, one part at a time: 311 passed, 1 skipped (API 45, flows 17, legacy 14, drawings 126, adapters 109). `tests/gui/test_mcp_live.py` in a real FreeCAD window, with the owner's word: 1 passed. Default database unchanged. D-080 and the three fixed lists are approved by the owner.
+
+Left:
+
+1. The owner's try with Claude Desktop or Claude Code (user guide, "Let Claude or another assistant propose parts"; steps given in chat 2026-12-26); record client, version and any tool used wrongly here.
+2. `pip-audit` with `requirements-mcp.txt`: not installed here, runs in CI after a push.
+3. `/finish-feature`. Tag, push and `main` only with the owner's approval.
 
 ## Environment facts
 
