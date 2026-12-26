@@ -17,6 +17,9 @@ What does not work yet or has not been checked, in plain words. The security reg
 
 ## Behaves differently from what you might expect
 
+- **Names of parts** are read only from a few English phrases (user guide, "Name of the part"). With another naming word (name, title,
+  label, call), for example "name the part cover_a", the chat asks for the name. Without any such word, or in another language, the part
+  is numbered and nothing is said about a name. "A box named bracket" is refused, because the word "bracket" asks for another shape.
 - **FreeCAD version.** Tested on 1.1.4. The container image has Debian's 1.0.0: assemblies work there (checked with fixed,
   revolute and slider joints on box parts, and the assembly test suite), drawings gave wrong results and are **refused**
   (`CAPABILITY_UNSUPPORTED`). Plates, brackets, holes, fillets, import and export passed on 1.0.0 in the examples. Other

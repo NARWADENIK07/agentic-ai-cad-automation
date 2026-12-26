@@ -20,6 +20,9 @@ reach a plan.
 The chat can build three things: a rectangular plate with holes, a box and a plain cylinder. Name the one you want, in English.
 Anything else (an L-shaped bracket, a tube, a sphere, a box with a slot or rounded edges) is refused with the word that ruled it out.
 
+**Name of the part.** Say "named cover_a", "called cover_a", "name it cover_a" or "with the name cover_a". A name has letters, digits, `_` or
+`-`. If the name is taken, not allowed, not clear or said in another way, the chat asks. Without a name the part is called `box`, `box_2` and so on.
+
 Needs a model server (Ollama by default). Say what you want; answer the questions it asks; read the plan card; **Approve**,
 **Edit** or **Reject**. **Stop** cancels a running job and kills the CAD process. Values the assistant assumed are marked
 and must be ticked before you can approve.
