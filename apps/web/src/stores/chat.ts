@@ -37,6 +37,7 @@ interface ChatState {
   notice: string | null; // toast text for the last user action ("Approved")
   recents: Recent[];
   model: Diagnostics["model"];
+  usedModel: RequestView["model"]; // what answered the open request (F36)
   adapters: string[];
   adapter: string | null;
   live: LiveView | null; // null until the server has answered
@@ -65,7 +66,7 @@ const uid = (p: string) => `${p}-${++counter}`;
 
 const initial = {
   projectId: null, conversationId: null, requestId: null, jobId: null, lastSequence: 0, run: "idle" as Run, stream: "closed" as StreamState,
-  items: [] as ChatItem[], announcement: "", notice: null as string | null, loading: false,
+  items: [] as ChatItem[], announcement: "", notice: null as string | null, loading: false, usedModel: null as RequestView["model"],
 };
 
 export const useChat = create<ChatState>((set, get) => {
@@ -95,6 +96,7 @@ export const useChat = create<ChatState>((set, get) => {
     if (!projectId || !requestId) return null;
     try {
       const view = await chatApi.get(projectId, requestId);
+      set({ usedModel: view.model ?? null });
       useArtifacts.getState().show(projectId, view); // a finished result opens the artifact panel once (F17)
       return view;
     } catch {
@@ -334,7 +336,7 @@ export const useChat = create<ChatState>((set, get) => {
         const target = drawLive && live?.available ? LIVE_ADAPTER : adapter;
         const accepted = await chatApi.create(projectId, body, conversationId, crypto.randomUUID(), target ?? undefined);
         chain = Promise.resolve();
-        set({ conversationId: accepted.conversation_id ?? get().conversationId, requestId: accepted.id, lastSequence: 0 });
+        set({ conversationId: accepted.conversation_id ?? get().conversationId, requestId: accepted.id, lastSequence: 0, usedModel: null });
         startStream(accepted.job_id, 0);
         void get().refreshRecents();
       } catch (e) {
@@ -423,7 +425,7 @@ export const useChat = create<ChatState>((set, get) => {
         const active = last.job_status === "queued" || last.job_status === "started";
         const items = views.flatMap((v, n) => (active && n === views.length - 1 ? itemsFromView({ ...v, awaiting: null, report: null, plan: null, error: null }).slice(0, 1) : itemsFromView(v)));
         const run: Run = active ? "running" : last.awaiting ? "waiting" : "idle";
-        set({ items, requestId: last.id, jobId: last.job_id, run, loading: false });
+        set({ usedModel: last.model ?? null, items, requestId: last.id, jobId: last.job_id, run, loading: false });
         if (last.job_id) {
           if (active) startStream(last.job_id, 0);
           else {

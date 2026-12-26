@@ -1397,6 +1397,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/settings/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Model Settings
+         * @description The policy, the model it leads to, and what the server offers (admin and owner). Never a key.
+         */
+        get: operations["get_model_settings_api_v1_projects__project_id__settings_models_get"];
+        /**
+         * Set Model Settings
+         * @description Replace the policy (admin and owner). A cloud model needs `allow_external` and a daily budget.
+         */
+        put: operations["set_model_settings_api_v1_projects__project_id__settings_models_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Usage
+         * @description Model calls, tokens and cost per day and model (admin, owner and reviewer). Without dates: the last 30 days.
+         */
+        get: operations["get_usage_api_v1_projects__project_id__usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/workflow-runs/{job_id}": {
         parameters: {
             query?: never;
@@ -2342,6 +2386,23 @@ export interface components {
         MemberRole: {
             /** Role */
             role: string;
+        };
+        /**
+         * ModelPolicy
+         * @description The choice of a project. ``provider`` is an entry of the server file; ``None`` is the server's default.
+         */
+        ModelPolicy: {
+            /**
+             * Allow External
+             * @default false
+             */
+            allow_external: boolean;
+            /** Daily Budget Usd */
+            daily_budget_usd?: number | null;
+            /** Max Output Tokens */
+            max_output_tokens?: number | null;
+            /** Provider */
+            provider?: string | null;
         };
         /**
          * PadParameters
@@ -5328,6 +5389,114 @@ export interface operations {
             path: {
                 project_id: string;
                 rule_pack_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_model_settings_api_v1_projects__project_id__settings_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_model_settings_api_v1_projects__project_id__settings_models_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelPolicy"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_usage_api_v1_projects__project_id__usage_get: {
+        parameters: {
+            query?: {
+                /** @description UTC day like 2026-12-26, inclusive. */
+                from?: string | null;
+                /** @description UTC day like 2026-12-26, inclusive. */
+                to?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
             };
             cookie?: never;
         };

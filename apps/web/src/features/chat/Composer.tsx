@@ -4,6 +4,7 @@ import { Chip } from "../../components/ui/Chip";
 import { PlusIcon, SendIcon, StopIcon } from "../../components/ui/icons";
 import { Menu } from "../../components/ui/Menu";
 import { TextArea } from "../../components/ui/TextArea";
+import { adminApi } from "../../services/admin-api";
 import { useChat } from "../../stores/chat";
 
 const ADAPTER_LABEL: Record<string, string> = { freecad: "FreeCAD", mock: "Simulated CAD" };
@@ -32,10 +33,29 @@ function LiveSwitch() {
   );
 }
 
+/** Where the text goes. The project's own model wins over the server's default (F36); asked again after each run. */
+function useProjectModel() {
+  const { model, projectId, run } = useChat();
+  const [own, setOwn] = useState<{ project: string; model: typeof model } | null>(null);
+  useEffect(() => {
+    if (!projectId) return;
+    let live = true;
+    adminApi.project(projectId).then(
+      (p) => live && setOwn(p.model ? { project: projectId, model: p.model } : null),
+      () => undefined, // the chip keeps what it knows
+    );
+    return () => {
+      live = false;
+    };
+  }, [projectId, run]);
+  return own?.project === projectId ? own.model : model;
+}
+
 /** Auto-growing field, attach menu, CAD system and model chips, Send that becomes Stop while a job runs (DESIGN_SYSTEM section 5). */
 export function Composer({ placeholder = "Describe a part or a change…", initial = "" }: { placeholder?: string; initial?: string }) {
   const [text, setText] = useState(initial);
-  const { run, send, stop, model, adapter } = useChat();
+  const { run, send, stop, adapter } = useChat();
+  const model = useProjectModel();
   const running = run === "running";
   const submit = () => {
     const t = text.trim();

@@ -158,6 +158,7 @@ export function checkLabel(id: string): string {
 
 /** Why a code failed, in one line, and what to do next (DESIGN_SYSTEM section 8). The server's message stays the headline. */
 export const ERROR_HELP: Record<string, { why: string; next: string }> = {
+  RATE_LIMITED: { why: "A limit of this project or server is reached.", next: "Wait until it starts again, or ask a project admin." },
   LLM_UNAVAILABLE: { why: "The model did not answer.", next: "Check that the model server is running, then retry." },
   LLM_OUTPUT_INVALID: { why: "The model answered in a form the app cannot use.", next: "Retry, or rephrase the request with explicit dimensions." },
   SESSION_UNAVAILABLE: { why: "The CAD system is not connected.", next: "Start it, then retry." },

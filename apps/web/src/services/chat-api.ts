@@ -188,6 +188,8 @@ export interface RequestView {
   plan: Plan | null;
   report: Report | null;
   artifacts?: ArtifactView[];
+  /** The model that answered (F36); null when none was called. */
+  model?: { id: string; provider: string; is_local: boolean; calls: number; cost_usd: number } | null;
   error: PublicError | null;
   job_id: string | null;
   job_status: JobStatus | null;

@@ -7,6 +7,7 @@ import { ApiError } from "../../services/api";
 import { adminApi, type AdapterRow, type Capabilities, type Role } from "../../services/admin-api";
 import { useTheme, type ThemeMode } from "../../stores/theme";
 import { ROLE_LABEL, can } from "./model";
+import { ProjectModel } from "./ProjectModel";
 import { Async, ErrorNote, Page, useLoad } from "./ui";
 
 function Appearance() {
@@ -198,7 +199,7 @@ export function SettingsPage() {
         tabs={[
           { id: "appearance", label: "Appearance", content: <Appearance /> },
           { id: "adapters", label: "CAD systems", content: <Adapters /> },
-          { id: "model", label: "Model", content: <Model /> },
+          { id: "model", label: "Model", content: <><h2 className="section">Server default</h2><Model /><ProjectModel /></> },
           { id: "diagnostics", label: "Diagnostics", content: <Diagnostics role={role} /> },
           { id: "organization", label: "Organization", content: <Organization /> },
         ]}

@@ -7,6 +7,7 @@ import { useArtifacts } from "../../stores/artifacts";
 import { useChat } from "../../stores/chat";
 import { useLayout } from "../../stores/layout";
 import { Home } from "../home/Home";
+import { formatUsd } from "../workspace/model";
 import { ClarificationCard } from "./ClarificationCard";
 import { Composer } from "./Composer";
 import { ErrorCard } from "./ErrorCard";
@@ -74,6 +75,11 @@ export function ChatPage() {
                 <p>{shown.artifacts.length > 0 ? `Result ready · ${shown.artifacts.length} file${shown.artifacts.length === 1 ? "" : "s"}` : "Result ready"}</p>
                 <Button onClick={() => useLayout.getState().openPanel()}>Open preview</Button>
               </div>
+            )}
+            {chat.usedModel && (
+              <p className="muted" data-testid="used-model">
+                Read by <span className="mono">{chat.usedModel.id}</span> · {chat.usedModel.is_local ? "local model" : `cloud model · ${formatUsd(chat.usedModel.cost_usd)}`}
+              </p>
             )}
             <div ref={end} />
           </div>

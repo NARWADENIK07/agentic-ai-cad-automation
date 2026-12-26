@@ -11,6 +11,8 @@ export interface ProjectRow {
   description: string;
   created_at: string;
   role: Role | null;
+  /** The model that answers in this project; only on the single-project call. */
+  model?: { id: string; is_local: boolean } | null;
 }
 
 export interface DocumentRow {
@@ -183,7 +185,57 @@ export interface ExportResult {
 
 const items = <T,>(p: Promise<{ items: T[]; next_cursor?: string | null }>) => p.then((r) => r.items);
 
+export interface ModelPolicy {
+  allow_external: boolean;
+  provider: string | null; // null: the server's default
+  max_output_tokens: number | null;
+  daily_budget_usd: number | null;
+}
+
+export interface ModelChoice {
+  name: string;
+  model: string;
+  is_local: boolean;
+  configured: boolean; // the server has a key, or needs none
+  selectable: boolean; // false: no price, so no budget can be kept
+  max_output_tokens: number | null;
+  price: { input_usd_per_mtok: number; output_usd_per_mtok: number; as_of: string } | null;
+}
+
+export interface ModelSettings {
+  policy: ModelPolicy;
+  effective: { provider: string; model: string; is_local: boolean } | null;
+  server_default: { provider: string; model: string; is_local: boolean };
+  external_allowed_by_server: boolean;
+  choices: ModelChoice[];
+  spent_today_usd: number;
+  updated_by: string | null;
+  updated_at: string | null;
+}
+
+export interface UsageRow {
+  day: string;
+  provider: string;
+  model: string;
+  is_local: boolean;
+  calls: number;
+  failed_calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+}
+
+export interface Usage {
+  from: string;
+  to: string;
+  items: UsageRow[];
+  total: { calls: number; failed_calls: number; input_tokens: number; output_tokens: number; cost_usd: number };
+}
+
 export const adminApi = {
+  modelSettings: (id: string) => request<ModelSettings>("GET", `${P(id)}/settings/models`),
+  saveModelSettings: (id: string, policy: ModelPolicy) => request<ModelSettings>("PUT", `${P(id)}/settings/models`, { body: policy }),
+  usage: (id: string) => request<Usage>("GET", `${P(id)}/usage`),
   projects: () => items(request<{ items: ProjectRow[] }>("GET", "/projects?limit=200")),
   createProject: (name: string, description = "") => request<ProjectRow>("POST", "/projects", { body: { name, description } }),
   project: (id: string) => request<ProjectRow>("GET", P(id)),
