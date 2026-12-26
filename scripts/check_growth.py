@@ -94,16 +94,9 @@ def staged_changes() -> list[Change]:
 def main(argv: list[str] | None = None) -> int:
     args = argv if argv is not None else sys.argv[1:]
     if "--install" in args:
-        hook = Path(".githooks/pre-commit")
-        hook.parent.mkdir(exist_ok=True)
-        hook.write_text(
-            "#!/bin/sh\nexec python3 scripts/check_growth.py\n",
-            encoding="utf-8",
-            newline="\n",
-        )
-        hook.chmod(0o755)
+        Path(".githooks/pre-commit").chmod(0o755)
         subprocess.run(["git", "config", "core.hooksPath", ".githooks"], check=True)
-        print("installed: git now runs scripts/check_growth.py before each commit")
+        print("installed: git now runs .githooks/pre-commit before each commit")
         return 0
     allowed = {p for p in os.environ.get("CADSTUDIO_ALLOW_GROWTH", "").split(",") if p}
     bad = violations(staged_changes(), allowed)

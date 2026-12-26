@@ -1,0 +1,564 @@
+{
+  "about": "Plain words for the build map. States, dates and counts are never written here: they come from docs/plan/PROGRESS.md. A step is done when every id in 'refs' is done there; use 'done' with a date only for a step that has no id of its own.",
+  "product": "Agentic CAD Studio",
+  "repository": "https://github.com/NARWADENIK07/agentic-ai-cad-automation",
+  "intro": "Agentic CAD Studio turns plain words into a FreeCAD part that you approve first. Every block on the plate is one feature. Raised means built, a flat outline means planned.",
+  "phases": {
+    "1": {
+      "short": "CAD core",
+      "title": "CAD core",
+      "text": "The engine: builds real FreeCAD parts, measures them and never touches your original file."
+    },
+    "2": {
+      "short": "Agent",
+      "title": "Agent",
+      "text": "Milestone M1. Understands a request, asks questions, plans, waits for approval, builds and reports."
+    },
+    "3": {
+      "short": "Platform",
+      "title": "Platform",
+      "text": "Milestone M2. Database, API, background jobs and logins."
+    },
+    "4": {
+      "short": "Interface",
+      "title": "Interface",
+      "text": "Milestones M3 and M4. The web app, the 3D viewer and the desktop window."
+    },
+    "5": {
+      "short": "Engineering",
+      "title": "Engineering intelligence",
+      "text": "Milestone M5. Change impact, file conversion, assemblies, drawings, knowledge and automation."
+    },
+    "6": {
+      "short": "Multi-CAD",
+      "title": "Multi-CAD",
+      "text": "Milestone M6. Other CAD systems behind the same adapter as FreeCAD."
+    },
+    "7": {
+      "short": "Release",
+      "title": "Release",
+      "text": "Milestone M7. Security review, packaging, documentation and the first beta."
+    },
+    "8": {
+      "short": "Product surface",
+      "title": "Drawing and knowledge workspace",
+      "text": "Milestone M8. Drawings, drawing upload and project knowledge, all usable from the web app."
+    },
+    "9": {
+      "short": "General modelling",
+      "title": "General modelling",
+      "text": "Milestone M9. Text can describe far more than three shapes, with quality measured on real models."
+    },
+    "10": {
+      "short": "Reverse engineering",
+      "title": "Reverse engineering",
+      "text": "Milestone M10. STEP files, drawings and hand sketches turn into editable parts."
+    },
+    "11": {
+      "short": "Assemblies",
+      "title": "Assemblies and product data",
+      "text": "Milestone M11. Assemblies with materials, parts lists, exploded views and assembly drawings."
+    },
+    "12": {
+      "short": "Change control",
+      "title": "Change and automation",
+      "text": "Milestone M12. Compare revisions, control changes across parts, and let the AI draft automations."
+    },
+    "13": {
+      "short": "Live agent",
+      "title": "Live agent and desktop",
+      "text": "Milestone M13. A Windows installer and an assistant that works inside your open FreeCAD file."
+    },
+    "14": {
+      "short": "Teams",
+      "title": "Team and production",
+      "text": "Milestone M14. Several people on one server, with workers, backups and monitoring."
+    }
+  },
+  "features": {
+    "F00": {
+      "name": "Baseline and audit",
+      "text": "Checked what existed and which tests passed before changing anything."
+    },
+    "F01": {
+      "name": "Core contracts",
+      "text": "One shared format for results, errors, units and logs."
+    },
+    "F02": {
+      "name": "Reliable FreeCAD runs",
+      "text": "Boxes, cylinders, spheres and cones, with the finished shape measured."
+    },
+    "F03": {
+      "name": "Sketch, pad and pocket",
+      "text": "Real parametric modelling: draw a sketch, raise it, cut into it."
+    },
+    "F04": {
+      "name": "Holes, fillets, chamfers",
+      "text": "Adds these features and lets you change a size later."
+    },
+    "F05": {
+      "name": "Safe copies and revisions",
+      "text": "Works on a copy, saves a new revision, rolls back on failure."
+    },
+    "F06": {
+      "name": "CAD-IR",
+      "text": "A design description that belongs to no single CAD program."
+    },
+    "F07": {
+      "name": "CAD adapters",
+      "text": "Every CAD program sits behind the same plug."
+    },
+    "F08": {
+      "name": "AI model gateway",
+      "text": "One door for all model calls, with Ollama on your own machine."
+    },
+    "F09": {
+      "name": "Understand and ask",
+      "text": "Reads the request, finds missing sizes and asks instead of guessing."
+    },
+    "F10": {
+      "name": "Plan, approve, build, check",
+      "text": "The full path from words to a checked part. You approve before anything runs."
+    },
+    "F11": {
+      "name": "Database and audit log",
+      "text": "Stores projects, revisions, plans, approvals and every action."
+    },
+    "F12": {
+      "name": "Backend API",
+      "text": "The FastAPI service that every screen talks to."
+    },
+    "F13": {
+      "name": "Background jobs",
+      "text": "Long CAD work runs in the background with live progress and cancel."
+    },
+    "F14": {
+      "name": "Logins and roles",
+      "text": "Accounts, organizations and project permissions."
+    },
+    "F15": {
+      "name": "Web app shell",
+      "text": "React app with the Claude-style look, light and dark."
+    },
+    "F16": {
+      "name": "Chat workspace",
+      "text": "Question cards, plan cards with an approve button, and result cards."
+    },
+    "F17": {
+      "name": "3D viewer",
+      "text": "See the part, its feature tree, checks, files and history beside the chat."
+    },
+    "F18": {
+      "name": "Project screens",
+      "text": "Dashboard, projects, revisions with rollback, jobs, settings and audit."
+    },
+    "F19": {
+      "name": "Local CAD bridge",
+      "text": "Lets a server use FreeCAD on your own computer, safely."
+    },
+    "F20": {
+      "name": "Desktop window",
+      "text": "The same web app in its own desktop window with a tray icon."
+    },
+    "F21": {
+      "name": "Change impact",
+      "text": "Shows what a size change affects before you apply it."
+    },
+    "F22": {
+      "name": "STEP, IGES, STL",
+      "text": "Brings parts in and out, and says clearly what is lost."
+    },
+    "F23": {
+      "name": "Assembly engine",
+      "text": "Joins parts, checks where they sit and whether they collide."
+    },
+    "F24": {
+      "name": "Drawing engine",
+      "text": "Makes dimensioned 2D drawings from a part."
+    },
+    "F25": {
+      "name": "Drawing to CAD",
+      "text": "Reads a plate drawing. You confirm the values before it builds."
+    },
+    "F26": {
+      "name": "Knowledge and rules",
+      "text": "Searches your own documents with sources, and checks parts against your rules."
+    },
+    "F27": {
+      "name": "Automation studio",
+      "text": "Save a workflow, change its numbers, run it as a batch."
+    },
+    "F28": {
+      "name": "Onshape adapter",
+      "text": "A second CAD system through the same plug."
+    },
+    "F29": {
+      "name": "SOLIDWORKS adapter",
+      "text": "Needs a licensed SOLIDWORKS computer, so no code was written."
+    },
+    "F30": {
+      "name": "Security hardening",
+      "text": "A full review. 9 defects fixed and 374 security tests added."
+    },
+    "F31": {
+      "name": "Beta release",
+      "text": "Docker setup, guides, examples and the first beta version."
+    },
+    "F32": {
+      "name": "Assembly validation",
+      "text": "An assembly that is not really joined can no longer pass."
+    },
+    "F33": {
+      "name": "Drawing workspace",
+      "text": "Make, preview, edit and export real engineering drawings in the web app."
+    },
+    "F34": {
+      "name": "Drawing upload workspace",
+      "text": "Attach a PDF or photo in chat, confirm each value, get a CAD part.",
+      "size": "M"
+    },
+    "F35": {
+      "name": "Knowledge workspace",
+      "text": "Upload your shop rules and ask questions, with the source shown.",
+      "size": "M"
+    },
+    "F36": {
+      "name": "AI providers and scoring",
+      "text": "Cloud and local models behind one switch, with budgets and measured quality.",
+      "size": "M to L"
+    },
+    "F37": {
+      "name": "Faster FreeCAD engine",
+      "text": "Runs a whole plan in one FreeCAD process instead of many.",
+      "size": "L"
+    },
+    "F38": {
+      "name": "More modelling tools",
+      "text": "New operations for flanges, shafts with keyways and enclosures.",
+      "size": "XL"
+    },
+    "F39": {
+      "name": "Text to CAD v2",
+      "text": "Describe any part these tools can build, such as a flange with six bolt holes.",
+      "size": "L"
+    },
+    "F40": {
+      "name": "Edit by words v2",
+      "text": "Change several things at once and add or remove features.",
+      "size": "L"
+    },
+    "F41": {
+      "name": "STEP to editable part",
+      "text": "Rebuilds the feature tree of a STEP file and proves it matches.",
+      "size": "XL"
+    },
+    "F42": {
+      "name": "Sketch to CAD",
+      "text": "Turns drawings, hand sketches and photos into parts, with your confirmation.",
+      "size": "XL"
+    },
+    "F43": {
+      "name": "Assembly workspace",
+      "text": "Join parts by picking faces in the 3D view or by chat.",
+      "size": "XL"
+    },
+    "F44": {
+      "name": "Materials and mass",
+      "text": "Give a part a material and get its mass and centre of gravity.",
+      "size": "M"
+    },
+    "F45": {
+      "name": "Parameters and equations",
+      "text": "Sizes that drive other sizes, such as boss = 2 x wall + 4 mm.",
+      "size": "L"
+    },
+    "F46": {
+      "name": "Parts list and exploded view",
+      "text": "A bill of materials and an exploded picture from an assembly.",
+      "size": "M to L"
+    },
+    "F47": {
+      "name": "Assembly changes and drawings",
+      "text": "Swap parts and make assembly drawings with balloons and a parts list.",
+      "size": "XL"
+    },
+    "F48": {
+      "name": "Compare revisions",
+      "text": "See added and removed material between two versions in colour.",
+      "size": "M to L"
+    },
+    "F49": {
+      "name": "Change management",
+      "text": "One change request across many parts, with reviewers and release states.",
+      "size": "L"
+    },
+    "F50": {
+      "name": "AI-written automations",
+      "text": "Describe a repeated job and the AI drafts the workflow.",
+      "size": "M to L"
+    },
+    "F51": {
+      "name": "Windows app",
+      "text": "A normal installer that finds FreeCAD and starts everything for you.",
+      "size": "L"
+    },
+    "F52": {
+      "name": "Live CAD agent",
+      "text": "Select a face in FreeCAD, type what you want, and approve it there.",
+      "size": "XL"
+    },
+    "F53": {
+      "name": "Live Onshape check",
+      "text": "Proves the Onshape adapter on a real account. Blocked until there is one.",
+      "size": "M"
+    },
+    "F54": {
+      "name": "Team collaboration",
+      "text": "Invitations, comments on parts and drawings, and notifications.",
+      "size": "L"
+    },
+    "F55": {
+      "name": "Production platform",
+      "text": "Jobs survive a restart and run on separate workers.",
+      "size": "L"
+    },
+    "F56": {
+      "name": "Monitoring and backups",
+      "text": "Metrics, tested backups, a tamper-evident log and two-step login.",
+      "size": "L"
+    },
+    "F57": {
+      "name": "Live view in FreeCAD",
+      "text": "Watch FreeCAD draw your approved plan in an open window."
+    },
+    "F58": {
+      "name": "Use it from Claude (MCP)",
+      "text": "Claude proposes a part, you approve it, FreeCAD draws it.",
+      "size": "M"
+    }
+  },
+  "built": {
+    "tab": "Chat to checked part, web app, drawings, live FreeCAD view",
+    "title": "You can type a part and get a checked CAD file",
+    "text": "You describe it, the app asks for what is missing, you approve the plan, FreeCAD builds it, and the result is measured before it is saved.",
+    "pictures": [
+      {
+        "name": "ask",
+        "source": "chat-cards.spec.ts/clarification-{theme}.png",
+        "text": "It asks for missing values instead of guessing.",
+        "whole": true
+      },
+      {
+        "name": "plan",
+        "source": "chat-cards.spec.ts/plan-{theme}.png",
+        "text": "You see every size and step, then approve.",
+        "whole": false
+      },
+      {
+        "name": "model",
+        "source": "artifacts.spec.ts/panel-preview-{theme}.png",
+        "text": "The finished part, measured and shown in 3D.",
+        "whole": false
+      },
+      {
+        "name": "drawing",
+        "source": "drawings.spec.ts/preview-{theme}-1280.png",
+        "text": "A dimensioned drawing, ready for PDF, SVG or DXF.",
+        "whole": true
+      }
+    ],
+    "tests": {
+      "measured": "2026-12-26",
+      "on": "CH-8-NOOP",
+      "items": [
+        [
+          "3,061",
+          "Python tests passed without FreeCAD"
+        ],
+        [
+          "308",
+          "tests passed on real FreeCAD 1.1.4"
+        ],
+        [
+          "300",
+          "web tests passed (175 unit, 125 browser)"
+        ]
+      ]
+    }
+  },
+  "track": {
+    "title": "The live demo track",
+    "text": "Goal: say it in words, approve the plan, watch FreeCAD draw it. Then do the same from Claude.",
+    "steps": [
+      {
+        "title": "Bring main up to date",
+        "text": "Everything through F33 went to main, with green tests on GitHub.",
+        "done": "2026-12-25"
+      },
+      {
+        "title": "Measure a real AI model",
+        "text": "llama3.1:8b answered 22 fixed test requests. Stricter checks (CH-6) stopped it from adding values you never gave.",
+        "done": "2026-12-25",
+        "bars": [
+          [
+            "Before CH-6",
+            13,
+            22
+          ],
+          [
+            "After CH-6",
+            19,
+            22
+          ]
+        ]
+      },
+      {
+        "title": "Draw live in FreeCAD, F57",
+        "text": "After you approve, FreeCAD draws the sketch, its dimensions and the solid in an open window. The test plate took 4.5 seconds from approval to saved revision.",
+        "refs": [
+          "F57"
+        ]
+      },
+      {
+        "title": "Change several sizes at once, CH-8",
+        "text": "One message can change length, width and height together: one plan, one approval, one revision. Holes now follow the plate thickness, and a change that changes nothing saves nothing.",
+        "refs": [
+          "CH-8",
+          "CH-8-HOLES-FIXED",
+          "CH-8-NOOP"
+        ]
+      },
+      {
+        "title": "Faster test runs on GitHub, CH-9",
+        "text": "The tests ran one after another for 10 to 13 minutes. Now five groups run side by side.",
+        "refs": [
+          "CH-9"
+        ]
+      },
+      {
+        "title": "Real AI providers and scoring, F36 session 1",
+        "short": "real AI providers and scoring",
+        "text": "An OpenAI-compatible provider first, then Anthropic, plus a script that scores a model. Done when a report has numbers for one local and one cloud model.",
+        "refs": [
+          "F36"
+        ],
+        "command": "/start-feature F36"
+      },
+      {
+        "title": "Use it from Claude, F58",
+        "short": "use it from Claude",
+        "text": "An MCP server lets Claude propose a part. You approve it in your web app. Claude can never approve its own plan.",
+        "refs": [
+          "F58"
+        ],
+        "command": "/start-feature F58"
+      },
+      {
+        "title": "Record the demo and refresh the README",
+        "short": "record the demo",
+        "text": "A 60 to 90 second video with a real model, and a README that matches what works today."
+      }
+    ]
+  },
+  "problems": [
+    {
+      "issue": "CH-6-CONFLICT",
+      "text": "A contradiction can slip through: “10 cm long (120 mm)” is built 100 mm long."
+    },
+    {
+      "issue": "F57-LIVE-CHANGES",
+      "text": "Changes to an existing part run in the background, not in the FreeCAD window."
+    },
+    {
+      "issue": "CH-8-NO-PREVIEW",
+      "text": "After a change, the Preview tab shows no 3D picture of the new part."
+    },
+    {
+      "issue": "CH-8-PREVIEW-SIZE",
+      "text": "The Preview tab says “Size not measured” although the sizes were measured."
+    },
+    {
+      "issue": "CH-8-LABEL-HEIGHT",
+      "text": "The height of a box is labelled “Base pad.length”."
+    },
+    {
+      "issue": "F57-MIDPLANE",
+      "text": "FreeCAD shows a deprecation popup while it draws a pad."
+    },
+    {
+      "issue": "F57-REFUSAL-HINT",
+      "text": "A refused shape shows a help line that blames the CAD system. The limit is the studio's."
+    }
+  ],
+  "limits": [
+    {
+      "text": "Chat builds only mounting plates, boxes and cylinders. Other shapes are refused.",
+      "until": [
+        "F38",
+        "F39"
+      ]
+    },
+    {
+      "text": "Everything was run on Linux. Windows is not verified.",
+      "until": [
+        "F51"
+      ]
+    },
+    {
+      "text": "Onshape was tested on a stand-in server, never on a live account.",
+      "until": [
+        "F53"
+      ]
+    },
+    {
+      "text": "Drawing-to-CAD works over the API but has no web screen.",
+      "until": [
+        "F34"
+      ]
+    },
+    {
+      "text": "Knowledge search works over the API but has no web screen.",
+      "until": [
+        "F35"
+      ]
+    },
+    {
+      "text": "Assemblies work inside the engine but have no web screen.",
+      "until": [
+        "F43"
+      ]
+    },
+    {
+      "text": "The desktop app is a window around the web app, without an installer.",
+      "until": [
+        "F51"
+      ]
+    }
+  ],
+  "later": {
+    "title": "The rest of the plan, in order",
+    "text": "The plan sets an order but no dates. It estimates 50 to 60 Claude Code sessions for F33 to F56."
+  },
+  "decisions": [
+    {
+      "text": "Which cloud AI provider, and the consent text users see",
+      "before": "F36"
+    },
+    {
+      "text": "A licence for the repository",
+      "before": "F51"
+    },
+    {
+      "text": "Installer technology and code signing",
+      "before": "F51"
+    },
+    {
+      "text": "Must the approver be a different person from the creator?",
+      "before": "F49"
+    },
+    {
+      "text": "E-mail provider for team invitations",
+      "before": "F54"
+    }
+  ]
+}
