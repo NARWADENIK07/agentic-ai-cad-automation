@@ -1541,3 +1541,27 @@ Date: 2026-12-26 · Feature: F58
 **Existing tests.** Three fixed lists got one new name each: the tables in `test_persistence.py` and the id prefixes in `test_common_ids.py` and the known route parameters in `test_cross_project.py`. All three approved by the owner in chat, 2026-12-26.
 
 **Rejected.** One MCP tool per CAD step (approval covers a whole plan). The person's own token in the MCP client (it could approve). A foreign key on `agent_requests.assistant_token_id` (SQLite would rebuild the table; tokens are never deleted).
+
+## D-081 F58-PART-NAME: a new part gets the name the request says, or the person is asked
+**Status:** accepted by the owner (in chat, 2026-12-26), with contract 1.43 and point 7.
+Date: 2026-12-26 · Chore: F58-PART-NAME
+
+**Context.** Asked for `security_test_block`, the studio planned `box_6` and did not say why. `build_cad_ir` names a new part by its kind plus the next free number; it never reads a name, and the intents for new parts have no field for one. So since F10, with and without MCP.
+
+**Decision.**
+
+1. **Code reads the name from the request text, not the model.** Fixed phrases: "named X", "called X", "name it X", "call it X", "with the name X", also with quotes. A name that only the model or an attachment says is not used. The prompts do not change.
+2. **A valid, free name is used exactly as written.** The rule is the existing `check_name`: letters, digits, `_` and `-`, at most 80 characters, no reserved device name.
+3. **Otherwise the person is asked** and nothing is planned: the name is taken, is not allowed, has no clear end ("named security test block"), or the request says two names. The question gives the reason and offers free names. It is never replaced, shortened or numbered without a word. An answer is checked in the same way.
+4. **The plan says it.** When the part gets another name than the request said, `limitations` has a line: the name, that it was not used, and why.
+5. **No name in the request:** as today (`box`, `box_2`), and no question.
+6. **A name taken between plan and approval:** as today, `CONFLICT`; the existing part does not change.
+7. **Words that are no names** (addition of the owner). "after", "as", "by", "like", "the", "a", "an", "this", "that", "it", "something" and similar words after one of the phrases are not taken as the name; the person is asked. "A box named after the customer" does not give a part called `after`.
+
+**Contract (1.43, additive).** C9 and C11: the question field `document_name` can now also come for `create_box`, `create_cylinder` and `create_mounting_plate`, with free names in `choices`. C12: the line in `limitations`, so it is part of the plan hash that is approved. No new error code, route, table or MCP tool.
+
+**Consequences.** `IntentSpec` gets optional fields, which are never asked when they are absent and are not listed to the model. The question card shows names as they are written; today it would show `cover_a_2` as "Cover a 2".
+
+**Known limits.** "A box named bracket" is still refused by the shape guard (D-071), openly. Names that differ only in upper and lower case count as different, as today; on a file system that ignores case (Windows) they would collide. Logged for F51, no fix now. The phrases are English.
+
+**Rejected.** The model reports the name (it rewrites and invents names, and the prompt would have to be measured again). Number a taken name and only note it (the person looks for the part under the wrong name). Turn "cover plate" into `cover_plate` without asking.
