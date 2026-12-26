@@ -15,8 +15,9 @@ from __future__ import annotations
 import re
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
+from agent_core.execution.artifacts import native_artifact, preview_artifact
 from backend.app.auth.permissions import Action
 from backend.app.core.runtime import ApiRuntime
 from backend.app.database.base import utc_now
@@ -32,7 +33,7 @@ from backend.app.repositories.runs import (
 from backend.app.services import idempotency
 from backend.app.services.pagination import Page, paginate
 from backend.app.services.projects import ProjectService
-from cad_adapters.base import DocumentImporter, DocumentRef, ExportRequest
+from cad_adapters.base import CADAdapter, DocumentImporter, DocumentRef, ExportRequest
 from common.cancellation import use_call_timeout
 from common.config import Tolerances
 from common.errors import CADError, ErrorCode
@@ -178,6 +179,15 @@ def _nothing_new(
         document,
         [(f"{c.feature_id}.{c.parameter}", float(c.old_mm or 0)) for c in changes],
     )
+
+
+class _Saved(NamedTuple):
+    """What an applied change left behind: the stored revision, and the document in the adapter's workspace."""
+
+    name: str
+    revision_id: str
+    adapter: CADAdapter
+    document: str
 
 
 class ChangeService:
@@ -496,6 +506,56 @@ class ChangeService:
         self, project_id: str, change_id: str, report_hash: str | None
     ) -> dict[str, Any]:
         """Approve the reviewed report and apply it as a new revision, or refuse and say why."""
+        return self._apply(project_id, change_id, report_hash)[0]
+
+    def approve_with_files(
+        self, project_id: str, change_id: str, report_hash: str | None
+    ) -> tuple[dict[str, Any], list[dict[str, Any]], list[str]]:
+        """``approve`` for the agent: ``(view, artifacts, notes)``, the saved file and its 3D preview (D-075).
+
+        The artifacts hold paths, so they stay out of the view. A preview that fails is a note, never an error:
+        the revision is saved by then.
+        """
+        view, saved = self._apply(project_id, change_id, report_hash)
+        scope = self.projects.scope(project_id, Action.CHANGE_DECIDE)
+        folder = self.runtime.workspace / "artifacts" / scope.project_id / saved.name
+        native = native_artifact(
+            self._store().revision_path(
+                scope.project_id, saved.name, saved.revision_id
+            ),
+            saved.revision_id,
+        )
+        try:
+            with use_call_timeout(self.runtime.change_call_timeout_seconds):
+                capabilities = saved.adapter.get_capabilities()
+                if capabilities.data is None:
+                    raise CADError(
+                        ErrorCode.EXPORT_FAILED, "the adapter did not answer."
+                    )
+                preview, note = preview_artifact(
+                    saved.adapter,
+                    capabilities.data,
+                    DocumentRef(name=saved.document),
+                    folder / f"{saved.revision_id}.glb",
+                    native,
+                )
+        except Exception as exc:  # noqa: BLE001 - the change is saved; only its picture is missing
+            log.error(
+                "preview after a change failed",
+                extra={"change_id": change_id, "error_type": type(exc).__name__},
+            )
+            preview = None
+            reason = exc.message if isinstance(exc, CADError) else "the export failed."
+            note = f"No 3D preview: {reason}"
+        return (
+            view,
+            [native] + ([preview] if preview else []),
+            [note] if note else [],
+        )
+
+    def _apply(
+        self, project_id: str, change_id: str, report_hash: str | None
+    ) -> tuple[dict[str, Any], _Saved]:
         scope = self.projects.scope(project_id, Action.CHANGE_DECIDE)
         with self.runtime.session_factory() as session:
             row = ChangeRequestRepository(session, scope).get(change_id)
@@ -643,4 +703,6 @@ class ChangeService:
             revision_id=record.revision_id,
             number=record.number,
         )
-        return self._view(scope, change_id)
+        return self._view(scope, change_id), _Saved(
+            name, record.revision_id, adapter, dry.document
+        )

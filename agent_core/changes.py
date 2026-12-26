@@ -46,7 +46,10 @@ class ChangeGateway(Protocol):
         report_hash: str | None = None,
         reason: str | None = None,
     ) -> dict[str, Any]:
-        """Approve (and apply) or reject. Returns the change view, with ``result_revision`` when applied."""
+        """Approve (and apply) or reject. Returns the change view, with ``result_revision`` when applied.
+
+        An applied change may add ``artifacts`` (records with paths) and ``artifact_notes`` for the user (D-075).
+        """
         ...
 
 

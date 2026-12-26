@@ -17,7 +17,7 @@ from typing import Any
 from agent_core.execution.deps import ExecutionDeps
 from agent_core.planning.plan import ExecutionPlan
 from agent_core.execution.runner import final_document
-from cad_adapters.base import CapabilityReport, DocumentRef, ExportRequest
+from cad_adapters.base import CADAdapter, CapabilityReport, DocumentRef, ExportRequest
 from common.errors import CADError
 from common.ids import IdPrefix, new_id
 from storage.revisions.store import sha256_of
@@ -40,6 +40,47 @@ def _artifact(kind: str, path: Path, **extra: Any) -> dict[str, Any]:
         "size_bytes": path.stat().st_size,
         **extra,
     }
+
+
+def native_artifact(stored: Path, revision_id: str) -> dict[str, Any]:
+    """The record of the stored revision file."""
+    return _artifact("native_revision", stored, revision_id=revision_id, format="FCStd")
+
+
+def preview_artifact(
+    adapter: CADAdapter,
+    capabilities: CapabilityReport,
+    document: DocumentRef,
+    target: Path,
+    source: dict[str, Any] | None,
+) -> tuple[dict[str, Any] | None, str | None]:
+    """Export the preview mesh of ``document`` to ``target``: ``(artifact, None)`` or ``(None, note for the user)``.
+
+    ``source`` is the native artifact the mesh belongs to.
+    """
+    if not capabilities.features.get("preview_mesh"):
+        return None, "No 3D preview: this adapter does not report preview meshes."
+    preview = adapter.export_document(
+        ExportRequest(document=document, target_format="GLB")
+    )
+    preview_file = _file_of(preview.data) if preview.ok else None
+    if preview_file is None:
+        reason = preview.error.message if preview.error else "no file was written."
+        return None, f"No 3D preview: {reason}"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(preview_file, target)
+    data = preview.data or {}
+    return _artifact(
+        "preview_mesh",
+        target,
+        format="GLB",
+        units="mm",
+        up_axis="Z",
+        revision_id=source["revision_id"] if source else None,
+        source_artifact_id=source["artifact_id"] if source else None,
+        triangle_count=data.get("triangle_count"),
+        bounds_mm=data.get("bounds_mm"),
+    ), None
 
 
 def create_artifacts(
@@ -112,14 +153,7 @@ def create_artifacts(
         stored = deps.store.revision_path(
             project, plan.document_name, record.revision_id
         )
-        artifacts.append(
-            _artifact(
-                "native_revision",
-                stored,
-                revision_id=record.revision_id,
-                format="FCStd",
-            )
-        )
+        artifacts.append(native_artifact(stored, record.revision_id))
 
     if "STEP" in capabilities.formats.get("export", []):
         step = deps.adapter.export_document(
@@ -151,43 +185,19 @@ def create_artifacts(
     else:
         notes.append("STEP was not exported: this adapter does not report STEP export.")
 
-    if capabilities.features.get("preview_mesh"):
-        preview = deps.adapter.export_document(
-            ExportRequest(document=document, target_format="GLB")
-        )
-        preview_file = _file_of(preview.data) if preview.ok else None
-        if preview_file is None:
-            reason = preview.error.message if preview.error else "no file was written."
-            notes.append(f"No 3D preview: {reason}")
-        else:
-            target = (
-                deps.artifacts_dir
-                / project
-                / plan.document_name
-                / f"{plan.document_name}.glb"
-            )
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(preview_file, target)
-            source = next(
-                (a for a in artifacts if a["kind"] == "native_revision"), None
-            )
-            data = preview.data or {}
-            artifacts.append(
-                _artifact(
-                    "preview_mesh",
-                    target,
-                    format="GLB",
-                    units="mm",
-                    up_axis="Z",
-                    revision_id=revision["revision_id"] if revision else None,
-                    source_artifact_id=source["artifact_id"] if source else None,
-                    triangle_count=data.get("triangle_count"),
-                    bounds_mm=data.get("bounds_mm"),
-                )
-            )
-    else:
-        notes.append("No 3D preview: this adapter does not report preview meshes.")
+    source = next((a for a in artifacts if a["kind"] == "native_revision"), None)
+    preview, note = preview_artifact(
+        deps.adapter,
+        capabilities,
+        document,
+        deps.artifacts_dir / project / plan.document_name / f"{plan.document_name}.glb",
+        source,
+    )
+    if preview is not None:
+        artifacts.append(preview)
+    if note is not None:
+        notes.append(note)
     return artifacts, revision, notes, None
 
 
-__all__ = ["create_artifacts"]
+__all__ = ["create_artifacts", "native_artifact", "preview_artifact"]

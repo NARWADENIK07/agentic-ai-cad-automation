@@ -85,5 +85,8 @@ class ServiceChangeGateway:
         reason: str | None = None,
     ) -> dict[str, Any]:
         if decision == "approve":
-            return self._service.approve(self._project, change_id, report_hash)
+            view, artifacts, notes = self._service.approve_with_files(
+                self._project, change_id, report_hash
+            )
+            return {**view, "artifacts": artifacts, "artifact_notes": notes}
         return self._service.reject(self._project, change_id, reason)

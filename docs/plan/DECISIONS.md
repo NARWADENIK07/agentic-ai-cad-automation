@@ -1416,7 +1416,7 @@ Decision:
    - **A. The preview and the native file (recommended).** The Preview tab shows the new shape and the Files tab offers the changed `.FCStd`. The native file is the stored revision itself, so it costs no CAD call, and the preview names it as its source, as D-028 says.
    - B. As A, and a STEP copy too, exactly like a new part. One more CAD call for each change.
    - C. Only the preview. The Files tab then lists the mesh and not the part.
-5. **Paths stay inside.** The view of the changes API (`/changes`) does not change and still holds no path. The change service hands the files to the agent separately; the request view shows them through the existing artifact and preview routes.
+5. **Paths stay inside.** The view of the changes API (`/changes`) does not change and still holds no path. The change service hands the files to the agent separately; the request view shows them through the existing artifact and preview routes. Found while building: a change approved through `/changes` has no place to show a preview, so none is made there and it costs no extra CAD call.
 6. **Contract number: 1.38**, additive. C11: a finished `modify_parameter` request may carry the artifacts `native_revision` and `preview_mesh`. No new route, status, error code or migration.
 
 **Existing tests.** No existing test line should change. If one does, the build stops and the owner is asked.

@@ -473,6 +473,8 @@ def make_apply_change(deps: AgentDeps):
             "change": merged,
             "status": "completed",
             "revision": revision,
+            "artifacts": list(view.get("artifacts") or []),
+            "artifact_notes": list(view.get("artifact_notes") or []),
             "validation_results": [
                 {
                     "source": "impact_report",
@@ -481,6 +483,13 @@ def make_apply_change(deps: AgentDeps):
                 }
             ],
         }
+        for item in update["artifacts"]:
+            deps.execution.audit.record(
+                state["request_id"],
+                "artifact",
+                deps.execution.actor,
+                {k: item[k] for k in ("artifact_id", "kind", "sha256")},
+            )
         deps.execution.audit.record(
             state["request_id"],
             "change_applied",
