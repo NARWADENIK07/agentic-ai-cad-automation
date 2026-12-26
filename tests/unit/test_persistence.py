@@ -40,6 +40,8 @@ from exec_support import FLAGSHIP, FLAGSHIP_ANSWERS, IDS, Env  # noqa: E402
 from agent_core.graph import resume_approval, resume_request, start_request  # noqa: E402
 
 TABLES = {
+    "project_settings",
+    "llm_calls",
     "users",
     "organizations",
     "memberships",

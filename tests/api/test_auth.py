@@ -54,6 +54,7 @@ def fill(path: str, project: str) -> str:
 
 
 BODIES = {
+    "/settings/models": {},
     "/requests": {"text": "x"},
     "/drawing-sheets": {
         "standard": "ISO",
