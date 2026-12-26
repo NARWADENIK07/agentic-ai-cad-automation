@@ -49,8 +49,15 @@ a running add-on alone is not enough: the person who runs the server has to deci
    stops when you do, your edit stays, and nothing is saved as a revision.
 
 Ctrl+Z in FreeCAD undoes one step at a time. That changes only your window, not the saved revision. "Pause between steps" in the panel sets
-the speed (0 to 5000 ms). Only new parts are drawn in the window; a change to an existing part, an assembly or a drawing runs in the
-background. The last copy of each run stays in `CADStudioLive/documents`; delete old ones when you like.
+the speed (0 to 5000 ms). Assemblies and drawings run in the
+background.
+
+**Changes.** With the switch on, a change such as "Make the plate 12 mm thick" is checked and saved first and then shows on the same part
+in the same tab. The tab says which version you see, for example "mounting_plate r0002". When you changed the part by hand (Ctrl+Z
+counts too), are editing it or closed its tab, the app leaves your tab alone and opens the new version in a tab of its own. Your work by
+hand is not read back into the project. Uploaded parts are never opened in the window.
+
+ The last copy of each run stays in `CADStudioLive/documents`; delete old ones when you like.
 
 ## Projects, documents and revisions
 

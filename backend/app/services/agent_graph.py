@@ -86,7 +86,9 @@ def build_request_graph(
     deps = AgentDeps(
         gateway=runtime.gateway_factory(),
         execution=execution,
-        changes=ServiceChangeGateway(runtime, scope.actor, scope.project_id),
+        changes=ServiceChangeGateway(
+            runtime, scope.actor, scope.project_id, execution.adapter
+        ),
         knowledge=ServiceKnowledgeSource(runtime, scope.actor, scope.project_id),
     )
     return build_graph(deps, runtime.checkpointer())

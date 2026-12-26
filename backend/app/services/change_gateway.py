@@ -17,7 +17,15 @@ from engineering.change_intelligence import (
 class ServiceChangeGateway:
     """Calls ``ChangeService`` as the request's actor, so role checks and audit rows apply as for the API."""
 
-    def __init__(self, runtime: ApiRuntime, actor: str, project_id: str) -> None:
+    def __init__(
+        self,
+        runtime: ApiRuntime,
+        actor: str,
+        project_id: str,
+        adapter: Any = None,
+    ) -> None:
+        # The adapter of the request, when it has a window in which a saved change can be shown (D-077).
+        self._window = adapter if hasattr(adapter, "show_revision") else None
         self._service = ChangeService(runtime, actor)
         self._project = project_id
         self._seen: dict[
@@ -86,7 +94,7 @@ class ServiceChangeGateway:
     ) -> dict[str, Any]:
         if decision == "approve":
             view, artifacts, notes = self._service.approve_with_files(
-                self._project, change_id, report_hash
+                self._project, change_id, report_hash, self._window
             )
             return {**view, "artifacts": artifacts, "artifact_notes": notes}
         return self._service.reject(self._project, change_id, reason)

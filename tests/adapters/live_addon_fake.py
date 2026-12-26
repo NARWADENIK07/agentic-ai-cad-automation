@@ -36,6 +36,10 @@ class FakeDrawer:
         self.finished = 0
         self.fail_next: Exception | None = None
         self.shown = False
+        self.titles: dict[int, str] = {}
+        self.editing: set[int] = set()
+        self.measured = ([120.0, 80.0, 12.0], 115200.0)
+        self.front: int | None = None
 
     @staticmethod
     def version() -> str:
@@ -72,6 +76,36 @@ class FakeDrawer:
 
     def finish(self, handle) -> None:  # noqa: ANN001
         self.finished += 1
+
+    # ---- D-077: changes and saved versions
+    def is_editing(self, handle: int) -> bool:
+        return handle in self.editing
+
+    def label(self, handle: int, title: str) -> None:
+        self.titles[handle] = title
+
+    def change(self, handle, params, tolerances) -> None:  # noqa: ANN001
+        if self.fail_next is not None:
+            failure, self.fail_next = self.fail_next, None
+            raise failure
+        self.documents[handle].append(
+            f"{params['feature_id']}.{params['parameter']}={params['value']:g}"
+        )
+
+    def undo(self, handle: int, count: int) -> None:
+        del self.documents[handle][-count:]
+
+    def measure(self, handle: int):  # noqa: ANN201
+        return self.measured
+
+    def open(self, path: str, title: str) -> int:
+        handle = self.new_document()
+        self.documents[handle].append("opened")
+        self.titles[handle] = title
+        return handle
+
+    def bring_to_front(self, handle: int) -> None:
+        self.front = handle
 
     def edit(self, handle: int) -> None:
         self.documents[handle].append("by hand")

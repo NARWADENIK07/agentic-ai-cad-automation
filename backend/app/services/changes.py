@@ -17,7 +17,11 @@ import shutil
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from agent_core.execution.artifacts import native_artifact, preview_artifact
+from agent_core.execution.artifacts import (
+    native_artifact,
+    preview_artifact,
+    revision_title,
+)
 from backend.app.auth.permissions import Action
 from backend.app.core.runtime import ApiRuntime
 from backend.app.database.base import utc_now
@@ -181,6 +185,15 @@ def _nothing_new(
     )
 
 
+# Why a change is not in the old tab, when the user should know (C23 ``reason``)
+_NEW_TAB = {
+    "being_edited": "the part is being edited there",
+    "changed_by_hand": "the part was changed by hand there",
+    "change_failed": "the change could not be drawn in the old one",
+    "result_differs": "the change could not be drawn in the old one",
+}
+
+
 class _Saved(NamedTuple):
     """What an applied change left behind: the stored revision, and the document in the adapter's workspace."""
 
@@ -188,6 +201,10 @@ class _Saved(NamedTuple):
     revision_id: str
     adapter: CADAdapter
     document: str
+    number: int
+    base_revision_id: str
+    changes: list[tuple[str, str, float]]
+    body: dict[str, Any]  # the measured body of the saved part (C15)
 
 
 class ChangeService:
@@ -509,12 +526,16 @@ class ChangeService:
         return self._apply(project_id, change_id, report_hash)[0]
 
     def approve_with_files(
-        self, project_id: str, change_id: str, report_hash: str | None
+        self,
+        project_id: str,
+        change_id: str,
+        report_hash: str | None,
+        window: Any = None,
     ) -> tuple[dict[str, Any], list[dict[str, Any]], list[str]]:
         """``approve`` for the agent: ``(view, artifacts, notes)``, the saved file and its 3D preview (D-075).
 
         The artifacts hold paths, so they stay out of the view. A preview that fails is a note, never an error:
-        the revision is saved by then.
+        the revision is saved by then. ``window`` is an adapter with ``show_revision``: it shows the change too (D-077).
         """
         view, saved = self._apply(project_id, change_id, report_hash)
         scope = self.projects.scope(project_id, Action.CHANGE_DECIDE)
@@ -547,11 +568,60 @@ class ChangeService:
             preview = None
             reason = exc.message if isinstance(exc, CADError) else "the export failed."
             note = f"No 3D preview: {reason}"
-        return (
-            view,
-            [native] + ([preview] if preview else []),
-            [note] if note else [],
-        )
+        notes = [note] if note else []
+        if window is not None:
+            shown = self._show(scope, window, saved, Path(native["path"]))
+            notes += [shown] if shown else []
+        return view, [native] + ([preview] if preview else []), notes
+
+    def _made_here(self, scope: Scope, document: str, revision_id: str) -> bool:
+        """Did the studio make every revision up to this one? An upload or an imported geometry file is not."""
+        with self.runtime.session_factory() as session:
+            doc = DocumentRepository(session, scope).find_by_name(document)
+            rows = (
+                []
+                if doc is None
+                else RevisionRepository(session, scope).for_document(doc.id)
+            )
+            for row in rows:
+                came_in = (
+                    not row.operation_ids
+                    or "provenance" in (row.validation_report or {})
+                ) and row.kind != "rollback"
+                if came_in:
+                    return False
+                if row.id == revision_id:
+                    return True
+        return False
+
+    def _show(self, scope: Scope, window: Any, saved: _Saved, file: Path) -> str | None:
+        """Show the saved change in the person's FreeCAD window. Returns a note for the user, never an error."""
+        if not self._made_here(scope, saved.name, saved.revision_id):
+            return (
+                "Not shown in FreeCAD: only parts made by the studio are opened there."
+            )
+        try:
+            _, reason = window.show_revision(
+                file,
+                base=saved.base_revision_id,
+                revision=saved.revision_id,
+                title=revision_title(saved.name, saved.number),
+                changes=saved.changes,
+                size_mm=list(saved.body["bounding_box_mm"]["size"]),
+                volume_mm3=saved.body["volume_mm3"],
+            )
+        except CADError as exc:
+            log.info(
+                "change not shown in the window", extra={"error_code": exc.code.value}
+            )
+            return f"Not shown in FreeCAD: {exc.message}"
+        except Exception as exc:  # noqa: BLE001 - the change is saved; only the window is behind
+            log.error(
+                "showing a change failed", extra={"error_type": type(exc).__name__}
+            )
+            return "Not shown in FreeCAD: the window did not answer as expected."
+        why = _NEW_TAB.get(reason or "")
+        return f"Shown in a new tab in FreeCAD, because {why}." if why else None
 
     def _apply(
         self, project_id: str, change_id: str, report_hash: str | None
@@ -704,5 +774,12 @@ class ChangeService:
             number=record.number,
         )
         return self._view(scope, change_id), _Saved(
-            name, record.revision_id, adapter, dry.document
+            name,
+            record.revision_id,
+            adapter,
+            dry.document,
+            record.number,
+            base,
+            [(s.feature_id, s.parameter, float(s.new_value_mm)) for s in specs],
+            dict((dry.after or {}).get("body") or {}),
         )

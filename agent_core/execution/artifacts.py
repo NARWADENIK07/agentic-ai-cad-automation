@@ -42,6 +42,11 @@ def _artifact(kind: str, path: Path, **extra: Any) -> dict[str, Any]:
     }
 
 
+def revision_title(document: str, number: int) -> str:
+    """What a CAD window calls a saved revision: ``mounting_plate r0002``."""
+    return f"{document} r{number:04d}"
+
+
 def native_artifact(stored: Path, revision_id: str) -> dict[str, Any]:
     """The record of the stored revision file."""
     return _artifact("native_revision", stored, revision_id=revision_id, format="FCStd")
@@ -197,7 +202,19 @@ def create_artifacts(
         artifacts.append(preview)
     if note is not None:
         notes.append(note)
+    named = getattr(deps.adapter, "document_saved", None)
+    if revision and named is not None:  # a window names its tab after the revision
+        named(
+            document.name,
+            revision["revision_id"],
+            revision_title(plan.document_name, revision["number"]),
+        )
     return artifacts, revision, notes, None
 
 
-__all__ = ["create_artifacts", "native_artifact", "preview_artifact"]
+__all__ = [
+    "create_artifacts",
+    "native_artifact",
+    "preview_artifact",
+    "revision_title",
+]

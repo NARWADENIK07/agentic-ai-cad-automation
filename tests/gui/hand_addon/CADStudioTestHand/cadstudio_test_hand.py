@@ -22,6 +22,16 @@ def state(doc):
         "objects": len(doc.Objects) if doc else 0,
         "undo": list(doc.UndoNames) if doc else [],
         "volume": body.Shape.Volume if solid else 0.0,
+        "tabs": {
+            d.Label: round(d.getObject("Body").Shape.BoundBox.ZLength, 3)
+            for d in App.listDocuments().values()
+            if d.getObject("Body")
+        },
+        "visible": sorted(
+            o.Name for o in doc.Objects if o.ViewObject and o.ViewObject.Visibility
+        )
+        if doc
+        else [],
         "in_edit": bool(doc and Gui.getDocument(doc.Name).getInEdit()),
     }
 

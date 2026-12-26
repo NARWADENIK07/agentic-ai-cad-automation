@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import time
 import zipfile
 from collections import OrderedDict
@@ -34,6 +35,7 @@ from cad_adapters.freecad.adapter import (
 from cad_adapters.freecad_live.client import (
     LiveFile,
     LiveWindow,
+    ShownData,
     StepData,
     check_stop,
 )
@@ -43,6 +45,7 @@ from cad_engine.executor.primitives import (
     _fingerprint,
     validate_params,
 )
+from common.config import Tolerances
 from common.errors import CADError, ErrorCode
 from common.ids import IdPrefix, new_id, parse_id
 from common.logging import get_logger, log_context
@@ -63,6 +66,13 @@ HEADLESS_OPERATIONS = ("inspect_document", "validate_document", "export_document
 NOT_LIVE = "The live FreeCAD window draws new parts from sketches, pads, pockets, holes, fillets and chamfers only."
 MAX_FILE_BYTES = 200 * 1024 * 1024
 MAX_RUNS_KEPT = 200
+SHOW_CHANGES_SINCE = (
+    0,
+    2,
+    0,
+)  # the add-on version that can show saved revisions (D-077)
+SHOW_SECONDS = 60.0  # and SHOW_STEP_SECONDS for each size, because the person may choose long pauses
+SHOW_STEP_SECONDS = 8.0
 
 logger = get_logger(__name__)
 
@@ -380,6 +390,115 @@ class FreeCADLiveAdapter:
             os.replace(part, target_path)
         finally:
             part.unlink(missing_ok=True)
+
+    # ---------------------------------------------- saved revisions (D-077)
+    def document_saved(self, document: str, revision: str, title: str) -> None:
+        """Name the tab in which ``document`` was drawn after its saved revision. Never raises: it is only a name."""
+        run = self._runs.get(document)
+        if run is None:
+            return
+        try:
+            with self._window.link() as link:
+                self._can_show(link.hello.data if link.hello else None)
+                link.call(
+                    {
+                        "type": "name_tab",
+                        "run_id": run.run_id,
+                        "revision": revision,
+                        "title": title,
+                    },
+                    5.0,
+                )
+        except CADError as exc:
+            logger.info("the live tab was not named: %s", exc.code.value)
+
+    @staticmethod
+    def _can_show(hello: dict[str, Any] | None) -> None:
+        parts = str((hello or {}).get("addon_version", "")).split(".")
+        version = tuple(int(p) for p in parts) if all(map(str.isdigit, parts)) else ()
+        if version < SHOW_CHANGES_SINCE:
+            raise CADError(
+                ErrorCode.CAD_VERSION_UNSUPPORTED,
+                "The FreeCAD add-on is too old to show changes. Run the install script again and restart FreeCAD.",
+            )
+
+    def show_revision(
+        self,
+        file: Path,
+        *,
+        base: str | None,
+        revision: str,
+        title: str,
+        changes: list[tuple[str, str, float]],
+        size_mm: list[float],
+        volume_mm3: float,
+    ) -> tuple[str, str | None]:
+        """Show a saved revision in the window: ``(shown, reason)`` as in C23. Raises ``CADError`` when it cannot.
+
+        ``changes`` are ``(feature, parameter, mm)`` that lead from ``base`` to ``revision``. They are applied in the
+        tab that shows ``base``; when that is not possible, a copy of ``file`` opens in a new tab.
+        """
+        tolerances = self._executor.tolerances if self._executor else Tolerances()
+        rows = [
+            validate_params(
+                "modify_parameter",
+                {
+                    "feature_id": feature,
+                    "parameter": parameter,
+                    "value": {"value": value, "unit": "mm"},
+                },
+            )
+            for feature, parameter, value in changes
+        ]
+        copy: Path | None = None
+        needed = False
+        try:
+            with self._window.link() as link:
+                self._can_show(link.hello.data if link.hello else None)
+                target = self._window.documents / f"{revision}.FCStd"
+                if not target.exists():
+                    shutil.copyfile(file, target)
+                    copy = target
+                message = {
+                    "type": "show_revision",
+                    "base": base,
+                    "revision": revision,
+                    "title": title,
+                    "changes": rows,
+                    "tolerances": {
+                        "linear_mm": tolerances.linear_mm,
+                        "volume_relative": tolerances.volume_relative,
+                    },
+                    "expected": {"size_mm": size_mm, "volume_mm3": volume_mm3},
+                    "file": {
+                        "name": revision,
+                        "size_bytes": target.stat().st_size,
+                        "sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
+                    },
+                }
+                answer = self._window.when_free(
+                    link, message, SHOW_SECONDS + SHOW_STEP_SECONDS * len(rows)
+                )
+            try:
+                shown = ShownData.model_validate(answer.data)
+            except ValidationError as exc:
+                raise CADError(
+                    ErrorCode.CAD_PROCESS_FAILED,
+                    "FreeCAD did not return a valid answer.",
+                ) from exc
+            needed = shown.shown == "new_tab"
+            return shown.shown, shown.reason
+        except OSError as exc:
+            raise CADError(
+                ErrorCode.EXECUTION_FAILED,
+                "The part could not be copied for the window.",
+            ) from exc
+        except CADError as exc:
+            needed = exc.code == ErrorCode.EXECUTION_TIMEOUT  # it may still open it
+            raise
+        finally:
+            if copy is not None and not needed:
+                copy.unlink(missing_ok=True)
 
     def _end_run(self, document: str) -> None:
         """The first look at a finished part ends its run. A window that has gone does not matter any more."""

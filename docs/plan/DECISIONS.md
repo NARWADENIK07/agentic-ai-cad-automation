@@ -1445,7 +1445,9 @@ Decision:
 
 **Order of building.** (a) name the tabs and show changes, (b) open earlier versions. Each part: red tests first with the fake add-on, then in a real FreeCAD window. The tests in `tests/gui` open a window of their own; the owner is asked before each run.
 
-**Not measured yet.** Opening a saved part in the window and changing it there. This is tried first; if it does not work as described, the build stops and the owner is asked.
+**Measured before building** (background FreeCAD 1.1.4): a change on the drawn document is one undo entry, undo gives back the exact old volume, and a saved part can be opened and changed without touching the first one. **In a real window** (`tests/gui/test_live_changes.py`): the same tab, a tab changed by hand, a closed tab, three sizes at once.
+
+**Found while building.** The copy put into the shared folder is removed again when it was not opened. Whether the studio made a part is read from its revisions: each needs operation ids and no import provenance.
 
 **Existing tests.** No existing test line should change. If one does, the build stops and the owner is asked.
 
