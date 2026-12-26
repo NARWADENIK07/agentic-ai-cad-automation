@@ -1373,3 +1373,31 @@ Decision:
 **Consequences.** The shared runtime changes, so the pinned drawing tests, the FreeCAD drawing tests and the fixtures are compared before and after (before: 111 passed, 133 passed, fixtures `f9b43b63fd60db1b`). The add-on for the open FreeCAD window holds a copy of the runtime and refuses to connect when it differs, so it has to be installed again before the next live demo. A user's own document is covered by the same rule when its cut starts exactly at the top of the changed pad. New tests: 5 mm deep holes at 12, 8 and 4 mm, 10 mm deep holes at 12 mm, a cut at another height that must not move.
 
 **Rejected.** Attaching the sketch to the top face of the solid (FreeCAD can renumber faces after a change, the hole could jump to another face). A formula in the document that ties the height to the pad (helps only plates made from now on, changes every new file and what the drawings read). Extending the cut upwards as well (hides the fault for through holes and does nothing for the others).
+
+## D-074 CH-8-NOOP: a change that changes nothing is a finished answer, not a new revision
+**Status:** accepted by the owner (2026-12-26), in chat, with option A, before the fix was built. The check sits in the change service, not in the operation `modify_parameter` (condition of the owner). Chore CH-8-NOOP, branch `chore/CH-8-noop`, red tests in `535ce34`.
+
+**Context.** Found by the owner in the app: "Make the plate 12 mm thick" sent twice asked for approval twice and saved two equal revisions. Nothing compares the requested value with the present one. The revision store refuses a file that is byte for byte the same, but FreeCAD writes a slightly different file for the same part each time, so that does not help.
+
+**Proposal.**
+
+1. **When.** After the present part is inspected and before any CAD operation runs, every requested value is compared with the present one. All of them within the C3 tolerance (0.01 mm): nothing to change. The change is not run, no approval is asked, no revision is saved.
+2. **Measured, not only read.** The present solid must also show the requested sizes (the checks of D-072 on the present part). If one of them fails, the change runs as today, so a part whose solid does not match its own parameters is never called right.
+3. **What the user sees.** A normal, finished answer in the chat, no red card:
+   - one value: "Nothing to change: the thickness of mounting_plate is already 12 mm. No new revision was saved."
+   - several: "Nothing to change: in box the length is already 120 mm, the width is already 80 mm and the height is already 40 mm. No new revision was saved."
+   - the value shown is the present one; the word is the user's own, or the parameter name (`base_pad.length`) when there is none, as in the changes API.
+4. **Options for the outcome:**
+   - **A. A finished answer (recommended).** The user did nothing wrong and the part is as asked. The agent request ends `completed` without a revision; the change request ends with the new final status `unchanged`.
+   - B. An error (`INVALID_OPERATION`). Smaller to build, but the chat shows a red card with "Change the request, then try again" for a part that is right.
+   - C. The plan is shown with a warning and the user may still approve. Keeps the needless click and the equal revision.
+5. **Some values new, some already right.** Still one change, with approval, as today. The plan says for each value that is already right "base_sketch.box_length stays 100 mm." instead of "Change ... from 100 mm to 100 mm.".
+6. **Contract number: 1.37**, additive. C18: change request status `unchanged` (`draft -> unchanged`, final, cannot be approved: `INVALID_OPERATION`), report `outcome: "unchanged"`, warning code `NOTHING_TO_CHANGE` with the message in `warnings[]`. `POST /changes` still answers 201 with the view. C9: a `modify_parameter` request may go from `classified` to `completed` without approval, only in this case. No new C2 error code, no new route, no migration, the report version stays 2.
+
+**Existing tests.** None asks for a value that is already there in the tests without FreeCAD that use changes (measured with a probe). The FreeCAD tests were not probed; if one does, the build stops and the owner is asked. No existing test line should change. The web page needs no change: a completed request without checks is already shown as a plain message.
+
+**Consequences.** Repeating a request is safe. "Approval is always required" for `modify_parameter` stays true for everything that changes a document. A plate saved before D-073 whose holes were closed is not repaired by asking for the same thickness again.
+
+**Rejected.** Comparing the two files or the two solids after the run (costs a full CAD run and an approval to learn that nothing happened). Dropping the values that are already right from a mixed request (the stored request would no longer be what the user asked).
+
+**Not solved.** The text for screen readers after every finished job is "The job finished. Validation results are below.", also when there are none. It goes into Open issues with the fix and is not changed here, because it is in `apps/web`.
