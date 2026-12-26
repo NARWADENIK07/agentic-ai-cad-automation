@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Sequence
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -153,8 +154,12 @@ def build_plan(
     intent: str,
     document_name: str,
     risk: Risk = "low",
+    notes: Sequence[str] = (),
 ) -> ExecutionPlan:
-    """Plan from a translated IR. Raises nothing; ``report`` must come from ``translate_to_operations``."""
+    """Plan from a translated IR. Raises nothing; ``report`` must come from ``translate_to_operations``.
+
+    ``notes`` are lines for ``limitations`` that the IR does not know, such as a name that was not used (D-081).
+    """
     steps = [
         PlanStep(
             step=op.step,
@@ -186,7 +191,7 @@ def build_plan(
         for p in ir.parameters
         if p.source == "default" or not p.confirmed
     ]
-    limitations = [
+    limitations = [*notes] + [
         f"{f.feature_id}: {note}" for f in report.features for note in f.notes
     ]
     derived = [p.name for p in ir.parameters if p.source == "derived"]

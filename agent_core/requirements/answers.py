@@ -105,7 +105,7 @@ def apply_answers(
     Returns:
         ``(requirements, issues)`` where issues are answers that could not be read.
     """
-    allowed = set(INTENTS[intent].field_names)
+    allowed = {*INTENTS[intent].field_names, *INTENTS[intent].optional}
     merged = dict(requirements)
     issues: list[MissingItem] = []
     for field, raw in answers.items():
