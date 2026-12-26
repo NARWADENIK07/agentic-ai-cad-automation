@@ -1543,7 +1543,7 @@ Date: 2026-12-26 · Feature: F58
 **Rejected.** One MCP tool per CAD step (approval covers a whole plan). The person's own token in the MCP client (it could approve). A foreign key on `agent_requests.assistant_token_id` (SQLite would rebuild the table; tokens are never deleted).
 
 ## D-081 F58-PART-NAME: a new part gets the name the request says, or the person is asked
-**Status:** accepted by the owner (in chat, 2026-12-26), with contract 1.43 and point 7.
+**Status:** accepted by the owner (in chat, 2026-12-26), with contract 1.43 and the points 7 and 8.
 Date: 2026-12-26 · Chore: F58-PART-NAME
 
 **Context.** Asked for `security_test_block`, the studio planned `box_6` and did not say why. `build_cad_ir` names a new part by its kind plus the next free number; it never reads a name, and the intents for new parts have no field for one. So since F10, with and without MCP.
@@ -1557,6 +1557,7 @@ Date: 2026-12-26 · Chore: F58-PART-NAME
 5. **No name in the request:** as today (`box`, `box_2`), and no question.
 6. **A name taken between plan and approval:** as today, `CONFLICT`; the existing part does not change.
 7. **Words that are no names** (addition of the owner). "after", "as", "by", "like", "the", "a", "an", "this", "that", "it", "something" and similar words after one of the phrases are not taken as the name; the person is asked. "A box named after the customer" does not give a part called `after`.
+8. **A naming word that is not understood** (addition of the owner). When the request has a naming word (name, title, label, call and their forms) in another form than the listed phrases, for example "name the part cover_a", and no name was read, the person is asked. The part is not numbered without a word.
 
 **Contract (1.43, additive).** C9 and C11: the question field `document_name` can now also come for `create_box`, `create_cylinder` and `create_mounting_plate`, with free names in `choices`. C12: the line in `limitations`, so it is part of the plan hash that is approved. No new error code, route, table or MCP tool.
 
