@@ -120,7 +120,7 @@ def main(
         max_cost_microusd=int(args.max_cost_usd * 1_000_000),
         max_output_tokens=entry.max_output_tokens or 0,
     )
-    started = datetime.now().astimezone()
+    started, commit = datetime.now().astimezone(), _commit()
 
     def show(outcome: Outcome) -> None:
         found = score(by_id[outcome.case_id], outcome)
@@ -155,7 +155,7 @@ def main(
         is_local=info.is_local,
         settings=settings,
         started_at=started.isoformat(timespec="seconds"),
-        commit=_commit(),
+        commit=commit,
         suite=args.suite,
         runs=args.runs,
         complete=complete,

@@ -12,7 +12,8 @@ when all of these hold, otherwise the field stays missing:
    is written in the source, not added by the model (D-069);
 5. the words after the number do not give it to another field ("10 mm from the
    edges" is no diameter), and one written number does not fill two fields (D-069);
-6. two different values for one field are a conflict, not a choice.
+6. two different values for one field are a conflict, not a choice, also when the model reports only one of them
+   and the text gives the other ("10 cm long (120 mm)", D-078).
 
 No default is ever filled in. ``hole_reference`` alone may be read by code, from
 the user's own words "<distance> from the edges".
@@ -31,9 +32,11 @@ from agent_core.requirements.fields import FIELDS, INTENTS, FieldSpec, Kind
 from agent_core.requirements.models import MissingItem, Requirement
 from agent_core.requirements.numbers import (
     canonical_unit,
+    contradictions,
     coordinate_units,
     edge_reference,
     names_center,
+    names_corner,
     number_in_text,
     plain_number,
     written_lengths,
@@ -195,7 +198,9 @@ def _build_one(
         if spec.name == "hole_reference" and names_center(span) != (
             choice == "plate_center"
         ):
-            return None  # the center puts the holes elsewhere; edges and corner do not differ
+            return None  # the center puts the holes elsewhere
+        if choice == "plate_edges" and names_corner(span):
+            choice = "plate_corner"  # the same holes, but the plan must say what the user said
         return Requirement(**base, value=choice)
 
     if spec.kind is Kind.TEXT:
@@ -293,6 +298,28 @@ def _drop_borrowed(requirements: dict[str, Requirement], sources: list[Source]) 
             del requirements[name]
 
 
+def _contradicted(
+    req: Requirement, text: str, allowed: set[str]
+) -> tuple[float, float, str] | None:
+    """``(first mm, second mm, words)`` when ``text`` also gives another value for the length ``req``."""
+    if req.kind != Kind.LENGTH.value:
+        return None
+    tol, value = Tolerances().linear_mm, float(req.value)  # type: ignore[arg-type]
+    body, span = _norm(text), _norm(req.span)
+    at = body.find(span)
+    for c in contradictions(text):
+        if c.use in _not_for(req.field) or min(abs(value - c.first_mm), abs(value - c.second_mm)) > tol:  # fmt: skip
+            continue
+        if c.side and not req.field.endswith(c.side) and any(f.endswith(c.side) for f in allowed):  # fmt: skip
+            continue  # the words name another field
+        while at >= 0:
+            if at < c.end and at + len(span) > c.start:
+                return c.first_mm, c.second_mm, c.words
+            at = body.find(span, at + 1)
+        at = body.find(span)
+    return None
+
+
 def build_requirements(
     intent: str,
     extraction: ExtractionResult,
@@ -347,6 +374,19 @@ def build_requirements(
                 )
             )
     _drop_borrowed(requirements, sources)
+    for name, req in list(requirements.items()):
+        text = next(s.text for s in sources if s.label == req.source)
+        if twice := _contradicted(req, text, allowed):
+            del requirements[name]
+            first_mm, second_mm, words = twice
+            issues.append(
+                _issue(
+                    name,
+                    "conflict",
+                    f"The {FIELDS[name].label} is stated twice with different values: {first_mm:g} mm and "
+                    f'{second_mm:g} mm ("{words[:MAX_TEXT_LENGTH]}"). Which one is correct?',
+                )
+            )
     if (
         "hole_reference" in allowed
         and "hole_reference" not in requirements
