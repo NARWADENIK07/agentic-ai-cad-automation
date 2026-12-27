@@ -41,6 +41,34 @@
         "title": "ApprovalBody",
         "type": "object"
       },
+      "AssistantTokenCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "organization_id": {
+            "anyOf": [
+              {
+                "maxLength": 48,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Id"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "AssistantTokenCreate",
+        "type": "object"
+      },
       "BatchConfirm": {
         "additionalProperties": false,
         "properties": {
@@ -1422,6 +1450,57 @@
         "title": "MemberRole",
         "type": "object"
       },
+      "ModelPolicy": {
+        "additionalProperties": false,
+        "description": "The choice of a project. ``provider`` is an entry of the server file; ``None`` is the server's default.",
+        "properties": {
+          "allow_external": {
+            "default": false,
+            "title": "Allow External",
+            "type": "boolean"
+          },
+          "daily_budget_usd": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Budget Usd"
+          },
+          "max_output_tokens": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Output Tokens"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          }
+        },
+        "title": "ModelPolicy",
+        "type": "object"
+      },
       "PadParameters": {
         "additionalProperties": false,
         "description": "Parameters required to extrude a rectangular sketch.",
@@ -2422,6 +2501,108 @@
         "summary": "Adapter Capabilities",
         "tags": [
           "Adapters"
+        ]
+      }
+    },
+    "/api/v1/assistant-tokens": {
+      "get": {
+        "description": "Your assistant tokens: status `active`, `expired` or `revoked`. Never the token itself.",
+        "operationId": "list_assistant_tokens_api_v1_assistant_tokens_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Assistant Tokens Api V1 Assistant Tokens Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Assistant Tokens",
+        "tags": [
+          "Assistants"
+        ]
+      },
+      "post": {
+        "description": "A new token, valid 90 days, for one of your organizations (default: your first). `token` is shown only here.\nRefused in local mode: there every program on the computer may approve, so a token would protect nothing.",
+        "operationId": "create_assistant_token_api_v1_assistant_tokens_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantTokenCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Assistant Token Api V1 Assistant Tokens Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Assistant Token",
+        "tags": [
+          "Assistants"
+        ]
+      }
+    },
+    "/api/v1/assistant-tokens/{token_id}": {
+      "delete": {
+        "description": "Revoke a token: its next call is refused. What it proposed stays, and still needs a person's approval.",
+        "operationId": "revoke_assistant_token_api_v1_assistant_tokens__token_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token_id",
+            "required": true,
+            "schema": {
+              "title": "Token Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Assistant Token",
+        "tags": [
+          "Assistants"
         ]
       }
     },
@@ -4947,6 +5128,69 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/documents/{name}/revisions/{revision_id}/show": {
+      "post": {
+        "description": "Open a saved revision in the FreeCAD window (live view, D-077), in a tab of its own. The project does not\nchange. `shown` is `new_tab`, or `already_open` when its unchanged tab came to the front. 503 when the live view is\noff or FreeCAD is closed; 422 for a document that the studio did not make.",
+        "operationId": "show_revision_api_v1_projects__project_id__documents__name__revisions__revision_id__show_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Show Revision Api V1 Projects  Project Id  Documents  Name  Revisions  Revision Id  Show Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Show Revision",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/documents/{name}/sheet": {
       "get": {
         "description": "The drawing of a revision: views, dimensions with their sources, title block, notes, checks. `stale` is\ntrue when the part has changed since (`stale_reason`: `source_changed` or `source_missing`). `layout` has the\ncenter of each view; `layout_frames` its `size_mm` (width, height) and the `room_mm` its dimensions and labels\nneed on each side; `layout_area` is where views may go (x0, y0, x1, y1). All in sheet mm, as stored with the\nrevision; the last two are null for a drawing saved before they were recorded.",
@@ -6891,6 +7135,187 @@
         "tags": [
           "Knowledge",
           "Rule packs"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/settings/models": {
+      "get": {
+        "description": "The policy, the model it leads to, and what the server offers (admin and owner). Never a key.",
+        "operationId": "get_model_settings_api_v1_projects__project_id__settings_models_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Model Settings Api V1 Projects  Project Id  Settings Models Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Model Settings",
+        "tags": [
+          "Models"
+        ]
+      },
+      "put": {
+        "description": "Replace the policy (admin and owner). A cloud model needs `allow_external` and a daily budget.",
+        "operationId": "set_model_settings_api_v1_projects__project_id__settings_models_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelPolicy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Set Model Settings Api V1 Projects  Project Id  Settings Models Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Model Settings",
+        "tags": [
+          "Models"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/usage": {
+      "get": {
+        "description": "Model calls, tokens and cost per day and model (admin, owner and reviewer). Without dates: the last 30 days.",
+        "operationId": "get_usage_api_v1_projects__project_id__usage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "UTC day like 2026-12-26, inclusive.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 10,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UTC day like 2026-12-26, inclusive.",
+              "title": "From"
+            }
+          },
+          {
+            "description": "UTC day like 2026-12-26, inclusive.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 10,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UTC day like 2026-12-26, inclusive.",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Usage Api V1 Projects  Project Id  Usage Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Usage",
+        "tags": [
+          "Models"
         ]
       }
     },

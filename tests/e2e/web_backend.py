@@ -34,7 +34,12 @@ from cad_adapters.base import AdapterRegistry  # noqa: E402
 from cad_adapters.mock import MockAdapter  # noqa: E402
 from common.results import ResultEnvelope  # noqa: E402
 from tests.api.changes_support import plate as plate_inspection  # noqa: E402
-from llm_gateway import FakeProvider, LLMGateway  # noqa: E402
+from llm_gateway import (  # noqa: E402
+    FakeProvider,
+    LLMGateway,
+    PrivacyPolicy,
+    ProvidersConfig,
+)
 
 PLATE = (120.0, 80.0, 10.0)
 
@@ -304,6 +309,27 @@ def routed_script() -> list[Any]:
     return [classify, extract]
 
 
+# F36: what a project can choose from. Both are scripted here; nothing is sent anywhere.
+MODELS = ProvidersConfig.model_validate(
+    {
+        "default_provider": "local",
+        "providers": {
+            "local": {"kind": "ollama", "model": "local-test"},
+            "cloud": {
+                "kind": "anthropic",
+                "model": "cloud-test",
+                "max_output_tokens": 1000,
+                "price": {
+                    "input_usd_per_mtok": 2.0,
+                    "output_usd_per_mtok": 10.0,
+                    "as_of": "2026-12-26",
+                },
+            },
+        },
+    }
+)
+
+
 def build_runtime(folder: Path) -> ApiRuntime:
     url = f"sqlite:///{(folder / 'e2e.sqlite3').as_posix()}"
     upgrade(url)
@@ -314,7 +340,17 @@ def build_runtime(folder: Path) -> ApiRuntime:
         session_factory=make_session_factory(make_engine(url)),
         workspace=folder / "ws",
         adapters=registry,
-        gateway_factory=lambda: LLMGateway(FakeProvider(routed_script())),
+        gateway_factory=lambda: LLMGateway(
+            FakeProvider(routed_script()),
+            policy=PrivacyPolicy(allow_external_data_transfer=True),
+        ),
+        providers_config=lambda: MODELS,
+        provider_factory=lambda name, _config: FakeProvider(
+            routed_script(),
+            is_local=name == "local",
+            provider_id=name,
+            model_id=MODELS.providers[name].model,
+        ),
         default_adapter="mock",
         event_poll_seconds=0.05,
         auth_settings=AuthSettings(secret="e" * 48, rate_limit=1000),

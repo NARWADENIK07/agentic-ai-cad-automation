@@ -27,7 +27,7 @@ SCREENSHOTS = "apps/web/e2e/__screenshots__"
 STATUSES = ("NOT_STARTED", "IN_PROGRESS", "DONE", "BLOCKED", "SKIPPED")
 
 DATE = re.compile(r"\d{4}-\d\d-\d\d")
-FINISHED = re.compile(r"(?:DONE|RESOLVED|FIXED)\b", re.IGNORECASE)
+FINISHED = re.compile(r"(?:DONE|RESOLVED|FIXED|CLOSED)\b", re.IGNORECASE)
 RUNNING = re.compile(r"IN PROGRESS\b", re.IGNORECASE)
 
 
@@ -90,26 +90,29 @@ def read_ledger(progress: str) -> list[dict[str, Any]]:
 
 
 def read_issues(progress: str) -> dict[str, dict[str, Any]]:
-    """Open issues by id. The state is the first word of the text: DONE, RESOLVED or Fixed, IN PROGRESS, else open."""
+    """Open issues by id. Done: the text or the planned fix starts with DONE, RESOLVED, Fixed or Closed. In progress:
+    the text starts with IN PROGRESS. Everything else is open."""
     out: dict[str, dict[str, Any]] = {}
     for row in _section(progress, "Open issues and tech debt").splitlines():
         if not row.startswith("| ") or len(cells := _cells(row)) != 4:
             continue
         text = cells[1].replace("**", "").strip()
-        date = DATE.search(text)
+        plan = cells[3].replace("**", "").strip()
+        dated = FINISHED.match(text)
+        date = DATE.search(text) if dated else None
         state = (
             "done"
-            if FINISHED.match(text)
+            if dated or FINISHED.match(plan)
             else "active"
             if RUNNING.match(text)
             else "open"
         )
         out[cells[0]] = {
             "state": state,
-            "date": date[0] if state == "done" and date else None,
+            "date": date[0] if date else None,
             "text": text,
             "severity": cells[2],
-            "plan": cells[3],
+            "plan": plan,
         }
     return out
 
@@ -175,7 +178,9 @@ def build(progress: str, content: dict[str, Any]) -> dict[str, Any]:
     if open_track:
         refs = [r for s in track["steps"] for r in s.get("refs", [])]
         now += [r for r in refs if r in by_id and r not in closed and r not in now]
-    if not now:  # the rule of /start-feature: the first one whose needs are closed
+    if (
+        not now and not open_track
+    ):  # the rule of /start-feature: the first one whose needs are closed
         ready = (
             f["id"]
             for f in ledger
@@ -237,7 +242,7 @@ def build(progress: str, content: dict[str, Any]) -> dict[str, Any]:
         {
             "text": p["text"],
             "severity": issues[p["issue"]]["severity"],
-            "plan": issues[p["issue"]]["plan"].replace("**", ""),
+            "plan": issues[p["issue"]]["plan"],
         }
         for p in content["problems"]
         if issues.get(p["issue"], {"state": "done"})["state"] != "done"
@@ -250,7 +255,7 @@ def build(progress: str, content: dict[str, Any]) -> dict[str, Any]:
         following = upcoming["short"]
     else:
         following = names[now[0]] if now else None
-    dates = [f["date"] for f in done] + [s["date"] for s in steps]
+    dates = [x["date"] for x in [*done, *steps, *issues.values()]]
     return {
         "product": content["product"],
         "repository": content["repository"],

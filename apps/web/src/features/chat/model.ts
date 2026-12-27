@@ -21,7 +21,7 @@ export type ChatItem =
   | { id: string; kind: "assistant"; text: string; animate: boolean }
   | { id: string; kind: "steps"; nodes: StepNode[]; operations: Operation[]; open: boolean; startedAt: string; endedAt: string | null; live: boolean }
   | { id: string; kind: "clarification"; requestId: string; questions: Question[]; answered: Record<string, string> | null }
-  | { id: string; kind: "plan"; requestId: string; approval: Approval; decision: "pending" | "approved" | "rejected" | "edited" }
+  | { id: string; kind: "plan"; requestId: string; proposedBy?: string | null; approval: Approval; decision: "pending" | "approved" | "rejected" | "edited" }
   | { id: string; kind: "validation"; report: Report; tolerances: Record<string, { tolerance: number; unit: string | null }> }
   | { id: string; kind: "error"; error: PublicError; retryText: string | null };
 
@@ -105,6 +105,8 @@ export function canApprove(plan: Plan, confirmed: ReadonlySet<string>): boolean 
 export function buildOperations(report: Report | null, plan: Plan | null): Operation[] {
   const steps: PlanStep[] = plan?.steps ?? [];
   const failedStep = report?.error ? report.executed.length : -1;
+  // A change is applied as a whole by the change service, so it is not in `executed` (CH-8-RAN-LABEL).
+  const applied = report?.change?.status === "applied";
   const done = new Map<number, { operation: string; attempts: number }>();
   for (const e of report?.executed ?? []) done.set(e.step, { operation: e.operation, attempts: e.attempt });
   const rows: Operation[] = steps.map((s) => ({
@@ -112,7 +114,7 @@ export function buildOperations(report: Report | null, plan: Plan | null): Opera
     operation: s.operation,
     description: s.description,
     params: paramLines(s.params),
-    status: done.has(s.step) ? "done" : s.step === failedStep ? "failed" : "not_run",
+    status: applied || done.has(s.step) ? "done" : s.step === failedStep ? "failed" : "not_run",
     attempts: done.get(s.step)?.attempts ?? 0,
   }));
   if (rows.length === 0 && report) {
@@ -130,6 +132,7 @@ export function durationSeconds(from: string, to: string | null): number | null 
 export function stepsSummary(item: Extract<ChatItem, { kind: "steps" }>): string {
   if (item.operations.length > 0) {
     const ran = item.operations.filter((o) => o.status === "done").length;
+    if (ran === item.operations.length && item.operations.every((o) => o.operation === "modify_parameter")) return `Applied ${ran} ${ran === 1 ? "change" : "changes"}`;
     return ran === item.operations.length ? `Ran ${ran} ${ran === 1 ? "operation" : "operations"}` : `Ran ${ran} of ${item.operations.length} operations`;
   }
   if (item.live) return "Working…";
@@ -158,6 +161,7 @@ export function checkLabel(id: string): string {
 
 /** Why a code failed, in one line, and what to do next (DESIGN_SYSTEM section 8). The server's message stays the headline. */
 export const ERROR_HELP: Record<string, { why: string; next: string }> = {
+  RATE_LIMITED: { why: "A limit of this project or server is reached.", next: "Wait until it starts again, or ask a project admin." },
   LLM_UNAVAILABLE: { why: "The model did not answer.", next: "Check that the model server is running, then retry." },
   LLM_OUTPUT_INVALID: { why: "The model answered in a form the app cannot use.", next: "Retry, or rephrase the request with explicit dimensions." },
   SESSION_UNAVAILABLE: { why: "The CAD system is not connected.", next: "Start it, then retry." },
@@ -170,8 +174,16 @@ export const ERROR_HELP: Record<string, { why: string; next: string }> = {
   AUTHENTICATION_REQUIRED: { why: "Your session ended.", next: "Sign in again." },
 };
 
+/** Cases of `CAPABILITY_UNSUPPORTED` that are the studio's limit; another CAD system would not help (D-082). */
+const STUDIO_LIMIT = "This is a limit of the studio, not of the CAD system.";
+const SHAPE_HELP = new Map([
+  ["unsupported_shape", { why: STUDIO_LIMIT, next: "Describe one of the shapes above, with its dimensions." }],
+  ["no_shape_named", { why: STUDIO_LIMIT, next: "Name the shape you want, with its dimensions." }],
+]);
+
 export function errorHelp(error: PublicError): { why: string; next: string } {
-  return ERROR_HELP[error.code] ?? { why: `Code ${error.code}.`, next: error.retryable ? "Retry in a moment." : "Change the request, then try again." };
+  const shape = error.code === "CAPABILITY_UNSUPPORTED" ? SHAPE_HELP.get(error.reason ?? "") : undefined;
+  return shape ?? ERROR_HELP[error.code] ?? { why: `Code ${error.code}.`, next: error.retryable ? "Retry in a moment." : "Change the request, then try again." };
 }
 
 /** Tolerance by check id, from the plan's expectations (the report itself does not carry it). */

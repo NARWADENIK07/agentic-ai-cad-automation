@@ -19,6 +19,12 @@ from agent_core.graph.nodes._util import (
     load_items,
     load_requirements,
 )
+from agent_core.graph.nodes.naming import (
+    BASE_NAME,
+    NAME_FIELD,
+    name_notes,
+    unique_name,
+)
 from agent_core.graph.state import AgentState
 from agent_core.planning import (
     EXECUTABLE_INTENTS,
@@ -33,12 +39,6 @@ from cad_ir import parse_cad_ir
 from cad_ir.translators.to_operations import translate_to_operations
 from common.errors import CADError, ErrorCode
 
-_BASE_NAME = {
-    "create_mounting_plate": "mounting_plate",
-    "create_box": "box",
-    "create_cylinder": "cylinder",
-}
-
 
 def cad_error_update(exc: CADError) -> dict[str, Any]:
     return failure_update(
@@ -49,20 +49,6 @@ def cad_error_update(exc: CADError) -> dict[str, Any]:
             "details": dict(exc.details or {}),
         }
     )
-
-
-def _unique_name(deps: AgentDeps, project: str, base: str) -> str:
-    """``base``, or ``base_2``, ``base_3`` ... so an existing document is never touched."""
-    assert deps.execution is not None
-    for n in range(1, 1000):
-        name = base if n == 1 else f"{base}_{n}"
-        try:
-            deps.execution.store.get_manifest(project, name)
-        except CADError as exc:
-            if exc.code is ErrorCode.DOCUMENT_NOT_FOUND:
-                return name
-            raise
-    raise CADError(ErrorCode.CONFLICT, "Too many documents share this name.")
 
 
 def make_build_cad_ir(deps: AgentDeps):
@@ -77,10 +63,18 @@ def make_build_cad_ir(deps: AgentDeps):
                 )
             )
         try:
-            name = _unique_name(deps, state["project_id"], _BASE_NAME[intent])
+            requirements = load_requirements(state)
+            said = requirements.get(
+                NAME_FIELD
+            )  # checked and free (validate_requirements)
+            name = (
+                str(said.value)
+                if said
+                else unique_name(deps, state["project_id"], BASE_NAME[intent])
+            )
             ir = build_cad_ir(
                 intent,
-                load_requirements(state),
+                requirements,
                 document_name=name,
                 tolerances=deps.execution.tolerances,
             )  # type: ignore[union-attr]
@@ -104,6 +98,12 @@ def make_plan(deps: AgentDeps):
                 intent=state["intent"]["name"],
                 document_name=state["document_name"],
                 risk="low",  # a new, isolated document (C12)
+                notes=name_notes(
+                    deps,
+                    state["project_id"],
+                    state["user_request"],
+                    state["document_name"],
+                ),
             )
         except CADError as exc:
             return cad_error_update(exc)
@@ -192,7 +192,9 @@ def make_policy_check(deps: AgentDeps):
         assert deps.execution is not None
         plan = ExecutionPlan.model_validate(state["execution_plan"])
         decision = decide_policy(
-            plan, auto_run_low_risk=deps.execution.auto_run_low_risk
+            plan,
+            auto_run_low_risk=deps.execution.auto_run_low_risk,
+            by_assistant=deps.execution.proposed_by is not None,
         )
         deps.execution.audit.record(
             state["request_id"],

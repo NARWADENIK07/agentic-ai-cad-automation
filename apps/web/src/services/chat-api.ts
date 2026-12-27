@@ -173,6 +173,8 @@ export interface PublicError {
   message: string;
   retryable: boolean;
   correlation_id?: string | null;
+  /** A fixed word that tells apart cases of one code (C11, D-082). Absent when there is nothing to say. */
+  reason?: string;
 }
 
 export type JobStatus = "queued" | "started" | "approval_required" | "needs_clarification" | "completed" | "failed" | "cancelled";
@@ -188,6 +190,10 @@ export interface RequestView {
   plan: Plan | null;
   report: Report | null;
   artifacts?: ArtifactView[];
+  /** The assistant that proposed the request (F58); null when a person did. */
+  proposed_by?: { kind: "assistant"; id: string; name: string } | null;
+  /** The model that answered (F36); null when none was called. */
+  model?: { id: string; provider: string; is_local: boolean; calls: number; cost_usd: number } | null;
   error: PublicError | null;
   job_id: string | null;
   job_status: JobStatus | null;
@@ -242,6 +248,9 @@ const P = (id: string) => `/projects/${id}`;
 export const chatApi = {
   revisions: (project: string, document: string) =>
     request<{ items: RevisionView[] }>("GET", `${P(project)}/documents/${encodeURIComponent(document)}/revisions?limit=200`).then((r) => r.items),
+  /** Open a saved version in the FreeCAD window, in a tab of its own (D-077). Nothing in the project changes. */
+  showRevision: (project: string, document: string, revision: string) =>
+    request<{ document: string; number: number; shown: "new_tab" | "already_open" | "same_tab" }>("POST", `${P(project)}/documents/${encodeURIComponent(document)}/revisions/${revision}/show`),
   projects: () => request<{ items: Project[] }>("GET", "/projects?limit=200").then((r) => r.items),
   createProject: (name: string) => request<Project>("POST", "/projects", { body: { name } }),
   diagnostics: () => request<Diagnostics>("GET", "/diagnostics"),

@@ -5,6 +5,9 @@ Token counts are plain integers (tokens). Timeouts are seconds.
 
 from __future__ import annotations
 
+import json
+import math
+from datetime import date
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -61,6 +64,24 @@ class Usage(BaseModel):
         )
 
 
+class Price(BaseModel):
+    """List price of a model, US dollars per million tokens, as read on ``as_of``. Long-prompt rates are not modelled."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    input_usd_per_mtok: float = Field(ge=0)
+    output_usd_per_mtok: float = Field(ge=0)
+    as_of: date
+
+    def cost_microusd(self, usage: Usage) -> int:
+        """Cost of ``usage`` in millionths of a US dollar, rounded up."""
+        cost = (
+            usage.prompt_tokens * self.input_usd_per_mtok
+            + usage.completion_tokens * self.output_usd_per_mtok
+        )
+        return math.ceil(round(cost, 6))
+
+
 class ChatResult(BaseModel):
     """Raw answer of a provider."""
 
@@ -106,3 +127,15 @@ class RetryPolicy(BaseModel):
         default=0.5, ge=0, description="Delay before retry 2; doubles."
     )
     max_backoff_seconds: float = Field(default=8.0, ge=0)
+
+
+def worst_case_usage(
+    messages: list[Message], json_schema: dict[str, Any] | None, max_output_tokens: int
+) -> Usage:
+    """More tokens than one call can use: two bytes per input token, and the whole output limit."""
+    text = "".join(m.content for m in messages) + json.dumps(json_schema or {})
+    images = sum(len(m.images) for m in messages)
+    return Usage(
+        prompt_tokens=len(text.encode()) // 2 + 1000 + 5000 * images,
+        completion_tokens=max_output_tokens,
+    )

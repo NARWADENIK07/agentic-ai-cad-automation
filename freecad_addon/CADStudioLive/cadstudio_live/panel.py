@@ -56,6 +56,11 @@ class Panel:
         elif kind == "stopped":
             self.steps.addItem("Stopped: %s" % text)
             self.status.setText("Stopped. Ready for the next plan.")
+        elif kind == "showing":
+            self.steps.clear()
+            self.status.setText("Showing %s" % text)
+        elif kind == "shown":
+            self.status.setText("Showing %s. Ready." % text)
         elif kind == "ready":
             self.status.setText("Ready")
         elif kind == "failed":

@@ -8,6 +8,7 @@ member, but your role does not allow this action".
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from enum import StrEnum
 
 
@@ -54,6 +55,9 @@ class Action(StrEnum):
 
     DRAWING_CREATE = "drawing.create"  # F33: make a drawing document from a part
     DRAWING_EDIT = "drawing.edit"  # F33: change a drawing's layout and texts
+    SETTINGS_READ = "settings.read"  # F36: model policy; admin and owner only
+    SETTINGS_WRITE = "settings.write"  # F36, admin and owner only
+    USAGE_READ = "usage.read"  # F36: model calls and cost; engineers do not have it
 
 
 _READ = frozenset(
@@ -76,9 +80,10 @@ _REVIEW = _READ | {
     Action.AUDIT_READ,
     Action.CHANGE_DECIDE,
     Action.BATCH_CONFIRM,
+    Action.USAGE_READ,
 }
 # An engineer starts batches but cannot confirm them (D-038 D-2); reviewer, admin and owner can.
-_ENGINEER = (_REVIEW - {Action.BATCH_CONFIRM}) | {
+_ENGINEER = (_REVIEW - {Action.BATCH_CONFIRM, Action.USAGE_READ}) | {
     Action.PROJECT_CREATE,
     Action.DOCUMENT_IMPORT,
     Action.REQUEST_CREATE,
@@ -103,6 +108,30 @@ ROLE_ACTIONS: dict[Role, frozenset[Action]] = {
     Role.ADMIN: frozenset(Action),
     Role.OWNER: frozenset(Action),
 }
+
+
+# F58 (D-080): all that an assistant token may do, together with the role of its user. A new action is refused until it
+# is added here. Approving, editing, confirming and applying stay with a person.
+ASSISTANT_ACTIONS = frozenset(
+    {
+        Action.PROJECT_READ,
+        Action.DOCUMENT_READ,
+        Action.REQUEST_READ,
+        Action.REQUEST_CREATE,
+        Action.REQUEST_CLARIFY,
+        Action.JOB_READ,
+    }
+)
+
+
+@dataclass(frozen=True)
+class AssistantGrant:
+    """A call made with an assistant token: the user it acts for, in this organization only."""
+
+    token_id: str
+    name: str
+    user_id: str
+    organization_id: str
 
 
 def allows(role: str | None, action: Action) -> bool:

@@ -140,6 +140,17 @@ class OperationRepository(ScopedRepository[CadOperation]):
             )
         )
 
+    def done(self, operation_ids: list[str]) -> list[CadOperation]:
+        """The successful operations with these ids."""
+        return list(
+            self.session.scalars(
+                self._select().where(
+                    CadOperation.operation_id.in_(operation_ids),
+                    CadOperation.ok.is_(True),
+                )
+            )
+        )
+
 
 class ValidationReportRepository(ScopedRepository[ValidationReport]):
     model = ValidationReport
@@ -377,11 +388,16 @@ class AgentRequestRepository(ScopedRepository[AgentRequest]):
     model = AgentRequest
 
     def create(
-        self, request_id: str, conversation_id: str, adapter_id: str
+        self,
+        request_id: str,
+        conversation_id: str,
+        adapter_id: str,
+        assistant_token_id: str | None = None,
     ) -> AgentRequest:
         return self._add(
             id=request_id,
             conversation_id=conversation_id,
             adapter_id=adapter_id,
             created_by=self.scope.actor,
+            assistant_token_id=assistant_token_id,
         )

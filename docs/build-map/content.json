@@ -338,7 +338,7 @@
     }
   },
   "built": {
-    "tab": "Chat to checked part, web app, drawings, live FreeCAD view",
+    "tab": "Chat to checked part, web app, drawings, live FreeCAD view, use from Claude",
     "title": "You can type a part and get a checked CAD file",
     "text": "You describe it, the app asks for what is missing, you approve the plan, FreeCAD builds it, and the result is measured before it is saved.",
     "pictures": [
@@ -368,20 +368,20 @@
       }
     ],
     "tests": {
-      "measured": "2026-12-26",
-      "on": "CH-8-NOOP",
+      "measured": "2026-12-27",
+      "on": "F58-PART-NAME, F57-REFUSAL-HINT and CH-8-RAN-LABEL",
       "items": [
         [
-          "3,061",
+          "3,641",
           "Python tests passed without FreeCAD"
         ],
         [
-          "308",
+          "315",
           "tests passed on real FreeCAD 1.1.4"
         ],
         [
-          "300",
-          "web tests passed (175 unit, 125 browser)"
+          "333",
+          "web tests passed (204 unit, 129 browser)"
         ]
       ]
     }
@@ -436,22 +436,28 @@
         ]
       },
       {
-        "title": "Real AI providers and scoring, F36 session 1",
+        "title": "See changes in the FreeCAD window, F57-LIVE-CHANGES",
+        "short": "see changes in the FreeCAD window",
+        "text": "A changed part updates in the same FreeCAD tab, and earlier versions open beside it.",
+        "refs": [
+          "F57-LIVE-CHANGES"
+        ]
+      },
+      {
+        "title": "Real AI providers and scoring, F36",
         "short": "real AI providers and scoring",
-        "text": "An OpenAI-compatible provider first, then Anthropic, plus a script that scores a model. Done when a report has numbers for one local and one cloud model.",
+        "text": "A project chooses its model, with consent, a daily budget and 72 fixed test requests. Cloud models are built and tested against a stand-in server. No real cloud call was made yet.",
         "refs": [
           "F36"
-        ],
-        "command": "/start-feature F36"
+        ]
       },
       {
         "title": "Use it from Claude, F58",
         "short": "use it from Claude",
-        "text": "An MCP server lets Claude propose a part. You approve it in your web app. Claude can never approve its own plan.",
+        "text": "An assistant such as Claude can propose a part, answer questions and read parts. It has no tool to approve: you do that in your web app.",
         "refs": [
           "F58"
-        ],
-        "command": "/start-feature F58"
+        ]
       },
       {
         "title": "Record the demo and refresh the README",
@@ -488,6 +494,18 @@
     {
       "issue": "F57-REFUSAL-HINT",
       "text": "A refused shape shows a help line that blames the CAD system. The limit is the studio's."
+    },
+    {
+      "issue": "F36-CLOUD",
+      "text": "No real cloud AI model was called yet. Only local models are measured."
+    },
+    {
+      "issue": "F36-LOOPBACK",
+      "text": "An Ollama on this computer that passes text on to a cloud model counts as local, so consent and budget are not asked."
+    },
+    {
+      "issue": "CH-8-HOLE-ORDER",
+      "text": "Two tables of the same change number the holes in a different order."
     }
   ],
   "limits": [

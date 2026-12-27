@@ -129,11 +129,38 @@ def test_when_the_track_is_finished_the_next_ready_feature_is_shown():
     assert states(data)["F03"] == "now" and data["next"] == "Last one"
 
 
+def test_a_track_whose_features_are_done_does_not_take_the_next_feature():
+    content = small_content()
+    content["track"]["steps"].append({"title": "Film it", "short": "film it"})
+    data = gen.build(
+        small_plan("DONE", "2026-02-03", "**DONE 2026-02-01**. A fault."), content
+    )
+    assert data["track"]["open"] and data["next"] == "film it"
+    assert states(data)["F03"] == "later"
+
+
 def test_work_in_progress_and_the_first_waiting_step_are_marked():
     data = gen.build(small_plan("IN_PROGRESS"), small_content())
     assert [s["state"] for s in data["track"]["steps"]] == ["done", "next", "active"]
     assert next(f for f in data["features"] if f["id"] == "F01")["active"]
     assert data["chores"] == [{"id": "CH-2", "text": "The tests are slow."}]
+
+
+def test_an_issue_is_done_when_only_its_planned_fix_says_so():
+    row = "| CH-1 | A fault. | high | soon |"
+    assert row in small_plan()
+    data = gen.build(
+        small_plan().replace(row, "| CH-1 | A fault of 2026-01-01. | - | done |"),
+        small_content(),
+    )
+    assert data["track"]["steps"][1] | {"text": ""} == {
+        "title": "Chore",
+        "short": "the chore",
+        "text": "",
+        "state": "done",
+        "date": None,
+    }
+    assert data["problems"] == []
 
 
 def test_a_feature_without_plain_words_is_shown_with_its_ledger_title():

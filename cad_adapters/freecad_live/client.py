@@ -16,7 +16,7 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -86,6 +86,24 @@ class StepData(BaseModel):
     result: dict[str, Any]
     object_count: int = Field(ge=0)
     file: LiveFile
+
+
+class ShownData(BaseModel):
+    """``data`` of ``show_revision``: where the person sees the revision, and why not in the old tab (D-077)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    shown: Literal["same_tab", "new_tab", "already_open"]
+    reason: (
+        Literal[
+            "not_open",
+            "being_edited",
+            "changed_by_hand",
+            "change_failed",
+            "result_differs",
+        ]
+        | None
+    )
 
 
 def live_enabled() -> bool:
@@ -293,11 +311,16 @@ class LiveWindow:
 
     def begin(self, link: _Link, run_id: str) -> None:
         """Open a new document for ``run_id``; waits while another plan is being drawn."""
+        self.when_free(link, {"type": "begin_run", "run_id": run_id}, HELLO_SECONDS * 2)
+
+    def when_free(
+        self, link: _Link, message: dict[str, Any], timeout: float
+    ) -> LiveAnswer:
+        """Send ``message``; while the window is busy with something else, wait and send it again."""
         deadline = time.monotonic() + BUSY_WAIT_SECONDS
         while True:
             try:
-                link.call({"type": "begin_run", "run_id": run_id}, HELLO_SECONDS * 2)
-                return
+                return link.call(message, timeout)
             except CADError as exc:
                 if exc.code != ErrorCode.RATE_LIMITED or time.monotonic() >= deadline:
                     raise

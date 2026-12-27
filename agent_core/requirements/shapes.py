@@ -74,6 +74,11 @@ class ShapeProblem:
     words: str
 
     @property
+    def reason(self) -> str:
+        """The fixed word for ``details.reason`` (C2). Clients choose their help text by it (D-082)."""
+        return "unsupported_shape" if self.words else "no_shape_named"
+
+    @property
     def message(self) -> str:
         if self.words:
             return (
@@ -137,3 +142,41 @@ def shape_problem(
     if any(_first(named, text) for text in attachments or []):
         return None
     return ShapeProblem("")
+
+
+# ---- a new part, whatever the model says (F36-BOX-NAME) ----------------------------------
+_NEW_PART = re.compile(
+    r"\s*(?:please\s+)?(?:(?:(?:create|make|build|design|draw|need|want)\s+(?:me\s+)?)?an?\s+)?"
+    r"(?:(?:new|solid|rectangular|round|mounting)\s+)*(?P<noun>box|block|plate|cylinder)\b"
+    r"[\s,:]*(?:with\s+|of\s+)?(?=\d)",
+    re.I,
+)
+_MAY_BE_A_CHANGE = re.compile(
+    r"\b(?:chang\w*|modif\w*|set|updat\w*|edit\w*|adjust\w*|resiz\w*|increas\w*|reduc\w*|decreas\w*|rais\w*"
+    r"|lower|extend\w*|shorten\w*|existing|current|document|file|instead|now|was|were|previous\w*|old)\b",
+    re.I,
+)
+_NUMBERS_OF = {
+    "box": ("create_box", 3),
+    "block": ("create_box", 3),
+    "plate": ("create_mounting_plate", 3),
+    "cylinder": ("create_cylinder", 2),
+}
+
+
+def new_part_intent(request: str) -> str | None:
+    """The create intent when ``request`` opens with a shape and all its dimensions, else None.
+
+    "Box 80 mm long, 50 mm wide and 20 mm high" describes a new part. Any word that can mean a change of an
+    existing part leaves the decision to the model.
+    """
+    opening = _NEW_PART.match(request)
+    if opening is None or _MAY_BE_A_CHANGE.search(request):
+        return None
+    intent, needed = _NUMBERS_OF[opening.group("noun").lower()]
+    first_sentence = re.split(r"[.;!?](?:\s|$)", request, maxsplit=1)[0]
+    return (
+        intent
+        if len(re.findall(r"\d+(?:[.,]\d+)?", first_sentence)) >= needed
+        else None
+    )

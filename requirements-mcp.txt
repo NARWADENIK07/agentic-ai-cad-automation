@@ -1,0 +1,13 @@
+# Optional extra for F58: the MCP server (python -m mcp_server). The API server does not need it.
+# The packages below mcp are its own dependencies, pinned so that the dependency audit sees them.
+-r requirements.txt
+mcp==2.4.1
+mcp-types==2.4.1
+attrs==26.1.0
+cryptography==51.0.1
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+python-multipart==0.0.37
+referencing==0.37.0
+rpds-py==2026.12.2
+sse-starlette==4.0.2

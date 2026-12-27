@@ -1,5 +1,7 @@
 """Draws one step in an open FreeCAD document with the registered handlers of ``freecad_runtime.py`` (F57).
 
+A saved revision is opened from the copy that the app put into the shared folder (D-077).
+
 This is the only module that changes a document. Each step is one undo entry. A sketch is shown in FreeCAD's sketch
 editor, because only the editor shows its dimensions; the copy for the app is saved before that.
 """
@@ -133,3 +135,84 @@ class FreeCADDrawer:
             gui.resetEdit()  # also ends the undo entry
         if doc.HasPendingTransaction:
             doc.commitTransaction()
+
+    # ---------------------------------------------- saved revisions (D-077)
+    def is_editing(self, handle):
+        doc = self._document(handle)
+        return bool(doc.HasPendingTransaction or Gui.getDocument(doc.Name).getInEdit())
+
+    def label(self, handle, title):
+        self._document(handle).Label = title
+
+    def change(self, handle, params, tolerances):
+        """Set one size with the registered handler, as one undo entry. A failure leaves the document as it was."""
+        doc = self._document(handle)
+        ctx = {
+            "warnings": [],
+            "workspace": "",
+            "linear_tol": tolerances[0],
+            "volume_rel": tolerances[1],
+        }
+        doc.openTransaction("AI: %s.%s" % (params["feature_id"], params["parameter"]))
+        try:
+            self.runtime.MODEL_HANDLERS["modify_parameter"](App, doc, params, ctx)
+        except Exception:
+            doc.abortTransaction()
+            doc.recompute()
+            raise
+        doc.commitTransaction()
+        self._fit(doc)
+
+    def undo(self, handle, count):
+        doc = self._document(handle)
+        for _ in range(count):
+            doc.undo()
+        doc.recompute()
+        self._fit(doc)
+
+    def measure(self, handle):
+        """``(size in mm, volume in mm3)`` as the inspection of a saved copy measures them."""
+        ctx = {"warnings": [], "workspace": "", "linear_tol": 0.01, "volume_rel": 1e-4}
+        found = self.runtime.MODEL_HANDLERS["inspect_document"](
+            App, self._document(handle), {}, ctx
+        )
+        body = found["body"]
+        return body["bounding_box_mm"]["size"], body["volume_mm3"]
+
+    def open(self, path, title):
+        """Open a saved copy in a tab of its own. It was saved without a window, so say what is visible."""
+        doc = App.openDocument(path)
+        doc.UndoMode = 1
+        doc.Label = title
+        for obj in doc.Objects:
+            view = getattr(obj, "ViewObject", None)
+            if view is None:
+                continue
+            if obj.TypeId == "PartDesign::Body":
+                view.Visibility = True
+                if obj.Tip is not None:
+                    obj.Tip.ViewObject.Visibility = True
+            elif obj.TypeId == "Sketcher::SketchObject":
+                view.Visibility = False
+        self._fit(doc)
+        return {"name": doc.Name, "uid": str(doc.Uid)}
+
+    def bring_to_front(self, handle):
+        doc = self._document(handle)
+        App.setActiveDocument(doc.Name)
+        try:
+            window = Gui.getMainWindow()
+            views = Gui.getDocument(doc.Name).mdiViewsOfType("Gui::View3DInventor")
+            if views:
+                window.setActiveWindow(views[0])
+        except Exception:
+            pass  # the picture is not the result
+
+    @staticmethod
+    def _fit(doc):
+        try:
+            view = Gui.getDocument(doc.Name).activeView()
+            view.viewIsometric()
+            view.fitAll()
+        except Exception:
+            pass  # the picture is not the result

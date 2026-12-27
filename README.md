@@ -80,6 +80,8 @@ and the [examples](examples/README.md) run without a model. Full steps: [Quick s
 - Web app: chat with clarification and plan approval, 3D preview, projects, revisions with diff and rollback, jobs,
   audit log, saved workflows and batches.
 - API with authentication and roles; SQLite by default.
+- MCP server for Claude and other assistants: they propose parts, a person approves in the web app
+  ([setup](docs/user/USER_GUIDE.md#let-claude-or-another-assistant-propose-parts)).
 
 **Partial:** drawing-to-CAD (mounting plates only, with confirmation), engineering knowledge search and rule packs (API
 only, extra packages), CAD bridge to another machine.

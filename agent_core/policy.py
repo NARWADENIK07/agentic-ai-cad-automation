@@ -8,7 +8,7 @@
 | high   | always, with explicit confirmation                         |
 
 A plan with an assumed (``default``) or unconfirmed parameter always needs approval
-and shows the assumption, whatever its risk.
+and shows the assumption, whatever its risk. So does every plan that an assistant proposed (F58).
 """
 
 from __future__ import annotations
@@ -28,7 +28,10 @@ class PolicyDecision(BaseModel):
 
 
 def decide_policy(
-    plan: ExecutionPlan, *, auto_run_low_risk: bool = False
+    plan: ExecutionPlan,
+    *,
+    auto_run_low_risk: bool = False,
+    by_assistant: bool = False,
 ) -> PolicyDecision:
     """Decide whether a human must approve ``plan`` before anything runs."""
     reasons: list[str] = []
@@ -49,6 +52,9 @@ def decide_policy(
         reasons.append(
             "High-risk plan; approval with explicit confirmation is always required."
         )
+    if by_assistant:
+        required = True
+        reasons.append("An assistant proposed this; a person must approve it.")
     if plan.assumptions:
         required = True
         reasons.extend(f"Assumption: {a}" for a in plan.assumptions)

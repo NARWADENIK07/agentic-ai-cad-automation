@@ -1402,12 +1402,37 @@ Decision:
 
 **Not solved.** The text for screen readers after every finished job is "The job finished. Validation results are below.", also when there are none. It goes into Open issues with the fix and is not changed here, because it is in `apps/web`.
 
-## D-075 CH-10: the build map is generated from PROGRESS.md
+## D-075 CH-8-NO-PREVIEW: a changed part gets its preview and its file, like a new part
+**Status:** accepted by the owner (2026-12-26), in chat, with option A, before the fix was built. Chore CH-8-NO-PREVIEW, branch `chore/CH-8-no-preview`, red tests `tests/api/test_preview_after_change.py` and `tests/api/test_preview_after_change_freecad.py`.
+
+**Context.** Found by the owner in the app: after a change the Preview tab says "No 3D preview for this result". A new part goes through `create_artifacts`, which records the native file, a STEP copy and the preview mesh. A change is applied by the change service, which saves the revision and records no artifact at all. So the Files tab is empty after a change too.
+
+**Proposal.**
+
+1. **When.** After the approved change is promoted, the change service exports the preview (`GLB`) of the same document it just saved, before the staging is removed. One more CAD call for each applied change, none for the analysis, a rejected change or `unchanged`.
+2. **A preview never stops a change.** If the export fails or the adapter has no preview meshes, the revision stays saved and the answer says "No 3D preview: ..." with the reason, as for a new part (D-028).
+3. **One file per revision:** `artifacts/<project>/<document>/<revision_id>.glb`. The preview of a new part is stored under the name of the part; writing there again would break the checksum of the older answer, and every answer in a chat keeps its own picture.
+4. **What the answer carries. Options:**
+   - **A. The preview and the native file (recommended).** The Preview tab shows the new shape and the Files tab offers the changed `.FCStd`. The native file is the stored revision itself, so it costs no CAD call, and the preview names it as its source, as D-028 says.
+   - B. As A, and a STEP copy too, exactly like a new part. One more CAD call for each change.
+   - C. Only the preview. The Files tab then lists the mesh and not the part.
+5. **Paths stay inside.** The view of the changes API (`/changes`) does not change and still holds no path. The change service hands the files to the agent separately; the request view shows them through the existing artifact and preview routes. Found while building: a change approved through `/changes` has no place to show a preview, so none is made there and it costs no extra CAD call.
+6. **Contract number: 1.38**, additive. C11: a finished `modify_parameter` request may carry the artifacts `native_revision` and `preview_mesh`. No new route, status, error code or migration.
+
+**Existing tests.** No existing test line should change. If one does, the build stops and the owner is asked.
+
+**Consequences.** Applying a change takes one more FreeCAD start. Answers from before this fix keep "No 3D preview", because nothing is made afterwards for them. The web page needs no change: it already shows a preview when the answer has one, and takes the size from it when the report has none.
+
+**Rejected.** Making the preview when the page asks for it (starts CAD from a read, and the file would have no recorded checksum). Showing the preview before approval (useful, but a feature of its own).
+
+**Not solved.** The change page outside the chat has no 3D view.
+
+## D-076 CH-10: the build map is generated from PROGRESS.md
 **Status:** proposed (2026-12-26). The owner asked in chat for the map in the main project, changing by itself when work is finished. Chore CH-10, branch `chore/CH-10-build-map`. No contract change, no app code changed.
 
 **Context.** The map was a page made by hand on 2026-12-25. CH-8 was finished the same night, so the page was wrong the next morning.
 
-1. **One source.** States, dates, counts, needs and the next step come from PROGRESS.md: the ledger, and the first word of a chore in Open issues (DONE, RESOLVED or Fixed, IN PROGRESS, else open). Nothing in the page or in `content.json` repeats them.
+1. **One source.** States, dates, counts, needs and the next step come from PROGRESS.md: the ledger, and the rows of Open issues (done when the text or the planned fix starts with DONE, RESOLVED, Fixed or Closed; IN PROGRESS; else open). Nothing in the page or in `content.json` repeats them.
 2. **Words apart.** `docs/build-map/content.json` holds the plain words. A limit, a problem or a decision there names a feature or an issue and disappears when that is done. A feature without words is shown with its ledger title.
 3. **A generated file, not a live read.** A page opened from disk may not fetch PROGRESS.md, so `scripts/gen_build_map.py` writes `data.js`, like the capability matrix. Same input, same file: no clock, no git hash.
 4. **The commit hook runs it** when PROGRESS.md, the map or the screenshots are in the commit, and adds the result to that commit. `tests/unit/test_build_map.py` fails when the map is stale, for clones without the hook.
@@ -1417,3 +1442,168 @@ Decision:
 **Rejected.** A GitHub Action that commits to `main` (pushes to `main` need the owner). A page inside the web app.
 
 **Not automatic:** the test counts and a track step without an id (the demo video) are written by hand in `content.json`, with their date.
+
+## D-077 F57-LIVE-CHANGES: a change shows on the same part in the FreeCAD window, and earlier versions open beside it
+**Status:** accepted by the owner (2026-12-26), in chat, before anything was built. Branch `feature/F57-live-changes`. (D-076 is left free for the build map of pull request 7, which first used D-075 too.)
+
+**Context.** The owner wants a part to be made, changed and looked back at in one FreeCAD window. Today the window draws new parts only. A change is made and checked in the background on a saved copy, so the window keeps the old size. The add-on cannot open a saved part, does not know which part and version a tab shows, and refuses `modify_parameter`, although it holds the code for it.
+
+**Proposal.**
+
+1. **Save first, then show.** The change runs as today: trial, approval, second run, checks, new revision, preview. Only then the same steps are done in the window. The window never decides whether a change is saved. (The earlier idea in Open issues was the other way round: draw in the window, then save. Then a closed window or a hand edit would stop a change that is right.)
+2. **Same part, same tab.** When the tab still shows the version the change started from, each new size is applied there, one undo entry for each size, with the usual pause. Afterwards size and volume are compared with the saved revision. If they differ, the steps are undone and the saved revision is opened in a new tab.
+3. **The tab says what it shows:** "mounting_plate r0002". After a new part is saved, its tab gets its name and version too.
+4. **Work done by hand is never touched.** If the tab was changed since the app last drew in it (also by Ctrl+Z), or is being edited, it stays as it is, and the new version opens in its own tab. The same when the tab was closed or FreeCAD was restarted.
+5. **Earlier versions.** The History tab of the web page gets a button "Open in FreeCAD" for every version. It opens a copy in its own tab, for example "mounting_plate r0001", beside the present one. A version that is already open and not changed is brought to the front. Nothing in the project changes, and work in an opened copy is not read back.
+6. **When.** Only with the switch "Draw in my FreeCAD window" on and `CADSTUDIO_LIVE_HOME` set. If the window cannot show the change, the change stays saved and the answer says why ("Not shown in FreeCAD: ...").
+7. **Files.** No message carries a path (C23 stays). The app puts a copy into the shared folder `documents` and names it with size and SHA-256; the add-on compares both before it opens the file. Only revisions of parts the studio made are opened, never an uploaded file or a revision that comes from one, because a full FreeCAD window opens such a file with more rights than the background process.
+8. **Contract number: 1.39**, additive. C23: messages to name a tab, to open a saved version and to apply a change. C11: one route that opens a revision in the window, and the note in `limitations`. The protocol number stays 1; the app reads `addon_version` from `hello` and says "Run the install script again" to an older add-on. No migration, no new error code.
+
+**Order of building.** (a) name the tabs and show changes, (b) open earlier versions. Each part: red tests first with the fake add-on, then in a real FreeCAD window. The tests in `tests/gui` open a window of their own; the owner is asked before each run.
+
+**Measured before building** (background FreeCAD 1.1.4): a change on the drawn document is one undo entry, undo gives back the exact old volume, and a saved part can be opened and changed without touching the first one. **In a real window** (`tests/gui/test_live_changes_window.py`): the same tab, a tab changed by hand, a closed tab, three sizes at once.
+
+**Found while building.** The copy put into the shared folder is removed again when it was not opened. Whether the studio made a part is read from its revisions: each needs operation ids and no import provenance. Every copy gets a file name of its own, because FreeCAD answers a second open of the same file with the tab that is already there, also when it was changed by hand. The server cannot see the switch of the chat (it lives in the browser), so the web page keeps the button off while the switch is off; the route itself checks the rights and `CADSTUDIO_LIVE_HOME`.
+
+**Existing tests.** No existing test line should change. If one does, the build stops and the owner is asked.
+
+**Consequences.** The add-on must be installed again, with the owner's approval. A change takes a moment longer when the switch is on.
+
+**Rejected.** Reading the part back from the window as the new revision (hand edits would get in unchecked). Closing the old tab and opening the new version each time (simple, but the part does not change before the eyes, and undo is lost).
+
+**Left for later.** "Go back to version 1" as a sentence in the chat, which saves a new revision equal to the old one. Taking over work done by hand (F52). Drawings and assemblies in the window.
+
+## D-078 F36, session 1: cloud models over plain HTTP, and models are measured with fixed cases
+**Status:** Accepted by the owner in chat (2026-12-26), on condition that the known limits below are written here and in the limitations page.
+Date: 2026-12-26 · Feature: F36
+
+**Context.** The cloud providers were stubs, and the quality of a model was known only from the 22 golden cases.
+
+**Decision.**
+
+1. **No vendor SDK.** `httpx` is there already. One module per interface: Anthropic Messages, and OpenAI chat completions, which also serves other hosts and local servers (`openai_compatible`). `providers/cloud.py` stays as the old import path.
+2. **Local means this machine.** `openai_compatible` is local only on a loopback address; Anthropic is always external, also behind a local proxy. Other addresses need `https`. Redirects are not followed.
+3. **A strict copy of the schema is sent** (`llm_gateway/schema.py`): no limits, every property required, null for "not stated". The answer is still checked with the original model. An optional number that cannot be null is refused, because the model would have to invent it.
+4. **No switch to another model.** A refusal or a cut-off answer is `LLM_OUTPUT_INVALID` with a reason. An answer that the vendor threw away (`schema_not_met`) is asked for once more.
+5. **Vendor error texts are never shown**, because they can quote the request. Only the vendor's error code is.
+6. **Evaluation** (`python -m agent_core.eval`): 22 golden and 50 new cases, committed before any model ran on them. What a text states is written down for each case, and any other value counts as invented. The model alone and the agent after its checks are scored apart. A paid run stops before a call that could exceed the limit.
+7. **CH-6-CONFLICT.** Code reads a second value for the same length in two forms: right after the first ("10 cm long (120 mm)", "120 mm, i.e. 6 in"), and in a later sentence ("The height should be 35 mm"). Equal values are not asked, and up to 0.5 mm of rounding is accepted between metric and inches. "From the corner" is recorded as `plate_corner` when the model says `plate_edges`; the holes are the same.
+8. **A new part from the person's words** (`121da80`). When the model says "change a parameter" but the text names a shape and gives all its dimensions, it is a new part (`new_part_intent`). Case `conflict_box_height`.
+
+**Consequences.** The gate `allow_external_data_transfer` stays false and Ollama stays the default. Contracts 1.40, additive. No new dependency.
+
+**Not done.** No cloud model was called: the owner has no API key. The cloud providers are tested against a scripted server only.
+
+**Known limits** (named by the owner as the condition of the acceptance). The rule "a cloud model answers only with the server setting, the consent of the project and a daily budget" holds for the app. Three things are outside of it:
+
+- the command-line agent (`python -m agent_core.cli`) has no project: it checks the server setting only, with no consent and no budget;
+- the measuring tool (`python -m agent_core.eval`) has its own switch `--allow-external`, which does not look at the server setting. It sends only the made-up texts of the test cases, and stops at `--max-cost-usd`;
+- an Ollama or a proxy on this computer counts as local, even when it passes the text on to a cloud model (F36-LOOPBACK).
+
+**Rejected.** Vendor SDKs (two dependencies for one call each). Asking a second model when the first refuses (the measured model would not be the one that answers).
+
+## D-079 F36, session 2: a project chooses its model, and pays from a daily budget
+**Status:** Accepted by the owner in chat (2026-12-26), on the same condition as D-078, and with the change that a cloud model is always chosen by name.
+Date: 2026-12-26 · Feature: F36
+
+**Context.** The model was one setting for the whole server. A cloud model costs money and receives the text of requests, so each project has to decide, and jobs run at the same time.
+
+**Decision.**
+
+1. **Two gates.** A cloud model answers only when the server file has `allow_external_data_transfer: true` and the project has `allow_external: true`. The project must also **name** the model: with "server default" only local models answer, whatever consent and budget say, because the default can change later without anyone in the project knowing.
+2. **Only what the server file offers.** A cloud entry needs a price and an output limit, and the project a daily budget; otherwise the cost could not be limited. A project may lower the output limit, not raise it. An entry that was removed from the file is an error, never another model.
+3. **Reserve, then pay.** Before a cloud call the most it can cost is written to `llm_calls`; the real cost replaces it afterwards. The transaction first writes to the settings row, which makes other jobs wait, so two jobs cannot spend the same money. When nobody knows whether a call was billed (a lost connection, a crash), the reserved amount stays. The day is the UTC day.
+4. **An empty budget is `RATE_LIMITED`, not retryable,** `details.reason=budget_exceeded`. There is no silent change to a local model: the person would not know who answered.
+5. **The ledger has no text.** Counts, cost, time and outcome only.
+6. **`step` instead of `prompt_id` and `prompt_version`** (differs from the spec): the ledger sits below the prompts and knows only the name of the answer's schema. The prompt versions are in the audit log of the request.
+7. **Roles.** `settings.read` and `settings.write`: admin and owner. `usage.read`: reviewer, admin and owner. An engineer has no access to costs. Every member sees whether the project's model is local or in the cloud, because the text they type goes there.
+
+8. **Migration 0011** (F36-PG-STATUS, approved by the owner in chat): `execution_jobs.status` holds 32 characters instead of 16. `approval_required` and `needs_clarification` did not fit, so on PostgreSQL no request could wait for a person. `tests/unit/test_job_status_column.py` compares every column that has a fixed list of values with the longest one. On SQLite the table is rebuilt with the foreign keys at rest and every link checked. The downgrade is refused on PostgreSQL while a paused job exists.
+
+**Consequences.** Migration 0010, two new tables. Contracts 1.41, additive. Every model call for a project writes two short transactions. Costs are estimates from the list price in the server file; the invoice counts.
+
+**Existing tests.** Three fixed lists have the new names, four added lines, approved by the owner: the table set in `test_persistence.py`, the id prefixes in `test_common_ids.py`, and the request bodies in `test_auth.py`.
+
+**Known limits** (named by the owner as the condition of the acceptance). The rule "a cloud model answers only with the server setting, the consent of the project and a daily budget" holds for the app. Three things are outside of it:
+
+- the command-line agent (`python -m agent_core.cli`) has no project: it checks the server setting only, with no consent and no budget;
+- the measuring tool (`python -m agent_core.eval`) has its own switch `--allow-external`, which does not look at the server setting. It sends only the made-up texts of the test cases, and stops at `--max-cost-usd`;
+- an Ollama or a proxy on this computer counts as local, even when it passes the text on to a cloud model (F36-LOOPBACK).
+
+**Rejected.** A budget checked after the call (two jobs can pass together). Keys entered in the web page (keys stay in the server's environment).
+
+**Not done.** No cloud model was called. All tests use scripted models.
+
+## D-080 F58: an assistant can propose, answer and read; a person approves
+**Status:** accepted by the owner (in chat, 2026-12-26).
+Date: 2026-12-26 · Feature: F58
+
+**Context.** Claude and other MCP clients should be able to ask for parts. An assistant can be wrong, or misled by a text it read. The approval gate must hold also when the assistant tries to go around it.
+
+**Decision.**
+
+1. **A token of its own**, not the person's session: `cas_...`, 90 days, stored as SHA-256, revocable, for one organization.
+2. **Two closed gates.** The routes an assistant may call are a list (`ASSISTANT_ROUTES`), checked where a request becomes a `Principal`; the actions are a second list (`ASSISTANT_ACTIONS`), checked where a `Scope` is made. The first is needed because an action can cover more than one thing: `request.clarify` also decides drawing values, which is a person's confirmation. Both are tested from the code: every value of `Action`, every route of the app.
+3. **An assistant's request always waits for a person**, also with low-risk auto-run. The name of the assistant is on the approval card and in the audit log.
+4. **Only its own requests.** Answers to the questions of a person's request would stand in a plan that names no assistant.
+5. **Only its own conversation.** The chat page decides about the last request of a conversation. In a conversation that a person has open, an assistant could have put another plan under the Approve button.
+6. **Only the default CAD system or the live view.** Another one could send the part to an outside service.
+7. **Local mode is refused** on both sides. There a call needs no token, so an assistant with a shell could approve. The MCP server finds out by asking for the project list without a token.
+8. **The MCP server is a thin HTTP client** (`mcp_server/`, SDK `mcp==2.4.1`, stdio only). It imports nothing of the backend, so authorization stays in one place.
+9. **A repeated proposal is the same request while the first is open.** MCP clients repeat a call when an answer takes long.
+
+**Consequences.** Migration 0012. Contracts 1.42, additive. Ten packages in `requirements-mcp.txt`, all pinned so that the audit sees them; `requirements-dev.txt` includes them, so CI runs the MCP tests. The server itself does not need them. A request that a person makes and an assistant's request look the same to the agent, apart from the approval.
+
+**Existing tests.** Three fixed lists got one new name each: the tables in `test_persistence.py` and the id prefixes in `test_common_ids.py` and the known route parameters in `test_cross_project.py`. All three approved by the owner in chat, 2026-12-26.
+
+**Rejected.** One MCP tool per CAD step (approval covers a whole plan). The person's own token in the MCP client (it could approve). A foreign key on `agent_requests.assistant_token_id` (SQLite would rebuild the table; tokens are never deleted).
+
+## D-081 F58-PART-NAME: a new part gets the name the request says, or the person is asked
+**Status:** accepted by the owner (in chat, 2026-12-26), with contract 1.43 and the points 7 and 8.
+Date: 2026-12-26 · Chore: F58-PART-NAME
+
+**Context.** Asked for `security_test_block`, the studio planned `box_6` and did not say why. `build_cad_ir` names a new part by its kind plus the next free number; it never reads a name, and the intents for new parts have no field for one. So since F10, with and without MCP.
+
+**Decision.**
+
+1. **Code reads the name from the request text, not the model.** Fixed phrases: "named X", "called X", "name it X", "call it X", "with the name X", also with quotes. A name that only the model or an attachment says is not used. The prompts do not change.
+2. **A valid, free name is used exactly as written.** The rule is the existing `check_name`: letters, digits, `_` and `-`, at most 80 characters, no reserved device name.
+3. **Otherwise the person is asked** and nothing is planned: the name is taken, is not allowed, has no clear end ("named security test block"), or the request says two names. The question gives the reason and offers free names. It is never replaced, shortened or numbered without a word. An answer is checked in the same way.
+4. **The plan says it.** When the part gets another name than the request said, `limitations` has a line: the name, that it was not used, and why.
+5. **No name in the request:** as today (`box`, `box_2`), and no question.
+6. **A name taken between plan and approval:** as today, `CONFLICT`; the existing part does not change.
+7. **Words that are no names** (addition of the owner). "after", "as", "by", "like", "the", "a", "an", "this", "that", "it", "something" and similar words after one of the phrases are not taken as the name; the person is asked. "A box named after the customer" does not give a part called `after`.
+8. **A naming word that is not understood** (addition of the owner). When the request has a naming word (name, title, label, call and their forms) in another form than the listed phrases, for example "name the part cover_a", and no name was read, the person is asked. The part is not numbered without a word.
+
+**Contract (1.43, additive).** C9 and C11: the question field `document_name` can now also come for `create_box`, `create_cylinder` and `create_mounting_plate`, with free names in `choices`. C12: the line in `limitations`, so it is part of the plan hash that is approved. No new error code, route, table or MCP tool.
+
+**Consequences.** `IntentSpec` gets optional fields, which are never asked when they are absent and are not listed to the model. The question card shows names as they are written; today it would show `cover_a_2` as "Cover a 2".
+
+**Known limits.** "A box named bracket" is still refused by the shape guard (D-071), openly. Names that differ only in upper and lower case count as different, as today; on a file system that ignores case (Windows) they would collide. Logged for F51, no fix now. The phrases are English.
+
+**Rejected.** The model reports the name (it rewrites and invents names, and the prompt would have to be measured again). Number a taken name and only note it (the person looks for the part under the wrong name). Turn "cover plate" into `cover_plate` without asking.
+
+## D-082 F57-REFUSAL-HINT: a failed request can say why with a fixed reason
+**Status:** accepted by the owner (in chat, 2026-12-27), with contract 1.44 and point 6 (an old refusal shows the new text when its chat is opened again).
+Date: 2026-12-27 · Chore: F57-REFUSAL-HINT
+
+**Context.** Asked for an L-shaped bracket, the chat says "The connected CAD system cannot do this yet. Change the request or pick another CAD system." The limit is the studio's; another CAD system does not help. The web app has one text per error code, and `CAPABILITY_UNSUPPORTED` has several causes. The agent knows the cause (`details.reason`), but `public_error` sends only `code`, `message` and `retryable`, and C11 has no `details`.
+
+**Decision.**
+
+1. **One optional field, `reason`,** in the `error` of a failed request: in the request view, in the job view and in the `failed` event of the job. It is absent when there is nothing to say; it is never `null`.
+2. **Only fixed values, from a closed list in the code.** A value that is not on the list is not sent. No other part of `details` is sent. So no user text, model text, path or limit can leave the server this way.
+3. **Two values,** both with the code `CAPABILITY_UNSUPPORTED`:
+   - `unsupported_shape`: the request asks for a shape or feature that the studio cannot build ("L-shaped").
+   - `no_shape_named` (new): the request names no shape that the studio can build ("length 120 mm, width 80 mm, height 40 mm"). It takes the same path in the code (`shape_problem`) and has `unsupported_shape` as its internal reason until now.
+4. **The web app chooses the text by the reason.** Why, for both: "This is a limit of the studio, not of the CAD system." Next, for `unsupported_shape`: "Describe one of the shapes above, with its dimensions."; for `no_shape_named`: "Name the shape you want, with its dimensions." The server's message stays the headline and lists the shapes.
+5. **Every other case keeps its text:** another code, no reason, or a reason that the web app does not know.
+6. **Requests refused before this change.** The run in the store already has the internal reason, so an old refusal shows the new text for `unsupported_shape` when its chat is opened again. An old request without a shape shows that text too, because its stored reason is `unsupported_shape`; the headline above it still asks for the shape. Nothing in the store is rewritten. The job views and events that are already stored stay without `reason`.
+
+**Contract (1.44, additive).** C2: the value `no_shape_named`. C11: the optional `reason` in the `error` of the request and job views. The error envelope of HTTP answers keeps exactly its four keys. The payload of the `failed` event carries the same `error`. No new error code, route, table, migration or MCP tool.
+
+**Consequences.** Another cause can get its own text later: one value on the list and one text. The MCP tools do not change: their answer has the message, which already says what the studio can build.
+
+**Known limits.** A request that the model does not recognise at all ("Design a car.") is another path (`unsupported_intent`) and keeps the old text (Open issues, `F57-REFUSAL-INTENT`). The `failed` event of a job that fails by itself still carries `details`, as before (`F57-EVENT-DETAILS`).
+
+**Rejected.** Send all of `details` (it can hold limits, names and internal state). Recognise the server's sentence in the web app (it breaks without a word when the sentence changes). A new error code (every client would have to learn it, and the code is right).

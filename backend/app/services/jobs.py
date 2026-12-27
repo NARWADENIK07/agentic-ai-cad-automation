@@ -10,13 +10,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.app.auth.permissions import Action
+from backend.app.auth.permissions import Action, AssistantGrant
 from backend.app.core.runtime import ApiRuntime
 from backend.app.database.models import ExecutionJob
 from backend.app.jobs import EventType, JobStatus, JobStore
 from backend.app.jobs.states import TERMINAL, WAITING
 from backend.app.repositories.base import Scope
 from backend.app.repositories.runs import JobRepository
+from backend.app.services.agent_graph import public_error
 from backend.app.services.pagination import Page, paginate
 from backend.app.services.projects import ProjectService
 from common.errors import CADError, ErrorCode
@@ -27,9 +28,6 @@ MAX_TIMEOUT_SECONDS = 24 * 3600.0
 
 
 def job_view(row: ExecutionJob) -> dict[str, Any]:
-    error = row.error and {
-        k: row.error.get(k) for k in ("code", "message", "retryable")
-    }
     return {
         "id": row.id,
         "request_id": row.request_id,
@@ -38,7 +36,7 @@ def job_view(row: ExecutionJob) -> dict[str, Any]:
         "cancel_requested": bool(row.cancel_requested),
         "timeout_seconds": row.timeout_seconds,
         "result": row.result,
-        "error": error,
+        "error": public_error(row.error),
         "created_at": row.created_at,
         "updated_at": row.updated_at,
         "started_at": row.started_at,
@@ -57,9 +55,14 @@ def check_timeout(value: float | None) -> float | None:
 
 
 class JobService:
-    def __init__(self, runtime: ApiRuntime, actor: str) -> None:
+    def __init__(
+        self,
+        runtime: ApiRuntime,
+        actor: str,
+        assistant: AssistantGrant | None = None,
+    ) -> None:
         self.runtime, self.actor = runtime, actor
-        self.projects = ProjectService(runtime, actor)
+        self.projects = ProjectService(runtime, actor, assistant)
         self.store = JobStore(runtime.session_factory)
 
     # ---- enqueue (used by AgentRequestService) ---------------------------------------

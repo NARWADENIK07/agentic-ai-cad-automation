@@ -114,6 +114,7 @@ _FROM_CENTER = re.compile(
     r"\b(?:from|about|around|relative\s+to)\s+(?:[\w-]+\s+){0,3}?(?:cent(?:er|re)s?|middle)\b",
     re.I,
 )
+_FROM_CORNER = re.compile(r"\bfrom\s+(?:[\w-]+\s+){0,3}?corners?\b", re.I)
 _PAIRS_THEN_UNIT = re.compile(
     rf"(?:\s*(?:,|;|and\b|&)*\s*\([^()]*\))*(?:{_SEP}{_UNIT})?", re.I
 )
@@ -226,3 +227,113 @@ def edge_reference(text: str) -> str | None:
 def names_center(text: str) -> bool:
     """True when ``text`` measures from the center."""
     return _FROM_CENTER.search(" ".join(text.split())) is not None
+
+
+def names_corner(text: str) -> bool:
+    """True when ``text`` measures from a corner and names no edge."""
+    body = " ".join(text.split())
+    return _FROM_CORNER.search(body) is not None and "edge" not in body.lower()
+
+
+# ---- one length stated twice -------------------------------------------------------------
+_MEANS = r"(?:that\s+is|which\s+is|that's|i\.\s?e\.|ie\b|equals|=)[\s:,]*"
+_RESTATED = re.compile(
+    rf"(?P<words>(?:\s+[a-z]+){{0,3}}?)\s*(?:\(\s*(?:(?:{_MEANS}|or\s+))?({_NUM}){_SEP}({_UNIT})\s*\)"
+    rf"|,?\s*{_MEANS}({_NUM}){_SEP}({_UNIT}))",
+    re.I,
+)
+_SIDES = {
+    "long": "length", "length": "length", "wide": "width", "width": "width",
+    "thick": "thickness", "thickness": "thickness", "high": "height", "height": "height",
+    "tall": "height", "diameter": "diameter",
+}  # fmt: skip
+_MUST = r"(?:must|should|shall|has\s+to|needs\s+to)\s+be"
+_LATER = re.compile(
+    rf"\b(?:plate|box|block|cylinder|part|it)\s+{_MUST}\s+({_NUM}){_SEP}({_UNIT})\s+(long|wide|thick|high|tall)\b"
+    rf"|\b(?:the|its|plate)\s+(length|width|thickness|height|diameter)\s+(?:{_MUST}|is)\s+({_NUM}){_SEP}({_UNIT})",
+    re.I,
+)
+_SIDE_AFTER = re.compile(r"[\s-]*(long|wide|thick|high|tall)\b", re.I)
+_ROUNDING_MM = 0.5
+
+
+@dataclass(frozen=True)
+class Contradiction:
+    """Two different lengths in mm for one thing, and where the text (single spaces) says so."""
+
+    first_mm: float
+    second_mm: float
+    side: str | None  # "length", "width", ... when the words name it
+    use: str | None  # as in WrittenLength
+    start: int
+    end: int
+    words: str
+
+
+def _mm(number: str, unit: str) -> float:
+    return _value_of(number) * LENGTH_TO_MM[canonical_unit(unit) or "mm"]
+
+
+def _agree(first_mm: float, unit: str, number: str, second_unit: str) -> bool:
+    """Equal, or equal up to rounding when one is metric and the other is in inches or feet."""
+    units = {canonical_unit(unit), canonical_unit(second_unit)}
+    allowed = 1e-6
+    if len(units & {"in", "ft"}) == 1:
+        decimals = (
+            len(re.split(r"[.,]", number)[1]) if re.search(r"[.,]", number) else 0
+        )
+        allowed = min(0.5 * 10**-decimals * _mm("1", second_unit), _ROUNDING_MM)
+    return abs(first_mm - _mm(number, second_unit)) <= allowed + 1e-9
+
+
+def contradictions(text: str) -> list[Contradiction]:
+    """Lengths that ``text`` states twice with different values: "10 cm long (120 mm)", "the height should be 35 mm"."""
+    body = " ".join(text.split())
+    found: list[Contradiction] = []
+    sides: list[tuple[str, float, str, int, int]] = []
+    for m in _LENGTH.finditer(body):
+        if m.group(2) is None:
+            continue
+        first = _mm(m.group(1), m.group(2))
+        if side := _SIDE_AFTER.match(body, m.end()):
+            sides.append(
+                (
+                    _SIDES[side.group(1).lower()],
+                    first,
+                    m.group(2),
+                    m.start(),
+                    side.end(),
+                )
+            )
+        again = _RESTATED.match(body, m.end())
+        if not again:
+            continue
+        number, unit = (
+            again.group(2) or again.group(4),
+            again.group(3) or again.group(5),
+        )
+        if _agree(first, m.group(2), number, unit):
+            continue
+        named = [_SIDES[w] for w in again.group("words").lower().split() if w in _SIDES]
+        found.append(
+            Contradiction(
+                first, _mm(number, unit), named[0] if named else None, _use_after(body, m.end()),
+                m.start(), again.end(), body[m.start() : again.end()],
+            )
+        )  # fmt: skip
+    for m in _LATER.finditer(body):
+        side = _SIDES[(m.group(3) or m.group(4)).lower()]
+        number, unit = m.group(1) or m.group(5), m.group(2) or m.group(6)
+        for name, first, first_unit, start, end in sides:
+            if (
+                name == side
+                and end <= m.start()
+                and not _agree(first, first_unit, number, unit)
+            ):
+                found.append(
+                    Contradiction(
+                        first, _mm(number, unit), side, None, start, m.end(),
+                        f"{body[start:end]} ... {m.group(0)}",
+                    )
+                )  # fmt: skip
+    return found

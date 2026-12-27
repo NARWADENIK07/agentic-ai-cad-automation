@@ -1,7 +1,7 @@
 /** Pure helpers for the project screens (F18): who may do what, labels, diff summary. No React, no network. */
 import type { Diff, JobState, Role } from "../../services/admin-api";
 
-export type Capability = "create_project" | "import" | "rollback" | "cancel_job" | "create_drawing" | "edit_drawing" | "read_audit" | "manage_members" | "read_environment";
+export type Capability = "create_project" | "import" | "rollback" | "cancel_job" | "create_drawing" | "edit_drawing" | "read_audit" | "manage_members" | "read_environment" | "manage_models" | "read_usage";
 
 const RANK: Record<Role, number> = { viewer: 0, reviewer: 1, engineer: 2, admin: 3, owner: 4 };
 const NEEDS: Record<Capability, Role> = {
@@ -14,6 +14,8 @@ const NEEDS: Record<Capability, Role> = {
   read_audit: "reviewer",
   manage_members: "admin",
   read_environment: "admin",
+  manage_models: "admin",
+  read_usage: "reviewer",
 };
 
 /**
@@ -22,6 +24,7 @@ const NEEDS: Record<Capability, Role> = {
  */
 export function can(role: Role | string | null | undefined, capability: Capability): boolean {
   if (!role || !(role in RANK)) return false;
+  if (capability === "read_usage" && role === "engineer") return false; // the one action a reviewer has and an engineer has not
   return RANK[role as Role] >= RANK[NEEDS[capability]];
 }
 
@@ -51,6 +54,12 @@ export const JOB_TONE: Record<JobState, "neutral" | "selected" | "warning" | "su
 export const ROLE_LABEL: Record<Role, string> = { owner: "Owner", admin: "Admin", engineer: "Engineer", reviewer: "Reviewer", viewer: "Viewer" };
 
 export const KIND_LABEL: Record<string, string> = { initial: "Imported or created", promote: "Approved change", rollback: "Rolled back", overwrite: "Overwritten" };
+
+/** US dollars; small amounts keep enough digits to be more than zero. */
+export function formatUsd(value: number): string {
+  if (value === 0) return "$0.00";
+  return value < 0.0001 ? "under $0.0001" : `$${value.toFixed(value < 1 ? 4 : 2)}`;
+}
 
 export function formatWhen(iso: string | null | undefined): string {
   if (!iso) return "—";

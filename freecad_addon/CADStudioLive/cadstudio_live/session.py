@@ -7,11 +7,16 @@ needs from outside is given to it: a ``drawer`` (the only part that touches Free
 Rules: a message has exactly the fields of its type; only the operations in ``LIVE_OPERATIONS`` run; a message never
 carries a path; only a document that was created for the current run is touched; a finished step that is sent again
 returns its stored answer and draws nothing.
+
+A tab can be named after the saved revision it shows. ``show_revision`` then applies a change that the app has already
+saved, in that same tab. A tab that the person changed, or is editing, is never touched: the saved version opens in a
+tab of its own (D-077).
 """
 
 import hashlib
 import hmac
 import json
+import math
 import os
 import re
 import time
@@ -23,6 +28,8 @@ RUN_IDLE_SECONDS = (
     120.0  # a run that nobody continued for this long no longer blocks a new one
 )
 MAX_RUNS_KEPT = 20
+MAX_TABS_KEPT = 100
+MAX_CHANGES = 20
 SHOW_FACTOR = 3  # a sketch with its dimensions stays on the screen for this many pauses
 LIVE_OPERATIONS = (
     "create_sketch",
@@ -46,7 +53,19 @@ _FIELDS = {
     },
     "end_run": {"run_id"},
     "cancel": {"run_id"},
+    "name_tab": {"run_id", "revision", "title"},
+    "show_revision": {
+        "base",
+        "revision",
+        "title",
+        "changes",
+        "tolerances",
+        "expected",
+        "file",
+    },
 }
+_TITLE = re.compile(r"[A-Za-z0-9_-]{1,128} r[0-9]{4,9}")
+_DIGEST = re.compile(r"[0-9a-f]{64}")
 _NAME = re.compile(r"[A-Za-z0-9_-]{1,80}")
 
 
@@ -135,6 +154,51 @@ def _tolerance(tolerances, key):
     return float(value)
 
 
+def _number(value):
+    return (
+        not isinstance(value, bool)
+        and isinstance(value, (int, float))
+        and math.isfinite(value)
+    )
+
+
+def _title(value):
+    if not isinstance(value, str) or not _TITLE.fullmatch(value):
+        raise Refusal("INVALID_PARAMETERS", "The title is not allowed.")
+    return value
+
+
+def _changes(rows):
+    """The sizes to set, each ``{feature_id, parameter, value}`` with the value in mm."""
+    if not isinstance(rows, list) or len(rows) > MAX_CHANGES:
+        raise Refusal("INVALID_PARAMETERS", "The changes are not allowed.")
+    for row in rows:
+        if (
+            not isinstance(row, dict)
+            or set(row) != {"feature_id", "parameter", "value"}
+            or not _number(row["value"])
+        ):
+            raise Refusal("INVALID_PARAMETERS", "A change is not allowed.")
+        _name(row["feature_id"], "The feature id")
+        _name(row["parameter"], "The parameter")
+    return rows
+
+
+def _expected(value):
+    """``(size in mm, volume in mm3)`` of the saved revision."""
+    if not isinstance(value, dict) or set(value) != {"size_mm", "volume_mm3"}:
+        raise Refusal("INVALID_PARAMETERS", "The expected size is not allowed.")
+    size, volume = value["size_mm"], value["volume_mm3"]
+    if (
+        not isinstance(size, list)
+        or len(size) != 3
+        or not all(_number(v) for v in size)
+        or not _number(volume)
+    ):
+        raise Refusal("INVALID_PARAMETERS", "The expected size is not allowed.")
+    return size, volume
+
+
 def _sha256(path):
     digest = hashlib.sha256()
     with open(path, "rb") as handle:
@@ -156,6 +220,14 @@ class Run:
         self.cancelled = False
         self.ended = False
         self.touched = time.monotonic()
+
+
+class Tab:
+    """An open document that shows a saved revision."""
+
+    def __init__(self, handle, snapshot):
+        self.handle = handle
+        self.snapshot = snapshot  # what the app left there
 
 
 class Connection:
@@ -182,6 +254,8 @@ class LiveSession:
         self.pause_ms = pause_ms  # function -> milliseconds between two steps
         self.notify = notify
         self.runs = {}
+        self.tabs = {}  # revision id -> Tab
+        self.showing = None  # the change being shown
 
     # ------------------------------------------------------------ messages
     def handle(self, connection, line, reply):
@@ -203,6 +277,11 @@ class LiveSession:
                 answer = self._end_run(self._run(message))
             elif kind == "cancel":
                 answer = self._cancel(self._run(message))
+            elif kind == "name_tab":
+                answer = self._name_tab(self._run(message), message)
+            elif kind == "show_revision":
+                self._show_revision(message, reply)
+                return
             else:
                 self._step(self._run(message), message, reply)
                 return
@@ -246,6 +325,8 @@ class LiveSession:
         known = self.runs.get(run_id)
         if known is not None:
             return success({"run_id": run_id})
+        if self.showing is not None:
+            raise Refusal("RATE_LIMITED", "FreeCAD is showing a change.")
         now = time.monotonic()
         for run in self.runs.values():
             open_run = not run.ended and run.stopped is None
@@ -443,3 +524,184 @@ class LiveSession:
             self._stop(run, answer)
         for reply in step["replies"]:
             reply(answer, False)
+
+    # ------------------------------------------------- saved revisions (D-077)
+    def _remember(self, revision, handle, snapshot):
+        self.tabs[revision] = Tab(handle, snapshot)
+        while len(self.tabs) > MAX_TABS_KEPT:
+            del self.tabs[next(iter(self.tabs))]
+
+    def _label(self, handle, title):
+        """Name the tab. Returns its snapshot afterwards, because the name must not look like work by hand."""
+        self.drawer.label(handle, title)
+        return self.drawer.snapshot(handle)
+
+    def _name_tab(self, run, message):
+        revision = _name(message["revision"], "The revision")
+        title = _title(message["title"])
+        if run.current is not None:
+            raise Refusal("RATE_LIMITED", "A step is still being drawn.")
+        if run.stopped is not None or not run.steps:
+            raise Refusal("INVALID_OPERATION", "The run has no finished part.")
+        if not self.drawer.is_open(run.handle):
+            raise Refusal("SESSION_UNAVAILABLE", "The document was closed.")
+        try:
+            snapshot = run.snapshot
+            if self.drawer.snapshot(run.handle) == snapshot:
+                snapshot = self._label(run.handle, title)
+            else:
+                self.drawer.label(run.handle, title)
+        except Exception as exc:
+            raise self._unexpected(exc)
+        self._remember(revision, run.handle, snapshot)
+        return success({"revision": revision})
+
+    def _why_not(self, tab):
+        """Why the app may not draw in this tab, or ``None``."""
+        if tab is None or not self.drawer.is_open(tab.handle):
+            return "not_open"
+        if self.drawer.is_editing(tab.handle):
+            return "being_edited"
+        if self.drawer.snapshot(tab.handle) != tab.snapshot:
+            return "changed_by_hand"
+        return None
+
+    def _copy(self, file):
+        """The path of the copy that the app put into the shared folder, when it is the one it describes."""
+        if not isinstance(file, dict) or set(file) != {"name", "size_bytes", "sha256"}:
+            raise Refusal("INVALID_PARAMETERS", "The file is not allowed.")
+        if not isinstance(file["sha256"], str) or not _DIGEST.fullmatch(file["sha256"]):
+            raise Refusal("INVALID_PARAMETERS", "The file is not allowed.")
+        path = os.path.join(
+            self.documents_dir, _name(file["name"], "The file name") + ".FCStd"
+        )
+        try:
+            same = (
+                not os.path.islink(path)
+                and os.path.getsize(path) == file["size_bytes"]
+                and _sha256(path) == file["sha256"]
+            )
+        except OSError:
+            same = False
+        if not same:
+            raise Refusal("CONFLICT", "The file is not the one that was announced.")
+        return path
+
+    def _show_revision(self, message, reply):
+        base = message["base"]
+        if base is not None:
+            _name(base, "The revision")
+        revision = _name(message["revision"], "The revision")
+        if not isinstance(message["tolerances"], dict):
+            raise Refusal("INVALID_PARAMETERS", "Parameters must be an object.")
+        job = {
+            "base": base,
+            "revision": revision,
+            "title": _title(message["title"]),
+            "changes": _changes(message["changes"]),
+            "expected": _expected(message["expected"]),
+            "tolerances": (
+                _tolerance(message["tolerances"], "linear_mm"),
+                _tolerance(message["tolerances"], "volume_relative"),
+            ),
+            "file": message["file"],
+            "done": 0,
+            "reply": reply,
+        }
+        if self.showing is not None or any(
+            run.current is not None for run in self.runs.values()
+        ):
+            raise Refusal("RATE_LIMITED", "FreeCAD is drawing something else.")
+        try:
+            known = self.tabs.get(revision)
+            if known is not None and self._why_not(known) is None:
+                self.drawer.bring_to_front(known.handle)
+                reply(success({"shown": "already_open", "reason": None}), False)
+                return
+            self._copy(job["file"])  # a wrong file is refused before anything is drawn
+            tab = self.tabs.get(base) if base is not None else None
+            reason = self._why_not(tab)
+            if reason is None and job["changes"]:
+                self.drawer.bring_to_front(tab.handle)
+        except Refusal:
+            raise
+        except Exception as exc:
+            raise self._unexpected(exc)
+        self.showing = job
+        self.notify("showing", job["title"])
+        if reason is None and job["changes"]:
+            job["tab"] = tab
+            self.schedule(0, lambda: self._next_change(job))
+        else:
+            self._open_saved(job, reason or "not_open")
+
+    def _next_change(self, job):
+        """Set one size, then wait, so that the person sees each of them."""
+        tab = job["tab"]
+        try:
+            reason = self._why_not(tab)
+            if reason is not None:
+                self._open_saved(job, reason)
+                return
+            if job["done"] < len(job["changes"]):
+                try:
+                    self.drawer.change(
+                        tab.handle, job["changes"][job["done"]], job["tolerances"]
+                    )
+                except Exception as exc:
+                    self.notify("error", type(exc).__name__)
+                    self._take_back(job, "change_failed")
+                    return
+                job["done"] += 1
+                tab.snapshot = self.drawer.snapshot(tab.handle)
+                self.schedule(self.pause_ms(), lambda: self._next_change(job))
+                return
+            if not self._as_saved(job):
+                self._take_back(job, "result_differs")
+                return
+            snapshot = self._label(tab.handle, job["title"])
+            self.tabs.pop(job["base"], None)
+            self._remember(job["revision"], tab.handle, snapshot)
+        except Exception as exc:
+            refusal = self._unexpected(exc)
+            self._shown(job, failure(refusal.code, refusal.message))
+            return
+        self._shown(job, success({"shown": "same_tab", "reason": None}))
+
+    def _as_saved(self, job):
+        """Does the tab have the size and volume of the saved revision?"""
+        size, volume = self.drawer.measure(job["tab"].handle)
+        linear, relative = job["tolerances"]
+        wanted, wanted_volume = job["expected"]
+        return all(abs(a - b) <= linear for a, b in zip(size, wanted)) and abs(
+            volume - wanted_volume
+        ) <= relative * max(abs(wanted_volume), 1.0)
+
+    def _take_back(self, job, reason):
+        """Undo the sizes set so far, so that the tab shows its old version again, and open the saved one."""
+        tab = job["tab"]
+        if job["done"]:
+            self.drawer.undo(tab.handle, job["done"])
+        tab.snapshot = self.drawer.snapshot(tab.handle)
+        self._open_saved(job, reason)
+
+    def _open_saved(self, job, reason):
+        try:
+            handle = self.drawer.open(self._copy(job["file"]), job["title"])
+            self._remember(job["revision"], handle, self.drawer.snapshot(handle))
+        except Refusal as refusal:
+            self._shown(job, failure(refusal.code, refusal.message, refusal.details))
+            return
+        except Exception as exc:
+            refusal = self._unexpected(exc)
+            self._shown(job, failure(refusal.code, refusal.message))
+            return
+        self._shown(job, success({"shown": "new_tab", "reason": reason}))
+
+    def _shown(self, job, answer):
+        self.showing = None
+        if answer["ok"]:
+            self.notify("shown", job["title"])
+        else:
+            self.notify("stopped", answer["error"]["message"])
+        job["reply"](answer, False)

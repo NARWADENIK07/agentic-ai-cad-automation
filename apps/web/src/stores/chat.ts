@@ -37,6 +37,7 @@ interface ChatState {
   notice: string | null; // toast text for the last user action ("Approved")
   recents: Recent[];
   model: Diagnostics["model"];
+  usedModel: RequestView["model"]; // what answered the open request (F36)
   adapters: string[];
   adapter: string | null;
   live: LiveView | null; // null until the server has answered
@@ -65,7 +66,7 @@ const uid = (p: string) => `${p}-${++counter}`;
 
 const initial = {
   projectId: null, conversationId: null, requestId: null, jobId: null, lastSequence: 0, run: "idle" as Run, stream: "closed" as StreamState,
-  items: [] as ChatItem[], announcement: "", notice: null as string | null, loading: false,
+  items: [] as ChatItem[], announcement: "", notice: null as string | null, loading: false, usedModel: null as RequestView["model"],
 };
 
 export const useChat = create<ChatState>((set, get) => {
@@ -95,6 +96,7 @@ export const useChat = create<ChatState>((set, get) => {
     if (!projectId || !requestId) return null;
     try {
       const view = await chatApi.get(projectId, requestId);
+      set({ usedModel: view.model ?? null });
       useArtifacts.getState().show(projectId, view); // a finished result opens the artifact panel once (F17)
       return view;
     } catch {
@@ -148,7 +150,7 @@ export const useChat = create<ChatState>((set, get) => {
         if (view?.awaiting === "approval" && view.approval) {
           const approval = view.approval;
           patch((items) => items.map((i) => (i.kind === "plan" && i.decision === "pending" ? { ...i, decision: "edited" as const } : i)));
-          push({ id: `plan-${e.sequence}`, kind: "plan", requestId: view.id, approval, decision: "pending" });
+          push({ id: `plan-${e.sequence}`, kind: "plan", requestId: view.id, proposedBy: view.proposed_by?.name ?? null, approval, decision: "pending" });
           set({ run: "waiting" });
           say(COPY.planReady);
         }
@@ -233,10 +235,10 @@ export const useChat = create<ChatState>((set, get) => {
     if (v.awaiting === "clarification" && v.questions.length > 0) {
       out.push({ id: `clar-${v.id}`, kind: "clarification", requestId: v.id, questions: v.questions, answered: null });
     } else if (v.awaiting === "approval" && v.approval) {
-      out.push({ id: `plan-${v.id}`, kind: "plan", requestId: v.id, approval: v.approval, decision: "pending" });
+      out.push({ id: `plan-${v.id}`, kind: "plan", requestId: v.id, proposedBy: v.proposed_by?.name ?? null, approval: v.approval, decision: "pending" });
     } else if (v.plan) {
       const rejected = v.report?.outcome?.toLowerCase().startsWith("rejected") ?? false;
-      out.push({ id: `plan-${v.id}`, kind: "plan", requestId: v.id, approval: { plan: v.plan, plan_hash: "", policy: null }, decision: rejected ? "rejected" : "approved" });
+      out.push({ id: `plan-${v.id}`, kind: "plan", requestId: v.id, proposedBy: v.proposed_by?.name ?? null, approval: { plan: v.plan, plan_hash: "", policy: null }, decision: rejected ? "rejected" : "approved" });
     }
     if (v.report && v.awaiting === null) {
       const steps = buildOperations(v.report, v.plan);
@@ -261,7 +263,7 @@ export const useChat = create<ChatState>((set, get) => {
       if (e instanceof ApiError && e.code === "APPROVAL_REQUIRED") {
         // the plan changed since it was shown: show the new one instead of approving blindly
         const view = await fetchView();
-        if (view?.approval) push({ id: uid("plan"), kind: "plan", requestId: view.id, approval: view.approval, decision: "pending" });
+        if (view?.approval) push({ id: uid("plan"), kind: "plan", requestId: view.id, proposedBy: view.proposed_by?.name ?? null, approval: view.approval, decision: "pending" });
       }
       failFrom(e, null);
       throw e;
@@ -334,7 +336,7 @@ export const useChat = create<ChatState>((set, get) => {
         const target = drawLive && live?.available ? LIVE_ADAPTER : adapter;
         const accepted = await chatApi.create(projectId, body, conversationId, crypto.randomUUID(), target ?? undefined);
         chain = Promise.resolve();
-        set({ conversationId: accepted.conversation_id ?? get().conversationId, requestId: accepted.id, lastSequence: 0 });
+        set({ conversationId: accepted.conversation_id ?? get().conversationId, requestId: accepted.id, lastSequence: 0, usedModel: null });
         startStream(accepted.job_id, 0);
         void get().refreshRecents();
       } catch (e) {
@@ -423,7 +425,7 @@ export const useChat = create<ChatState>((set, get) => {
         const active = last.job_status === "queued" || last.job_status === "started";
         const items = views.flatMap((v, n) => (active && n === views.length - 1 ? itemsFromView({ ...v, awaiting: null, report: null, plan: null, error: null }).slice(0, 1) : itemsFromView(v)));
         const run: Run = active ? "running" : last.awaiting ? "waiting" : "idle";
-        set({ items, requestId: last.id, jobId: last.job_id, run, loading: false });
+        set({ usedModel: last.model ?? null, items, requestId: last.id, jobId: last.job_id, run, loading: false });
         if (last.job_id) {
           if (active) startStream(last.job_id, 0);
           else {
