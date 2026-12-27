@@ -52,6 +52,11 @@ What does not work yet or has not been checked, in plain words. The security reg
 - **Reading a drawing:** only page 1 is read. Roles are guessed for the length and one hole diameter; you say what the other
   values are. A lost diameter sign can turn `Ø6.00` into a plain `6.00`, so compare every value with the sheet. A reading that has
   started cannot be interrupted; it ends first and is then thrown away. Not verified on Windows.
+- **An answer from your documents can be true and still not answer your question.** The app finds a sentence on the same subject and shows it. Two examples
+  from our last test: asked "what is done with plates that fail the incoming inspection", it said that thin plates are rejected, not what happens to them
+  afterwards. Asked "who empties the cabinet filter", it said that the filter is emptied every Monday, not who does it (with one of the two search methods).
+  In that test the app wrongly answered 2 of 10 such questions with offline search and 1 of 10 with the default search; the goal was at most 1 of 10 with
+  each, so **the goal was not met**. Read the passage under the sentence.
 - **Answers from documents:** written only by a model on this computer; with a cloud model you see the closest passages. The app checks that every sentence
   cites a passage and that its numbers stand there, not that the passage really says the sentence. The same model then looks once more whether the answer gives what you asked; it can be wrong, and it can hold back a good answer. A question with "how many" or "in millimetres" gets "not found" when the answer states no number. Open the passage before you use a value. Search can miss
   the right passage. A question about a CAD part, for example "what is the size of the bracket?", is looked up in the documents too and gets "not found". So does an everyday question, for example about the weather, when the project has documents.

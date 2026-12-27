@@ -209,7 +209,7 @@ Open a project and choose **Knowledge**. Everyone can read there; an engineer or
 1. **Add documents:** PDF, Word, Markdown or text files, up to 20 MB each. A file is listed as "Indexing" until it can be searched. When it cannot be
    read, the page says why and keeps nothing. PDF and Word files need the optional packages in `requirements-knowledge.txt` (not in the container image).
 2. **Show passages** shows the text as the app read it. **Search the documents** finds the closest passages; they may not be relevant.
-3. **Ask in a chat,** for example "What do our shop rules say about burrs?". The passage behind each sentence is shown under it. Read it: it may not answer your question, even when the sentence is true.
+3. **Ask in a chat,** for example "What do our shop rules say about burrs?". The passage behind each sentence is shown under it. **An answer can look relevant and still not answer your question, so read the passage.**
    When the documents do not answer the question, the chat says so. An answer never sets a dimension: type the value in your next request.
 
 Answers are written only by a model on this computer. With a cloud model, your documents are not sent and you see the closest passages. Assistants
