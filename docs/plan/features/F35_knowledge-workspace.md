@@ -200,7 +200,49 @@ The 17 new unanswerable questions (`u01` to `u17`):
 
 ## 8. Handoff
 
-Record in PROGRESS: evidence per platform, the measured numbers of section 6, open issues found, and which later features this unblocks.
+Closed on 2026-12-27 as built, **with the acceptance mark not met** (stopping rule of D-086).
+
+**For later features**
+
+- Path of a question: `classify_intent -> answer_question -> END`; also a refused plain question (`intent.look_up`) and a plain question that the model calls a change. Code: `agent_core/knowledge_answers.py`, `agent_core/graph/nodes/answer.py`; prompts `answer_question.v1`, `check_answer.v1`.
+- Order of the checks: `is_local` first; then `refusal` (citations, numbers), `without_repeats`, `lacks_the_number`, the second look. An answer is text for the screen: no requirement, plan or later prompt reads it.
+- Passages go to a local model only (D-a, D-084 point 2). Widening it, the 8 passages sent and the 5 shown need a new decision of the owner.
+- An order to build something that cannot be built is refused by code for every reply of the model: `shape_problem`, `refused_build`, `refused_new_part` (`agent_core/requirements/shapes.py`). When an intent is added, look at all three.
+- A small change of an intent description moves other requests: `q01` changed its intent that way. Run the 71 classification cases and the 30 questions after such a change.
+- `POST /knowledge?wait=false` is a job (`knowledge_ingest`). The view of an assistant token always has `answer: null`.
+- The default search is `nomic-embed-text` over Ollama; `CADSTUDIO_KNOWLEDGE_EMBEDDER=hashing` works offline.
+- `scripts/f35_answers.py` has `RUN = 3`; there is no run 4 for these marks.
+
+**Evidence:** Linux, FreeCAD 1.1.4; the numbers are in the ledger row of PROGRESS. FreeCAD parts: core 19, adapters 109 (1 skipped), drawings 126, API 49, flows 12. **Not run:** Windows, `freecad_gui`, paid models, live Onshape, PostgreSQL, CI. **Open issues:** F35-ANSWER-BESIDE, F35-UNRELATED-ITEM.
+
+**Definition of done:** every point is met on Linux except the acceptance criteria of section 6, which were missed in all three runs. The owner decided to close on that basis (D-086).
+
+### History of the build and the acceptance runs (moved from PROGRESS at closing)
+
+- **Done, session 1 (backend):** `6a63a6c` the cited answer (validator, node, request view, message, rules for assistants); then the upload job (`?wait=false`, `indexing`), ADR D-084, contracts 1.46, OpenAPI and `api-schema.ts`.
+- **Done, session 2 (web):** the Knowledge page, the answer card (live and in a reopened chat), user guide, known limits. Found and fixed on the way: `services/knowledge.py` could not be imported first (a circle made by the upload job).
+- **Tests on this code:** without FreeCAD 3766 passed, 22 skipped, 3 expected failures, none of the skips or expected failures new (11 tests that open a FreeCAD window, 3 that need a paid cloud model, 8 others); Vitest 250 passed; Playwright 156 different tests passed (155 in the full run; one new test had a wrong expected file name, was corrected and passed with the 12 of its file). No picture baseline changed. ruff, format, `tsc`, OpenAPI clean. **Not run yet:** FreeCAD, a live model on the final code.
+- **Acceptance runs, 2026-12-27: NOT PASSED** (`reports/F35_answers.md`, raw rows in `reports/F35_runs/`, measured commit `8121ed5`, each run made once). Both search methods: 0 uncited sentences (pass), 10 of 10 answerable (pass), **17 of 20 `not_found`, mark 18 (missed)**. Classification: 71 of 71 before, **70 of 71 after (missed)**.
+  - `n01`, `n03`: `classify_intent` calls them `unsupported`, so the request is refused before the documents are searched. The trial did not show it, because it asked the answer step directly.
+  - `u13` (for how many years are certificate sheets kept): answered with a true, cited sentence that does not answer the question. The check cannot see that (K5).
+  - `unsupported_weather`: now read as a question about documents (K3 had seen it).
+  - Seen in the answers, not measured by a mark: the same sentence is shown up to four times (`q10`, nomic), and some items do not belong to the question (`q05`, `q10`).
+- **Repairs of D-085 built, 2026-12-27** (accepted by the owner: 1A, 2B on a condition, 3A; contracts 1.47). Tested with a scripted model only; no real model was called. The bracket of the owner's condition is refused with `unsupported_shape` when the model calls it a box, plate, cylinder, `unsupported`, a question, or is unsure (corrected: not when it is sure of `modify_parameter` or `inspect_document`, see D-086); that needed a code rule of its own (`refused_build`), see D-085 "As built".
+  - Tests on this code, without FreeCAD, Ollama and paid models: 3844 passed, 20 skipped (11 open a FreeCAD window, 9 others: missing optional packages, no Onshape account, checks that do not apply), 3 expected failures, 0 failed. Vitest 250 passed, Playwright 156 passed, no picture baseline changed. ruff and format clean.
+- **Acceptance run 2, 2026-12-27: NOT PASSED** (`reports/F35_answers.md`, commit `d2ff9aa`, each part made once, `llama3.1:8b` only). Run 1 stays listed as missed.
+  - Marks met: 30 questions with `hashing` (0 uncited, 19 of 20 `not_found`, 9 of 10 answered) and with `nomic` (0 uncited, 18 of 20, 9 of 10); classification 71 before, 71 after.
+  - **Mark missed: confirmation set, 7 of 10 `not_found` with both search methods (mark 9).** `c03`, `c06`, `c07`: true, cited sentences on the same subject that do not give what was asked. The second look (1A) let them through, and `u13` too with `nomic`.
+  - **New since run 1:** `q01` (how far should a hole be from the edge of the plate) is classified `modify_parameter` and gets a clarification question instead of its answer, in both runs. The intent description changed in between (2B); that this is the cause is not proven.
+  - 3A: no exact repeat is shown any more; `q07` and `c06` still show a part of a sentence beside the whole one, `q05` and `q10` (nomic) unrelated ones.
+- **Repairs of D-086 built, 2026-12-27** (accepted by the owner: 1A with the bracket gap, 2A, 2B; contracts 1.48). Scripted model only; no real model was called. Details: D-086 "As built".
+  - Tests on this code, without FreeCAD, Ollama and paid models: 3905 passed, 20 skipped, 3 expected failures, 0 failed. Vitest 251 passed, Playwright 156 passed, no picture baseline changed. ruff, format and `tsc` clean.
+- **Acceptance run 3, 2026-12-27: one mark missed** (`reports/F35_answers.md`, measured code `5443b2b`, results `0e81276`, each part made once, `llama3.1:8b` only).
+  - **Confirmation set `c11`-`c20`, mark at least 9 of 10 `not_found` per search method: `hashing` 8 of 10 (missed), `nomic-embed-text` 9 of 10 (met, with nothing to spare).** Wrongly answered: `c11` with both, `c12` with `hashing`.
+  - Every other mark of run 3 is met, with both search methods: 0 uncited sentences, 19 of 20 `not_found`, 10 of 10 answered; classification 71 before, 71 after.
+  - **The product default is `nomic-embed-text`** (`CADSTUDIO_KNOWLEDGE_EMBEDDER` is `ollama` when not set); `hashing` is the offline choice. In run 3 the default met every mark. In runs 1 and 2 it missed one each (17 of 20; 7 of 10). The acceptance asks for both methods, so it is not met.
+  - **By the stopping rule of D-086, F35 closes as built (code `5443b2b`), with the acceptance mark not met.** Runs 1 and 2 were missed too. No mark was lowered and there is no run 4.
+  - **How far the numbers can be trusted.** The confirmation questions were written knowing the earlier misses, so they are new to the model but not blind; the 30 questions had been seen since run 1. The first small trial (spec, K2: 10 of 10 unanswerable questions right) overstated the quality: it asked the answer step directly and skipped the real path, where the classification can refuse a question first (`n01`, `n03` in run 1).
+  - Known limit: an answer can be true and cited and still not answer the question (`KNOWN_LIMITATIONS.md`).
 
 ## 9. Order, complexity and risks
 

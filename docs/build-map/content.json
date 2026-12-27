@@ -219,7 +219,7 @@
     },
     "F35": {
       "name": "Knowledge workspace",
-      "text": "Upload your shop rules and ask questions, with the source shown.",
+      "text": "Upload your shop rules and ask questions, with the source shown. An answer can miss the question; the test goal was not met.",
       "size": "M"
     },
     "F36": {
@@ -338,7 +338,7 @@
     }
   },
   "built": {
-    "tab": "Chat or drawing to checked part, web app, drawings, live FreeCAD view, use from Claude",
+    "tab": "Chat or drawing to checked part, web app, drawings, answers from your documents, live FreeCAD view, use from Claude",
     "title": "You can type a part and get a checked CAD file",
     "text": "You describe it, the app asks for what is missing, you approve the plan, FreeCAD builds it, and the result is measured before it is saved.",
     "pictures": [
@@ -369,10 +369,10 @@
     ],
     "tests": {
       "measured": "2026-12-27",
-      "on": "F34",
+      "on": "F35",
       "items": [
         [
-          "3,699",
+          "3,905",
           "Python tests passed without FreeCAD"
         ],
         [
@@ -380,8 +380,8 @@
           "tests passed on real FreeCAD 1.1.4"
         ],
         [
-          "375",
-          "web tests passed (231 unit, 144 browser)"
+          "407",
+          "web tests passed (251 unit, 156 browser)"
         ]
       ]
     }
@@ -467,6 +467,10 @@
     ]
   },
   "problems": [
+    {
+      "issue": "F35-ANSWER-BESIDE",
+      "text": "An answer from your documents can be true and still not answer your question. Read the passage shown under it."
+    },
     {
       "issue": "F34-RADIUS-ROLE",
       "text": "A program that uses the API can take a radius from a drawing as a hole diameter. The web app does not offer it."
