@@ -1588,6 +1588,6 @@ Date: 2026-12-27 · Chore: F57-REFUSAL-HINT
 
 **Consequences.** Another cause can get its own text later: one value on the list and one text. The MCP tools do not change: their answer has the message, which already says what the studio can build.
 
-**Known limits.** A request that the model does not recognise at all ("Design a car.") is another path (`unsupported_intent`) and keeps the old text (Open issues, `F57-REFUSAL-INTENT`).
+**Known limits.** A request that the model does not recognise at all ("Design a car.") is another path (`unsupported_intent`) and keeps the old text (Open issues, `F57-REFUSAL-INTENT`). The `failed` event of a job that fails by itself still carries `details`, as before (`F57-EVENT-DETAILS`).
 
 **Rejected.** Send all of `details` (it can hold limits, names and internal state). Recognise the server's sentence in the web app (it breaks without a word when the sentence changes). A new error code (every client would have to learn it, and the code is right).
