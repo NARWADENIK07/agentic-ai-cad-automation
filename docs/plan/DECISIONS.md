@@ -1658,3 +1658,87 @@ Date: 2026-12-27 · Feature: F35 · Narrows D-037 ("never in a prompt")
 **Known limits.** The check does not prove that a passage says a sentence without numbers; the passage is one click away. "What is the size of the document bracket?" is read as a question about documents and gets "not found". A sentence of an answer can repeat words of a document that was deleted later. A job stops between its stages, not inside one.
 
 **Rejected.** Cloud models under the project's model policy (owner). 202 as the default (breaks callers, as in D-083). Passage text in the checkpoint (it would outlive the document).
+
+## D-085 F35: three defects found by the acceptance runs (PROPOSED)
+**Status: PROPOSED. Nothing here is accepted and nothing is built.** The owner chooses an option for each defect.
+Date: 2026-12-27 · Feature: F35 · Would amend D-084 (points 1 and 3) · Evidence: `reports/F35_answers.md`, `reports/F35_runs/`, commit `8121ed5`
+
+All pass marks, the 30 questions, the 8 passages sent and the 5 shown stay as they are. The causes come from reading the code and the stored rows. The rows keep the intent and the shown sentences, not the model's `reason` or `confidence`, so why the model chose something is marked as an assumption.
+
+### What limits every choice
+- `not_found` was 17 of 20. The misses are `u13`, `n01` and `n03`. Repairing `u13` alone gives **18 of 20: the mark, with nothing to spare.** `n01` and `n03` are refused by the classification (`intent: unsupported`, one model call).
+- **Two frozen expectations pull against each other.** `n02` (football) must end as `not_found`, so it must reach the documents. The weather case must be classified `unsupported`. Both are everyday questions that have nothing to do with the shop. A change that makes the model refuse the weather can make it refuse football too, and that costs the mark of 18 again.
+
+### Defect 1: `u13`, a true and cited answer to another question
+**Seen.** "for how many years are certificate sheets kept" gave "The shop sends a certificate sheet with every returned batch and the sheet is filed with the job folder." in both runs. With nomic a second sentence about Tuesday and Friday followed.
+
+**Cause.** `refusal` in `agent_core/knowledge_answers.py` gets the answer and the passages, not the question. It checks ids and numbers, and both were fine. Whether the question is answered rests on one field, `found`, which the model writes in the same reply and, by the order of the schema, before the sentences. Assumption: the shared words "certificate sheet" were enough for `found: true`.
+
+- **Option 1A, a second look.** After `refusal` found nothing, the same local model gets the question and the sentences and says whether they give what was asked. "No" becomes `not_found`; an unusable reply becomes `passages_only`.
+  - Changes: only an answer that would be shown. It can turn `answered` into another outcome, never the reverse, so it cannot add a wrong answer.
+  - Risk: good answers are refused (10 of 10 today, the mark is 8). The same small model judges itself. One more call per answer. **Sentences taken from documents enter a second prompt, which D-084 point 1 excludes; the owner would have to allow that.** It stays behind the same `is_local` check.
+- **Option 1B, one call, another order.** The reply first names what is asked for ("a number of years"), then the sentences, then `found`; the prompt says that a related passage is not an answer.
+  - Changes: the prompt and the schema of every answer. No new prompt, D-084 stays.
+  - Risk: every one of the 30 results can move, in both directions. Whether it repairs `u13` is unknown.
+
+**Recommendation: 1A,** because it acts in one direction and leaves the rest of the path alone. If a second prompt is not wanted: 1B.
+
+*Not proposed:* a rule in code that "how ..." questions need a number. It would refuse the right answers to `q01` ("well away from the plate edge") and `q07` ("leave on Tuesday and return on Friday").
+
+### Defect 2: "What is the weather in Pune tomorrow?" is no longer refused
+**Seen.** Old intent list: `unsupported`. New list: `knowledge_question`. The other 70 cases are right with both lists. A person now reads "Your documents do not seem to answer this." or, without documents, that there are none. Nothing is invented.
+
+**Cause.** The new entry in `agent_core/requirements/fields.py` reads "Answer a question from the project's own documents and shop rules (what, how, which, where, when)". Before F35 no intent was for questions, so `unsupported` was the only fit. The model sees neither the documents nor their names, and `classify.py` accepts the intent without another check. Assumption: the listed question words draw in every question.
+
+- **Option 2A, a narrower description.** Remove the question words; say that the question is about the workshop's own materials, parts, processes or rules. The weather is not named, because that would only fit the text to the test case.
+  - Changes: the prompt of every classification.
+  - Risk: `n02` is refused too, then `not_found` stays at 17 even with defect 1 repaired. A real question in unusual words can be refused. Any of the 71 cases can move.
+- **Option 2B, 2A and a lookup of refused questions.** The classification keeps saying `unsupported`. Code then still searches the documents when the text starts with a question word, the project has documents, no drawing is attached and no assistant asks.
+  - Changes: `n02` and `n03` would end as `not_found`, also when they are classified `unsupported`; `n01` ("recipe for sourdough bread") has no question word and stays refused. At best 19 of 20.
+  - Risk: **in a project with documents the person still reads "not found" for the weather, not a refusal; only the classification is repaired.** "How do I design a car?" would get "not found" in place of the clearer refusal. This option was thought of with the results in view.
+
+**Recommendation: 2B,** if "your documents do not answer this" is the right text for an everyday question; the frozen `n01` to `n03` expect exactly that. If such a question must be refused in the chat: 2A, knowing that the mark of 18 is then likely to be missed.
+
+*Not proposed:* a new expected value for the weather case. That would change the measure, not the studio.
+
+### Defect 3: the same sentence several times
+**Seen.** Exact repeats in 4 of 20 answers to `q01`-`q10`: hashing `q04`, `q08`, `q10` (twice each) and nomic `q10` (four times among six items). In `q07`, both runs, the second item is a part of the first.
+
+**Cause.** The prompt asks for one to four items, but `MAX_SENTENCES` is 6 and nothing compares the items: not the schema, not `refusal`, not `done` in `agent_core/graph/nodes/answer.py`, not `AnswerCard.tsx`. Assumption: at temperature 0 the small model falls into a loop while it fills the list.
+
+- **Option 3A, drop exact repeats in code.** After the check of all items, an item whose text equals an earlier one (spaces, case and the final period ignored) is left out, and its citations are added to the first.
+  - Changes: only what is shown twice. No outcome changes, no prompt changes.
+  - Risk: very small. Parts of a sentence (`q07`) stay.
+- **Option 3B, stop it at the source.** `MAX_SENTENCES` becomes 4 and the prompt forbids repeats.
+  - Changes: the prompt and schema of every answer.
+  - Risk: all 30 results can move; repeats among four items stay possible.
+
+**Recommendation: 3A.** Not covered by any option: items that do not belong to the question (`q05` in both runs, `q10` with nomic). It stays a known limit.
+
+### A separate confirmation set
+All 30 questions have been seen now, so a second run on them shows mainly that the repairs work on known cases. Ten questions that no model has been asked are proposed as a set of their own, never added to the 30 and never counted in a mark of the 30:
+
+| Id | Question | Nearest text in the documents |
+|---|---|---|
+| `c01` | how many hours does powder coating take | the oven runs in the afternoon |
+| `c02` | who signs the certificate sheet | it comes with every batch |
+| `c03` | how are worn out glass beads disposed of | used beads are sieved and go back |
+| `c04` | for how many months may steel plate be stored | it is stored indoors |
+| `c05` | which type of oil is put on the rag for surface rust | an oiled rag |
+| `c06` | how many cartons may be stacked on each other | stacked by customer |
+| `c07` | what is the minimum plate thickness in millimetres | "the minimum on the traveller", no value |
+| `c08` | how tall are the characters of the engraved part number | the tool and the place |
+| `c09` | how do I reset a phone | none |
+| `c10` | when does the post office open | none |
+
+They were checked by reading the three documents. They were written after the misses were known (`c01`, `c04` and `c06` are of the kind of `u13`), so they are new to the model, not blind. The owner may replace any of them before they are frozen. Proposed mark, for the owner to set before the run: at least 9 of 10 `not_found` per search method, the same share as 18 of 20, and 0 uncited sentences.
+
+### How the rule for a second run applies
+Spec, section 6: when code or prompt changes after a run, both runs are done again and the report lists every run.
+
+1. The owner decides on this ADR and on the confirmation set.
+2. The chosen repairs are built together and tested with the scripted model only. Neither the 30 questions nor `c01`-`c10` are tried on the real model meanwhile.
+3. The confirmation set, its mark and the script are committed before the run. `scripts/f35_answers.py` refuses a second run today and its report knows one run only; it gets a run number. The files of run 1 are not touched.
+4. **Run 2, on one commit, each part once:** the 30 questions with `hashing`, the 30 with `nomic-embed-text`, the 71 classification cases before and after, and `c01`-`c10` with both search methods.
+5. The report lists run 1 (missed: 17 of 20 twice, 70 against 71) and run 2 in full, side by side. Run 1 stays reported as missed whatever run 2 gives. Each part of run 2 has to meet its marks by itself; results are not combined across runs.
+6. If a mark of run 2 is missed: stop and report. Another change needs a new decision, both runs again as run 3, and new confirmation questions, because these are then seen.

@@ -90,7 +90,7 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
   - `u13` (for how many years are certificate sheets kept): answered with a true, cited sentence that does not answer the question. The check cannot see that (K5).
   - `unsupported_weather`: now read as a question about documents (K3 had seen it).
   - Seen in the answers, not measured by a mark: the same sentence is shown up to four times (`q10`, nomic), and some items do not belong to the question (`q05`, `q10`).
-- **Next:** the owner decides how to go on. Nothing was changed after the runs. Questions, marks, the 8 and the 5 stay. When code or prompt changes, both runs are done again and the report lists every run (spec, section 6); `scripts/f35_answers.py` refuses a second run today.
+- **Next:** the owner decides on **D-085 (PROPOSED, nothing accepted, nothing built)**: options for `u13`, the weather case and repeated sentences, ten new confirmation questions, and how run 2 is done. Nothing was changed after the runs. Questions, marks, the 8 and the 5 stay. When code or prompt changes, both runs are done again and the report lists every run (spec, section 6); `scripts/f35_answers.py` refuses a second run today.
 - **Then:** the FreeCAD tests one part at a time, the full gate, `/finish-feature`.
 - **Owner, 2026-12-27:** D-084 is accepted. The 8 passages sent and the 5 shown change only through a new decision of the owner.
 - **Resume:** `.venv/bin/python -m pytest -q -p no:cacheprovider tests/unit/test_knowledge_answers.py tests/agent/test_knowledge_question.py tests/api/test_knowledge_question_api.py tests/api/test_knowledge_uploads.py`. The whole suite: groups of `scripts/ci_tests.py`, at most three side by side.
