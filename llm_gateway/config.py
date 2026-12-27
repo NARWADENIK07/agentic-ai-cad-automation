@@ -10,19 +10,20 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import httpx
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from common.config import PROJECT_ROOT
 from common.errors import CADError, ErrorCode
-from llm_gateway.models import PrivacyPolicy, RetryPolicy
+from llm_gateway.models import Price, PrivacyPolicy, RetryPolicy
 from llm_gateway.providers import (
     AnthropicProvider,
     LLMProvider,
     OllamaProvider,
+    OpenAICompatibleProvider,
     OpenAIProvider,
 )
 from llm_gateway.service import LLMGateway
@@ -31,16 +32,46 @@ DEFAULT_PROVIDERS_FILE: Path = PROJECT_ROOT / "configs" / "model_providers.yaml"
 PROVIDER_ENV_VAR = "CADSTUDIO_LLM_PROVIDER"
 
 
+_CLOUD_ONLY = ("api_key_env", "max_output_tokens", "effort", "vision")
+_OPENAI_ONLY = ("send_temperature", "output_limit_field", "structured_output")
+
+
 class ProviderEntry(BaseModel):
-    """One provider block."""
+    """One provider block. A setting that the kind does not know is refused, not ignored."""
 
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["ollama", "anthropic", "openai"]
+    kind: Literal["ollama", "anthropic", "openai", "openai_compatible"]
     model: str
     context_size: int | None = Field(default=None, gt=0)
     base_url: str | None = None
     api_key_env: str | None = None
+    max_output_tokens: int | None = Field(
+        default=None, gt=0, description="Limit per call, thinking included."
+    )
+    effort: (
+        Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"] | None
+    ) = None
+    vision: bool = Field(
+        default=False, description="True lets images leave this machine."
+    )
+    send_temperature: bool = False
+    output_limit_field: Literal["max_tokens", "max_completion_tokens"] | None = None
+    structured_output: Literal["json_schema", "json_object"] | None = None
+    price: Price | None = None
+
+    @model_validator(mode="after")
+    def _settings_fit_the_kind(self) -> ProviderEntry:
+        refused = {
+            "ollama": _CLOUD_ONLY + _OPENAI_ONLY,
+            "anthropic": _OPENAI_ONLY,
+        }.get(self.kind, ())
+        wrong = sorted(self.model_fields_set & set(refused))
+        if wrong:
+            raise ValueError(f"not a setting of {self.kind}: {', '.join(wrong)}")
+        if self.kind == "openai_compatible" and not self.base_url:
+            raise ValueError("openai_compatible needs a base_url")
+        return self
 
 
 class ProvidersConfig(BaseModel):
@@ -92,13 +123,30 @@ def build_provider(
             context_size=entry.context_size or 8192,
             transport=transport,
         )
-    cls = AnthropicProvider if entry.kind == "anthropic" else OpenAIProvider
-    return cls(
-        model=entry.model,
-        context_size=entry.context_size or 200_000,
-        api_key_env=entry.api_key_env,
-        environ=environ,
-    )
+    options: dict[str, Any] = {
+        "model": entry.model,
+        "provider_id": name,
+        "context_size": entry.context_size or 200_000,
+        "environ": environ,
+        "transport": transport,
+        "vision": entry.vision,
+    }
+    for key in (
+        "base_url",
+        "api_key_env",
+        "max_output_tokens",
+        "effort",
+        "output_limit_field",
+        "structured_output",
+    ):
+        if getattr(entry, key) is not None:
+            options[key] = getattr(entry, key)
+    if entry.kind == "anthropic":
+        return AnthropicProvider(**options)
+    options["send_temperature"] = entry.send_temperature
+    if entry.kind == "openai":
+        return OpenAIProvider(**options)
+    return OpenAICompatibleProvider(**options)
 
 
 def build_gateway(

@@ -34,6 +34,7 @@ def _change_summary(change: dict[str, Any] | None) -> dict[str, Any] | None:
         "status": change.get("status"),
         "document": change.get("document"),
         "change": report.get("change"),
+        "changes": report.get("changes") or [report.get("change")],
         "affected_features": [f["id"] for f in report.get("affected_features", [])],
         "volume_delta_mm3": volume.get("delta"),
         "warnings": [w.get("code") for w in report.get("warnings", [])],
@@ -125,8 +126,11 @@ def build_report(
         limitations.append(
             "Rule pack results are configured checks against limits your project chose. They are not a compliance result."
         )
+    change = state.get("change") or {}
+    unchanged = change.get("message") if change.get("status") == "unchanged" else None
     return {
-        "outcome": (CHANGE_OUTCOMES if state.get("change") else OUTCOMES).get(
+        "outcome": unchanged
+        or (CHANGE_OUTCOMES if state.get("change") else OUTCOMES).get(
             status, OUTCOMES.get(status, status)
         ),
         "status": status,

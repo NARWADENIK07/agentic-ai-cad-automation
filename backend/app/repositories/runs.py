@@ -140,6 +140,17 @@ class OperationRepository(ScopedRepository[CadOperation]):
             )
         )
 
+    def done(self, operation_ids: list[str]) -> list[CadOperation]:
+        """The successful operations with these ids."""
+        return list(
+            self.session.scalars(
+                self._select().where(
+                    CadOperation.operation_id.in_(operation_ids),
+                    CadOperation.ok.is_(True),
+                )
+            )
+        )
+
 
 class ValidationReportRepository(ScopedRepository[ValidationReport]):
     model = ValidationReport
@@ -167,6 +178,40 @@ class ValidationReportRepository(ScopedRepository[ValidationReport]):
 
 class DocumentRepository(ScopedRepository[CadDocument]):
     model = CadDocument
+
+    def saved_in_conversation(self, conversation_id: str) -> list[str]:
+        """Names of the documents that got a revision from a request of this conversation, newest first (CH-8)."""
+        asked = select(AgentRequest.id).where(
+            AgentRequest.project_id == self.scope.project_id,
+            AgentRequest.conversation_id == conversation_id,
+        )
+        events = self.session.scalars(
+            select(AuditLog)
+            .where(
+                AuditLog.project_id == self.scope.project_id,
+                AuditLog.request_id.in_(asked),
+                AuditLog.kind.in_(("revision_promoted", "change_applied")),
+            )
+            .order_by(AuditLog.timestamp.desc(), AuditLog.id.desc())
+        )
+        revisions = [e.data.get("revision_id") for e in events]
+        names = dict(
+            self.session.execute(
+                select(CadRevision.id, CadDocument.name)
+                .join(CadDocument, CadDocument.id == CadRevision.document_id)
+                .where(
+                    CadRevision.project_id == self.scope.project_id,
+                    CadRevision.id.in_([r for r in revisions if r]),
+                    CadDocument.deleted_at.is_(None),
+                )
+            ).all()
+        )
+        return list(dict.fromkeys(names[r] for r in revisions if r in names))
+
+    def names(self) -> list[str]:
+        """Every document that has a revision, by name."""
+        rows = self.session.scalars(self._select().order_by(CadDocument.name))
+        return [d.name for d in rows if d.head_revision_id is not None]
 
     def by_name(self, name: str) -> CadDocument:
         row = self.session.scalars(
@@ -343,11 +388,16 @@ class AgentRequestRepository(ScopedRepository[AgentRequest]):
     model = AgentRequest
 
     def create(
-        self, request_id: str, conversation_id: str, adapter_id: str
+        self,
+        request_id: str,
+        conversation_id: str,
+        adapter_id: str,
+        assistant_token_id: str | None = None,
     ) -> AgentRequest:
         return self._add(
             id=request_id,
             conversation_id=conversation_id,
             adapter_id=adapter_id,
             created_by=self.scope.actor,
+            assistant_token_id=assistant_token_id,
         )

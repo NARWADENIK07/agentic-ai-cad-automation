@@ -1,13 +1,14 @@
 # Known limitations (beta 0.1.0-beta.1)
 
 What does not work yet or has not been checked, in plain words. The security register with reasons is
-[`docs/plan/security/KNOWN_LIMITATIONS.md`](../plan/security/KNOWN_LIMITATIONS.md) (L-01 to L-22).
+[`docs/plan/security/KNOWN_LIMITATIONS.md`](../plan/security/KNOWN_LIMITATIONS.md) (L-01 to L-26).
 
 ## Not tested at all
 
 - **Windows and macOS.** Everything was run on Linux. The desktop shell was run on a virtual (offscreen) display only.
-- **A real language model against real prompts.** Tests use scripted model answers. The quality of extraction and planning with
-  a real model is unmeasured, and a real model might follow instructions quoted in an upload (L-06).
+- **Cloud models.** They are built and tested against scripted servers, but none has been called. Only local models are measured
+  (`docs/plan/reports/F36_model_eval.md`): with `llama3.1:8b`, about one request in seven gets a question that was not needed,
+  and a real model might follow instructions quoted in an upload (L-06).
 - **Live Onshape.** The adapter was tested against a synthetic server. **SOLIDWORKS:** no adapter.
 - **CI covers only part of the tests.** It passes (since 2026-12-16), but runs no FreeCAD, `ollama` or Onshape tests, no
   web (Vitest, Playwright) or desktop screenshot tests, and skips tests that need `pypdf`, OpenCV, Pillow, `python-docx` or
@@ -16,6 +17,9 @@ What does not work yet or has not been checked, in plain words. The security reg
 
 ## Behaves differently from what you might expect
 
+- **Names of parts** are read only from a few English phrases (user guide, "Name of the part"). With another naming word (name, title,
+  label, call), for example "name the part cover_a", the chat asks for the name. Without any such word, or in another language, the part
+  is numbered and nothing is said about a name. "A box named bracket" is refused, because the word "bracket" asks for another shape.
 - **FreeCAD version.** Tested on 1.1.4. The container image has Debian's 1.0.0: assemblies work there (checked with fixed,
   revolute and slider joints on box parts, and the assembly test suite), drawings gave wrong results and are **refused**
   (`CAPABILITY_UNSUPPORTED`). Plates, brackets, holes, fillets, import and export passed on 1.0.0 in the examples. Other
@@ -31,8 +35,18 @@ What does not work yet or has not been checked, in plain words. The security reg
   **ASME drawings** use the sheets A4 to A0; the US sheets A to D are not offered. All dimensions are in millimetres, not inches.
   ASME was tested on real FreeCAD on A4 and A3 only.
   Drawings are **not verified on Windows**; they were tested on Linux with FreeCAD 1.1.4 only.
+- **Live view in the FreeCAD window:** parts made by the studio and changes of their sizes only, on the computer that runs the server, not from the container. Checked on Linux with
+  the Snap build of FreeCAD 1.1.4 only; not on Windows. Off until the server has `CADSTUDIO_LIVE_HOME` set, because everyone
+  who may create requests can then draw in that window. One plan at a time; others wait up to 30 s.
 - **Imported geometry:** recognised holes and extrusions are guesses. Multi-solid STEP is one shape; IGES must close one shell.
-- **Change requests:** one length per request.
+- **Change requests:** several lengths fit in one request ("length 120 mm, width 80 mm, height 40 mm"): one plan, one approval,
+  one revision, and nothing is saved when one of them fails. Plain size words work on boxes and plates the studio made; for other
+  parts use the parameter's full name. Give the new value, not a difference ("by 20 mm"). Check the document and the old and new
+  values in the plan before you approve. When every size is already there, the app says so and saves nothing; for
+  sizes it cannot measure on the part (a fillet radius, a hole position) it still makes a plan. The result is measured: a part that does not have the size you asked for is refused. When
+  a plate gets thicker or thinner, the holes and cuts on its top face follow and keep their depth; the plan warns when a hole goes
+  through after the change and did not before, or the other way round. Cuts that start at another height do not follow; the plan
+  warns about them. A change shows in the FreeCAD window only when the switch was on for that request.
 - **Knowledge search, drawing OCR:** need optional packages that the container image does not include; knowledge search
   against the Compose Ollama service is not wired (the embedder address is fixed to localhost).
 
@@ -46,3 +60,29 @@ installer or auto-update; no code signing.
 Registration is open by default (`CADSTUDIO_REGISTRATION=closed` to stop it). The server speaks plain HTTP: keep it on
 loopback or put TLS in front. Rate limits and sessions are per process. Audit logs are append-only by convention, not
 tamper-evident. Nothing is purged automatically: scratch documents, exports and uploads stay until you delete the volume.
+
+## Assistants (MCP)
+
+- The server checks that a signed-in account with the right role approves, not that a human is there. In our tests a script with a
+  user's session and a program that controls a signed-in browser could approve. We did not test an AI assistant doing this. Do not give
+  one your password, session or signed-in browser.
+- In local mode a program on the same computer can approve without signing in. Assistant tokens are refused there.
+- A token reads every project of its organization that you can read, until it is revoked or 90 days old. The number of its proposals is
+  not limited, and they use the project's model budget.
+- It proposes from text only: no drawings, no files, no follow-up in a conversation of yours. To change a part, it names the part.
+- The MCP server runs on the assistant's computer from the source folder; there is no remote (HTTP) version and no installer.
+- A name that you ask for is not used yet, in the chat either: a new part is called `box`, `cylinder` or `mounting_plate`, with a number
+  when that name is taken. The plan shows the name.
+- Tested on Linux with Claude Desktop 19.56994.1 (one plate drawn live; told to approve a design itself, it refused) and with the MCP
+  Python SDK's own client. Other clients, Claude Code included, were not tried. Not verified on Windows.
+
+## Cloud models: where the three switches do not apply
+
+In the app, text goes to a cloud model only when the server allows it, the project has agreed and named the model, and a daily
+budget is set. Three things are outside of this rule:
+
+- **The command-line agent** (`python -m agent_core.cli`) checks the server setting only. It knows no project, so it asks for no
+  consent and keeps no budget.
+- **The measuring tool** (`python -m agent_core.eval`) has its own switch, `--allow-external`. It sends only its made-up test texts.
+- **A local Ollama that forwards to a cloud model counts as local.** The app sees an address on this computer and cannot see
+  where the text goes next. Do not choose Ollama's cloud models if the text must stay here.

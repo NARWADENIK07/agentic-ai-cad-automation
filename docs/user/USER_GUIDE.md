@@ -17,9 +17,117 @@ reach a plan.
 
 ## Chat and approval
 
+The chat can build three things: a rectangular plate with holes, a box and a plain cylinder. Name the one you want, in English.
+Anything else (an L-shaped bracket, a tube, a sphere, a box with a slot or rounded edges) is refused with the word that ruled it out.
+
+**Name of the part.** Say "named cover_a", "called cover_a", "name it cover_a" or "with the name cover_a". A name has letters, digits, `_` or
+`-`. If the name is taken, not allowed, not clear or said in another way, the chat asks. Without a name the part is called `box`, `box_2` and so on.
+
 Needs a model server (Ollama by default). Say what you want; answer the questions it asks; read the plan card; **Approve**,
 **Edit** or **Reject**. **Stop** cancels a running job and kills the CAD process. Values the assistant assumed are marked
 and must be ticked before you can approve.
+
+## Choose the model of a project
+
+**Settings → Model** (admin and owner). Without a change, a project uses the server's default model, and only if it is local.
+
+A cloud model needs all of this: you choose it by name; the person who runs the server allows cloud models in `configs/model_providers.yaml` and sets
+the key there; you tick that the request text may be sent to the provider; you set a daily budget. The text of requests and
+attached notes is sent. CAD files, drawings and images are not.
+
+When the budget does not cover another call, requests stop with a message until 00:00 UTC. The app does not change to another
+model by itself. Reviewers, admins and owners see calls, tokens and estimated cost under **Usage**. The provider's invoice counts.
+
+## Let Claude or another assistant propose parts
+
+An assistant that speaks MCP (Claude Desktop, Claude Code and others) can propose a part, answer questions and read the result.
+**Its tools and its token cannot approve.** You read the plan in the web app and approve it there; the card says which assistant proposed it.
+
+You need the project's source folder on the computer where the assistant runs, and a server where you sign in
+(not `CADSTUDIO_AUTH_MODE=local`).
+
+1. Install the extra packages: `.venv/bin/python -m pip install -r requirements-mcp.txt`
+2. In the web app, **Settings → Assistants → Create token**. Copy it; it is shown once and works for 90 days.
+3. Add the server to your assistant.
+
+   Claude Desktop, in `claude_desktop_config.json`:
+
+   ```json
+   {
+     "mcpServers": {
+       "cad-studio": {
+         "command": "/path/to/agentic-ai-cad-automation/.venv/bin/python",
+         "args": ["-m", "mcp_server"],
+         "env": {
+           "PYTHONPATH": "/path/to/agentic-ai-cad-automation",
+           "CADSTUDIO_URL": "http://127.0.0.1:8000",
+           "CADSTUDIO_ASSISTANT_TOKEN": "paste the token here"
+         }
+       }
+     }
+   }
+   ```
+
+   Claude Code:
+
+<!-- no-run: needs Claude Code and a token -->
+```bash
+claude mcp add cad-studio -e PYTHONPATH=/path/to/agentic-ai-cad-automation -e CADSTUDIO_URL=http://127.0.0.1:8000 \
+  -e CADSTUDIO_ASSISTANT_TOKEN=paste-the-token-here -- /path/to/agentic-ai-cad-automation/.venv/bin/python -m mcp_server
+```
+
+   When the web app has another address than the API (for example `http://127.0.0.1:5173` during development), set
+   `CADSTUDIO_WEB_URL` too, so that the links open the right page.
+4. Ask: "Make me a 120 x 80 x 10 mm plate with four 8 mm holes, 10 mm from the edges." Open the link you get, read the plan and approve.
+   "Draw it live" uses your FreeCAD window (next section).
+
+**Check the dimensions in the plan.** The assistant writes the request text, so a wrong number there looks like your own.
+
+**Do not give an assistant your password, your session or your signed-in browser.** The server checks the account, not that a human is
+there. In our tests a script with a user's session and a program that controls a signed-in browser could approve. We did not test an AI
+assistant doing this.
+
+A token can be revoked at any time under Settings → Assistants. A plan that it proposed stays and still waits for an approval from a
+signed-in account.
+
+## Draw in your FreeCAD window
+
+Watch an approved plan being drawn, step by step, in a FreeCAD window that is open on the computer that runs the server:
+the sketch with its dimensions, then the solid, then the holes. FreeCAD on your screen only draws. The saved copy is measured by a
+separate FreeCAD process and becomes a revision only when the checks pass, as always.
+
+**Set it up once**
+
+1. Close FreeCAD. Run `python scripts/install_freecad_addon.py`. It copies the add-on `CADStudioLive` into FreeCAD's `Mod` folder
+   and changes nothing else there. Run it again after every update of the app.
+2. Set `CADSTUDIO_LIVE_HOME` for the server to the add-on's folder, as a full path: normally `/home/<you>/CADStudioLive`. Then
+   restart the server.
+
+**Why it is off until you set this.** Everyone who may create requests on the server can then draw in the FreeCAD window of the person
+at that computer. Also, another program that runs under your user account can read the file with the add-on's password and draw there. So
+a running add-on alone is not enough: the person who runs the server has to decide it. Leave it off on a server that you share with people who should not do that.
+
+**Use it**
+
+1. Start FreeCAD. The panel "CAD Studio Live" says "Ready".
+2. In the chat, turn on "Draw in my FreeCAD window" and send your request. When FreeCAD is closed the switch is off and says why.
+3. Approve the plan. Nothing is drawn before that. Do not edit or close the new document until the panel says "Done": the run
+   stops when you do, your edit stays, and nothing is saved as a revision.
+
+Ctrl+Z in FreeCAD undoes one step at a time. That changes only your window, not the saved revision. "Pause between steps" in the panel sets
+the speed (0 to 5000 ms). Assemblies and drawings run in the
+background.
+
+**Changes.** With the switch on, a change such as "Make the plate 12 mm thick" is checked and saved first and then shows on the same part
+in the same tab. The tab says which version you see, for example "mounting_plate r0002". When you changed the part by hand (Ctrl+Z
+counts too), are editing it or closed its tab, the app leaves your tab alone and opens the new version in a tab of its own. Your work by
+hand is not read back into the project. Uploaded parts are never opened in the window.
+
+**Earlier versions.** With the switch on, open the History tab of a result and choose "Open in FreeCAD" beside a version. It opens as a
+copy in a tab of its own, for example "mounting_plate r0001", beside the present one. Nothing in the project changes, and what you
+change in the copy is not read back.
+
+ The last copy of each run stays in `CADStudioLive/documents`; delete old ones when you like.
 
 ## Projects, documents and revisions
 
@@ -95,5 +203,5 @@ A small program on your own computer that lets the server drive the FreeCAD inst
 
 ## Adapters
 
-`freecad` is the main one. `onshape` exists but has only been tested against a synthetic server, supports `add_pad` natively
+`freecad` is the main one. `freecad_live` draws in an open FreeCAD window (see "Draw in your FreeCAD window"). `onshape` exists but has only been tested against a synthetic server, supports `add_pad` natively
 and not holes, fillets or chamfers; do not rely on it. There is no SOLIDWORKS adapter.

@@ -1886,6 +1886,93 @@ def _named_constraint(sk, name):
     )
 
 
+def _profile_face(App, sk, z):
+    """The closed profile of ``sk`` as a face at height ``z`` (mm), or None when it has no closed profile."""
+    import Part
+
+    wires = list(sk.Shape.Wires)
+    if not wires or any(not w.isClosed() for w in wires):
+        return None
+    face = Part.makeFace(wires, "Part::FaceMakerBullseye")
+    face.translate(App.Vector(0, 0, z - sk.Placement.Base.z))
+    return face
+
+
+def _upward_pad_base(App, pad):
+    """Height (mm) of the bottom of a pad that only goes up (+Z) from its sketch, or None for any other pad."""
+    if pad.TypeId != "PartDesign::Pad" or not pad.Profile or pad.Profile[0] is None:
+        return None
+    normal = pad.Profile[0].Placement.Rotation.multVec(App.Vector(0, 0, 1))
+    if (
+        pad.Reversed
+        or pad.Midplane
+        or getattr(pad, "SideType", "One side") != "One side"
+        or getattr(pad, "UseCustomVector", False)
+        or normal.z < 1.0 - 1e-9
+    ):
+        return None
+    return pad.Profile[0].Placement.Base.z
+
+
+def _cuts_over_pad(App, body, pad, base):
+    """The cuts made after ``pad`` with a sketch parallel to XY whose profile lies over the pad (D-073)."""
+    ground = _profile_face(App, pad.Profile[0], base)
+    cuts = []
+    for cut in body.Group:
+        if (
+            cut.TypeId != "PartDesign::Pocket"
+            or not cut.Profile
+            or pad not in cut.OutListRecursive
+        ):
+            continue
+        sk = cut.Profile[0]
+        if (
+            ground is None
+            or sk is None
+            or sk.TypeId != "Sketcher::SketchObject"
+            or sk.Placement.Rotation.Angle > 1e-9
+        ):
+            continue
+        face = _profile_face(App, sk, base)
+        if face is not None and face.common(ground).Area > 1e-6:
+            cuts.append(cut)
+    return cuts
+
+
+def _sits_on(body, sk, z, tol):
+    """True when ``sk`` is kept at height ``z`` by nothing but a plain offset from the XY plane, for cuts only."""
+    support = sk.AttachmentSupport[0][0] if sk.AttachmentSupport else None
+    return (
+        getattr(support, "Role", None) == "XY_Plane"
+        and sk.MapMode == "FlatFace"
+        and sk.AttachmentOffset.Rotation.Angle <= 1e-9
+        and abs(sk.AttachmentOffset.Base.z - z) <= tol
+        and not any("AttachmentOffset" in path for path, _ in sk.ExpressionEngine)
+        and all(o.TypeId == "PartDesign::Pocket" for o in sk.InList if o is not body)
+    )
+
+
+def _goes_through(App, body, cut, base, height, volume_rel):
+    """True when no material is left above and below the profile of ``cut``, from ``base`` up by ``height`` (mm).
+
+    Measured on the solid, so it does not depend on what the cut says about its own depth.
+    """
+    column = _profile_face(App, cut.Profile[0], base).extrude(App.Vector(0, 0, height))
+    return column.common(body.Shape).Volume <= column.Volume * volume_rel
+
+
+def _end_changed(cut, through):
+    """The words for a cut that goes ``through`` the part now and did not before, or the other way round."""
+    round_holes = all(
+        len(w.Edges) == 1 and type(w.Edges[0].Curve).__name__ == "Circle"
+        for w in cut.Profile[0].Shape.Wires
+    )
+    what, it, do = ("holes of", "they", "do") if round_holes else ("cut", "it", "does")
+    return "The %s %s %s through the part before. After this change %s %s." % (
+        what, cut.Name, "did not go" if through else "went", it, do if through else do + " not",
+    )  # fmt: skip
+
+
 def _op_modify_parameter(App, doc, params, ctx):
     body = _get_body(doc)
     obj = doc.getObject(params["feature_id"])
@@ -1954,7 +2041,24 @@ def _op_modify_parameter(App, doc, params, ctx):
 
     before = _fingerprints(body)
     before_volume = _volume(body)
+    tol = ctx["linear_tol"]
+    # D-073: cuts that start on the top face of a pad follow it when the pad gets thicker or thinner
+    base = _upward_pad_base(App, obj) if sketch is None else None
+    cuts = [] if base is None else _cuts_over_pad(App, body, obj, base)
+    through = {
+        c.Name: _goes_through(App, body, c, base, old, ctx["volume_rel"]) for c in cuts
+    }
+    follow = {
+        c.Profile[0].Name: c.Profile[0]
+        for c in cuts
+        if _sits_on(body, c.Profile[0], base + old, tol)
+    }
     setter(value)
+    for sk in follow.values():
+        offset = sk.AttachmentOffset
+        sk.AttachmentOffset = App.Placement(
+            App.Vector(offset.Base.x, offset.Base.y, base + value), offset.Rotation
+        )
     doc.recompute()
     after = _fingerprints(body)
 
@@ -1970,6 +2074,7 @@ def _op_modify_parameter(App, doc, params, ctx):
         if (
             o.TypeId == "Sketcher::SketchObject"
             and o.Name not in downstream
+            and o.Name not in follow
             and abs(o.AttachmentOffset.Base.z) > 1e-9
             and any(_differs(before.get(n), after[n]) for n in affected)
         ):
@@ -1981,13 +2086,16 @@ def _op_modify_parameter(App, doc, params, ctx):
     bad = [n for n, s in states.items() if "Invalid" in s]
     shape = _body_solid(body)
     applied = read()
-    tol = ctx["linear_tol"]
     checks = [
         _check("recompute_ok", "state", True, not bad, None, "", not bad,
                "" if not bad else "invalid features: %s" % ",".join(bad)),
         _check("parameter_applied", "dimension", value, applied, tol, "mm", abs(applied - value) <= tol),
         _check("shape_present", "state", True, shape is not None, None, "", shape is not None),
     ]  # fmt: skip
+    for name_, sk in follow.items():
+        height = sk.Placement.Base.z
+        checks.append(_check("sketch_on_face_" + name_, "dimension", base + value, height, tol, "mm",
+                             abs(height - (base + value)) <= tol))  # fmt: skip
     if sketch is not None:
         solver = _solver_status(sketch, [{} for _ in range(sketch.ConstraintCount)])
         checks.append(
@@ -2031,8 +2139,14 @@ def _op_modify_parameter(App, doc, params, ctx):
             "Geometry validation failed.",
             {"validation": report},
         )
+    for cut in cuts:
+        now = _goes_through(App, body, cut, base, value, ctx["volume_rel"])
+        if now != through[cut.Name]:
+            ctx["warnings"].append(
+                {"code": "HOLE_END_CHANGED", "message": _end_changed(cut, now)}
+            )
     box = shape.BoundBox
-    return {
+    result = {
         "feature_id": obj.Name,
         "feature_type": "parameter_change",
         "parameter": name,
@@ -2050,6 +2164,12 @@ def _op_modify_parameter(App, doc, params, ctx):
         },
         "validation": report,
     }
+    if follow:
+        result["moved_sketches"] = [
+            {"sketch_id": n, "from_mm": base + old, "to_mm": base + value}
+            for n in follow
+        ]
+    return result
 
 
 # ----------------------------------------------------------- assemblies (F23)

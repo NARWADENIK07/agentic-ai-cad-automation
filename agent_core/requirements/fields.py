@@ -46,6 +46,9 @@ class IntentSpec:
     description: str
     required: tuple[str, ...] = ()
     groups: tuple[GroupSpec, ...] = ()
+    optional: tuple[
+        str, ...
+    ] = ()  # can be answered, never asked when absent, not listed to the model
     executable: bool = True
 
     @property
@@ -177,16 +180,19 @@ INTENTS: dict[str, IntentSpec] = {
                 "hole_reference",
             ),
             groups=(_HOLE_LAYOUT,),
+            optional=("document_name",),
         ),
         IntentSpec(
             "create_box",
             "Create a rectangular block (box).",
             required=("length", "width", "height"),
+            optional=("document_name",),
         ),
         IntentSpec(
             "create_cylinder",
             "Create a plain cylinder.",
             required=("diameter", "height"),
+            optional=("document_name",),
         ),
         IntentSpec(
             "modify_parameter",

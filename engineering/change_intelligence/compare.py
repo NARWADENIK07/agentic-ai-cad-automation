@@ -9,7 +9,7 @@ from typing import Any
 from common.config import Tolerances
 from common.errors import ErrorCode
 from engineering.change_intelligence.analyzers import AnalysisContext, Analyzer, run_all
-from engineering.change_intelligence.graph import affected_by, feature_map
+from engineering.change_intelligence.graph import affected_by_all, feature_map
 from engineering.change_intelligence.models import (
     BoxDelta,
     ChangeRecord,
@@ -42,15 +42,19 @@ def _same(a: Any, b: Any, tol: float) -> bool:
 
 
 def feature_impacts(
-    before: Mapping[str, Any], after: Mapping[str, Any], edited: str, tol: Tolerances
+    before: Mapping[str, Any],
+    after: Mapping[str, Any],
+    edited: str | Sequence[str],
+    tol: Tolerances,
 ) -> list[FeatureImpact]:
     """Edited feature and everything downstream of it, with state and change flags.
 
     Flags: ``failed`` (state is ``error`` after), ``state_changed``, ``missing_after``.
     """
+    edited = (edited,) if isinstance(edited, str) else tuple(edited)
     fb, fa = feature_map(before), feature_map(after)
     out: list[FeatureImpact] = []
-    for fid in affected_by(before, edited):
+    for fid in affected_by_all(before, edited):
         b, a = fb[fid], fa.get(fid)
         flags: list[str] = []
         if a is None:
@@ -67,7 +71,7 @@ def feature_impacts(
             FeatureImpact(
                 id=fid,
                 type=str(b.get("type", "")),
-                relation="edited" if fid == edited else "downstream",
+                relation="edited" if fid in edited else "downstream",
                 state_before=b.get("state"),
                 state_after=None if a is None else a.get("state"),
                 changed=changed,
@@ -136,8 +140,8 @@ def geometry_delta(
 def build_report(
     *,
     document: str,
-    change: ChangeRecord,
-    edited_feature: str,
+    change: ChangeRecord | Sequence[ChangeRecord],
+    edited_feature: str | Sequence[str],
     before: Mapping[str, Any],
     after: Mapping[str, Any] | None,
     validation: dict[str, Any] | None = None,
@@ -155,13 +159,17 @@ def build_report(
     """
     tol = tolerances or Tolerances()
     before = dict(before)
-    ctx = AnalysisContext(before, edited_feature, document, base_revision_id)
+    changes = [change] if isinstance(change, ChangeRecord) else list(change)
+    edited = (edited_feature,) if isinstance(edited_feature, str) else edited_feature
+    ctx = AnalysisContext(
+        before, edited[0], document, base_revision_id, more_edited=tuple(edited[1:])
+    )
     downstream = run_all(ctx, analyzers)
     impacts: list[FeatureImpact] = []
     geometry = None
     warnings = list(warnings or [])
     if after is not None:
-        impacts = feature_impacts(before, after, edited_feature, tol)
+        impacts = feature_impacts(before, after, edited, tol)
         geometry = geometry_delta(before, after, tol)
         lost = sum("lost" in h.flags for h in geometry.holes)
         if lost:
@@ -177,11 +185,11 @@ def build_report(
             FeatureImpact(
                 id=fid,
                 type=str(fb[fid].get("type", "")),
-                relation="edited" if fid == edited_feature else "downstream",
+                relation="edited" if fid in edited else "downstream",
                 state_before=fb[fid].get("state"),
                 flags=["not_evaluated"],
             )
-            for fid in affected_by(before, edited_feature)
+            for fid in affected_by_all(before, edited)
         ]
     outcome = "ok"
     if error is None and after is None:
@@ -205,7 +213,8 @@ def build_report(
         change_request_id=change_request_id,
         document=document,
         base_revision_id=base_revision_id,
-        change=change,
+        change=changes[0],
+        changes=changes,
         outcome=outcome,
         error=error,
         affected_features=impacts,
@@ -226,7 +235,7 @@ def reports_agree(
     Compared: outcome, affected feature ids/flags/states, bounding box, volume (relative), holes.
     """
     tol = tolerances or Tolerances()
-    if a.outcome != b.outcome or a.change != b.change:
+    if a.outcome != b.outcome or a.all_changes != b.all_changes:
         return False
     sig = lambda r: [  # noqa: E731
         (i.id, i.relation, i.state_after, tuple(i.flags)) for i in r.affected_features

@@ -132,7 +132,7 @@ Sequence is fixed by dependencies. There are no calendar dates here: a feature t
 | F33 | [CAD-to-Drawing workspace](features/F33_drawing-workspace.md) | 8 Product surface | F24, F18, F13 | detailed |
 | F34 | [Drawing-to-CAD workspace](features/F34_drawing-intake-workspace.md) | 8 Product surface | F25, F18, F16 | outline |
 | F35 | [Engineering knowledge workspace and cited answers](features/F35_knowledge-workspace.md) | 8 Product surface | F26, F16, F18 | outline |
-| F36 | [LLM providers, budgets and evaluation harness](features/F36_llm-providers-evaluation.md) | 9 General modeling | F08, F09, F10 | outline |
+| F36 | [LLM providers, budgets and evaluation harness](features/F36_llm-providers-evaluation.md) | 9 General modeling | F08, F09, F10 | detailed |
 | F37 | [Runtime v2: modular FreeCAD runtime and batched execution](features/F37_runtime-v2.md) | 9 General modeling | F07, F13 | outline |
 | F38 | [Modeling vocabulary v2 and CAD-IR 0.3](features/F38_modeling-vocabulary-v2.md) | 9 General modeling | F37, F06, F04 | outline |
 | F39 | [Text-to-CAD v2: model-proposed feature graphs](features/F39_text-to-cad-v2.md) | 9 General modeling | F36, F38 | outline |
@@ -153,6 +153,8 @@ Sequence is fixed by dependencies. There are no calendar dates here: a feature t
 | F54 | [Team collaboration](features/F54_team-collaboration.md) | 14 Team and production | F14, F18 | outline |
 | F55 | [Production platform: durable workers, storage and shared limits](features/F55_production-platform.md) | 14 Team and production | F13, F11 | outline |
 | F56 | [Observability, operations and hardening v2](features/F56_observability-hardening-v2.md) | 14 Team and production | F55, F30 | outline |
+| F57 | [Live view: approved plans drawn in an open FreeCAD window](features/F57_live-view-freecad.md) | 13 Live agent and desktop | F07, F10, F16 | detailed |
+| F58 | [MCP server: assistants propose, a person approves](features/F58_mcp-server.md) | 13 Live agent and desktop | F12, F14, F16, F57 | detailed |
 
 ## 7. The flagship test
 

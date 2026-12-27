@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Wordmark } from "../../components/shell/Sidebar";
@@ -68,7 +68,8 @@ export function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const { error, busy, submit } = useSubmit(() => signIn(email, password));
-  if (status === "signed_in") return <Navigate to="/" replace />;
+  const back: unknown = useLocation().state; // set by RequireAuth, never read from the address
+  if (status === "signed_in") return <Navigate to={typeof back === "string" ? back : "/"} replace />;
   return (
     <AuthLayout title="Sign in">
       <form className="auth__form" onSubmit={submit} noValidate={false}>

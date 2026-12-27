@@ -39,12 +39,15 @@ export interface Expectation {
 /** F21 impact report (CONTRACTS C18). Lengths mm, volumes mm3. */
 export interface ImpactFeature { id: string; type: string; relation: "edited" | "downstream"; state_before: string | null; state_after: string | null; changed: boolean; flags: string[] }
 export interface ImpactHole { diameter_mm: number; center_mm: number[] }
+export interface ParameterChange { feature_id: string; parameter: string; old_mm: number | null; new_mm: number }
 export interface ImpactReportData {
   report_version: number;
   document: string;
   base_revision_id: string | null;
-  change: { feature_id: string; parameter: string; old_mm: number | null; new_mm: number };
-  outcome: "ok" | "failed";
+  /** The first change; `changes` (report version 2) lists all of them. */
+  change: ParameterChange;
+  changes?: ParameterChange[];
+  outcome: "ok" | "failed" | "unchanged";
   error: { code: string; message: string; retryable?: boolean } | null;
   affected_features: ImpactFeature[];
   geometry: {
@@ -162,7 +165,7 @@ export interface Report {
   error: { code: string; message: string } | null;
   disclaimer: string;
   inspection?: Inspection | null;
-  change?: { change_id: string; status: string; document: string | null; change: ImpactReportData["change"] | null; affected_features: string[]; volume_delta_mm3: number | null; warnings: string[]; not_analyzed: string[] } | null;
+  change?: { change_id: string; status: string; document: string | null; change: ParameterChange | null; changes?: ParameterChange[]; affected_features: string[]; volume_delta_mm3: number | null; warnings: string[]; not_analyzed: string[] } | null;
 }
 
 export interface PublicError {
@@ -170,6 +173,8 @@ export interface PublicError {
   message: string;
   retryable: boolean;
   correlation_id?: string | null;
+  /** A fixed word that tells apart cases of one code (C11, D-082). Absent when there is nothing to say. */
+  reason?: string;
 }
 
 export type JobStatus = "queued" | "started" | "approval_required" | "needs_clarification" | "completed" | "failed" | "cancelled";
@@ -185,6 +190,10 @@ export interface RequestView {
   plan: Plan | null;
   report: Report | null;
   artifacts?: ArtifactView[];
+  /** The assistant that proposed the request (F58); null when a person did. */
+  proposed_by?: { kind: "assistant"; id: string; name: string } | null;
+  /** The model that answered (F36); null when none was called. */
+  model?: { id: string; provider: string; is_local: boolean; calls: number; cost_usd: number } | null;
   error: PublicError | null;
   job_id: string | null;
   job_status: JobStatus | null;
@@ -225,14 +234,31 @@ export interface Diagnostics {
   model: { id: string; is_local: boolean } | null;
 }
 
+export const LIVE_ADAPTER = "freecad_live";
+
+/** `freecad_live` in `GET /adapters` (F57): `enabled` when the server switched the live view on, `reason` when it cannot draw now. */
+export interface LiveView {
+  enabled: boolean;
+  available: boolean;
+  reason: string | null;
+}
+
 const P = (id: string) => `/projects/${id}`;
 
 export const chatApi = {
   revisions: (project: string, document: string) =>
     request<{ items: RevisionView[] }>("GET", `${P(project)}/documents/${encodeURIComponent(document)}/revisions?limit=200`).then((r) => r.items),
+  /** Open a saved version in the FreeCAD window, in a tab of its own (D-077). Nothing in the project changes. */
+  showRevision: (project: string, document: string, revision: string) =>
+    request<{ document: string; number: number; shown: "new_tab" | "already_open" | "same_tab" }>("POST", `${P(project)}/documents/${encodeURIComponent(document)}/revisions/${revision}/show`),
   projects: () => request<{ items: Project[] }>("GET", "/projects?limit=200").then((r) => r.items),
   createProject: (name: string) => request<Project>("POST", "/projects", { body: { name } }),
   diagnostics: () => request<Diagnostics>("GET", "/diagnostics"),
+  liveView: () =>
+    request<{ items: { id: string; enabled?: boolean; available?: boolean; reason?: string }[] }>("GET", "/adapters").then((r): LiveView => {
+      const row = r.items.find((a) => a.id === LIVE_ADAPTER);
+      return { enabled: row?.enabled ?? false, available: row?.available ?? false, reason: row?.reason ?? null };
+    }),
   create: (project: string, text: string, conversationId: string | null, key: string, adapterId?: string) =>
     request<Accepted>("POST", `${P(project)}/requests`, {
       body: { text, ...(conversationId ? { conversation_id: conversationId } : {}), ...(adapterId ? { adapter_id: adapterId } : {}) },

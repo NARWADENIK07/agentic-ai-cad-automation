@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from engineering.drawing_engine.models import Projection, SheetName, Standard
 from engineering.drawing_engine.spec import ViewSpec
@@ -135,13 +135,45 @@ class RollbackBody(_Body):
     )
 
 
-class ChangeCreate(_Body):
-    document: str = Field(min_length=1, max_length=80)
+class ChangeItem(_Body):
     feature_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_]+$")
     parameter: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_]+$")
     new_value: dict[str, float | str] = Field(
         description='A C3 length, e.g. `{"value": 10, "unit": "mm"}`.'
     )
+
+
+class ChangeCreate(_Body):
+    """One change in the three single fields, or 1 to 20 in `changes`; the document is one."""
+
+    document: str = Field(min_length=1, max_length=80)
+    feature_id: str | None = Field(
+        default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_]+$"
+    )
+    parameter: str | None = Field(
+        default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_]+$"
+    )
+    new_value: dict[str, float | str] | None = Field(
+        default=None, description='A C3 length, e.g. `{"value": 10, "unit": "mm"}`.'
+    )
+    changes: list[ChangeItem] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=20,
+        description="Several changes that are analyzed, approved and saved as one.",
+    )
+
+    @model_validator(mode="after")
+    def _one_form(self) -> ChangeCreate:
+        single = (self.feature_id, self.parameter, self.new_value)
+        given = [v is not None for v in single]
+        if (self.changes is None and not all(given)) or (
+            self.changes is not None and any(given)
+        ):
+            raise ValueError(
+                "send either `changes`, or `feature_id`, `parameter` and `new_value`"
+            )
+        return self
 
 
 class KnowledgeSearch(_Body):

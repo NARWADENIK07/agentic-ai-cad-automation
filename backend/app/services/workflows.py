@@ -35,6 +35,7 @@ from backend.app.repositories.base import Scope
 from backend.app.repositories.runs import AuditRepository
 from backend.app.repositories.workflows import WorkflowRepository
 from backend.app.services import idempotency
+from backend.app.services.model_access import gateway_for
 from backend.app.services.agent_graph import build_execution_deps
 from backend.app.services.agent_requests import AgentRequestService
 from backend.app.services.pagination import Page, paginate
@@ -342,7 +343,7 @@ class WorkflowService:
         execution: ExecutionDeps = build_execution_deps(
             self.runtime, scope, adapter, connect=True
         )
-        deps = AgentDeps(gateway=self.runtime.gateway_factory(), execution=execution)
+        deps = AgentDeps(gateway=gateway_for(self.runtime, scope), execution=execution)
         checked = make_capability_check(deps)(
             {"execution_plan": plan.model_dump(mode="json")}
         )

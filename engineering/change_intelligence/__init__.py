@@ -17,10 +17,17 @@ from engineering.change_intelligence.dry_run import DryRun, run_dry_run
 from engineering.change_intelligence.graph import (
     addressable_parameters,
     affected_by,
+    affected_by_all,
     dependency_map,
+    find_dimension,
     find_parameter,
     owner_of,
+    studio_part,
     parameter_names,
+)
+from engineering.change_intelligence.requested import (
+    already_there,
+    nothing_to_change,
 )
 from engineering.change_intelligence.states import (
     TERMINAL,
@@ -38,7 +45,11 @@ from engineering.change_intelligence.models import (
 
 __all__ = [
     "addressable_parameters",
+    "already_there",
+    "nothing_to_change",
+    "find_dimension",
     "find_parameter",
+    "studio_part",
     "DryRun",
     "run_dry_run",
     "TERMINAL",
@@ -52,6 +63,7 @@ __all__ = [
     "FeatureImpact",
     "ImpactReport",
     "affected_by",
+    "affected_by_all",
     "build_report",
     "compute_hash",
     "dependency_map",

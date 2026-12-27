@@ -6,6 +6,7 @@ import type { Approval, ImpactReportData, Plan } from "../../services/chat-api";
 import { PlanCard } from "../chat/PlanCard";
 import { ImpactReportView } from "./ImpactReport";
 import { changeLine, downstreamRows, featureRows, geometryRows, holeRows, outcomeLine, warningLines } from "./model";
+import { STATUS_LABEL } from "./model";
 
 const hole = (d: number, x: number) => ({ diameter_mm: d, center_mm: [x, 10, 0] });
 const NOT = (kind: string, reason: string) => ({ kind, status: "not_analyzed" as const, reason, items: [] });
@@ -93,6 +94,15 @@ describe("impact report view", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("The change cannot be applied: Geometry validation failed.");
     expect(screen.getByRole("row", { name: /holes/ })).toHaveTextContent("Failed");
   });
+  it("shows an unchanged request as a finished answer, not as a failure (D-074)", () => {
+    const message = "Nothing to change: base_pad.length of plate is already 12 mm. No new revision was saved.";
+    const unchanged = report({ outcome: "unchanged", warnings: [{ code: "NOTHING_TO_CHANGE", message }] });
+    expect(STATUS_LABEL["unchanged"]).toBe("Nothing to change");
+    expect(outcomeLine(unchanged)).toBe(message);
+    render(<ImpactReportView report={unchanged} />);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(/cannot be applied/)).not.toBeInTheDocument();
+  });
   it("lists warnings", () => {
     render(<ImpactReportView report={report({ warnings: [{ code: "HOLE_LOST" }] })} />);
     expect(within(screen.getByRole("list", { name: "Warnings" })).getByText(/no longer in the result/)).toBeInTheDocument();
@@ -134,5 +144,32 @@ describe("plan card for a change", () => {
     await userEvent.type(input, "12 mm");
     await userEvent.click(screen.getByRole("button", { name: "Measure again" }));
     expect(fns.onEdit).toHaveBeenCalledWith({ new_value: "12 mm" });
+  });
+
+  const three = () => {
+    const of = (feature_id: string, parameter: string, old_mm: number, new_mm: number) => ({ feature_id, parameter, old_mm, new_mm });
+    const changes = [of("base_sketch", "box_length", 100, 120), of("base_sketch", "box_width", 60, 80), of("base_pad", "length", 30, 40)];
+    const p = plan();
+    p.change = { ...p.change!, report: report({ report_version: 2, change: changes[0]!, changes }) };
+    const onEdit = vi.fn();
+    render(<ToastProvider><PlanCard item={{ id: "plan-1", kind: "plan", requestId: "req_1", approval: approval(p), decision: "pending" }} onApprove={vi.fn()} onReject={vi.fn()} onEdit={onEdit} /></ToastProvider>);
+    return onEdit;
+  };
+  it("shows every change of a request with several", () => {
+    three();
+    expect(screen.getAllByTestId("impact-change").map((e) => e.textContent)).toEqual([
+      "base_sketch.box_length: 100.00 mm → 120.00 mm", "base_sketch.box_width: 60.00 mm → 80.00 mm", "base_pad.length: 30.00 mm → 40.00 mm",
+    ]);
+  });
+  it("edits one of several values and sends only that one", async () => {
+    const onEdit = three();
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getAllByLabelText(/^New value of/)).toHaveLength(3);
+    const input = screen.getByLabelText("New value of base_sketch.box_width");
+    await userEvent.clear(input);
+    expect(screen.getByRole("button", { name: "Measure again" })).toBeDisabled();
+    await userEvent.type(input, "70 mm");
+    await userEvent.click(screen.getByRole("button", { name: "Measure again" }));
+    expect(onEdit).toHaveBeenCalledWith({ new_value_2: "70 mm" });
   });
 });

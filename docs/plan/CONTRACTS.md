@@ -1,6 +1,6 @@
 # CONTRACTS — shared interfaces
 
-**Version:** 1.33 (1.33 adds the warning `FCSTD_PAGE_NOT_READABLE` at every FCStd export of a drawing: C22, ADR D-067; 1.32 adds the warning `FCSTD_SAMPLE_TITLE_BLOCK` at the FCStd export of a drawing saved before: C22, ADR D-066; 1.31 adds the warning `DXF_HIDDEN_EDGES_SOLID` and `report.dxf_solid_hidden_edges`: C8, C22, ADR D-063; 1.30 adds the warning `DXF_OMITS_VIEW_GRAPHICS` and `report.dxf_omitted_view_graphics`: C8, C22, ADR D-062; 1.29 adds `layout_rules` 3 and the check `dxf_text_places`: C13, C14, C15, C22, ADR D-061; 1.28 adds `layout_rules`, hole callouts outside the part and a stricter `dimension_labels_clear`: C13, C14, C15, C22, ADR D-060; 1.27 raises the holes a new drawing dimensions to 32 and stores the limit in each drawing: C5, C13, C15, C22, ADR D-059; 1.26 adds `layout_frames` and `layout_area` to the sheet and `source_document` to documents: C22, ADR D-058; 1.25 adds `projection_stated`, the projection on plain sheets, its check and `DXF_OMITS_PROJECTION`: C13, C14, C15, ADR D-057; 1.24 adds grouped hole callouts and says when an inspection was cut short: C5, C13, C14, C15, C22, ADR D-056; 1.23 changes what a new scale does to views placed by hand, C22, ADR D-054; 1.22 adds `LayoutPatch`, the layout route, drawing exports, rollback of a drawing and the limits of measuring in a request: C10, C11, C12, C22, ADRs D-053, D-054; 1.21 adds the drawing-sheet routes, `drawing.create` and `drawing.edit`, the job kind `drawing_build` and how `document_type` is measured: C10, C11, C22, ADRs D-051, D-052, D-053; 1.20 adds the C4 prefix `drw_`, `document_type` and how a drawing revision is stored, C22, ADR D-051; 1.19 states when a drawing export is refused, C13 and C14, ADR D-048 addendum 11; 1.18 adds the C14 id `dimension_labels_clear`, ADR D-048 addendum 8; 1.17 adds drawing data v3 on C15 and depth dimensions, ADR D-047; adds the F33 drawing operations `inspect_shape`, `add_section_view`, `add_detail_view`, `add_annotation`, `set_title_block`, the `projection` and `show_hidden` parameters, DXF export, C8 rows and features, C13 notes and the C14 ids, ADR D-048; 1.16 adds drawing data v2 on C15 and the new C22 DrawingSpec v1, ADR D-046; 1.15 adds the assembly check id `joint_faces_<joint_id>` to C14, ADR D-044; 1.14 adds workflows and batches: C21 new, C4 prefixes `wf_` `bat_`, C10 and C12 notes, C11 routes, ADR D-038; frozen at 1.0 at the end of F10, ADR D-021; 1.1 adds C11 implementation notes, ADR D-023; 1.2 adds C10 implementation notes, ADR D-024; 1.3 adds C2/C11 authentication notes, ADR D-025; 1.4 adds the preview artifact: C8, C11, C13 notes, ADR D-028; 1.5 adds the project-screen routes and actions: C11 notes, ADR D-029; 1.6 adds C16 bridge protocol, ADR D-030; 1.7 adds C17 desktop channel allowlist, ADR D-031; 1.8 adds C18 impact report and change requests, plus an optional `DocumentImporter` note on C7, ADR D-032; 1.9 adds conversion: `GeometryImporter` on C7, formats on C8, runtime ops on C13, `provenance` and `recognized` on C15, import and export routes on C11, ADR D-033; 1.10 adds assemblies: C5 names, C6 schema 0.2, C8 `assembly_joints`, C12 rule, C13 operations, C14 check ids, C15 assembly model, ADR D-034; 1.11 adds drawings: C5 names, C8 rows, C12 note, C13 operations, C14 check ids, C15 drawing data, ADR D-035; 1.12 adds drawing intake: C19 new, C6 confirmation gate, C9 and C10 pause notes, C11 routes, ADR D-036; 1.13 adds knowledge and rule packs: C20 new, C11 routes, C14 rule checks, C2 usage notes, ADR D-037). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
+**Version:** 1.44 (1.44: a failed request can say why with a fixed `reason`: C2, C11, ADR D-082; 1.43: a new part gets the name the request says, or the question `document_name`: C9, C11, C12, ADR D-081; 1.42: assistant tokens, `proposed_by` and the MCP tools: C4, C11, C12, C25, ADR D-080; 1.41: the model policy, the budget and the usage of a project: C2, C4, C24, ADR D-079; 1.40: reasons of a cloud model call in `details.reason`: C2, ADR D-078; 1.39: a saved change shows in the FreeCAD window, messages `name_tab` and `show_revision`: C23, C11, ADR D-077; 1.38: an applied change carries the artifacts `native_revision` and `preview_mesh`: C11, ADR D-075; 1.37: a change whose values are already there ends as `unchanged` with `NOTHING_TO_CHANGE`, no approval, no revision: C9, C18, ADR D-074; 1.36: cuts on the top face follow the thickness, warning `HOLE_END_CHANGED`, `moved_sketches`: C14, C18, ADR D-073; 1.35: a change request may hold several changes, impact report version 2, the result is measured against the request: C11, C14, C18, ADR D-072; 1.34 adds the live view messages C23 and the adapter `freecad_live`: C7, C8, C11, C23, ADR D-070; 1.33 adds the warning `FCSTD_PAGE_NOT_READABLE` at every FCStd export of a drawing: C22, ADR D-067; 1.32 adds the warning `FCSTD_SAMPLE_TITLE_BLOCK` at the FCStd export of a drawing saved before: C22, ADR D-066; 1.31 adds the warning `DXF_HIDDEN_EDGES_SOLID` and `report.dxf_solid_hidden_edges`: C8, C22, ADR D-063; 1.30 adds the warning `DXF_OMITS_VIEW_GRAPHICS` and `report.dxf_omitted_view_graphics`: C8, C22, ADR D-062; 1.29 adds `layout_rules` 3 and the check `dxf_text_places`: C13, C14, C15, C22, ADR D-061; 1.28 adds `layout_rules`, hole callouts outside the part and a stricter `dimension_labels_clear`: C13, C14, C15, C22, ADR D-060; 1.27 raises the holes a new drawing dimensions to 32 and stores the limit in each drawing: C5, C13, C15, C22, ADR D-059; 1.26 adds `layout_frames` and `layout_area` to the sheet and `source_document` to documents: C22, ADR D-058; 1.25 adds `projection_stated`, the projection on plain sheets, its check and `DXF_OMITS_PROJECTION`: C13, C14, C15, ADR D-057; 1.24 adds grouped hole callouts and says when an inspection was cut short: C5, C13, C14, C15, C22, ADR D-056; 1.23 changes what a new scale does to views placed by hand, C22, ADR D-054; 1.22 adds `LayoutPatch`, the layout route, drawing exports, rollback of a drawing and the limits of measuring in a request: C10, C11, C12, C22, ADRs D-053, D-054; 1.21 adds the drawing-sheet routes, `drawing.create` and `drawing.edit`, the job kind `drawing_build` and how `document_type` is measured: C10, C11, C22, ADRs D-051, D-052, D-053; 1.20 adds the C4 prefix `drw_`, `document_type` and how a drawing revision is stored, C22, ADR D-051; 1.19 states when a drawing export is refused, C13 and C14, ADR D-048 addendum 11; 1.18 adds the C14 id `dimension_labels_clear`, ADR D-048 addendum 8; 1.17 adds drawing data v3 on C15 and depth dimensions, ADR D-047; adds the F33 drawing operations `inspect_shape`, `add_section_view`, `add_detail_view`, `add_annotation`, `set_title_block`, the `projection` and `show_hidden` parameters, DXF export, C8 rows and features, C13 notes and the C14 ids, ADR D-048; 1.16 adds drawing data v2 on C15 and the new C22 DrawingSpec v1, ADR D-046; 1.15 adds the assembly check id `joint_faces_<joint_id>` to C14, ADR D-044; 1.14 adds workflows and batches: C21 new, C4 prefixes `wf_` `bat_`, C10 and C12 notes, C11 routes, ADR D-038; frozen at 1.0 at the end of F10, ADR D-021; 1.1 adds C11 implementation notes, ADR D-023; 1.2 adds C10 implementation notes, ADR D-024; 1.3 adds C2/C11 authentication notes, ADR D-025; 1.4 adds the preview artifact: C8, C11, C13 notes, ADR D-028; 1.5 adds the project-screen routes and actions: C11 notes, ADR D-029; 1.6 adds C16 bridge protocol, ADR D-030; 1.7 adds C17 desktop channel allowlist, ADR D-031; 1.8 adds C18 impact report and change requests, plus an optional `DocumentImporter` note on C7, ADR D-032; 1.9 adds conversion: `GeometryImporter` on C7, formats on C8, runtime ops on C13, `provenance` and `recognized` on C15, import and export routes on C11, ADR D-033; 1.10 adds assemblies: C5 names, C6 schema 0.2, C8 `assembly_joints`, C12 rule, C13 operations, C14 check ids, C15 assembly model, ADR D-034; 1.11 adds drawings: C5 names, C8 rows, C12 note, C13 operations, C14 check ids, C15 drawing data, ADR D-035; 1.12 adds drawing intake: C19 new, C6 confirmation gate, C9 and C10 pause notes, C11 routes, ADR D-036; 1.13 adds knowledge and rule packs: C20 new, C11 routes, C14 rule checks, C2 usage notes, ADR D-037). Any change needs an ADR in `DECISIONS.md`, a version bump, updated tests and a line in PROGRESS.md.
 **Change rule:** edit only with an ADR in `DECISIONS.md`, a version bump here, updated tests, and a line in PROGRESS.md → Contract changes log. Where an older document uses a different name, this file wins. F00 may map existing code names onto these; existing code names win for operations that already exist, and the mapping is recorded under C5.
 
 ---
@@ -37,6 +37,10 @@ F33 (D-048 addendum 7), any runtime operation that opens or creates a drawing wi
 F10 (D-021): `APPROVAL_REQUIRED` is returned by `execute` when the plan in the state is not exactly the approved plan (hash mismatch). `CAPABILITY_UNSUPPORTED` also covers an intent the agent cannot execute and an adapter that lacks a planned operation; `VALIDATION_FAILED` ends a run whose measured result differs from the plan (no revision is saved).
 
 F08 (D-019): `LLM_UNAVAILABLE` = provider unreachable, rejected or not configured (`retryable=true` only for transient causes; `details.reason` e.g. `not_configured`). `LLM_OUTPUT_INVALID` = no schema-valid answer after one repair attempt (`retryable=false`, `details.attempts`, `details.problems`). A non-local provider refused by project policy fails with `PERMISSION_DENIED` (`details.reason=external_transfer_not_allowed`).
+F36 (1.40, D-078): more values of `details.reason`. `LLM_UNAVAILABLE`, not retryable: `key_refused`, `key_unreadable`, `model_not_found`, `request_rejected`, `account_exhausted`, `unreadable_answer`; retryable: `temporarily_unavailable` (with `details.retry_after_seconds` when the server names a time). `LLM_OUTPUT_INVALID`: `model_refused`, `output_truncated`, `schema_not_met`, each with `details.usage`, because the call is billed. `details.vendor_error` is the vendor's error code, never its text.
+F36 (1.41, D-079): `RATE_LIMITED` with `details.reason=budget_exceeded` is **not** retryable: the project's daily model budget does not cover another call; it starts again at 00:00 UTC.
+
+F57 (1.44, D-082): `CAPABILITY_UNSUPPORTED` for a new part, by `details.reason`: `unsupported_shape` = the request asks for a shape or feature that the studio cannot build; `no_shape_named` = it names no shape that the studio can build (until 1.43 this was `unsupported_shape` too); `unsupported_intent` = the request is not something the studio does.
 
 F14 (D-025): `AUTHENTICATION_REQUIRED` = missing, malformed, expired or revoked token, or bad credentials (HTTP 401). `PERMISSION_DENIED` = a member whose role lacks the action, or a non-loopback client in local mode (403). A non-member sees another organization's project as `NOT_FOUND`. `RATE_LIMITED` (429, retryable, `details.retry_after_seconds`) on the auth routes.
 
@@ -52,7 +56,7 @@ Implemented in `common/units.py` (`Quantity`, `parse_quantity`, `LENGTH_TO_MM`, 
 
 ## C4 Identifiers
 
-Prefixed UUIDs: `usr_ org_ proj_ doc_ rev_ conv_ req_ plan_ op_ job_ art_ chg_ imp_ aud_`. F27 adds `wf_ bat_`; F33 adds `drw_` (drawing spec row). Timestamps are UTC ISO-8601. Correlation IDs travel in the `X-Correlation-ID` header and in every log line.
+Prefixed UUIDs: `usr_ org_ proj_ doc_ rev_ conv_ req_ plan_ op_ job_ art_ chg_ imp_ aud_`. F27 adds `wf_ bat_`; F33 adds `drw_` (drawing spec row); F36 adds `llm_` (one model call); F58 adds `ast_` (the id of an assistant token, not the token). Timestamps are UTC ISO-8601. Correlation IDs travel in the `X-Correlation-ID` header and in every log line.
 
 Implemented in `common/ids.py` (`IdPrefix`, `new_id`, `parse_id`, `new_correlation_id`) and `common/logging.py` (`log_context`, `configure_logging`, `redact`). Secret-looking log keys are redacted at any depth (ADR D-011).
 
@@ -129,6 +133,8 @@ Adapters never contain agent logic. Agent code never imports adapters' vendor li
 
 Implemented in F07 (ADR D-018): `cad_adapters/base/` (`CADAdapter` protocol, `AdapterConfig`, `DocumentRef`, `OperationRequest`, `ExportRequest`, `AdapterRegistry`, `select_adapter`), `cad_adapters/freecad/`, `cad_adapters/mock/`. Methods take typed models: `execute_operation(OperationRequest)`, `export_document(ExportRequest)`, `inspect_document(DocumentRef)`. Before `connect`, every method except `connect`/`disconnect` fails with `SESSION_UNAVAILABLE`.
 
+**Optional attributes (F57, ADR D-070):** `document_adapter_id` and `document_adapter_version` name the adapter that opens a finished document later. `freecad_live` sets them to those of `freecad`; an adapter without them names itself.
+
 ## C8 Capability report
 
 Detected at runtime, never hard-coded as universal support.
@@ -179,11 +185,15 @@ DXF limit (D-048 addendum 5): the file has no title block (TechDraw writes the D
 
 DXF limit (D-048 addendum 1): the file omits hole position dimensions, reported as `report.dxf_omitted` and warning `DXF_OMITS_DIMENSIONS`. `create_drawing.projection` and `add_view.show_hidden` are required parameters on both adapters (stage a1).
 
+F57 (D-070): adapter `freecad_live` reports `create_sketch`, `add_pad`, `add_pocket`, `add_hole`, `create_fillet`, `create_chamfer` and the three read operations as the headless FreeCAD adapter does; every other operation is `unsupported` with a reason; `features.live_window` is true. `get_capabilities` fails with `SESSION_UNAVAILABLE` when the window has gone, so a plan is refused before approval.
+
 ## C9 Agent request lifecycle
 
 `received → classified → needs_clarification ⇄ classified → planned → awaiting_approval → approved | rejected → executing → validating → (recovering → executing)* → completed | failed | cancelled`
 
-F10 (D-021) implements the lifecycle in `agent_core/graph/`: `needs_clarification` pauses in `clarify`, `awaiting_approval` pauses in `approval`; `rejected` ends without execution; `recovering` returns to `executing` at most 2 times per step and 3 per run. Approval is valid only for the plan hash that was shown.
+F10 (D-021) implements the lifecycle in `agent_core/graph/`: `needs_clarification` pauses in `clarify`, `awaiting_approval` pauses in `approval`; `rejected` ends without execution; `recovering` returns to `executing` at most 2 times per step and 3 per run. Approval is valid only for the plan hash that was shown. A `modify_parameter` request whose values are all already there goes from `classified` to `completed` without a plan or approval (1.37, D-074).
+
+Names of new parts (1.43, D-081): `create_box`, `create_cylinder` and `create_mounting_plate` use a name that the request says ("named X", "called X", "name it X", "call it X", "with the name X"). A name that is taken, not allowed or not clear, or a naming word in another form, is a question with `field: "document_name"` and free names in `choices`. Without a name there is no question.
 
 ## C10 Job events
 
@@ -201,9 +211,17 @@ F22 (D-033): `POST /projects/{pid}/documents/{name}/import` takes `?format=fcstd
 
 F18 (D-029): added routes `GET .../documents/{name}/revisions/diff`, `POST .../revisions/{rev}/rollback`, `GET /projects/{pid}/audit`, `GET /organization`, `POST /organization/members`, `PATCH /organization/members/{user_id}`, `GET /diagnostics/environment`; project and document views carry `role`; actions `document.rollback`, `audit.read`, `member.read`, `member.manage`. No existing shape changed.
 
-F17 (D-028): `GET /projects/{pid}/requests/{rid}/artifacts/{aid}/preview` serves the preview mesh (`model/gltf-binary`, header `X-Preview-Sha256`). Artifact views carry `preview_url`, `source_artifact_id`, `triangle_count`, `bounds_mm`, `units`, `up_axis`; artifact kinds are `native_revision`, `step`, `preview_mesh`.
+F57 (1.39, D-077): `POST .../documents/{name}/revisions/{rev}/show` opens a saved revision in the FreeCAD window, in a tab of its own; the project does not change. Needs `request.create` and `document.download`. Answer `{document, number, shown}` with `shown` = `new_tab` or `already_open`. `CAPABILITY_UNSUPPORTED` (`details.reason = not_made_here`) for a document that the studio did not make, `SESSION_UNAVAILABLE` while the live view is off or FreeCAD cannot be reached.
+
+F57 (1.44, D-082): the `error` of a failed request (`{code, message, retryable}`) has an optional `reason` in the request view, the job view and the `failed` event. Only `unsupported_shape` and `no_shape_named` (C2) are sent, both with `CAPABILITY_UNSUPPORTED`; otherwise the field is absent, never `null`. Clients must accept values they do not know. The error envelope of HTTP answers keeps its four keys.
+
+F17 (D-028): `GET /projects/{pid}/requests/{rid}/artifacts/{aid}/preview` serves the preview mesh (`model/gltf-binary`, header `X-Preview-Sha256`). Artifact views carry `preview_url`, `source_artifact_id`, `triangle_count`, `bounds_mm`, `units`, `up_axis`; artifact kinds are `native_revision`, `step`, `preview_mesh`. Since 1.38 (D-075) a finished `modify_parameter` request that saved a revision carries `native_revision` (the stored revision) and `preview_mesh` too, one mesh file per revision; without a mesh the report's `limitations` say "No 3D preview: ..." and the change stays saved. The views of `/changes` are unchanged. Since 1.39 (D-077) `limitations` may also say "Not shown in FreeCAD: ..." or "Shown in a new tab in FreeCAD, because ..." when the request used `freecad_live`; the change is saved in both cases.
 
 F14 (D-025): every `/api/v1` route needs `Authorization: Bearer <access token>` except `GET /health`, `POST /auth/register`, `/auth/login` and `/auth/refresh`; routes are `/auth/{register,login,refresh,logout,me}`. In local mode (`CADSTUDIO_AUTH_MODE=local`) loopback clients need no token. Actions per role: `backend/app/auth/permissions.py`.
+
+F57 (D-070): `GET /adapters` lists `freecad_live` with `enabled` (the server has `CADSTUDIO_LIVE_HOME` set), `available` and, when that is false, `reason` (a text for the user).
+
+F58 (1.42, D-080): `GET /assistant-tokens`, `POST /assistant-tokens` (`{name, organization_id?}`; 201, the only answer with `token`, `Cache-Control: no-store`), `DELETE /assistant-tokens/{id}` (204): the caller's own tokens, views `{id, name, organization_id, status: active|expired|revoked, created_at, expires_at, revoked_at, last_used_at}`. A token (`cas_...`, 90 days) goes in `Authorization: Bearer` and acts as its user, in one organization, for `project.read`, `document.read`, `request.read`, `request.create`, `request.clarify` and `job.read`, on the routes in `ASSISTANT_ROUTES` (`backend/app/auth/assistants.py`). Every other route and every WebSocket is `PERMISSION_DENIED`, also a route added later. An assistant answers only requests it proposed itself, and cannot choose a conversation, a drawing, or a CAD system other than the default and `freecad_live`. Local mode refuses the tokens (`INVALID_OPERATION` at creation, `PERMISSION_DENIED` at use). Request views and the request list have `proposed_by {kind: "assistant", id, name} | null`; document views have `head_revision_number` and `validation_status`; `GET .../inspect` has `features[{id, operation}]`, the features that the studio made up to that revision (empty for an import).
 
 ## C12 Risk and approval policy
 
@@ -215,6 +233,10 @@ F14 (D-025): every `/api/v1` route needs `Authorization: Bearer <access token>` 
 | `high` | assembly-wide change, batch run, overwrite, external file transfer | always, with explicit confirmation |
 
 Any plan that contains an assumed or unconfirmed critical parameter requires approval and shows the assumption.
+
+A request that an assistant proposed always requires approval by a person, whatever its risk and also with low-risk auto-run (F58, D-080).
+
+When a new part gets another name than the request said, the plan has a line about it in `limitations`, so it is part of the approved plan hash (1.43, D-081).
 
 F24 (D-035): `export_drawing` is `read`; `create_drawing` (a new document) is `low`; `add_view` and `add_dimension` only extend that new drawing (`low`). No drawing operation edits an existing part. No agent planner uses them yet.
 
@@ -251,6 +273,8 @@ Implemented in the runtime's `validate_object`. Check ids for primitives: `objec
 F03 adds: sketch checks `sketch_solved`, `sketch_no_conflicts`, `sketch_no_redundant`, `sketch_no_malformed`, `recompute_ok`; pad/pocket checks `recompute_ok`, `shape_present`, `shape_valid`, `solid_count`, `volume_added` (pad) and `volume_removed` (pocket); inspection checks `feature_state_<id>`, `solid_count`, `shape_valid`. A sketch that is merely under-constrained is not a failed check: it returns the warning `SKETCH_UNDER_CONSTRAINED` and `solver.fully_constrained=false` (D-014).
 
 F04 adds: `add_hole` checks `hole_count`, `hole_diameter_<k>`, `hole_position_<k>` (measured from the resulting shape, not from the request) and, for blind holes, `hole_volume`, besides the pocket checks; `create_fillet`/`create_chamfer` check `recompute_ok`, `shape_present`, `edge_count`, `shape_valid`, `solid_count`, `volume_removed`; `modify_parameter` checks `recompute_ok`, `parameter_applied`, `shape_present`, `sketch_solved`, `shape_valid`, `solid_count`.
+
+D-073 adds (1.36): when the length of a pad changes, `modify_parameter` moves the sketches of the cuts that start on its top face. One check `sketch_on_face_<sketch>` per moved sketch (height in mm, C3 tolerance), and `moved_sketches: [{sketch_id, from_mm, to_mm}]` in the result, absent when none moved. `affected_features` does not list a moved sketch.
 
 F10 adds the plan-expectation report (`agent_core/execution/measure.py`), same shape as above plus the check status `unmeasured` (a value the adapter could not measure; it makes the overall status `warn`, never `pass`). Check ids: `exp_bbox_x|y|z`, `exp_solid_count`, `exp_hole_count`, `exp_hole_diameter`, `hole_<k>_center` (expected and measured are `[x, y]` mm in the plate frame). A saved revision stores the combined report (`validation_status`).
 
@@ -357,34 +381,41 @@ The PySide6 desktop shell hosts the built web app from a loopback gateway (`http
 
 ## C18 Impact report and change requests (F21)
 
-A **change request** changes one length parameter of one feature of an existing document. The system measures the change on a staged copy of the head revision (a **dry run**), stores an **impact report**, and applies the change only after a human approves that exact report. Implementation: `engineering/change_intelligence/` (pure), `backend/app/services/changes.py`, `backend/app/api/v1/changes.py`.
+A **change request** changes one length parameter of one feature of an existing document, or 1 to 20 of them as one change (1.35, ADR D-072). The system measures the change on a staged copy of the head revision (a **dry run**), stores an **impact report**, and applies the change only after a human approves that exact report. Implementation: `engineering/change_intelligence/` (pure), `backend/app/services/changes.py`, `backend/app/api/v1/changes.py`.
 
-**Impact report** (`report_version: 1`; lengths mm, volumes mm3; JSON of `ImpactReport`, extra keys are refused):
+**Impact report** (`report_version: 2`, 1 before 1.35; lengths mm, volumes mm3; JSON of `ImpactReport`, extra keys are refused):
 
 | Key | Meaning |
 |---|---|
 | `report_version`, `change_request_id` (`chg_`), `document`, `base_revision_id` | what was measured, and against which revision |
-| `change` | `{feature_id, parameter, old_mm, new_mm}`; `old_mm` is `null` when unknown |
-| `outcome` | `ok` or `failed`; a failed report has `error` (`{code, message, ...}` with a C2 code) and can never be approved |
+| `change` | `{feature_id, parameter, old_mm, new_mm}`; `old_mm` is `null` when unknown. The first of `changes` |
+| `changes[]` | every change, in the order they are applied (version 2; a report without it has only `change`) |
+| `outcome` | `ok`, `failed` or `unchanged` (1.37: nothing was run, the report compares the present part with itself, it cannot be approved); a failed report has `error` (`{code, message, ...}` with a C2 code) and can never be approved |
 | `affected_features[]` | `{id, type, relation: edited\|downstream, state_before, state_after, changed, flags[]}`. Flags: `failed`, `state_changed`, `missing_after`, `not_evaluated` (no result to compare) |
 | `geometry` | `{bounding_box_mm: {before, after, changed}, volume_mm3: {before, after, delta}, holes[]: {before, after, flags[]}}`; hole flags `resized`, `moved`, `lost`, `new`; `null` when the dry run failed before a result |
 | `validation` | C14 report of the result (`{status, checks[]}`) or `null` |
-| `warnings[]` | `{code, message}`. `HOLE_LOST`: a hole of the base document is no longer in the result (a warning, not a failure) |
+| `warnings[]` | `{code, message}`. `HOLE_LOST`: a hole of the base document is no longer in the result (a warning, not a failure). `HOLE_END_CHANGED` (1.36, D-073): after a change of thickness the holes of a cut go through the part and did not before, or the other way round; measured on the solid; the message says "The cut ..." when the profile is not made of round holes only. `SKETCH_PLANE_NOT_FOLLOWING`: a sketch at a fixed height that does not move with the change; not given for a cut that follows the top face. `NOTHING_TO_CHANGE` (1.37, D-074): the answer for the user when the outcome is `unchanged` |
 | `downstream[]` | always one item for each of `features`, `assemblies`, `drawings`, `exports`, `references_in_other_documents`: `{kind, status: analyzed\|not_analyzed, reason, items[]}`. A kind that has no analyzer, or whose analyzer raised, is `not_analyzed` with a reason; it is never an empty `analyzed` |
 | `report_hash` | `sha256:` + hex of the canonical JSON of the report without `report_hash` itself |
 
 The report states measurements only. It never says a design is safe, compliant or manufacturable (C14 rule).
 
-**Status machine** (`change_requests.status`): `draft -> analyzed | failed`; `analyzed -> approved | rejected | stale | analyzed` (re-analysis); `approved -> applied | stale | failed`; `stale -> analyzed | rejected`. `applied`, `rejected`, `failed` are final. Any other move is `INVALID_OPERATION`.
+**Status machine** (`change_requests.status`): `draft -> analyzed | failed | unchanged`; `analyzed -> approved | rejected | stale | analyzed` (re-analysis); `approved -> applied | stale | failed`; `stale -> analyzed | rejected`. `applied`, `rejected`, `failed`, `unchanged` are final. Any other move is `INVALID_OPERATION`.
 
 **Routes** (prefix `/api/v1/projects/{pid}`, C11 envelope, all authenticated):
 
 | Route | Action | Notes |
 |---|---|---|
-| `POST /changes` | `change.create` (engineer and above) | body `{document, feature_id, parameter, new_value}` (`new_value` a length quantity); runs the dry run inside the request (each CAD call capped at 30 s); `Idempotency-Key`; 201, or 200 when the key was seen |
+| `POST /changes` | `change.create` (engineer and above) | body `{document, feature_id, parameter, new_value}` (`new_value` a length quantity), or `{document, changes: [{feature_id, parameter, new_value}]}` with 1 to 20 items, not both. The same parameter twice: `INVALID_PARAMETERS`; runs the dry run inside the request (each CAD call capped at 30 s); `Idempotency-Key`; 201, or 200 when the key was seen |
 | `GET /changes`, `GET /changes/{id}` | `change.read` (viewer and above) | the view holds the status, ids, `decided_by`, `decided_at`, `error`, latest `report`, `report_hash`, `approvable`, and `result_revision` once applied |
 | `POST /changes/{id}/approve` | `change.decide` (reviewer and above) | body `{report_hash}`. Missing or different hash: `APPROVAL_REQUIRED`. Head moved since analysis: `CONFLICT`, status `stale`. Re-runs the change on a fresh stage; the new result must equal the reviewed report (`reports_agree`, tolerances C3) else `CONFLICT` and nothing is saved. Validates (C14), then promotes a new revision |
 | `POST /changes/{id}/reject` | `change.decide` | body `{reason}` optional |
+
+**Several changes** run one after the other on the same staged copy, each on the result of the one before. The first failure fails the request: `error.message` names the change, `error.details.failed_change` is its number (from 1), nothing is saved. A change that is valid only together with a later one can therefore fail. One report, one hash, one approval, one revision; approval runs all of them again.
+
+**Nothing to change (1.37, D-074):** before anything runs, `create` compares every requested value with the present one (C3 tolerance). When all are there and every `requested_` check passes on the present solid, the request ends as `unchanged` (201, no CAD operation, nothing to approve, no revision). A value the solid does not show (`unmeasured`), or shows differently, runs as before. The check is in the change service; the operation `modify_parameter` does not know it.
+
+**Measured against the request (1.35):** the validation of every dry run that gives a result holds one check `requested_<feature_id>_<parameter>` per change (C14 shape; `expected` the new value, `measured` the outer size of the solid, or the diameters of its holes). A `fail` makes the report `failed` with `GEOMETRY_VALIDATION_FAILED` and `details.failed_checks`. `unmeasured`: the solid does not show this value directly; the status is then `warn`.
 
 Failed dry runs cannot be approved (`INVALID_OPERATION`). A document without an inspection that lists the named parameter is `INVALID_PARAMETERS` with the candidates in `details`. Documents that do not exist: `DOCUMENT_NOT_FOUND`. An adapter that cannot import a document: `CAPABILITY_UNSUPPORTED`. A CAD call over the cap: retryable `EXECUTION_TIMEOUT`.
 
@@ -392,7 +423,7 @@ Failed dry runs cannot be approved (`INVALID_OPERATION`). A document without an 
 
 **Identifiers:** `chg_` change request; `imp_` impact report row (`IdPrefix.IMPACT`; C4's prefix list is unchanged).
 
-**Agent:** the `modify_parameter` intent builds a plan whose dict has the `ExecutionPlan` shape plus `change: {change_id, report_hash, report}` and risk `modify`; approval is always required and auto-run never skips it (C12). `edit` on such a plan takes one answer, `new_value`. The final report (C14 side) gains `change: {change_id, status, document, change, affected_features, volume_delta_mm3, warnings, not_analyzed}`.
+**Agent:** the `modify_parameter` intent builds a plan whose dict has the `ExecutionPlan` shape plus `change: {change_id, report_hash, report}` and risk `modify`; approval is always required and auto-run never skips it (C12). `edit` on such a plan takes `new_value`, or for several changes `new_value_1`, `new_value_2` ... in the order of `changes[]`; clarification questions about one of several dimensions use the same names, and `parameter_name_<n>`. The final report (C14 side) gains `change: {change_id, status, document, change, changes, affected_features, volume_delta_mm3, warnings, not_analyzed}`.
 
 **How to add a downstream analyzer** (F23 assemblies, F24 drawings): see `engineering/change_intelligence/analyzers.py`; `register(kind, analyzer)` with `analyzer(ctx) -> DownstreamItem`. No other file changes.
 
@@ -506,3 +537,67 @@ Strict request for a drawing built from a part revision. `drawing_spec_version: 
 - What is not named stays as drawn, with the drawn scale. Applying the patch is the person's approval (C12): it is their own edit, always a new revision, from the same part revision.
 
 **Job (C10):** kind `drawing_build`. Progress is `progress {node, status: "running", step, steps}`, `node` one of `source layout sheet views sections details dimensions annotations title_block export save`. Result: `{document, revision_id, validation_status, spec_hash}`. A failed check ends the job `failed` with `GEOMETRY_VALIDATION_FAILED`; failed, cancelled and timed-out jobs save nothing. A layout edit is the same job kind with `base_revision_id` in its command; a base that is no longer current when the job saves is `CONFLICT`. Audit kinds: `drawing.created`, `drawing.layout_applied`, `drawing.exported`.
+
+## C23 Live view messages (F57, ADR D-070)
+
+Between `cad_adapters/freecad_live/client.py` and the add-on `freecad_addon/CADStudioLive`, over TCP on 127.0.0.1. `~/CADStudioLive/session.json` (mode 0600, `{v, port, token}`) is written at every start of FreeCAD with a new random port and token, and removed at exit. The add-on's home folder is `SNAP_REAL_HOME` when that is set, and `CADSTUDIO_LIVE_HOME` names another folder. The server has no default: without `CADSTUDIO_LIVE_HOME` (a full path) it never looks for a window and answers `SESSION_UNAVAILABLE` with `details.reason = live_view_off`.
+
+One JSON object per line, at most 1 MiB. Every message has `v: 1`, `type` and exactly the fields below; anything else is refused and closes the connection. The add-on logs the code of a refusal, never the content.
+
+| Message | Fields | Answer `data` |
+|---|---|---|
+| `hello` (first, within 5 s) | `token`, `runtime_sha256` | `addon_version`, `cad_version` |
+| `begin_run` | `run_id` | `run_id`; opens a new document, once per id |
+| `step` | `run_id`, `operation_id`, `operation`, `params`, `source` (name or null), `target` (name), `tolerances` (`linear_mm`, `volume_relative`) | `result` (what the C13 handler returned), `object_count`, `file` (`name`, `size_bytes`, `sha256`) |
+| `end_run` | `run_id` | `run_id`; removes the copies of the run except the last |
+| `cancel` | `run_id` | `run_id`; no further step is drawn |
+| `name_tab` (1.39) | `run_id`, `revision` (id), `title` (`<document> r0001`) | `revision`; the tab of a finished run now shows this saved revision |
+| `show_revision` (1.39) | `base` (revision id or null), `revision`, `title`, `changes` (0 to 20 of `feature_id`, `parameter`, `value` in mm), `tolerances`, `expected` (`size_mm`, `volume_mm3`), `file` (`name`, `size_bytes`, `sha256`) | `shown`, `reason` |
+
+Answer: `{v, ok, data, error: {code, message, details} | null, warnings}`.
+
+- **Operations:** `create_sketch`, `add_pad`, `add_pocket`, `add_hole`, `create_fillet`, `create_chamfer`. Parameters are validated by the app before they are sent.
+- **Paths:** no message carries one. A copy is `~/CADStudioLive/documents/<target>.FCStd` and never overwrites a file.
+- **Repeats:** a drawn `operation_id` with the same input returns its stored answer and draws nothing; with other input it is `CONFLICT`.
+- **Order:** `source` must be the `target` of the step before it (null for the first), else `INVALID_OPERATION`.
+- **A failed step** is undone, ends the run and leaves the earlier steps. Later steps of the run get the same failure.
+- **Showing a saved revision (D-077):** the revision is saved before the message is sent. When a tab shows `base` as the app left it, each change is one undo entry there, size and volume are compared with `expected`, and the tab takes the new title: `shown = same_tab`. Otherwise the copy that the app put into `documents` is checked (size, SHA-256) and opened: `new_tab`, with `reason` `not_open`, `being_edited`, `changed_by_hand`, `change_failed` or `result_differs`; the last two undo what was drawn. A revision that is already open and unchanged comes to the front: `already_open`. A tab changed by hand is never drawn in. While a change is shown, `begin_run` is `RATE_LIMITED`.
+- **Add-on version:** `show_revision` and `name_tab` need `addon_version` 0.2.0. To an older one the app does not send them and reports `CAD_VERSION_UNSUPPORTED`; new parts are still drawn.
+- **Codes:** wrong token `AUTHENTICATION_REQUIRED`; other handlers or protocol version `CAD_VERSION_UNSUPPORTED`; unknown message or operation `UNKNOWN_OPERATION`; bad fields `INVALID_PARAMETERS`; second client or run `RATE_LIMITED`; document changed by hand `CONFLICT`; document closed, unknown run or no window `SESSION_UNAVAILABLE`; no answer in time `EXECUTION_TIMEOUT`; cancelled `EXECUTION_FAILED` with `details.reason = cancelled`; a file or answer that does not match `CAD_PROCESS_FAILED`.
+
+---
+
+## C24 Model policy and usage of a project (F36, ADR D-079)
+
+- **`ModelPolicy`** `{allow_external=false, provider=null, max_output_tokens=null, daily_budget_usd=null}`. `provider` is an entry of `configs/model_providers.yaml`; `null` is the server's default. No stored policy equals these defaults: local models only. A cloud model answers only when `provider` names it.
+- `GET /projects/{pid}/settings/models` (`settings.read`: admin, owner): `{policy, effective{provider, model, is_local} | null, server_default, external_allowed_by_server, choices[]{name, model, is_local, configured, selectable, max_output_tokens, price | null}, spent_today_usd, updated_by, updated_at}`. `effective` is `null` when the server no longer offers the chosen entry. A key is never returned; `configured` says whether the server has one.
+- `PUT` on the same path (`settings.write`: admin, owner): body `ModelPolicy`, replaces the policy, answers like `GET`. `INVALID_PARAMETERS` with `details.field` for an unknown entry, a closed server gate, `allow_external` without a named `provider`, a cloud model without `allow_external`, without a budget, or without a price and an output limit. A change writes the audit event `model_policy_changed` `{before, after}`, where the token limit is named `output_limit`.
+- `GET /projects/{pid}/usage?from=&to=` (`usage.read`: reviewer, admin, owner; **not** engineer): UTC days, inclusive, default the last 30, at most 366. `{from, to, items[]{day, provider, model, is_local, calls, failed_calls, input_tokens, output_tokens, cost_usd}, total}`.
+- `GET /projects/{pid}` has `model {id, is_local} | null` for every member. The request view has `model {id, provider, is_local, calls, cost_usd} | null`: the last model that was called for the request.
+- **Ledger** `llm_calls`: one row per call, no prompt or answer text. `outcome` is `reserved` while the call runs, then `ok`, `crashed` or the reason of the error. A cloud call reserves its highest possible cost first.
+
+---
+
+## C25 MCP tools (F58, ADR D-080)
+
+`python -m mcp_server`, transport stdio, name `cad-studio`. A client of C11 with an assistant token. The tools are exactly these; none approves, edits, rejects, rolls back, deletes, imports or exports.
+
+| Tool | Arguments | Answer |
+|---|---|---|
+| `list_projects` | none | `projects[]{id, name, description}` |
+| `list_parts` | `project_id` | `parts[]{name, type, revision, validation_status}` |
+| `inspect_part` | `project_id`, `name` | `name, revision, validation_status, size_mm, features[]{id, operation}, checks[], history` |
+| `propose_part` | `project_id`, `text`, `live=false` | request state |
+| `answer_questions` | `project_id`, `request_id`, `answers{field: text}` | request state |
+| `get_request` | `project_id`, `request_id`, `wait_seconds=25` (0 to 60) | request state |
+
+**Request state:** `{status, message, project_id, request_id, questions[]{field, question, choices}, plan | null, approve_url | null, result | null, error | null}`.
+
+- `status`: `working`, `questions`, `waiting_for_approval`, `needs_person`, `completed`, `rejected`, `cancelled`, `failed`.
+- `plan`: `{summary, document, steps[], dimensions[]{id, name, value, unit, source}, assumptions[], limits[]}`; `source: "default"` is an assumption. `result`: `{outcome, document, revision, size_mm, checks[]{id, expected, measured, unit, status}, limits[], disclaimer}`. Lengths are mm.
+- `message` is a fixed text per status. Names, request texts and reports are only in the other fields.
+- `approve_url` is `<web>/c/<conversation>?project=<project>`, set while a person must act.
+- `propose_part` and `answer_questions` wait up to 25 s until the studio stops working. `get_request` waits until the status or the plan changes, and answers at once when there are questions or the request has ended.
+- The same project, text and `live` while the first proposal is open uses the same `Idempotency-Key` and gives the same request back.
+- Errors are MCP tool errors with the C2 code and message. The server does not start against a server in local mode or with a token that is not accepted; when the API is not running yet, every tool checks this before its first call.
+- Environment: `CADSTUDIO_URL` (default `http://127.0.0.1:8000`; loopback, or `https`), `CADSTUDIO_ASSISTANT_TOKEN`, `CADSTUDIO_WEB_URL` (only when the web app has another address).

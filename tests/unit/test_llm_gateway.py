@@ -265,13 +265,16 @@ def test_cloud_stub_without_key_says_not_configured(cls, var):
     assert var in res.error.message and res.error.details["reason"] == "not_configured"
 
 
-def test_cloud_stub_with_key_is_not_implemented_and_does_not_leak_key():
+def test_cloud_provider_with_refused_key_does_not_leak_key():
+    transport = httpx.MockTransport(lambda _: httpx.Response(401, json={}))
     provider = AnthropicProvider(
-        model="m", environ={"ANTHROPIC_API_KEY": "sk-live-abcdef123456"}
+        model="m",
+        environ={"ANTHROPIC_API_KEY": "sk-live-abcdef123456"},
+        transport=transport,
     )
     gw, _ = _gateway(provider, policy=PrivacyPolicy(allow_external_data_transfer=True))
     res = gw.chat(USER)
-    assert res.error.details["reason"] == "not_implemented"
+    assert res.error.details["reason"] == "key_refused"
     assert "sk-live" not in res.model_dump_json()
 
 

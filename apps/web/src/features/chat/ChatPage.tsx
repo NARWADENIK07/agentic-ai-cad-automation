@@ -1,12 +1,14 @@
 import { useEffect, useRef } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { useToast } from "../../components/ui/Toast";
 import { Button } from "../../components/ui/Button";
 import { useArtifacts } from "../../stores/artifacts";
 import { useChat } from "../../stores/chat";
 import { useLayout } from "../../stores/layout";
+import { useProjects } from "../../stores/projects";
 import { Home } from "../home/Home";
+import { formatUsd } from "../workspace/model";
 import { ClarificationCard } from "./ClarificationCard";
 import { Composer } from "./Composer";
 import { ErrorCard } from "./ErrorCard";
@@ -23,15 +25,24 @@ export function ChatPage() {
   const toast = useToast();
   const chat = useChat();
   const end = useRef<HTMLDivElement>(null);
+  const linkedProject = useSearchParams()[0].get("project");
+
+  // A link from an assistant (F58) names the project. Go there first; the address then stays without it.
+  useEffect(() => {
+    if (!routeId || !linkedProject) return;
+    if (/^proj_\w+$/.test(linkedProject)) useProjects.getState().select(linkedProject);
+    navigate(`/c/${routeId}`, { replace: true });
+  }, [routeId, linkedProject, navigate]);
 
   useEffect(() => {
     void useChat.getState().init();
   }, []);
   useEffect(() => {
     const s = useChat.getState();
+    if (linkedProject) return; // the effect above comes back here without it
     if (routeId && s.conversationId !== routeId) void s.open(routeId);
     if (!routeId && (s.conversationId || s.items.length)) s.reset();
-  }, [routeId]);
+  }, [routeId, linkedProject]);
   // the first message creates the conversation: move to its address without reloading it
   useEffect(() => {
     if (!routeId && chat.conversationId && chat.items.length > 0) navigate(`/c/${chat.conversationId}`, { replace: true });
@@ -74,6 +85,11 @@ export function ChatPage() {
                 <p>{shown.artifacts.length > 0 ? `Result ready · ${shown.artifacts.length} file${shown.artifacts.length === 1 ? "" : "s"}` : "Result ready"}</p>
                 <Button onClick={() => useLayout.getState().openPanel()}>Open preview</Button>
               </div>
+            )}
+            {chat.usedModel && (
+              <p className="muted" data-testid="used-model">
+                Read by <span className="mono">{chat.usedModel.id}</span> · {chat.usedModel.is_local ? "local model" : `cloud model · ${formatUsd(chat.usedModel.cost_usd)}`}
+              </p>
             )}
             <div ref={end} />
           </div>

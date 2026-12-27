@@ -125,7 +125,7 @@ def test_flagship_builds_validates_saves_a_revision_and_exports_step(workspace):
     )
 
 
-def test_a_box_goes_through_the_primitive_path_and_the_report_says_what_was_not_reinspected(
+def test_a_box_is_a_sketch_and_a_pad_and_is_reinspected_independently(
     workspace,
 ):
     script = [
@@ -171,10 +171,12 @@ def test_a_box_goes_through_the_primitive_path_and_the_report_says_what_was_not_
         and checks["exp_solid_count"]["status"] == "pass"
     )
     assert done.revision["number"] == 1
-    assert any(
+    assert not any(
         "could not be re-inspected independently" in x
         for x in done.report["limitations"]
     )
+    sources = {v["source"]: v["status"] for v in done.report["validated"]}
+    assert sources["adapter_inspection"] == "pass"
 
 
 def test_flagship_with_database_store_persists_revision_plan_operations_and_audit(

@@ -5,8 +5,9 @@ factory; the default factory builds one from the environment on the first reques
 
 * database: ``CADSTUDIO_DATABASE_URL`` or ``output/cadstudio.sqlite3``, migrated on start
 * workspace: ``CADSTUDIO_API_WORKSPACE`` or ``output/api``
-* adapters: ``freecad`` and ``mock`` (connected lazily, on first use)
-* model: ``llm_gateway.build_gateway()`` (configs/model_providers.yaml), built per request
+* adapters: ``BUILTIN_ADAPTERS`` (connected lazily, on first use)
+* model: ``llm_gateway.build_gateway()`` (configs/model_providers.yaml), built per request; a project may choose
+  another entry of that file (F36, ``services/model_access.py``)
 * jobs: one in-process queue (F13), created on first use; ``close()`` stops it
 
 Authentication (F14): ``CADSTUDIO_AUTH_MODE`` = ``required`` (default: every route needs a bearer
@@ -38,7 +39,14 @@ from cad_adapters.base import AdapterConfig, AdapterRegistry, CADAdapter
 from common.config import Tolerances
 from common.errors import CADError, ErrorCode
 from agent_core.graph import sqlite_checkpointer
-from llm_gateway import LLMGateway, build_gateway
+from llm_gateway import (
+    LLMGateway,
+    LLMProvider,
+    ProvidersConfig,
+    build_gateway,
+    build_provider,
+    load_providers_config,
+)
 
 LOCAL_ACTOR = "usr_local"
 LOCAL_ORG = "org_local"
@@ -56,6 +64,7 @@ MAX_UNPACKED_BYTES = 500 * 1024 * 1024
 # adapter id -> (module, class); imported lazily, by name.
 BUILTIN_ADAPTERS = {
     "freecad": ("cad_adapters.freecad", "FreeCADAdapter"),
+    "freecad_live": ("cad_adapters.freecad_live", "FreeCADLiveAdapter"),
     "mock": ("cad_adapters.mock", "MockAdapter"),
     "onshape": ("cad_adapters.onshape", "OnshapeAdapter"),
 }
@@ -66,6 +75,7 @@ class ApiRuntime:
     session_factory: sessionmaker[Session]
     workspace: Path
     adapters: AdapterRegistry
+    # The server's default model. Project work goes through ``services.model_access.gateway_for`` (F36), never this.
     gateway_factory: Callable[[], LLMGateway] = build_gateway
     default_adapter: str = DEFAULT_ADAPTER
     max_upload_bytes: int = MAX_UPLOAD_BYTES
@@ -89,6 +99,7 @@ class ApiRuntime:
         None  # None: a random per-process secret (tokens die with the process)
     )
     _auth: AuthService | None = None
+    _assistants: Any = None
     bridge_options: dict[str, Any] = field(
         default_factory=dict
     )  # F19: ``BridgeHub``/``BridgeService`` keyword arguments (tests)
@@ -105,6 +116,9 @@ class ApiRuntime:
         default_factory=lambda: threading.BoundedSemaphore(2)
     )
     measure_wait_seconds: float = 5.0
+    # F36: the models a project may choose from, and how one is built.
+    providers_config: Callable[[], ProvidersConfig] = load_providers_config
+    provider_factory: Callable[[str, ProvidersConfig], LLMProvider] = build_provider
     measure_timeout_seconds: float = 30.0  # the whole measurement
     _knowledge_ready: set[tuple[str, str, str]] = field(
         default_factory=set
@@ -188,6 +202,15 @@ class ApiRuntime:
                 )
                 self._auth = AuthService(self.session_factory, settings)
             return self._auth
+
+    def assistants(self) -> Any:
+        """The assistant tokens (F58, ``AssistantTokenService``), created on first use."""
+        with self._lock:
+            if self._assistants is None:
+                from backend.app.auth.assistants import AssistantTokenService
+
+                self._assistants = AssistantTokenService(self.session_factory)
+            return self._assistants
 
     def bridge(self) -> Any:
         """The local-CAD-bridge hub (F19), created on first use. ``hub.service`` holds the pairing and device rules."""

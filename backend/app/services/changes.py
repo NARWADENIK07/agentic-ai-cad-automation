@@ -1,7 +1,8 @@
 """Change requests and impact reports (F21, ADR D-032).
 
 Flow: ``create`` stages the head revision, runs the change on a copy through the adapter (dry run),
-stores the impact report and leaves the request ``analyzed`` (or ``failed``). ``approve`` records the
+stores the impact report and leaves the request ``analyzed`` (or ``failed``, or ``unchanged`` when the document
+already has every requested size and nothing was run, D-074). ``approve`` records the
 decision, runs the change again on a fresh staged copy, refuses to promote unless the new result agrees
 with the approved report, then promotes a new revision linked to the request. The base revision file and
 every earlier revision are never modified. ``reject`` changes nothing in the document.
@@ -14,8 +15,13 @@ from __future__ import annotations
 import re
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
+from agent_core.execution.artifacts import (
+    native_artifact,
+    preview_artifact,
+    revision_title,
+)
 from backend.app.auth.permissions import Action
 from backend.app.core.runtime import ApiRuntime
 from backend.app.database.base import utc_now
@@ -29,10 +35,12 @@ from backend.app.repositories.runs import (
     RevisionRepository,
 )
 from backend.app.services import idempotency
+from backend.app.services.live_view import ONLY_STUDIO_PARTS, made_here
 from backend.app.services.pagination import Page, paginate
 from backend.app.services.projects import ProjectService
-from cad_adapters.base import DocumentImporter, DocumentRef, ExportRequest
+from cad_adapters.base import CADAdapter, DocumentImporter, DocumentRef, ExportRequest
 from common.cancellation import use_call_timeout
+from common.config import Tolerances
 from common.errors import CADError, ErrorCode
 from common.ids import IdPrefix, new_id
 from common.logging import get_logger, redact
@@ -42,7 +50,9 @@ from engineering.change_intelligence import (
     ChangeSpec,
     DryRun,
     addressable_parameters,
+    already_there,
     find_parameter,
+    nothing_to_change,
     ImpactReport,
     check_transition,
     reports_agree,
@@ -66,6 +76,74 @@ def _error_dict(exc: CADError) -> dict[str, Any]:
         "retryable": bool(exc.retryable),
         "details": exc.details,
     }
+
+
+MAX_CHANGES = 20
+
+
+def _specs(document: str, body: dict[str, Any]) -> list[ChangeSpec]:
+    """The changes of a request body: ``changes[]``, or the three single fields (CH-8, D-072)."""
+    several = body.get("changes")
+    single = [body.get(k) for k in ("feature_id", "parameter", "new_value")]
+    if several is not None and any(v is not None for v in single):
+        raise CADError(
+            ErrorCode.INVALID_PARAMETERS,
+            "Send either changes, or feature_id, parameter and new_value.",
+            details={"field": "changes"},
+        )
+    items = [body] if several is None else list(several)
+    if not 1 <= len(items) <= MAX_CHANGES:
+        raise CADError(
+            ErrorCode.INVALID_PARAMETERS,
+            f"A request holds 1 to {MAX_CHANGES} changes.",
+            details={"field": "changes"},
+        )
+    specs: list[ChangeSpec] = []
+    for item in items:
+        feature_id = str(item.get("feature_id") or "")
+        parameter = str(item.get("parameter") or "")
+        if not _IDENT.match(feature_id) or not _IDENT.match(parameter):
+            raise CADError(
+                ErrorCode.INVALID_PARAMETERS,
+                "feature_id and parameter must be plain names.",
+                details={"field": "feature_id"},
+            )
+        if any((s.feature_id, s.parameter) == (feature_id, parameter) for s in specs):
+            raise CADError(
+                ErrorCode.INVALID_PARAMETERS,
+                f"The request changes {feature_id}.{parameter} twice.",
+                details={"field": "changes"},
+            )
+        value = parse_quantity(item.get("new_value"), name="new_value")
+        specs.append(
+            ChangeSpec(
+                document=document,
+                feature_id=feature_id,
+                parameter=parameter,
+                new_value_mm=value.to_mm(allow_negative=True),
+            )
+        )
+    return specs
+
+
+def _request_row(document: str, specs: list[ChangeSpec]) -> dict[str, Any]:
+    """What ``change_requests.request`` stores. One change keeps the shape it always had."""
+    rows = [
+        {
+            "feature_id": s.feature_id,
+            "parameter": s.parameter,
+            "new_value_mm": s.new_value_mm,
+        }
+        for s in specs
+    ]
+    return {"document": document, **(rows[0] if len(rows) == 1 else {"changes": rows})}
+
+
+def _idempotency_body(asked: dict[str, Any]) -> dict[str, Any]:
+    body = dict(asked)
+    if "new_value_mm" in body:  # the key of a stored single change stays valid
+        body["value"] = body.pop("new_value_mm")
+    return body
 
 
 def change_view(
@@ -92,6 +170,42 @@ def change_view(
         and report.get("outcome") == "ok"
         and (report.get("validation") or {}).get("status") != "fail",
     }
+
+
+def _nothing_new(
+    document: str, inspection: dict[str, Any], changes: list[ChangeRecord]
+) -> str | None:
+    """The answer when the document already has every requested size, else ``None`` (D-074)."""
+    if (inspection.get("validation") or {}).get("status") == "fail" or not (
+        already_there(inspection, changes, Tolerances().linear_mm)
+    ):
+        return None
+    return nothing_to_change(
+        document,
+        [(f"{c.feature_id}.{c.parameter}", float(c.old_mm or 0)) for c in changes],
+    )
+
+
+# Why a change is not in the old tab, when the user should know (C23 ``reason``)
+_NEW_TAB = {
+    "being_edited": "the part is being edited there",
+    "changed_by_hand": "the part was changed by hand there",
+    "change_failed": "the change could not be drawn in the old one",
+    "result_differs": "the change could not be drawn in the old one",
+}
+
+
+class _Saved(NamedTuple):
+    """What an applied change left behind: the stored revision, and the document in the adapter's workspace."""
+
+    name: str
+    revision_id: str
+    adapter: CADAdapter
+    document: str
+    number: int
+    base_revision_id: str
+    changes: list[tuple[str, str, float]]
+    body: dict[str, Any]  # the measured body of the saved part (C15)
 
 
 class ChangeService:
@@ -157,9 +271,10 @@ class ChangeService:
         document: str,
         base_revision_id: str,
         adapter_id: str,
-        spec: ChangeSpec,
+        specs: list[ChangeSpec],
         tag: str,
         change_id: str,
+        may_be_unchanged: bool = False,
     ) -> tuple[DryRun, Any]:
         """Stage the base revision and run the change on it. Returns the dry run and the (still open) staging.
 
@@ -170,16 +285,21 @@ class ChangeService:
         try:
             adapter = self.runtime.adapter(adapter_id)
         except CADError as exc:
+            changes = [
+                ChangeRecord(
+                    feature_id=s.feature_id,
+                    parameter=s.parameter,
+                    new_mm=s.new_value_mm,
+                )
+                for s in specs
+            ]
             report = ImpactReport(
                 document=document,
                 base_revision_id=base_revision_id,
                 change_request_id=change_id,
                 outcome="failed",
-                change=ChangeRecord(
-                    feature_id=spec.feature_id,
-                    parameter=spec.parameter,
-                    new_mm=spec.new_value_mm,
-                ),
+                change=changes[0],
+                changes=changes,
                 error=_error_dict(exc),
             ).with_hash()
             return DryRun(report, None, None, None, None), staging
@@ -189,11 +309,14 @@ class ChangeService:
             dry = run_dry_run(
                 adapter,
                 Path(staging.working_path),
-                spec,
+                specs,
                 tag,
                 operation_id=new_id(IdPrefix.OPERATION),
                 base_revision_id=base_revision_id,
                 change_request_id=change_id,
+                skip=(lambda now, changes: _nothing_new(document, now, changes))
+                if may_be_unchanged
+                else None,
             )
         return dry, staging
 
@@ -209,19 +332,7 @@ class ChangeService:
     ) -> tuple[dict[str, Any], bool]:
         scope = self.projects.scope(project_id, Action.CHANGE_CREATE)
         name = check_name(str(body.get("document", "")), "document")
-        feature_id, parameter = (
-            str(body.get("feature_id", "")),
-            str(body.get("parameter", "")),
-        )
-        if not _IDENT.match(feature_id) or not _IDENT.match(parameter):
-            raise CADError(
-                ErrorCode.INVALID_PARAMETERS,
-                "feature_id and parameter must be plain names.",
-                details={"field": "feature_id"},
-            )
-        value_mm = parse_quantity(body.get("new_value"), name="new_value").to_mm(
-            allow_negative=True
-        )
+        specs = _specs(name, body)
         with self.runtime.session_factory() as session:
             doc = DocumentRepository(session, scope).find_by_name(name)
             if doc is None:
@@ -238,12 +349,7 @@ class ChangeService:
                 doc.head_revision_id,
                 doc.adapter_id or self.runtime.default_adapter,
             )
-        spec = ChangeSpec(
-            document=name,
-            feature_id=feature_id,
-            parameter=parameter,
-            new_value_mm=value_mm,
-        )
+        asked = _request_row(name, specs)
 
         def create() -> tuple[str, dict[str, Any]]:
             change_id = new_id(IdPrefix.CHANGE)
@@ -254,15 +360,17 @@ class ChangeService:
                     status="draft",
                     base_revision_id=base,
                     created_by=self.actor,
-                    request={
-                        "document": name,
-                        "feature_id": feature_id,
-                        "parameter": parameter,
-                        "new_value_mm": value_mm,
-                    },
+                    request=asked,
                 )
             dry, staging = self._run(
-                scope, name, base, adapter_id, spec, _tag(change_id, "a"), change_id
+                scope,
+                name,
+                base,
+                adapter_id,
+                specs,
+                _tag(change_id, "a"),
+                change_id,
+                may_be_unchanged=True,
             )
             self._discard(staging)
             report = dry.report
@@ -273,7 +381,9 @@ class ChangeService:
                     report=report.model_dump(mode="json"),
                     report_hash=report.report_hash,
                 )
-            if report.approvable:
+            if report.outcome == "unchanged":
+                self._set(scope, change_id, "unchanged")
+            elif report.approvable:
                 self._set(scope, change_id, "analyzed")
             else:
                 self._set(
@@ -290,10 +400,7 @@ class ChangeService:
                 scope,
                 "change.create",
                 change_id=change_id,
-                document=name,
-                feature_id=feature_id,
-                parameter=parameter,
-                new_value_mm=value_mm,
+                **asked,
                 outcome=report.outcome,
                 base_revision_id=base,
             )
@@ -304,12 +411,7 @@ class ChangeService:
             scope.project_id,
             "change.create",
             idempotency_key,
-            {
-                "document": name,
-                "feature_id": feature_id,
-                "parameter": parameter,
-                "value": value_mm,
-            },
+            _idempotency_body(asked),
             create,
         )
 
@@ -320,6 +422,28 @@ class ChangeService:
 
         Returns ``{"matches": [...], "available": [labels]}``. Zero or several matches are the caller's cue to ask.
         """
+        data = self.inspect_head(project_id, document)
+        return {
+            "matches": find_parameter(data, parameter_name),
+            "available": [p["label"] for p in addressable_parameters(data)],
+            # F22: a document imported from STEP or IGES has no parameters to change; the caller says so
+            "feature_history": (data.get("provenance") or {}).get("feature_history"),
+        }
+
+    def documents(
+        self, project_id: str, conversation_id: str | None
+    ) -> dict[str, list[str]]:
+        """Document names of the project, and those a request of this conversation saved, newest first (CH-8)."""
+        scope = self.projects.scope(project_id, Action.CHANGE_CREATE)
+        with self.runtime.session_factory() as session:
+            repo = DocumentRepository(session, scope)
+            chat = (
+                repo.saved_in_conversation(conversation_id) if conversation_id else []
+            )
+            return {"chat": chat, "all": repo.names()}
+
+    def inspect_head(self, project_id: str, document: str) -> dict[str, Any]:
+        """The C15 inspection of the head revision, made on a staged copy (read-only)."""
         scope = self.projects.scope(project_id, Action.CHANGE_CREATE)
         name = check_name(document, "document")
         with self.runtime.session_factory() as session:
@@ -359,14 +483,7 @@ class ChangeService:
                 )
         finally:
             self._discard(staging)
-        return {
-            "matches": find_parameter(inspected.data, parameter_name),
-            "available": [p["label"] for p in addressable_parameters(inspected.data)],
-            # F22: a document imported from STEP or IGES has no parameters to change; the caller says so
-            "feature_history": (inspected.data.get("provenance") or {}).get(
-                "feature_history"
-            ),
-        }
+        return inspected.data
 
     def list(
         self, project_id: str, limit: int, cursor: str | None
@@ -407,6 +524,87 @@ class ChangeService:
         self, project_id: str, change_id: str, report_hash: str | None
     ) -> dict[str, Any]:
         """Approve the reviewed report and apply it as a new revision, or refuse and say why."""
+        return self._apply(project_id, change_id, report_hash)[0]
+
+    def approve_with_files(
+        self,
+        project_id: str,
+        change_id: str,
+        report_hash: str | None,
+        window: Any = None,
+    ) -> tuple[dict[str, Any], list[dict[str, Any]], list[str]]:
+        """``approve`` for the agent: ``(view, artifacts, notes)``, the saved file and its 3D preview (D-075).
+
+        The artifacts hold paths, so they stay out of the view. A preview that fails is a note, never an error:
+        the revision is saved by then. ``window`` is an adapter with ``show_revision``: it shows the change too (D-077).
+        """
+        view, saved = self._apply(project_id, change_id, report_hash)
+        scope = self.projects.scope(project_id, Action.CHANGE_DECIDE)
+        folder = self.runtime.workspace / "artifacts" / scope.project_id / saved.name
+        native = native_artifact(
+            self._store().revision_path(
+                scope.project_id, saved.name, saved.revision_id
+            ),
+            saved.revision_id,
+        )
+        try:
+            with use_call_timeout(self.runtime.change_call_timeout_seconds):
+                capabilities = saved.adapter.get_capabilities()
+                if capabilities.data is None:
+                    raise CADError(
+                        ErrorCode.EXPORT_FAILED, "the adapter did not answer."
+                    )
+                preview, note = preview_artifact(
+                    saved.adapter,
+                    capabilities.data,
+                    DocumentRef(name=saved.document),
+                    folder / f"{saved.revision_id}.glb",
+                    native,
+                )
+        except Exception as exc:  # noqa: BLE001 - the change is saved; only its picture is missing
+            log.error(
+                "preview after a change failed",
+                extra={"change_id": change_id, "error_type": type(exc).__name__},
+            )
+            preview = None
+            reason = exc.message if isinstance(exc, CADError) else "the export failed."
+            note = f"No 3D preview: {reason}"
+        notes = [note] if note else []
+        if window is not None:
+            shown = self._show(scope, window, saved, Path(native["path"]))
+            notes += [shown] if shown else []
+        return view, [native] + ([preview] if preview else []), notes
+
+    def _show(self, scope: Scope, window: Any, saved: _Saved, file: Path) -> str | None:
+        """Show the saved change in the person's FreeCAD window. Returns a note for the user, never an error."""
+        if not made_here(self.runtime, scope, saved.name, saved.revision_id):
+            return f"Not shown in FreeCAD: {ONLY_STUDIO_PARTS}"
+        try:
+            _, reason = window.show_revision(
+                file,
+                base=saved.base_revision_id,
+                revision=saved.revision_id,
+                title=revision_title(saved.name, saved.number),
+                changes=saved.changes,
+                size_mm=list(saved.body["bounding_box_mm"]["size"]),
+                volume_mm3=saved.body["volume_mm3"],
+            )
+        except CADError as exc:
+            log.info(
+                "change not shown in the window", extra={"error_code": exc.code.value}
+            )
+            return f"Not shown in FreeCAD: {exc.message}"
+        except Exception as exc:  # noqa: BLE001 - the change is saved; only the window is behind
+            log.error(
+                "showing a change failed", extra={"error_type": type(exc).__name__}
+            )
+            return "Not shown in FreeCAD: the window did not answer as expected."
+        why = _NEW_TAB.get(reason or "")
+        return f"Shown in a new tab in FreeCAD, because {why}." if why else None
+
+    def _apply(
+        self, project_id: str, change_id: str, report_hash: str | None
+    ) -> tuple[dict[str, Any], _Saved]:
         scope = self.projects.scope(project_id, Action.CHANGE_DECIDE)
         with self.runtime.session_factory() as session:
             row = ChangeRequestRepository(session, scope).get(change_id)
@@ -455,12 +653,15 @@ class ChangeService:
         self._audit(
             scope, "change.approve", change_id=change_id, report_hash=stored_hash
         )
-        spec = ChangeSpec(
-            document=name,
-            feature_id=request["feature_id"],
-            parameter=request["parameter"],
-            new_value_mm=request["new_value_mm"],
-        )
+        specs = [
+            ChangeSpec(
+                document=name,
+                feature_id=item["feature_id"],
+                parameter=item["parameter"],
+                new_value_mm=item["new_value_mm"],
+            )
+            for item in request.get("changes") or [request]
+        ]
         staging = None
         try:
             dry, staging = self._run(
@@ -468,7 +669,7 @@ class ChangeService:
                 name,
                 base,
                 adapter_id or self.runtime.default_adapter,
-                spec,
+                specs,
                 _tag(change_id, "b"),
                 change_id,
             )
@@ -516,7 +717,7 @@ class ChangeService:
                 and dry.after.get("validation"),
                 adapter_id=adapter.adapter_id,
                 adapter_version=adapter.adapter_version,
-                operation_ids=[dry.operation_id] if dry.operation_id else [],
+                operation_ids=list(dry.operation_ids),
                 change_request_id=change_id,
             )
         except Exception as exc:  # noqa: BLE001 - the request must never stay "approved" after a failed apply
@@ -551,4 +752,13 @@ class ChangeService:
             revision_id=record.revision_id,
             number=record.number,
         )
-        return self._view(scope, change_id)
+        return self._view(scope, change_id), _Saved(
+            name,
+            record.revision_id,
+            adapter,
+            dry.document,
+            record.number,
+            base,
+            [(s.feature_id, s.parameter, float(s.new_value_mm)) for s in specs],
+            dict((dry.after or {}).get("body") or {}),
+        )

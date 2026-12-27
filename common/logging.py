@@ -59,6 +59,7 @@ _TEXT_RULES: Final[tuple[tuple[re.Pattern[str], str], ...]] = (
     ),
     (re.compile(r"\bsk-[A-Za-z0-9_\-]{8,}"), "[REDACTED]"),
     (re.compile(r"\bcbs_[A-Za-z0-9_\-]{16,}"), "[REDACTED]"),
+    (re.compile(r"\bcas_[A-Za-z0-9_\-]{16,}"), "[REDACTED]"),
     (re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}"), "[REDACTED]"),
     (re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"), "[REDACTED]"),
     (

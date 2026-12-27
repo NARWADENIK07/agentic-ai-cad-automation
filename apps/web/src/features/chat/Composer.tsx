@@ -1,17 +1,61 @@
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { IconButton } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
 import { PlusIcon, SendIcon, StopIcon } from "../../components/ui/icons";
 import { Menu } from "../../components/ui/Menu";
 import { TextArea } from "../../components/ui/TextArea";
+import { adminApi } from "../../services/admin-api";
 import { useChat } from "../../stores/chat";
 
 const ADAPTER_LABEL: Record<string, string> = { freecad: "FreeCAD", mock: "Simulated CAD" };
 
+/** "Draw in my FreeCAD window" (F57). Absent unless the server switched the live view on; off with the reason while FreeCAD cannot draw. */
+function LiveSwitch() {
+  const { live, drawLive, run, refreshLive, setDrawLive } = useChat();
+  const why = useId();
+  // Ask again when the user comes back from FreeCAD and when a run starts or ends.
+  useEffect(() => {
+    void refreshLive();
+    const again = () => void refreshLive();
+    window.addEventListener("focus", again);
+    return () => window.removeEventListener("focus", again);
+  }, [run, refreshLive]);
+  if (!live?.enabled) return null;
+  const reason = live.available ? null : (live.reason ?? "FreeCAD cannot be reached.");
+  return (
+    <div className="composer__live">
+      <label>
+        <input type="checkbox" role="switch" checked={drawLive && live.available} disabled={!live.available} onChange={(e) => setDrawLive(e.target.checked)} aria-describedby={reason ? why : undefined} />
+        Draw in my FreeCAD window
+      </label>
+      {reason && <span id={why} className="composer__why">{reason}</span>}
+    </div>
+  );
+}
+
+/** Where the text goes. The project's own model wins over the server's default (F36); asked again after each run. */
+function useProjectModel() {
+  const { model, projectId, run } = useChat();
+  const [own, setOwn] = useState<{ project: string; model: typeof model } | null>(null);
+  useEffect(() => {
+    if (!projectId) return;
+    let live = true;
+    adminApi.project(projectId).then(
+      (p) => live && setOwn(p.model ? { project: projectId, model: p.model } : null),
+      () => undefined, // the chip keeps what it knows
+    );
+    return () => {
+      live = false;
+    };
+  }, [projectId, run]);
+  return own?.project === projectId ? own.model : model;
+}
+
 /** Auto-growing field, attach menu, CAD system and model chips, Send that becomes Stop while a job runs (DESIGN_SYSTEM section 5). */
 export function Composer({ placeholder = "Describe a part or a change…", initial = "" }: { placeholder?: string; initial?: string }) {
   const [text, setText] = useState(initial);
-  const { run, send, stop, model, adapter } = useChat();
+  const { run, send, stop, adapter } = useChat();
+  const model = useProjectModel();
   const running = run === "running";
   const submit = () => {
     const t = text.trim();
@@ -52,6 +96,7 @@ export function Composer({ placeholder = "Describe a part or a change…", initi
           </IconButton>
         )}
       </div>
+      <LiveSwitch />
     </form>
   );
 }

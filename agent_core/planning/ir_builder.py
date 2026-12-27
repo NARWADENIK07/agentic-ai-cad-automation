@@ -269,16 +269,25 @@ def _box(reqs: dict[str, Requirement], tol: float) -> dict[str, Any]:
             _param("box_height", "Height", height, reqs["height"]),
         ],
         "features": [
+            # Sketch and pad, like the plate: it has constraints and can be inspected independently (F57, D-068).
             {
-                "id": "base_box",
-                "type": "box",
+                "id": "base_sketch",
+                "type": "rectangle_sketch",
                 "inputs": [],
                 "depends_on": [],
+                "coordinate_system": "cs_part",
                 "parameters": {
-                    "length": {"ref": "box_length"},
-                    "width": {"ref": "box_width"},
-                    "height": {"ref": "box_height"},
+                    "origin": {"x": _mm(0), "y": _mm(0)},
+                    "width": {"ref": "box_length"},
+                    "height": {"ref": "box_width"},
                 },
+            },
+            {
+                "id": "base_pad",
+                "type": "extrude",
+                "inputs": ["base_sketch"],
+                "depends_on": ["base_sketch"],
+                "parameters": {"length": {"ref": "box_height"}},
             },
         ],
         "validation_expectations": [

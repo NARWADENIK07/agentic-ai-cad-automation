@@ -54,6 +54,10 @@
 .composer { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-composer); box-shadow: var(--shadow-raised); padding: var(--space-3) var(--space-4) var(--space-2); }
 .composer:focus-within { border-color: var(--accent); }
 .composer__bar { display: flex; align-items: center; justify-content: flex-end; }
+.composer__live { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-3); font-size: 13px; color: var(--text-muted); }
+.composer__live label { display: flex; align-items: center; gap: var(--space-2); min-height: var(--touch); cursor: pointer; }
+.composer__live label:has(:disabled) { cursor: default; }
+.composer__live input { accent-color: var(--accent-strong); }
 .composer .ui-icon-button { width: var(--touch); height: var(--touch); }
 .send { background: var(--accent-strong); color: var(--on-accent) !important; border-radius: var(--radius-chip); }
 .send:hover:not(:disabled) { background: var(--accent-strong) !important; filter: brightness(0.94); }

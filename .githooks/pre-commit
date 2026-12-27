@@ -1,2 +1,5 @@
 #!/bin/sh
+# The build map follows the plan (CH-10): rebuild it when one of its sources is in this commit.
+git diff --cached --quiet -- docs/plan/PROGRESS.md docs/build-map apps/web/e2e/__screenshots__ ||
+  { python3 scripts/gen_build_map.py && git add docs/build-map; } || exit 1
 exec python3 scripts/check_growth.py

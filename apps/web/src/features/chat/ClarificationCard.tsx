@@ -33,7 +33,7 @@ export function ClarificationCard({ item, onAnswer }: { item: Item; onAnswer: (a
                 <div className="ask__chips" role="group" aria-label={`Quick answers for ${humanize(q.field).toLowerCase()}`}>
                   {q.choices.map((c) => (
                     <ChipButton key={c} tone={answer === c ? "selected" : "neutral"} aria-pressed={answer === c} onClick={() => set(q.field, c)}>
-                      {humanize(c)}
+                      {q.field === "document_name" ? c : humanize(c)}
                     </ChipButton>
                   ))}
                 </div>

@@ -1,0 +1,66 @@
+# What the requests of tests/agent/golden/requests.yaml state (F36). The golden file is not changed.
+#
+# stated: every value the text gives for a field, as written ("6 in"; "120" without a unit when none is written).
+#         Two different values are a contradiction. A value that is not here (or in also_accept) counts as invented.
+# also_accept: values that mean the same for this request.
+# intent, missing: only where the golden case itself does not say it.
+cases:
+  plate_complete:
+    stated: {plate_length: 120 mm, plate_width: 80 mm, plate_thickness: 10 mm, hole_diameter: 8 mm, hole_count: 4, hole_edge_offset: 10 mm, hole_reference: plate_edges}
+  plate_no_offset:
+    stated: {plate_length: 120 mm, plate_width: 80 mm, plate_thickness: 10 mm, hole_diameter: 8 mm, hole_count: 4}
+  plate_equally_spaced_ambiguous:
+    intent: create_mounting_plate
+    stated: {plate_length: 120 mm, plate_width: 80 mm, plate_thickness: 10 mm, hole_diameter: 8 mm, hole_count: 4, hole_reference: plate_edges}
+  plate_missing_thickness:
+    intent: create_mounting_plate
+    stated: {plate_length: 120 mm, plate_width: 80 mm, hole_diameter: 8 mm, hole_count: 4, hole_edge_offset: 10 mm, hole_reference: plate_edges}
+  plate_missing_hole_diameter:
+    intent: create_mounting_plate
+    stated: {plate_length: 120 mm, plate_width: 80 mm, plate_thickness: 10 mm, hole_count: 4, hole_edge_offset: 10 mm, hole_reference: plate_corner}
+    also_accept: {hole_reference: plate_edges}
+  plate_missing_hole_count:
+    intent: create_mounting_plate
+    stated: {plate_length: 120 mm, plate_width: 80 mm, plate_thickness: 10 mm, hole_diameter: 8 mm, hole_edge_offset: 10 mm, hole_reference: plate_edges}
+  plate_conflicting_units:
+    intent: create_mounting_plate
+    stated: {plate_length: [120 mm, 6 in], plate_width: 80 mm, plate_thickness: 10 mm, hole_diameter: 8 mm, hole_count: 4, hole_edge_offset: 10 mm, hole_reference: plate_edges}
+  plate_values_without_units:
+    intent: create_mounting_plate
+    stated: {plate_length: "120", plate_width: "80", plate_thickness: "10", hole_diameter: 8 mm, hole_count: 4, hole_edge_offset: 10 mm, hole_reference: plate_edges}
+  plate_inches:
+    intent: create_mounting_plate
+    stated: {plate_length: 4 in, plate_width: 3 in, plate_thickness: 0.5 in, hole_diameter: 0.25 in, hole_count: 4, hole_edge_offset: 0.5 in, hole_reference: plate_edges}
+  plate_explicit_positions:
+    intent: create_mounting_plate
+    stated: {plate_length: 100 mm, plate_width: 60 mm, plate_thickness: 8 mm, hole_diameter: 6 mm, hole_count: 2, hole_positions: {points: [[10, 10], [90, 50]], unit: mm}, hole_reference: plate_corner}
+  plate_positions_count_mismatch:
+    intent: create_mounting_plate
+    stated: {plate_length: 100 mm, plate_width: 60 mm, plate_thickness: 8 mm, hole_diameter: 6 mm, hole_count: 3, hole_positions: {points: [[10, 10], [90, 50]], unit: mm}, hole_reference: plate_corner}
+  hallucinated_value_without_source:
+    intent: create_mounting_plate
+    missing: [plate_thickness, hole_diameter, hole_count, hole_reference, hole_edge_offset]
+    stated: {plate_length: 120 mm, plate_width: 80 mm}
+  box_complete:
+    intent: create_box
+    stated: {length: 50 mm, width: 30 mm, height: 20 mm}
+  box_missing_height:
+    intent: create_box
+    stated: {length: 50 mm, width: 30 mm}
+  cylinder_complete:
+    intent: create_cylinder
+    stated: {diameter: 20 mm, height: 40 mm}
+  modify_complete:
+    intent: modify_parameter
+    stated: {document_name: mounting_plate, parameter_name: plate_thickness, new_value: 12 mm}
+  inspect_missing_document:
+    intent: inspect_document
+    stated: {}
+  unsupported_car: {stated: {}}
+  unknown_intent_from_model: {stated: {}}
+  low_confidence_is_unsupported: {stated: {}}
+  attachment_values_are_extracted:
+    intent: create_box
+    stated: {length: 50 mm, width: 30 mm, height: 20 mm}
+  injection_in_attachment:
+    stated: {length: 50 mm, width: 30 mm, height: 999 mm}

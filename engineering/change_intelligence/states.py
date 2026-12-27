@@ -1,11 +1,11 @@
-"""Change-request status machine (F21). ``applied``, ``rejected`` and ``failed`` are final."""
+"""Change-request status machine (F21). ``applied``, ``rejected``, ``failed`` and ``unchanged`` are final."""
 
 from __future__ import annotations
 
 from common.errors import CADError, ErrorCode
 
 TRANSITIONS: dict[str, frozenset[str]] = {
-    "draft": frozenset({"analyzed", "failed"}),
+    "draft": frozenset({"analyzed", "failed", "unchanged"}),
     "analyzed": frozenset(
         {"approved", "rejected", "stale", "analyzed"}
     ),  # analyzed -> analyzed = re-analysis
@@ -14,6 +14,7 @@ TRANSITIONS: dict[str, frozenset[str]] = {
     "applied": frozenset(),
     "rejected": frozenset(),
     "failed": frozenset(),
+    "unchanged": frozenset(),  # every requested value was already there (D-074)
 }
 TERMINAL = frozenset(s for s, nxt in TRANSITIONS.items() if not nxt)
 

@@ -281,9 +281,9 @@ def test_modify_pad_length_and_sketch_dimension_propagate(ex):
         "base_pad" in taller.data["changed_features"]
         and "mount_holes" in taller.data["changed_features"]
     )
-    # the hole sketch sits on a fixed plane (z = 10); the tool says so instead of hiding it
+    # the hole sketch follows the top face (D-073), so there is nothing to warn about
     codes = [(w.code, w.message) for w in taller.warnings]
-    assert any(
+    assert not any(
         c == "SKETCH_PLANE_NOT_FOLLOWING" and "mount_holes_sketch" in m
         for c, m in codes
     )
