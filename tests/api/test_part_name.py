@@ -110,6 +110,23 @@ def test_a_name_that_is_not_allowed_is_asked(chat, said):
     assert planned(answered) == "cover_b" and "was not used" in notes(answered)
 
 
+@pytest.mark.parametrize(
+    ("said", "choices"),
+    [
+        ('"cover plate"', ["box_3"]),
+        ("after the customer", ["box_3"]),
+        ("box", ["box_3"]),  # the numbered name and the automatic one are the same
+        ("box_2", ["box_2_2", "box_3"]),
+    ],
+)
+def test_the_choices_are_distinct_when_boxes_exist(chat, said, choices):
+    """The owner's try, 2026-12-26: "box" and "box_2" exist."""
+    for name in ("box", "box_2"):
+        view = ask(chat, f"Create a box {SIZE}.")
+        assert planned(view) == name and chat.approve(view)["error"] is None
+    assert name_question(ask(chat, box(said)))["choices"] == choices
+
+
 def test_an_answer_is_checked_like_the_request(chat):
     chat.approve(ask(chat, box("cover_a")))
     view = ask(chat, box("a/b"))
