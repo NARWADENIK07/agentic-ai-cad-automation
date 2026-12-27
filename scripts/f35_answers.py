@@ -5,8 +5,8 @@ before and after the new intent.
     python scripts/f35_answers.py smoke              # one question that is not in the set: does the script work?
     python scripts/f35_answers.py answers hashing    # the 30 questions, once
     python scripts/f35_answers.py answers nomic      # the 30 questions, once
-    python scripts/f35_answers.py confirm hashing    # the ten questions c01-c10, once
-    python scripts/f35_answers.py confirm nomic      # the ten questions c01-c10, once
+    python scripts/f35_answers.py confirm hashing    # the ten confirmation questions of this run, once
+    python scripts/f35_answers.py confirm nomic      # the ten confirmation questions of this run, once
     python scripts/f35_answers.py classify           # the evaluation cases, old and new intent list, once
     python scripts/f35_answers.py report             # docs/plan/reports/F35_answers.md from the stored results
 
@@ -14,8 +14,7 @@ Every question is a request over the API: classification, search, the answer nod
 Only CAD is the mock; the model is ``llama3.1:8b`` on this computer. A run needs committed code, is written line by line
 to ``docs/plan/reports/F35_runs`` and is refused when its file exists: nothing is measured twice. ``RUN`` is the number
 of the run that may be made now; a new number needs a decision of the owner (D-085). The questions and the pass marks
-were frozen by the owner on 2026-12-27 (docs/plan/features/F35_knowledge-workspace.md, section 6; ``c01``-``c10``:
-D-085).
+were frozen by the owner on 2026-12-27 (docs/plan/features/F35_knowledge-workspace.md, section 6; ``c01``-``c10``: D-085; ``c11``-``c20``: D-086).
 """
 
 from __future__ import annotations
@@ -40,7 +39,7 @@ REPORT = ROOT / "docs" / "plan" / "reports" / "F35_answers.md"
 MODEL = "llama3.1:8b"
 EMBEDDERS = {"hashing": "hashing", "nomic": "nomic-embed-text"}
 SETTLE_SECONDS = 180.0
-RUN = 2  # run 1: commit 8121ed5, missed. Never set back; a third run needs a new decision (D-085).
+RUN = 3  # runs 1 (8121ed5) and 2 (d2ff9aa) missed a mark. Run 3 is the last one (D-086): never set to 4.
 
 # The pass marks, per run.
 MAX_UNCITED_SENTENCES = 0
@@ -59,9 +58,11 @@ def questions() -> list[dict[str, Any]]:
     ]
 
 
-def confirmation() -> list[dict[str, Any]]:
-    """``c01``..``c10`` (D-085). None can be answered; they never count for a mark of the 30."""
-    text = (FIXTURE / "confirmation.json").read_text(encoding="utf-8")
+def confirmation(run: int = RUN) -> list[dict[str, Any]]:
+    """Run 2: ``c01``..``c10`` (D-085). Run 3: ``c11``..``c20`` (D-086). None can be answered; they never count for a
+    mark of the 30."""
+    name = "confirmation.json" if run == 2 else f"confirmation_run{run}.json"
+    text = (FIXTURE / name).read_text(encoding="utf-8")
     return json.loads(text)["queries"]
 
 
@@ -433,6 +434,20 @@ def _classification_mark(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _verdict(run: int, results: list[bool | None]) -> str:
+    """One line per run. A missing part is never a pass, and a missed mark counts at once."""
+    if False in results:
+        end = (
+            " **F35 closes as built, with the acceptance mark not met (D-086).**"
+            if run == RUN
+            else ""
+        )
+        return f"Run {run}: **missed**, {results.count(False)} mark(s) not met.{end}"
+    if None in results:
+        return f"Run {run}: not complete."
+    return f"Run {run}: every mark met."
+
+
 def _full_answers(rows: list[dict[str, Any]]) -> list[str]:
     """Every shown answer in full. No mark can see whether a cited sentence answers the question: a person reads it."""
     answered = [r for r in rows if r["outcome"] == "answered"]
@@ -497,6 +512,7 @@ def _classification_part(part: Stored) -> list[str]:
 
 def report() -> str:
     """The report as Markdown, from the stored runs only. Every run is listed, also a part that was not run."""
+    results: dict[int, list[bool | None]] = {}
     overview = ["| Run | Part | Measure | Pass mark | Measured | |", "|---|---|---|---|---|---|"]  # fmt: skip
     details: list[str] = []
     for run in range(1, RUN + 1):
@@ -511,10 +527,12 @@ def report() -> str:
         for title, name, measure in parts:
             part = _read(name, run)
             if part is None:
+                results.setdefault(run, []).append(None)
                 overview.append(f"| {run} | {title} | - | - | not run | |")
                 details += [f"{title}: not run.", ""]
                 continue
             measured = measure(part[1])
+            results.setdefault(run, []).extend(m["ok"] for m in measured)
             overview += [
                 f"| {run} | {title} | {m['measure']} | {m['mark']} | {m['measured']} | {_yes(m['ok'])} |"
                 for m in measured
@@ -535,11 +553,17 @@ def report() -> str:
             "**From run 2 on, all 30 have been seen, and the repairs of D-085 were chosen knowing the results.**",
             "- `c01`-`c10` (D-085) are a set of their own with a mark of their own. **They were written knowing the misses of "
             "run 1:** new to the model, not blind.",
+            "- `c11`-`c20` (D-086) are the set of run 3, with the same mark. **They were written knowing the misses of runs 1 "
+            "and 2 and the number rule of D-086;** two of them (`c14`, `c17`) are of the kind that this rule catches.",
+            "- **Run 3 is the last tuning round (D-086).** If it misses any mark, F35 closes as built, with the acceptance "
+            "mark not met. No mark is lowered.",
             "- The marks do not see whether a cited sentence answers the question. Read the full texts of the answered questions.",
             "",
             "## Every run",
             "",
             *overview,
+            "",
+            *(f"- {_verdict(run, results[run])}" for run in results),
             "",
             *details,
         ]

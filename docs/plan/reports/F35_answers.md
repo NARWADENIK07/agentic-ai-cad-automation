@@ -4,6 +4,8 @@ Written by `scripts/f35_answers.py` from `F35_runs/`. Questions and pass marks: 
 
 - `q01`-`q10` and `n01`-`n03` were also asked in the trial on 2026-12-27, before run 1. `u01`-`u17` were new in run 1. **From run 2 on, all 30 have been seen, and the repairs of D-085 were chosen knowing the results.**
 - `c01`-`c10` (D-085) are a set of their own with a mark of their own. **They were written knowing the misses of run 1:** new to the model, not blind.
+- `c11`-`c20` (D-086) are the set of run 3, with the same mark. **They were written knowing the misses of runs 1 and 2 and the number rule of D-086;** two of them (`c14`, `c17`) are of the kind that this rule catches.
+- **Run 3 is the last tuning round (D-086).** If it misses any mark, F35 closes as built, with the acceptance mark not met. No mark is lowered.
 - The marks do not see whether a cited sentence answers the question. Read the full texts of the answered questions.
 
 ## Every run
@@ -28,6 +30,15 @@ Written by `scripts/f35_answers.py` from `F35_runs/`. Questions and pass marks: 
 | 2 | Confirmation, `hashing` | Confirmation questions with the outcome `not_found` | at least 9 of 10 | 7 of 10 | **MISSED** |
 | 2 | Confirmation, `nomic-embed-text` | Uncited sentences shown | 0 | 0 | pass |
 | 2 | Confirmation, `nomic-embed-text` | Confirmation questions with the outcome `not_found` | at least 9 of 10 | 7 of 10 | **MISSED** |
+| 3 | 30 questions, `hashing` | - | - | not run | |
+| 3 | 30 questions, `nomic-embed-text` | - | - | not run | |
+| 3 | Classification | - | - | not run | |
+| 3 | Confirmation, `hashing` | - | - | not run | |
+| 3 | Confirmation, `nomic-embed-text` | - | - | not run | |
+
+- Run 1: **missed**, 3 mark(s) not met.
+- Run 2: **missed**, 2 mark(s) not met.
+- Run 3: not complete.
 
 ## Run 1
 
@@ -501,3 +512,15 @@ Model `llama3.1:8b`, commit `d2ff9aa`, 2026-12-27 22:42:59. Seconds per question
 
 - Plates thinner than the minimum on the traveller are rejected at incoming inspection. [P1: shop_rules.md, Plate thickness]
 - Record the measured thickness with calipers. [P1: shop_rules.md, Plate thickness]
+
+## Run 3
+
+30 questions, `hashing`: not run.
+
+30 questions, `nomic-embed-text`: not run.
+
+Classification: not run.
+
+Confirmation, `hashing`: not run.
+
+Confirmation, `nomic-embed-text`: not run.

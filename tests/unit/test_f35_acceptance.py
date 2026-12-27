@@ -120,22 +120,72 @@ def test_a_run_is_never_repeated(
     monkeypatch.setattr(f35, "RUNS", tmp_path)
     monkeypatch.setattr(f35, "_commit", lambda: "c")
     monkeypatch.setattr(f35, "Studio", lambda _e: None)
-    for name in ("run2_hashing", "run2_confirm_hashing"):
+    for name in ("run3_hashing", "run3_confirm_hashing"):
         (tmp_path / f"{name}.jsonl").write_text("{}", encoding="utf-8")
     for confirm in (False, True):
         with pytest.raises(FileExistsError):
             f35.run_answers("hashing", confirm=confirm)
 
 
-def test_the_confirmation_set_is_the_one_of_the_decision() -> None:
-    """D-085: ten questions of their own, none of the 30, none with an answer."""
-    decision = DECISIONS[DECISIONS.index("## D-085") :]
-    asked = f35.confirmation()
-    accepted = re.findall(r"^\| `(c\d\d)` \| (.+?) \|", decision, re.M)
+@pytest.mark.parametrize(
+    ("run", "start", "end", "row"),
+    [
+        (2, "## D-085", "## D-086", r"^\| `(c\d\d)` \| (.+?) \|"),
+        (3, "## D-086", None, r"^\| (c\d\d) \| (.+?) \|"),
+    ],
+)
+def test_the_confirmation_sets_are_those_of_the_decisions(
+    run: int, start: str, end: str | None, row: str
+) -> None:
+    """Ten questions of their own per run, none of the 30, none with an answer."""
+    decision = DECISIONS[DECISIONS.index(start) :]
+    if end:
+        decision = decision[: decision.index(end)]
+    asked = f35.confirmation(run)
+    accepted = re.findall(row, decision, re.M)
     assert [(q["id"], q["query"]) for q in asked] == accepted and len(accepted) == 10
     assert all(q["expected_phrase"] is None for q in asked)
-    assert not {q["query"] for q in asked} & {q["query"] for q in f35.questions()}
+    others = f35.questions() + f35.confirmation(5 - run)
+    assert not {q["query"] for q in asked} & {q["query"] for q in others}
     assert f"at least {f35.MIN_CONFIRMED} of 10 `not_found`" in decision
+
+
+def test_run_three_is_the_last_one_and_asks_its_own_questions() -> None:
+    assert f35.RUN == 3
+    assert [q["id"] for q in f35.confirmation()] == [f"c{n}" for n in range(11, 21)]
+
+
+@pytest.mark.parametrize(
+    ("run", "results", "words"),
+    [
+        (3, [True, True], "every mark met"),
+        (3, [True, False, None], "closes as built, with the acceptance mark not met"),
+        (3, [True, None], "not complete"),
+        (2, [True, False], "**missed**, 1 mark(s) not met."),
+    ],
+)
+def test_the_verdict_follows_the_stopping_rule(
+    run: int, results: list[bool | None], words: str
+) -> None:
+    assert words in f35._verdict(run, results)
+    assert ("closes" in f35._verdict(run, results)) == ("closes" in words)
+
+
+def test_the_number_rule_against_every_stored_answer() -> None:
+    """D-086, 2A: it holds back u13, c06 and c07 and no right answer, over the full texts of runs 1 and 2."""
+    from agent_core.knowledge_answers import lacks_the_number
+
+    held, kept = set(), set()
+    for file in f35.RUNS.glob("*.jsonl"):
+        if "classification" in file.name or file.name.startswith("run3"):
+            continue
+        for line in file.read_text(encoding="utf-8").splitlines()[1:]:
+            row = json.loads(line)
+            if row["outcome"] == "answered":
+                no_number = lacks_the_number(row["query"], row["sentences"])
+                (held if no_number else kept).add(row["id"])
+    assert held == {"u13", "c06", "c07"}
+    assert kept == {f"q{n:02}" for n in range(1, 11)} | {"c03"}
 
 
 @pytest.mark.parametrize(
@@ -150,19 +200,23 @@ def test_the_marks_of_the_confirmation_set(
     assert not f35.confirmation_marks(rows[:9])[1]["ok"]  # an unfinished run
 
 
-def test_run_one_stays_in_the_report_as_missed(
+def test_the_earlier_runs_stay_in_the_report_as_missed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Every run is listed, and every answered question is there in full."""
-    first = [p for p in f35.RUNS.iterdir() if not p.name.startswith("run")]
-    assert len(first) == 3
+    first = [p for p in f35.RUNS.iterdir() if not p.name.startswith("run3")]
+    assert len(first) == 8
     for path in first:
         (tmp_path / path.name).write_bytes(path.read_bytes())
     monkeypatch.setattr(f35, "RUNS", tmp_path)
     text = f35.report()
     assert text.count("| 17 of 20 | **MISSED** |") == 4  # overview and details
     assert "| 1 | Classification |" in text and "before 71, after 70" in text
-    assert text.count("| 2 | ") == 5 and "not run" in text
+    assert text.count("| 7 of 10 | **MISSED** |") == 4
+    assert "- Run 1: **missed**, 3 mark(s)" in text
+    assert "- Run 2: **missed**, 2 mark(s)" in text
+    assert "- Run 3: not complete." in text
+    assert text.count("| 3 | ") == 5 and text.count("not run |") == 5
     row = {
         **f35.confirmation()[0],
         "outcome": "answered",
@@ -175,11 +229,13 @@ def test_run_one_stays_in_the_report_as_missed(
     }
     head = {"commit": "abcdefgh", "model": "m", "embedder": "hashing", "started": "x"}
     lines = "\n".join(json.dumps(x) for x in (head, row))
-    (tmp_path / "run2_confirm_hashing.jsonl").write_text(lines, encoding="utf-8")
+    (tmp_path / "run3_confirm_hashing.jsonl").write_text(lines, encoding="utf-8")
     text = f35.report()
     assert "- The oven runs. [P1: a.txt, no heading]" in text
-    for name in ("hashing", "nomic"):
-        for stored in f35._read(name, 1)[1]:
+    parts = [(name, run) for name in ("hashing", "nomic") for run in (1, 2)]
+    parts += [("confirm_hashing", 2), ("confirm_nomic", 2)]
+    for name, run in parts:
+        for stored in f35._read(name, run)[1]:
             for sentence in stored["sentences"]:
                 assert " ".join(sentence["text"].split()) in text
 
@@ -188,9 +244,10 @@ def test_the_new_code_rules_touch_no_case_that_can_be_built() -> None:
     """D-085, 2B: what code decides alone, over all requests of the evaluation suites."""
     from agent_core.eval.suites import load_suite
     from agent_core.knowledge_answers import is_plain_question
-    from agent_core.requirements.shapes import refused_build
+    from agent_core.requirements.shapes import refused_build, refused_new_part
 
     for case in load_suite("all"):
         if case.intent != "unsupported":
             assert refused_build(case.request) is None, case.id
+            assert refused_new_part(case.request) is None, case.id
             assert not is_plain_question(case.request), case.id
