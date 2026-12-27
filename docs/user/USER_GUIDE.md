@@ -202,10 +202,21 @@ All paths start with `/api/v1/projects/{project}/documents`. Making and changing
    FreeCAD shows is not a readable drawing (dimensions cover each other, notes overlap). Use the PDF or SVG as the drawing.
    On the web: open the drawing, choose a format under "Export this drawing", read the warnings, then Download. Every role can export.
 
-## Knowledge and rule packs (API only)
+## Knowledge and rule packs
 
-Upload standards or notes (needs the optional packages in `requirements-knowledge.txt`; not in the container image) to get
-"closest passages, may not be relevant" hints, and activate rule packs that add checks. Hints are never a confidence.
+Open a project and choose **Knowledge**. Everyone can read there; an engineer or above can change it.
+
+1. **Add documents:** PDF, Word, Markdown or text files, up to 20 MB each. A file is listed as "Indexing" until it can be searched. When it cannot be
+   read, the page says why and keeps nothing. PDF and Word files need the optional packages in `requirements-knowledge.txt` (not in the container image).
+2. **Show passages** shows the text as the app read it. **Search the documents** finds the closest passages; they may not be relevant.
+3. **Ask in a chat,** for example "What do our shop rules say about burrs?". Each sentence of the answer has a number; choose it to read the passage.
+   When the documents do not answer the question, the chat says so. An answer never sets a dimension: type the value in your next request.
+
+Answers are written only by a model on this computer. With a cloud model, your documents are not sent and you see the closest passages. Assistants
+cannot ask about your documents.
+
+**Rule packs** are YAML files with your own limits ([format](../rule_packs.md)). The measured result of a new part is checked against the active packs. A
+pass means only that this check passed. Deactivate a pack to stop using it; to use it again, upload it with a higher version number.
 
 ## Workflows and batches
 

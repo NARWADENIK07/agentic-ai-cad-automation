@@ -20,6 +20,8 @@ What does not work yet or has not been checked, in plain words. The security reg
 - **Names of parts** are read only from a few English phrases (user guide, "Name of the part"). With another naming word (name, title,
   label, call), for example "name the part cover_a", the chat asks for the name. Without any such word, or in another language, the part
   is numbered and nothing is said about a name. "A box named bracket" is refused, because the word "bracket" asks for another shape.
+- **Numbers written directly against a letter or symbol** are not read from your text: of "30x50x20 mm" only the 30 is read, and nothing of
+  "Ø50 mm". The chat asks for the missing values instead of guessing them. Write "30 x 50 x 20 mm", with spaces, or "diameter 50 mm".
 - **FreeCAD version.** Tested on 1.1.4. The container image has Debian's 1.0.0: assemblies work there (checked with fixed,
   revolute and slider joints on box parts, and the assembly test suite), drawings gave wrong results and are **refused**
   (`CAPABILITY_UNSUPPORTED`). Plates, brackets, holes, fillets, import and export passed on 1.0.0 in the examples. Other
@@ -50,12 +52,16 @@ What does not work yet or has not been checked, in plain words. The security reg
 - **Reading a drawing:** only page 1 is read. Roles are guessed for the length and one hole diameter; you say what the other
   values are. A lost diameter sign can turn `Ø6.00` into a plain `6.00`, so compare every value with the sheet. A reading that has
   started cannot be interrupted; it ends first and is then thrown away. Not verified on Windows.
+- **Answers from documents:** written only by a model on this computer; with a cloud model you see the closest passages. The app checks that every sentence
+  cites a passage and that its numbers stand there, not that the passage really says the sentence: open the passage before you use a value. Search can miss
+  the right passage. A question about a CAD part, for example "what is the size of the bracket?", is looked up in the documents too and gets "not found".
+  Every question stands alone; earlier ones are not remembered.
 - **Knowledge search, drawing OCR:** need optional packages that the container image does not include; knowledge search
   against the Compose Ollama service is not wired (the embedder address is fixed to localhost).
 
 ## Missing screens and flows
 
-No web screen for knowledge, rule packs or CAD bridge pairing. No password reset, invitations, MFA or SSO. No
+No web screen for CAD bridge pairing. No password reset, invitations, MFA or SSO. No
 installer or auto-update; no code signing.
 
 ## Safety notes for a shared deployment

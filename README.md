@@ -101,7 +101,7 @@ More: [quick start](docs/user/QUICK_START.md) · [user guide](docs/user/USER_GUI
 - **API** with sign-in and roles.
 
 **Partial:** assemblies (API and adapter only, no screen), reading a drawing back into CAD (mounting plates only, you confirm the
-values), knowledge search and rule packs (API only, extra packages), a bridge to CAD on another machine. An Onshape adapter
+values), knowledge search with cited answers and rule packs (extra packages), a bridge to CAD on another machine. An Onshape adapter
 exists but was only tested against a simulated server. There is no SOLIDWORKS adapter. Details:
 [capability matrix](docs/CAPABILITY_MATRIX.md).
 
