@@ -338,7 +338,7 @@
     }
   },
   "built": {
-    "tab": "Chat to checked part, web app, drawings, live FreeCAD view, use from Claude",
+    "tab": "Chat or drawing to checked part, web app, drawings, live FreeCAD view, use from Claude",
     "title": "You can type a part and get a checked CAD file",
     "text": "You describe it, the app asks for what is missing, you approve the plan, FreeCAD builds it, and the result is measured before it is saved.",
     "pictures": [
@@ -369,10 +369,10 @@
     ],
     "tests": {
       "measured": "2026-12-27",
-      "on": "F58-PART-NAME, F57-REFUSAL-HINT and CH-8-RAN-LABEL",
+      "on": "F34",
       "items": [
         [
-          "3,641",
+          "3,699",
           "Python tests passed without FreeCAD"
         ],
         [
@@ -380,8 +380,8 @@
           "tests passed on real FreeCAD 1.1.4"
         ],
         [
-          "333",
-          "web tests passed (204 unit, 129 browser)"
+          "375",
+          "web tests passed (231 unit, 144 browser)"
         ]
       ]
     }
@@ -467,6 +467,10 @@
     ]
   },
   "problems": [
+    {
+      "issue": "F34-RADIUS-ROLE",
+      "text": "A program that uses the API can take a radius from a drawing as a hole diameter. The web app does not offer it."
+    },
     {
       "issue": "CH-6-CONFLICT",
       "text": "A contradiction can slip through: “10 cm long (120 mm)” is built 100 mm long."
