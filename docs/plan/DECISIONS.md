@@ -1566,3 +1566,28 @@ Date: 2026-12-26 · Chore: F58-PART-NAME
 **Known limits.** "A box named bracket" is still refused by the shape guard (D-071), openly. Names that differ only in upper and lower case count as different, as today; on a file system that ignores case (Windows) they would collide. Logged for F51, no fix now. The phrases are English.
 
 **Rejected.** The model reports the name (it rewrites and invents names, and the prompt would have to be measured again). Number a taken name and only note it (the person looks for the part under the wrong name). Turn "cover plate" into `cover_plate` without asking.
+
+## D-082 F57-REFUSAL-HINT: a failed request can say why with a fixed reason
+**Status:** proposed. The owner approved the direction (the optional field, option A) and the texts in chat on 2026-12-27; this decision itself is not accepted yet.
+Date: 2026-12-27 · Chore: F57-REFUSAL-HINT
+
+**Context.** Asked for an L-shaped bracket, the chat says "The connected CAD system cannot do this yet. Change the request or pick another CAD system." The limit is the studio's; another CAD system does not help. The web app has one text per error code, and `CAPABILITY_UNSUPPORTED` has several causes. The agent knows the cause (`details.reason`), but `public_error` sends only `code`, `message` and `retryable`, and C11 has no `details`.
+
+**Decision.**
+
+1. **One optional field, `reason`,** in the `error` of a failed request: in the request view, in the job view and in the `failed` event of the job. It is absent when there is nothing to say; it is never `null`.
+2. **Only fixed values, from a closed list in the code.** A value that is not on the list is not sent. No other part of `details` is sent. So no user text, model text, path or limit can leave the server this way.
+3. **Two values,** both with the code `CAPABILITY_UNSUPPORTED`:
+   - `unsupported_shape`: the request asks for a shape or feature that the studio cannot build ("L-shaped").
+   - `no_shape_named` (new): the request names no shape that the studio can build ("length 120 mm, width 80 mm, height 40 mm"). It takes the same path in the code (`shape_problem`) and has `unsupported_shape` as its internal reason until now.
+4. **The web app chooses the text by the reason.** Why, for both: "This is a limit of the studio, not of the CAD system." Next, for `unsupported_shape`: "Describe one of the shapes above, with its dimensions."; for `no_shape_named`: "Name the shape you want, with its dimensions." The server's message stays the headline and lists the shapes.
+5. **Every other case keeps its text:** another code, no reason, or a reason that the web app does not know.
+6. **Requests refused before this change.** The run in the store already has the internal reason, so an old refusal shows the new text for `unsupported_shape` when its chat is opened again. An old request without a shape shows that text too, because its stored reason is `unsupported_shape`; the headline above it still asks for the shape. Nothing in the store is rewritten. The job views and events that are already stored stay without `reason`.
+
+**Contract (1.44, additive).** C2: the value `no_shape_named`. C11: the optional `reason` in the `error` of the request and job views. The error envelope of HTTP answers keeps exactly its four keys. The payload of the `failed` event carries the same `error`. No new error code, route, table, migration or MCP tool.
+
+**Consequences.** Another cause can get its own text later: one value on the list and one text. The MCP tools do not change: their answer has the message, which already says what the studio can build.
+
+**Known limits.** A request that the model does not recognise at all ("Design a car.") is another path (`unsupported_intent`) and keeps the old text (Open issues, `F57-REFUSAL-INTENT`).
+
+**Rejected.** Send all of `details` (it can hold limits, names and internal state). Recognise the server's sentence in the web app (it breaks without a word when the sentence changes). A new error code (every client would have to learn it, and the code is right).
