@@ -1636,7 +1636,7 @@ Date: 2026-12-27 · Feature: F34
 **Rejected.** 202 as the default (breaks existing callers). The browser's own PDF viewer (follows links, runs forms, cannot carry marks). Drawing the page once at a large size and letting the browser shrink it (thin lines disappear).
 
 ## D-084 F35: answers from project documents, cited, checked by code, and written only by a local model
-**Amended by D-085** (a second local prompt; refused questions are looked up; repeats are dropped).
+**Amended by D-085** (a second local prompt; refused questions are looked up; repeats are dropped) **and D-086** (a number is required where one is asked for; each sentence is shown with its passage).
 **Status:** the decisions D-a to D-e of the spec were made by the owner (in chat, 2026-12-27; D-a: local models only). The three points settled while building (another unit is refused, 8 passages sent and at most 5 shown, running uploads in the document list) were accepted by the owner in chat on 2026-12-27.
 Date: 2026-12-27 · Feature: F35 · Narrows D-037 ("never in a prompt")
 
@@ -1762,9 +1762,9 @@ Spec, section 6: when code or prompt changes after a run, both runs are done aga
 
 **Contract (1.47, additive).** C2, C9, C20. No new error code, no migration, no change of the API schema.
 
-## D-086 F35: the q01 misreading, the weak second look, and the last tuning round (PROPOSED)
-**Status: PROPOSED. Nothing here is accepted and nothing is built.** The owner chooses.
-Date: 2026-12-27 · Feature: F35 · Would amend D-085 · Evidence: `reports/F35_answers.md`, `reports/F35_runs/run2_*`, commits `d2ff9aa` (measured) and `08e9666` (results)
+## D-086 F35: the q01 misreading, the weak second look, and the last tuning round
+**Status: accepted by the owner in chat, 2026-12-27:** 1A with the closed bracket gap, 2A and 2B without 2C, the questions c11 to c20 with their mark, and the stopping rule with both details (as built is the code of run 3; a part that breaks for a technical reason is repeated only if the owner says so). What was not chosen stays below for the record.
+Date: 2026-12-27 · Feature: F35 · Amends D-085 · Evidence: `reports/F35_answers.md`, `reports/F35_runs/run2_*`, commits `d2ff9aa` (measured) and `08e9666` (results)
 
 Every mark, the 30 questions, `c01`-`c10`, the 8, the 5 and the results of runs 1 and 2 stay as they are. No model was called for this proposal. The text rules below were tried offline on the stored questions and answers and on the 71 evaluation requests; that shows what a rule does with known texts, not what the model does.
 
