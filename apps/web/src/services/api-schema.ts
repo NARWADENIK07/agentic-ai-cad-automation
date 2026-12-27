@@ -1122,7 +1122,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Knowledge */
+        /**
+         * List Knowledge
+         * @description The documents of the project. `indexing` lists uploads that are still being indexed.
+         */
         get: operations["list_knowledge_api_v1_projects__project_id__knowledge_get"];
         put?: never;
         /**
@@ -1130,6 +1133,10 @@ export interface paths {
          * @description Upload a reference file as the raw body (PDF, DOCX, Markdown or plain text, up to 20 MiB). It is read by code
          *     in an isolated process, cut into passages and indexed for this project only. A file that cannot be read is
          *     `INVALID_PARAMETERS` with `details.reason`; the same file twice is `CONFLICT`.
+         *
+         *     With `wait=false` the answer is 202 `{document_id, job_id, status: "indexing"}`: watch the job, then list the documents.
+         *     A wrong type, a duplicate and one document too many are still refused at once; when indexing fails, the job says why
+         *     and nothing is kept.
          */
         post: operations["add_knowledge_api_v1_projects__project_id__knowledge_post"];
         delete?: never;
@@ -4922,6 +4929,8 @@ export interface operations {
             query?: {
                 /** @description A label only; the file type comes from its bytes. */
                 filename?: string;
+                /** @description `false`: store the file, index it in a job and answer 202 at once. */
+                wait?: boolean;
             };
             header?: {
                 /** @description Makes a repeated POST return the same resource. */

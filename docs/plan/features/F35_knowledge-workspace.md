@@ -88,7 +88,7 @@
 
 ### Backend tasks
 
-1. `agent_core/knowledge_answers.py`: model answer `{found, sentences[{text, passages[]}]}` (at most 6 items), and the validator. Refused: no citation, an id that was not sent, an empty text, a number that is not in a cited passage (`8`, `8.0` and `8,0` are equal), `found: true` without items. One bad item refuses the whole answer.
+1. `agent_core/knowledge_answers.py`: model answer `{found, sentences[{text, passages[]}]}` (at most 6 items), and the validator. Refused: no citation, an id that was not sent, an empty text, a number that is not in a cited passage or stands there only with another unit (`8`, `8.0` and `8,0` are equal), `found: true` without items. One bad item refuses the whole answer.
 2. `agent_core/prompts/answer_question.v1.md`; passages go through `wrap_untrusted` with ids `P1..P8`. 8 passages fit the 8192-token context (at most about 9,600 characters).
 3. `IntentSpec` for the question; `classify.py` lets it through although it is not executable; node `answer_question`; state key `answer`. The node checks `is_local` of the gateway's provider **before** it builds the prompt; the check is in code and no setting turns it off. `KnowledgeSource` gets `search(query, k)` beside `passages` (hints do not change).
 4. The state holds sentences and references (`document_id`, `chunk_id`, name, page, heading path), **not the passage text**. `AgentRequestService.get` reads the text from the stored chunks. After a document is deleted its passages show "document deleted"; the sentences stay.
@@ -98,7 +98,7 @@
 
 ### Frontend tasks
 
-- `features/knowledge/`: `KnowledgePage.tsx`, `PassageViewer.tsx`, `RulePacks.tsx`, `model.ts`; `services/knowledge-api.ts`. Running uploads come from the job list, so a reload keeps them.
+- `features/knowledge/`: `KnowledgePage.tsx`, `PassageViewer.tsx`, `RulePacks.tsx`, `model.ts`; `services/knowledge-api.ts`. Running uploads come from `indexing` in the document list, so a reload keeps them.
 - `features/chat/AnswerCard.tsx`: sentences in the prose style, numbered citation chips (document, page or heading), a drawer with the passage, the label "Closest passages, may not be relevant" on passage lists, and a footer: "From your documents. Check the passage before you use a value." Items for a live answer and for a reopened chat.
 - All document text is rendered as plain text. Light and dark, 1280, 1024 and 390 px, keyboard path, loading, empty and error states.
 
@@ -113,6 +113,7 @@
 ### API changes
 
 - `POST /projects/{pid}/knowledge?wait=false`: 202 `{document_id, job_id, status: "indexing", events_url, stream_url}`. Default unchanged (201).
+- `GET /projects/{pid}/knowledge`: `indexing[{document_id, job_id, name}]`.
 - Request view: `answer {outcome, sentences[{text, citations[]}], passages[{id, document_id, document_name, chunk_id, page, heading_path, text | null, deleted}], note} | null`. No new route.
 
 ## 4. Out of scope (do not build)

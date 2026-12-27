@@ -50,14 +50,30 @@ async def add_knowledge(
     response: Response,
     knowledge: Knowledge,
     filename: FILENAME = "document",
+    wait: Annotated[
+        bool,
+        Query(
+            description="`false`: store the file, index it in a job and answer 202 at once."
+        ),
+    ] = True,
     idempotency_key: IdempotencyKey = None,
 ) -> dict[str, Any]:
     """Upload a reference file as the raw body (PDF, DOCX, Markdown or plain text, up to 20 MiB). It is read by code
     in an isolated process, cut into passages and indexed for this project only. A file that cannot be read is
-    `INVALID_PARAMETERS` with `details.reason`; the same file twice is `CONFLICT`."""
+    `INVALID_PARAMETERS` with `details.reason`; the same file twice is `CONFLICT`.
+
+    With `wait=false` the answer is 202 `{document_id, job_id, status: "indexing"}`: watch the job, then list the documents.
+    A wrong type, a duplicate and one document too many are still refused at once; when indexing fails, the job says why
+    and nothing is kept."""
     data = await _body(request, MAX_BYTES, "file")
+    if not wait:
+        response.status_code = 202
     view, replayed = await run_in_threadpool(
-        knowledge.add_once, project_id, filename, data, idempotency_key
+        knowledge.add_once if wait else knowledge.start_add,
+        project_id,
+        filename,
+        data,
+        idempotency_key,
     )
     _replay(response, replayed)
     return view
@@ -70,7 +86,9 @@ def list_knowledge(
     limit: Limit = DEFAULT_PAGE,
     cursor: Cursor = None,
 ) -> dict[str, Any]:
-    return knowledge.list(project_id, limit, cursor).model_dump()
+    """The documents of the project. `indexing` lists uploads that are still being indexed."""
+    page = knowledge.list(project_id, limit, cursor)
+    return {**page.model_dump(), "indexing": knowledge.indexing(project_id)}
 
 
 @router.post("/knowledge/search")

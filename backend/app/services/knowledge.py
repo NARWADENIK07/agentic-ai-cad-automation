@@ -11,6 +11,8 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -18,12 +20,13 @@ from backend.app.auth.permissions import Action
 from backend.app.core.runtime import ApiRuntime
 from backend.app.database.base import utc_now
 from backend.app.database.models import KnowledgeDocument, RulePackRow
+from backend.app.jobs.store import JobStore
 from backend.app.repositories.base import Scope
 from backend.app.repositories.knowledge import (
     KnowledgeDocumentRepository,
     RulePackRepository,
 )
-from backend.app.repositories.runs import AuditRepository
+from backend.app.repositories.runs import AuditRepository, JobRepository
 from backend.app.services import idempotency
 from backend.app.services.pagination import Page, paginate
 from backend.app.services.projects import ProjectService
@@ -31,6 +34,7 @@ from common.errors import CADError, ErrorCode
 from common.ids import IdPrefix, new_id, parse_id
 from common.logging import redact
 from engineering.rule_packs import RulePack, parse_pack
+from knowledge_engine.loaders.detect import detect_kind
 from knowledge_engine.models import DocumentFacts
 from knowledge_engine.pipeline import ingest
 from knowledge_engine.retrieval import Retriever
@@ -42,6 +46,9 @@ SEARCH_NOTE = (
     "The closest passages in your uploaded documents, ranked by similarity. They may not be the most relevant ones, "
     "and they are reference text, not verified requirements."
 )
+JOB_KIND = "knowledge_ingest"
+INDEX_TIMEOUT_SECONDS = 600.0  # checked between the stages
+STAGED_SECONDS = 3600  # an upload without a job is left over after this time
 EXT = {"pdf": "pdf", "docx": "docx", "markdown": "md", "text": "txt"}
 
 
@@ -72,6 +79,11 @@ def _path(
     return ensure_inside(
         runtime.workspace, _dir(runtime, kind, project_id) / f"{item_id}.{suffix}", kind
     )
+
+
+def staged_upload(runtime: ApiRuntime, scope: Scope, document_id: str) -> Path:
+    """Where an upload waits for its ``knowledge_ingest`` job (F35)."""
+    return _path(runtime, "knowledge", scope.project_id, document_id, "upload")
 
 
 def document_view(row: KnowledgeDocument) -> dict[str, Any]:
@@ -212,10 +224,8 @@ class KnowledgeService:
         return unsearchable
 
     # ---- documents ------------------------------------------------------------------
-    def add(self, project_id: str, filename: str, data: bytes) -> dict[str, Any]:
-        scope = self.projects.scope(project_id, Action.KNOWLEDGE_WRITE)
-        name = clean_name(filename)
-        sha = hashlib.sha256(data).hexdigest()
+    def _check_new(self, scope: Scope, sha: str, waiting: int = 0) -> None:
+        """Refuse a file the project has, and one document too many. ``waiting`` uploads are still being indexed."""
         with self.runtime.session_factory() as session:
             repo = KnowledgeDocumentRepository(session, scope)
             existing = repo.by_sha256(sha)
@@ -225,18 +235,116 @@ class KnowledgeService:
                     "This file is already in the project's knowledge.",
                     details={"reason": "duplicate", "document_id": existing.id},
                 )
-            if len(repo.active()) >= MAX_DOCUMENTS:
+            if len(repo.active()) + waiting >= MAX_DOCUMENTS:
                 raise CADError(
                     ErrorCode.CONFLICT,
                     f"A project may hold at most {MAX_DOCUMENTS} documents.",
                     details={"reason": "limit_reached"},
                 )
+
+    def _indexing(self, scope: Scope) -> list[dict[str, Any]]:
+        """Uploads whose job has not ended, oldest first: ``{document_id, job_id, name, sha256}``."""
+        with self.runtime.session_factory() as session:
+            jobs = JobRepository(session, scope).unfinished()
+            return [
+                {
+                    "job_id": j.id,
+                    **{k: j.command[k] for k in ("document_id", "name", "sha256")},
+                }
+                for j in sorted(jobs, key=lambda j: (j.created_at, j.id))
+                if j.kind == JOB_KIND
+            ]
+
+    def _drop_left_over(self, scope: Scope, keep: set[str]) -> None:
+        """Remove uploads that a stopped server left without a job."""
+        for path in _dir(self.runtime, "knowledge", scope.project_id).glob("*.upload"):
+            old = time.time() - path.stat().st_mtime > STAGED_SECONDS
+            if old and path.stem not in keep:
+                path.unlink(missing_ok=True)
+
+    def start_add(
+        self, project_id: str, filename: str, data: bytes, key: str | None
+    ) -> tuple[dict[str, Any], bool]:
+        """Set the file aside and queue a ``knowledge_ingest`` job (F35). Type, size, duplicates and the document limit
+        are checked now, the content by the job. The key is saved after the work (CH-4); the checksum stops a second
+        copy, also while the first is being indexed."""
+        scope = self.projects.scope(project_id, Action.KNOWLEDGE_WRITE)
+        name = clean_name(filename)
+        sha = hashlib.sha256(data).hexdigest()
+
+        def create() -> tuple[str, dict[str, Any]]:
+            detect_kind(data, name)
+            waiting = self._indexing(scope)
+            self._check_new(scope, sha, len(waiting))
+            same = next((w for w in waiting if w["sha256"] == sha), None)
+            if same is not None:
+                raise CADError(
+                    ErrorCode.CONFLICT,
+                    "This file is being added to the project's knowledge already.",
+                    details={
+                        "reason": "duplicate",
+                        "document_id": same["document_id"],
+                    },
+                )
+            self._drop_left_over(scope, {w["document_id"] for w in waiting})
+            document_id = new_id(IdPrefix.ARTIFACT)
+            staged = staged_upload(self.runtime, scope, document_id)
+            try:
+                staged.write_bytes(data)
+                job = JobStore(self.runtime.session_factory).create(
+                    scope,
+                    request_id=None,
+                    command={
+                        "action": "start",
+                        "document_id": document_id,
+                        "name": name,
+                        "sha256": sha,
+                    },
+                    timeout_seconds=INDEX_TIMEOUT_SECONDS,
+                    kind=JOB_KIND,
+                )
+            except BaseException:
+                staged.unlink(missing_ok=True)
+                raise
+            self.runtime.job_queue().submit(job.id)
+            return document_id, {
+                "document_id": document_id,
+                "job_id": job.id,
+                "status": "indexing",
+                "events_url": f"/api/v1/projects/{project_id}/jobs/{job.id}/events",
+                "stream_url": f"/api/v1/ws/jobs/{job.id}",
+            }
+
+        return idempotency.run_once(
+            self.runtime.session_factory,
+            scope.project_id,
+            "knowledge.start_add",
+            key,
+            {"name": name, "sha256": sha},
+            create,
+        )
+
+    def add(
+        self,
+        project_id: str,
+        filename: str,
+        data: bytes,
+        *,
+        document_id: str | None = None,
+        on_stage: Callable[[str], None] = lambda _name: None,
+    ) -> dict[str, Any]:
+        """Index and store a document now. ``on_stage`` gets ``read``, ``index`` and ``save``, and may raise to stop;
+        then nothing is kept."""
+        scope = self.projects.scope(project_id, Action.KNOWLEDGE_WRITE)
+        name = clean_name(filename)
+        self._check_new(scope, hashlib.sha256(data).hexdigest())
         embedder, store = self.runtime.knowledge_backend()
-        document_id = new_id(IdPrefix.ARTIFACT)
+        document_id = document_id or new_id(IdPrefix.ARTIFACT)
         done = ingest(
-            scope, document_id, name, data, embedder, store
+            scope, document_id, name, data, embedder, store, on_stage
         )  # cleans the index itself on failure
         try:
+            on_stage("save")
             _path(
                 self.runtime, "knowledge", scope.project_id, document_id, EXT[done.kind]
             ).write_bytes(data)
@@ -312,6 +420,14 @@ class KnowledgeService:
             return paginate(
                 [document_view(r) for r in rows], lambda r: r["id"], limit, cursor
             )
+
+    def indexing(self, project_id: str) -> list[dict[str, Any]]:
+        """Uploads that are still being indexed (F35)."""
+        scope = self.projects.scope(project_id, Action.KNOWLEDGE_READ)
+        return [
+            {k: w[k] for k in ("document_id", "job_id", "name")}
+            for w in self._indexing(scope)
+        ]
 
     def get(self, project_id: str, document_id: str) -> dict[str, Any]:
         scope = self.projects.scope(project_id, Action.KNOWLEDGE_READ)

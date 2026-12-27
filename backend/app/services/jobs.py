@@ -20,6 +20,8 @@ from backend.app.repositories.runs import JobRepository
 from backend.app.services.agent_graph import public_error
 from backend.app.services.drawing_files import JOB_KIND as DRAWING_INTAKE
 from backend.app.services.drawing_files import DrawingFiles
+from backend.app.services.knowledge import JOB_KIND as KNOWLEDGE_INGEST
+from backend.app.services.knowledge import staged_upload
 from backend.app.services.pagination import Page, paginate
 from backend.app.services.projects import ProjectService
 from common.errors import CADError, ErrorCode
@@ -183,6 +185,10 @@ class JobService:
             )
             if stopped and kind == DRAWING_INTAKE:  # no worker will clean up (F34)
                 DrawingFiles(self.runtime, scope).remove(command["drawing_id"])
+            if stopped and kind == KNOWLEDGE_INGEST:  # the same for F35
+                staged_upload(self.runtime, scope, command["document_id"]).unlink(
+                    missing_ok=True
+                )
         elif status in WAITING:
             if self.store.resume(
                 job_id, {**(self.store.get(job_id).command or {}), "action": "cancel"}

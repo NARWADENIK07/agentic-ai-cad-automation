@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from common.errors import CADError, ErrorCode
@@ -31,12 +32,15 @@ def ingest(
     data: bytes,
     embedder: Embedder,
     store: VectorStore,
+    on_stage: Callable[[str], None] = lambda _name: None,
 ) -> IngestedDocument:
     """Read, chunk, embed and index one uploaded file for the scope's project.
 
     Raises ``CADError`` (``INVALID_PARAMETERS`` with a reason, ``CAPABILITY_UNSUPPORTED``, ``LLM_UNAVAILABLE``); on any
-    failure after the first write the document's chunks are removed from the store again.
+    failure after the first write the document's chunks are removed from the store again. ``on_stage`` is called with
+    ``read`` and ``index`` before each part (F35) and may raise to stop.
     """
+    on_stage("read")
     kind, loaded = load_document(data, name)
     sha = hashlib.sha256(data).hexdigest()
     chunks = chunk_document(document_id, sha, loaded)
@@ -46,6 +50,7 @@ def ingest(
             "The file has no readable text.",
             details={"reason": "no_text"},
         )
+    on_stage("index")
     vectors = embedder.embed_documents([c.text for c in chunks])
     if len(vectors) != len(chunks):
         raise CADError(

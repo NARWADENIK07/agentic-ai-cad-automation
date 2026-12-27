@@ -23,6 +23,7 @@ from backend.app.core.runtime import ApiRuntime
 from backend.app.jobs.batch_run import drive_batch
 from backend.app.jobs.drawing_build import drive_drawing
 from backend.app.jobs.drawing_intake import drive_intake
+from backend.app.jobs.knowledge_ingest import drive_ingest
 from backend.app.jobs.states import EventType, JobStatus
 from backend.app.jobs.stop import Stopped as _Stopped
 from backend.app.jobs.workflow_run import drive_workflow
@@ -39,6 +40,7 @@ log = logging.getLogger("backend.jobs")
 SIMPLE_JOBS = {
     "drawing_build": drive_drawing,  # F33
     "drawing_intake": drive_intake,  # F34
+    "knowledge_ingest": drive_ingest,  # F35
 }
 
 

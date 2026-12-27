@@ -80,7 +80,13 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-**F35** (started 2026-12-27). Spec: `features/F35_knowledge-workspace.md`, decisions in section 0.2, order in section 9. The 30 acceptance questions and the pass marks are frozen. No push without the owner's approval. Done so far: the spec.
+**F35** (started 2026-12-27), branch `feature/F35-knowledge-workspace`, only local. Spec: `features/F35_knowledge-workspace.md` (decisions 0.2, order section 9). The 30 acceptance questions and the pass marks are frozen. No push without the owner's approval.
+
+- **Done, session 1 (backend):** `6a63a6c` the cited answer (validator, node, request view, message, rules for assistants); then the upload job (`?wait=false`, `indexing`), ADR D-084, contracts 1.46, OpenAPI and `api-schema.ts`.
+- **Tests:** without FreeCAD 3765 passed, 22 skipped, 3 expected failures (three parts side by side, a database each); ruff, format, `tsc` clean. **Not run yet:** FreeCAD, Vitest, Playwright, a live model on the final code.
+- **Next, in order:** 1. Knowledge page (`apps/web/src/features/knowledge/`, `services/knowledge-api.ts`, link in `ProjectNav`; pattern: `features/intake/UploadedDrawings.tsx`). 2. `AnswerCard.tsx`, a chat item for a live answer and for a reopened chat (`stores/chat.ts`: today a completed request without a report says "Validation results are below" and shows nothing), `NODE_LABEL` for `answer_question`. 3. Playwright; `tests/e2e/web_backend.py` needs a scripted question, the hashing embedder and a cloud project. 4. The 17 new questions as a fixture, the measuring script, the live runs (`-m ollama`, both embedders), the classification before and after (the old list is that of `d5b4e22`), report `reports/F35_answers.md`. 5. User docs, the full gate, `/finish-feature`.
+- **Open for the owner:** the three points marked *(proposed)* in D-084.
+- **Resume:** `.venv/bin/python -m pytest -q -p no:cacheprovider tests/unit/test_knowledge_answers.py tests/agent/test_knowledge_question.py tests/api/test_knowledge_question_api.py tests/api/test_knowledge_uploads.py`. The whole suite: groups of `scripts/ci_tests.py`, at most three side by side.
 
 ## Environment facts
 
@@ -258,6 +264,7 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 
 | Date | Contract | Change | ADR | Features affected |
 |---|---|---|---|---|
+| 2026-12-27 | C9, C10, C11, C20 | A question is answered from project documents with citations, only by a local model: `answer` in the request view; `POST /knowledge?wait=false`, job kind `knowledge_ingest`, `indexing` in the document list. Contracts version 1.46. Additive; narrows "passages never reach a prompt". | D-084 | F35 |
 | 2026-12-27 | C10, C11, C19 | A drawing is uploaded as a job (`?wait=false`, kind `drawing_intake`), listed and deleted; request view `drawing_id`, `drawing_deleted`; `places_shown`, places as the page is shown; two different values for one role are refused. Contracts version 1.45. Additive. | D-083 | F34 |
 | 2026-12-27 | C2, C11 | The error of a failed request has an optional `reason` with fixed values; new value `no_shape_named`. Contracts version 1.44. Additive. | D-082 | F57 |
 | 2026-12-26 | C9, C11, C12 | A new part gets the name the request says; otherwise the question `document_name`, now also for new parts; a line in `limitations` when another name is used. Contracts version 1.43. Additive. | D-081 | F58 |
