@@ -1568,7 +1568,7 @@ Date: 2026-12-26 · Chore: F58-PART-NAME
 **Rejected.** The model reports the name (it rewrites and invents names, and the prompt would have to be measured again). Number a taken name and only note it (the person looks for the part under the wrong name). Turn "cover plate" into `cover_plate` without asking.
 
 ## D-082 F57-REFUSAL-HINT: a failed request can say why with a fixed reason
-**Status:** proposed. The owner approved the direction (the optional field, option A) and the texts in chat on 2026-12-27; this decision itself is not accepted yet.
+**Status:** accepted by the owner (in chat, 2026-12-27), with contract 1.44 and point 6 (an old refusal shows the new text when its chat is opened again).
 Date: 2026-12-27 · Chore: F57-REFUSAL-HINT
 
 **Context.** Asked for an L-shaped bracket, the chat says "The connected CAD system cannot do this yet. Change the request or pick another CAD system." The limit is the studio's; another CAD system does not help. The web app has one text per error code, and `CAPABILITY_UNSUPPORTED` has several causes. The agent knows the cause (`details.reason`), but `public_error` sends only `code`, `message` and `retryable`, and C11 has no `details`.
