@@ -31,6 +31,7 @@ from backend.app.repositories.runs import (
 from backend.app.services import idempotency
 from backend.app.services.agent_graph import build_request_graph
 from backend.app.services.drawing_files import (
+    EXT,  # noqa: F401  (moved in F34; still importable from here)
     JOB_KIND,
     MEDIA,
     DrawingFiles,
