@@ -1636,7 +1636,7 @@ Date: 2026-12-27 · Feature: F34
 **Rejected.** 202 as the default (breaks existing callers). The browser's own PDF viewer (follows links, runs forms, cannot carry marks). Drawing the page once at a large size and letting the browser shrink it (thin lines disappear).
 
 ## D-084 F35: answers from project documents, cited, checked by code, and written only by a local model
-**Status:** the decisions D-a to D-e of the spec were made by the owner (in chat, 2026-12-27; D-a: local models only). The points marked *(proposed)* were settled while building and wait for the owner.
+**Status:** the decisions D-a to D-e of the spec were made by the owner (in chat, 2026-12-27; D-a: local models only). The three points settled while building (another unit is refused, 8 passages sent and at most 5 shown, running uploads in the document list) were accepted by the owner in chat on 2026-12-27.
 Date: 2026-12-27 · Feature: F35 · Narrows D-037 ("never in a prompt")
 
 **Context.** F26 finds passages but the chat cannot answer a question about them. D-037 kept passages out of every prompt.
@@ -1645,11 +1645,11 @@ Date: 2026-12-27 · Feature: F35 · Narrows D-037 ("never in a prompt")
 
 1. **One path, one prompt (D-a).** The intent `knowledge_question` goes `classify_intent -> answer_question -> END`. Only that node puts passages into a prompt, wrapped as untrusted data. Its output is text for the screen: no tool, plan, requirement or later prompt reads it.
 2. **Local models only (D-a).** The node looks at `is_local` of the provider before it builds the prompt. With a cloud model the outcome is `cloud_model`: passages are shown, none is sent, also when the project allows external models. No setting opens this. **Widening it needs the owner's approval.** The question itself goes to the project's model for classification, as every request.
-3. **Code decides what is shown.** Every item cites a passage that was sent, and every number in it stands in a passage that it cites (D-d). One bad item replaces the whole answer by passages. A number that stands there only with another unit is refused too *(proposed)*: "12.5 cm" is not "12.5 mm".
-4. **Closed outcomes:** `answered`, `passages_only`, `not_found`, `cloud_model`, `no_documents`. An index or model that cannot be reached is an error, never "not found". Passages without an answer carry the label "Closest passages, may not be relevant." (D-c). 8 passages are sent, at most 5 are shown without an answer *(proposed)*.
+3. **Code decides what is shown.** Every item cites a passage that was sent, and every number in it stands in a passage that it cites (D-d). One bad item replaces the whole answer by passages. A number that stands there only with another unit is refused too: "12.5 cm" is not "12.5 mm".
+4. **Closed outcomes:** `answered`, `passages_only`, `not_found`, `cloud_model`, `no_documents`. An index or model that cannot be reached is an error, never "not found". Passages without an answer carry the label "Closest passages, may not be relevant." (D-c). 8 passages are sent, at most 5 are shown without an answer. **Both numbers are fixed before the acceptance run and change only through a new decision of the owner.**
 5. **No copy of passage text.** The checkpoint and the message keep references; the request view reads the text from the stored document. After a document is deleted its passages are `deleted`, and the sentences of the answer stay.
 6. **Assistants (D-e).** Their questions are refused with `PERMISSION_DENIED` before the search; the request view for an assistant token has `answer: null`.
-7. **Upload as a job (D-b).** `POST /knowledge` keeps its 201; `?wait=false` answers 202 with a job of the kind `knowledge_ingest`. The list names running uploads in `indexing` *(proposed)*, so a reloaded page still shows them.
+7. **Upload as a job (D-b).** `POST /knowledge` keeps its 201; `?wait=false` answers 202 with a job of the kind `knowledge_ingest`. The list names running uploads in `indexing` (ids and file name, never text), so a reloaded page still shows them.
 
 **Contract (1.46, additive).** C9, C10, C11, C20. No new error code, no migration.
 
