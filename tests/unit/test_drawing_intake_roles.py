@@ -283,3 +283,65 @@ def test_stating_the_unit_on_a_misread_diameter_opens_both_readings():
         {"kind": "diameter", "value_mm": 6.0},
         {"kind": "length", "value_mm": 6.0},
     ]
+
+
+# --- one role has one value (F34 step 1) --------------------------------------------------------------
+
+
+def _ids(interp, *texts):
+    return [by_text(interp, t).id for t in texts]
+
+
+def test_two_confirmed_values_for_one_role_are_refused_and_name_both_items():
+    interp = assign_roles(read("units mm", "120", "80"))
+    length, other = _ids(interp, "120", "80")
+    with pytest.raises(CADError) as exc:
+        apply_confirmations(
+            interp,
+            [
+                Confirmation(item_id=length, action="accept"),
+                Confirmation(item_id=other, action="accept", field="plate_length"),
+            ],
+        )
+    assert exc.value.code.value == "INVALID_PARAMETERS"
+    assert exc.value.details["reason"] == "duplicate_role"
+    assert exc.value.details["item_ids"] == [length, other]
+    assert "120" in exc.value.message and "80" in exc.value.message
+
+
+def test_a_second_value_in_a_later_round_is_refused_and_can_then_be_settled():
+    interp = assign_roles(read("units mm", "120", "80"))
+    length, other = _ids(interp, "120", "80")
+    first = apply_confirmations(interp, [Confirmation(item_id=length, action="accept")])
+    second = Confirmation(item_id=other, action="accept", field="plate_length")
+    with pytest.raises(CADError):
+        apply_confirmations(first, [second])
+    settled = apply_confirmations(
+        first, [Confirmation(item_id=length, action="reject"), second]
+    )
+    assert to_requirements(settled)["plate_length"].value == 80.0
+
+
+def test_the_same_value_twice_for_one_role_is_allowed():
+    interp = assign_roles(read("units mm", "Ø6", "Ø6.00"))
+    done = apply_confirmations(
+        interp,
+        [
+            Confirmation(item_id=i, action="accept", field="hole_diameter")
+            for i in _ids(interp, "Ø6", "Ø6.00")
+        ],
+    )
+    assert done.ready and to_requirements(done)["hole_diameter"].value == 6.0
+
+
+def test_two_different_hole_counts_for_the_hole_diameter_are_refused():
+    interp = assign_roles(read("units mm", "4x Ø6", "2x Ø6"))
+    with pytest.raises(CADError) as exc:
+        apply_confirmations(
+            interp,
+            [
+                Confirmation(item_id=i, action="accept", field="hole_diameter")
+                for i in _ids(interp, "4x Ø6", "2x Ø6")
+            ],
+        )
+    assert exc.value.details["reason"] == "duplicate_role"

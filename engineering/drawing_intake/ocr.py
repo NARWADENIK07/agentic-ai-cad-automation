@@ -10,7 +10,7 @@ from typing import Any
 
 from common.errors import CADError, ErrorCode
 from engineering.drawing_intake.models import TextBox
-from engineering.drawing_intake.preprocess import prepare
+from engineering.drawing_intake.preprocess import on_uploaded_image, prepare
 
 MAX_BOXES = 2000
 
@@ -63,8 +63,15 @@ class OcrTextExtractor:
         for quad, text, score in zip(
             result.boxes, result.txts, result.scores, strict=False
         ):
-            xs = [float(p[0]) for p in quad]
-            ys = [float(p[1]) for p in quad]
+            # F34: a place is a fraction of the image as uploaded, not of the straightened one that was read
+            points = [
+                on_uploaded_image(
+                    float(p[0]), float(p[1]), width, height, info["deskew_deg"]
+                )
+                for p in quad
+            ]
+            xs = [p[0] for p in points]
+            ys = [p[1] for p in points]
             if not text.strip() or len(boxes) >= MAX_BOXES:
                 continue
             boxes.append(

@@ -16,7 +16,7 @@ from engineering.drawing_intake.assign import RoleProposal, assign_roles
 from engineering.drawing_intake.extract import PdfTextExtractor, TextExtractor
 from engineering.drawing_intake.models import DrawingInterpretation
 from engineering.drawing_intake.parse import interpret_boxes
-from engineering.drawing_intake.pdf_scan import embedded_page_image
+from engineering.drawing_intake.pdf_scan import embedded_page
 from engineering.drawing_intake.preprocess import MAX_BYTES, image_kind
 
 Proposer = Callable[[bytes, DrawingInterpretation], Sequence[RoleProposal]]
@@ -132,8 +132,8 @@ def _read_pdf(
                 )
             return assign_roles(interp)
     # no usable text layer: a scan?
-    image = embedded_page_image(data)
-    if image is None:
+    found = embedded_page(data)
+    if found is None:
         if no_text is not None:
             raise CADError(
                 ErrorCode.INVALID_PARAMETERS,
@@ -144,6 +144,7 @@ def _read_pdf(
         return assign_roles(
             interp
         )  # text without dimensions and no scan: nothing to read, nothing invented
+    image, fills_page = found
     scan = _ocr(ocr)
     scanned = interpret_boxes(
         scan.extract(image),
@@ -155,6 +156,11 @@ def _read_pdf(
     scanned.notes.append(
         "Read by OCR from the page image embedded in the PDF (a scan); every value is OCR output."
     )
+    if not fills_page:
+        scanned.places_shown = False
+        scanned.notes.append(
+            "The places of the values cannot be marked on this page: its image is turned or does not fill the page."
+        )
     return assign_roles(scanned, list(proposer(image, scanned)) if proposer else [])
 
 

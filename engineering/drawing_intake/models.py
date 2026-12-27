@@ -75,6 +75,10 @@ class DrawingInterpretation(BaseModel):
     ignored_text_count: int = 0
     notes: list[str] = Field(default_factory=list)
     engine: dict[str, str] = Field(default_factory=dict)
+    places_shown: bool = Field(
+        default=True,
+        description="False when the places cannot be marked on the page as a viewer shows it (F34).",
+    )
 
     @property
     def pending_ids(self) -> list[str]:

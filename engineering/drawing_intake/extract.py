@@ -7,7 +7,8 @@ and is imported lazily. Extractors never execute anything found in the file.
 from __future__ import annotations
 
 import io
-from typing import Protocol
+from dataclasses import dataclass
+from typing import Any, Protocol
 
 from common.errors import CADError, ErrorCode
 from engineering.drawing_intake.models import TextBox
@@ -26,6 +27,53 @@ class TextExtractor(Protocol):
 
 def _fail(code: ErrorCode, reason: str, message: str) -> CADError:
     return CADError(code, message, details={"reason": reason})
+
+
+@dataclass(frozen=True)
+class ShownPage:
+    """The part of a PDF page that a viewer shows: crop box in points, then ``/Rotate`` (clockwise degrees)."""
+
+    left: float
+    bottom: float
+    width: float
+    height: float
+    rotation: int = 0
+
+    def place(self, points: list[tuple[float, float]]) -> tuple[float, float, float, float]:  # fmt: skip
+        """``x y w h`` around the points, as fractions of the page as shown. ``w = h = 0``: outside of it."""
+        shown = [self._turn(px, py) for px, py in points]
+        x0, x1 = min(p[0] for p in shown), max(p[0] for p in shown)
+        y0, y1 = min(p[1] for p in shown), max(p[1] for p in shown)
+        cx0, cx1 = (min(max(v, 0.0), 1.0) for v in (x0, x1))
+        cy0, cy1 = (min(max(v, 0.0), 1.0) for v in (y0, y1))
+        if cx1 <= cx0 or cy1 <= cy0:
+            return cx0, cy0, 0.0, 0.0
+        return cx0, cy0, cx1 - cx0, cy1 - cy0
+
+    def _turn(self, px: float, py: float) -> tuple[float, float]:
+        u = (px - self.left) / self.width
+        v = 1.0 - (py - self.bottom) / self.height
+        match self.rotation:
+            case 90:
+                return 1.0 - v, u
+            case 180:
+                return 1.0 - u, 1.0 - v
+            case 270:
+                return v, 1.0 - u
+        return u, v
+
+
+def shown_page(page: Any) -> ShownPage:
+    """The shown part of a ``pypdf`` page: the crop box inside the media box (F34)."""
+    media, crop = page.mediabox, page.cropbox
+    left, right = max(float(media.left), float(crop.left)), min(float(media.right), float(crop.right))  # fmt: skip
+    bottom, top = max(float(media.bottom), float(crop.bottom)), min(float(media.top), float(crop.top))  # fmt: skip
+    if (
+        right <= left or top <= bottom
+    ):  # a crop box outside the page is ignored by viewers
+        left, right = float(media.left), float(media.right)
+        bottom, top = float(media.bottom), float(media.top)
+    return ShownPage(left, bottom, right - left, top - bottom, int(page.rotation) % 360)
 
 
 class PdfTextExtractor:
@@ -51,12 +99,12 @@ class PdfTextExtractor:
         try:
             reader = PdfReader(io.BytesIO(data))
             page = reader.pages[0]
-            width, height = float(page.mediabox.width), float(page.mediabox.height)
+            shown = shown_page(page)
         except Exception as exc:  # pypdf raises many types on damaged files
             raise _fail(
                 ErrorCode.INVALID_PARAMETERS, "unreadable", "The PDF could not be read."
             ) from exc
-        if width <= 0 or height <= 0:
+        if shown.width <= 0 or shown.height <= 0:
             raise _fail(
                 ErrorCode.INVALID_PARAMETERS, "unreadable", "The PDF page has no size."
             )
@@ -68,21 +116,28 @@ class PdfTextExtractor:
             stripped = text.strip()
             if not stripped or len(boxes) >= MAX_BOXES:
                 return
-            # user-space origin of the text: text matrix composed with the current matrix
+            # text matrix composed with the current matrix: where the text starts, and which way it runs
+            along = (tm[0] * cm[0] + tm[1] * cm[2], tm[0] * cm[1] + tm[1] * cm[3])
+            up = (tm[2] * cm[0] + tm[3] * cm[2], tm[2] * cm[1] + tm[3] * cm[3])
             ox = tm[4] * cm[0] + tm[5] * cm[2] + cm[4]
             oy = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
-            fs = abs(size * (tm[3] or 1.0) * (cm[3] or 1.0)) or 10.0
-            bw = min(len(stripped) * fs * 0.55 / width, 1.0)
-            x = min(max(ox / width, 0.0), 1.0)
-            y = min(max(1.0 - (oy + fs) / height, 0.0), 1.0)
+            if not size or not any(along) or not any(up):
+                size, along, up = 10.0, (1.0, 0.0), (0.0, 1.0)
+            run = len(stripped) * size * 0.55
+            corners = [
+                (ox + a * along[0] + b * up[0], oy + a * along[1] + b * up[1])
+                for a in (0.0, run)
+                for b in (0.0, size)
+            ]
+            x, y, w, h = shown.place(corners)
             boxes.append(
                 TextBox(
                     text=stripped,
                     page=1,
                     x=x,
                     y=y,
-                    w=bw,
-                    h=min(fs / height, 1.0),
+                    w=w,
+                    h=h,
                     confidence=1.0,
                     source="pdf_text",
                 )

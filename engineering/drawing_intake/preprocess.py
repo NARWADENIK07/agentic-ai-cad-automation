@@ -6,6 +6,7 @@ and scale a small image up. The original bytes are never modified.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from common.errors import CADError, ErrorCode
@@ -163,6 +164,19 @@ def deskew(gray: Any) -> tuple[Any, float]:
     return cv2.warpAffine(
         gray, m, (w, h), flags=cv2.INTER_CUBIC, borderValue=255
     ), angle
+
+
+def on_uploaded_image(
+    x: float, y: float, width: float, height: float, angle_deg: float
+) -> tuple[float, float]:
+    """A pixel of the straightened image as a pixel of the uploaded one: ``deskew`` undone (F34).
+
+    ``angle_deg`` is the angle that ``deskew`` returned; ``width`` and ``height`` are the image size in pixels.
+    """
+    cx, cy = width / 2, height / 2
+    cos, sin = math.cos(math.radians(angle_deg)), math.sin(math.radians(angle_deg))
+    dx, dy = x - cx, y - cy
+    return cx + cos * dx + sin * dy, cy - sin * dx + cos * dy
 
 
 def prepare(data: bytes) -> tuple[Any, dict[str, Any]]:

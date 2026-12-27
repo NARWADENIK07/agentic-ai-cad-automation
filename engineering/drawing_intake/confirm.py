@@ -7,6 +7,7 @@ rejected. Confirmations never change the source file and never touch other items
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
 from typing import Literal
 
@@ -18,7 +19,12 @@ from engineering.drawing_intake.assign import (
     PLATE_FIELDS,
     assign_roles,
 )
-from engineering.drawing_intake.models import DrawingInterpretation, ItemKind, TextBox
+from engineering.drawing_intake.models import (
+    DrawingInterpretation,
+    InterpretedItem,
+    ItemKind,
+    TextBox,
+)
 from engineering.drawing_intake.parse import classify_text
 
 
@@ -130,7 +136,28 @@ def apply_confirmations(
             item.critical = True
         item.status = "ok" if item.status == "uncertain" else item.status
         item.confirmed = True
+    _refuse_two_values_for_one_role(out)
     return out
+
+
+def _refuse_two_values_for_one_role(interp: DrawingInterpretation) -> None:
+    """One role has one value (F34). Without this the first confirmed item would win and the other be dropped silently."""
+    first: dict[str, InterpretedItem] = {}
+    for item in interp.items:
+        if not item.confirmed or item.field is None or item.value_mm is None:
+            continue
+        other = first.setdefault(item.field, item)
+        same_value = math.isclose(other.value_mm or 0.0, item.value_mm, abs_tol=1e-6)
+        counts = {c for c in (other.count, item.count) if c is not None}
+        if same_value and len(counts) < 2:
+            continue
+        raise _bad(
+            f"Two different values are confirmed for {item.field.replace('_', ' ')}: "
+            f'"{other.raw_text}" and "{item.raw_text}". Keep one and reject or reassign the other.',
+            reason="duplicate_role",
+            field=item.field,
+            item_ids=[other.id, item.id],
+        )
 
 
 def pending_confirmations(interp: DrawingInterpretation) -> list[dict[str, object]]:
