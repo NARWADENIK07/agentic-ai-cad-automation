@@ -6,7 +6,11 @@ import time
 
 import pytest
 
-from agent_core.requirements.shapes import refused_build, shape_problem
+from agent_core.requirements.shapes import (
+    refused_build,
+    refused_new_part,
+    shape_problem,
+)
 
 PLATE, BOX, ROUND = "create_mounting_plate", "create_box", "create_cylinder"
 
@@ -126,3 +130,26 @@ def test_an_order_to_build_something_else_is_recognised(text, words):
 )
 def test_what_is_no_order_to_build_something_else(text):
     assert refused_build(text) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "words"),
+    [
+        ("Design an L-shaped bracket 100 mm long.", "L-shaped"),
+        ("make me a hollow box", "hollow"),
+        ("Make a slot in document plate", "slot"),
+        ("Make a part in the shape of an egg", "in the shape of an egg"),
+        ("Make the slot wider in document plate", None),
+        ("Make a change to the slot in document plate", None),
+        ("Make a small adjustment, the slot is too wide", None),
+        ("Make a hole in the bracket bigger", None),
+        ("Make the bracket 100 mm long", None),
+        ("In document bracket_plate change plate_width to 95 mm.", None),
+        ("Create a box 10 mm x 20 mm x 30 mm", None),
+        ("Describe the bracket", None),
+    ],
+)
+def test_a_new_part_that_the_model_calls_a_change(text, words):
+    """D-086: the refusal must not swallow a change of an existing part."""
+    problem = refused_new_part(text)
+    assert (problem.words if problem else None) == words

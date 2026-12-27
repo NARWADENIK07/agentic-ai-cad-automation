@@ -53,7 +53,7 @@ What does not work yet or has not been checked, in plain words. The security reg
   values are. A lost diameter sign can turn `Ø6.00` into a plain `6.00`, so compare every value with the sheet. A reading that has
   started cannot be interrupted; it ends first and is then thrown away. Not verified on Windows.
 - **Answers from documents:** written only by a model on this computer; with a cloud model you see the closest passages. The app checks that every sentence
-  cites a passage and that its numbers stand there, not that the passage really says the sentence. The same model then looks once more whether the answer gives what you asked; it can be wrong, and it can hold back a good answer. Open the passage before you use a value. Search can miss
+  cites a passage and that its numbers stand there, not that the passage really says the sentence. The same model then looks once more whether the answer gives what you asked; it can be wrong, and it can hold back a good answer. A question with "how many" or "in millimetres" gets "not found" when the answer states no number. Open the passage before you use a value. Search can miss
   the right passage. A question about a CAD part, for example "what is the size of the bracket?", is looked up in the documents too and gets "not found". So does an everyday question, for example about the weather, when the project has documents.
   Every question stands alone; earlier ones are not remembered.
 - **Knowledge search, drawing OCR:** need optional packages that the container image does not include; knowledge search

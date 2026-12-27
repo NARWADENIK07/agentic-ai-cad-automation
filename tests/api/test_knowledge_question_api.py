@@ -194,14 +194,23 @@ def test_an_assistant_gets_no_text_of_a_document(kapi: Api) -> None:
     assert settled["answer"] is None and len(kapi.provider.calls) == calls + 1
 
 
-@pytest.mark.parametrize("intent", ["unsupported", "knowledge_question", "create_box"])
+@pytest.mark.parametrize(
+    "intent",
+    [
+        "unsupported",
+        "knowledge_question",
+        "create_box",
+        "modify_parameter",
+        "inspect_document",
+    ],
+)
 def test_the_bracket_keeps_its_refusal_in_a_project_with_documents(
     kapi: Api, intent: str
 ) -> None:
-    """D-085, the owner's condition for 2B."""
+    """D-085, the owner's condition for 2B; D-086, also a sure change or inspection."""
     project = kapi.project()
     upload(kapi, project)
-    kapi.provider.queue({"intent": intent, "confidence": 0.9, "reason": "test"})
+    kapi.provider.queue({"intent": intent, "confidence": 1.0, "reason": "test"})
     text = "Design an L-shaped bracket 100 mm long."
     view = kapi.submit_settled(project, text=text, script=False)
     assert view["status"] == "failed" and view["answer"] is None

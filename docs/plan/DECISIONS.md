@@ -1871,3 +1871,12 @@ Checked by reading the three documents. **Written knowing the misses of runs 1 a
 5. **No mark is lowered,** no question is changed or left out, and the feature is never reported as having passed.
 6. "As built" is the code of run 3, also where run 2 had a better number. The rest of the definition of done (tests, FreeCAD parts, documents) stays required.
 7. A part that breaks for a technical reason is reported as not completed. It is repeated only if the owner says so.
+
+### As built (2026-12-27, tested with a scripted model only)
+- **1A:** `is_question_not_change`. It acts only when documents can be searched and no drawing is attached. "move" and "shift" count as words of a change here; the list of F36 is unchanged.
+- **Bracket gap:** `refused_new_part` for a sure `modify_parameter` or `inspect_document`. It refuses only an order for a new thing ("a", "an", "another", "some") that is itself a shape or feature no intent builds. "Make the slot wider", "make a change to the slot" and "make a hole in the bracket bigger" stay changes (tests). The bracket is tested with all eight kinds of model reply, each sure and unsure.
+- **2A:** `lacks_the_number`. Number words and "once", "single", "dozen" count as numbers; the digit of T6 or M8 does not. **Checked against the full text of every answered question of runs 1 and 2 (a test):** it holds back `u13`, `c06` and `c07`; `q01` to `q10` stay, and `c03` stays too.
+- **2B:** the note stands above the answer, each passage open under the first sentence that cites it. The separate list of sources is gone, because it would show the same passages again. The numbers still open the passage.
+- **Run 3:** `RUN = 3`, `confirmation_run3.json`, and one line per run in the report that applies the stopping rule.
+
+**Contract (1.48, additive).** C2, C9, C20. No new error code, no migration, no change of the API schema.

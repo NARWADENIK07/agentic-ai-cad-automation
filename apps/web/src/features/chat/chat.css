@@ -91,5 +91,8 @@ button.cite:hover { border-color: var(--accent); }
 .answer__open { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--touch); padding: 0; border: 0; background: transparent; color: var(--text); font: 400 14px/1.5 var(--font-sans); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .answer__open:hover strong { text-decoration: underline; }
 .answer__open strong { font-weight: 500; }
-.answer__open .cite { flex: none; margin-left: 0; }
+.answer__note { margin: 0 0 var(--space-2); font: 500 14px/1.5 var(--font-sans); color: var(--text); }
+.answer__source { margin: var(--space-1) 0 var(--space-2); font: 400 14px/1.5 var(--font-sans); color: var(--text-muted); overflow-wrap: anywhere; }
+.answer__source strong { font-weight: 500; }
+.answer__source .cite { margin-left: 0; }
 .answer__excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 14px; color: var(--text-muted); overflow-wrap: anywhere; }

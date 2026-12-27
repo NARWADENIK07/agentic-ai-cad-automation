@@ -16,6 +16,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from agent_core.requirements.numbers import NUMBER_WORDS, canonical_unit
+from agent_core.requirements.shapes import may_be_a_change
 
 MAX_QUESTION_CHARS = 500
 PASSAGES_SENT = 8  # at most about 9,600 characters: fits a context of 8192 tokens
@@ -81,6 +82,49 @@ def is_plain_question(text: str) -> bool:
         len(text) <= MAX_QUESTION_CHARS
         and _ASKS.search(text) is not None
         and _ABOUT_BUILDING.search(text) is None
+    )
+
+
+_MOVES = re.compile(r"\b(?:mov(?:e|es|ing)|shift(?:s|ing)?)\b", re.I)
+
+
+def is_question_not_change(text: str) -> bool:
+    """Is a request that the model calls a change of a part a question about the documents (D-086, 1A)?
+
+    A plain question without a digit and without a word that can mean a change. Everything else stays a change.
+    """
+    return (
+        is_plain_question(text)
+        and not any(c.isdigit() for c in text)
+        and not may_be_a_change(text)
+        and _MOVES.search(text) is None
+    )
+
+
+# ---- a question that asks for a number (D-086, 2A) ----------------------------------------
+_ASKS_A_NUMBER = re.compile(
+    r"\bhow many\b"
+    r"|\bin (?:milli|centi)?met(?:re|er)s?\b|\bin (?:mm|cm|inch(?:es)?|degrees|percent|seconds|minutes|hours|days"
+    r"|weeks|months|years|grams|kg|kilograms?|kilos|lit(?:re|er)s?|bar|psi|rpm)\b",
+    re.I,
+)
+_STATES_A_NUMBER = re.compile(
+    r"(?<![a-z\d])\d"  # not the digit of a name: T6, M8
+    r"|\b(?:one(?!\s+of\b)|"
+    + "|".join(w for w in NUMBER_WORDS if w != "one")
+    + r"|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty"
+    r"|ninety|hundred|thousand|dozen|half|once|twice|single)\b",
+    re.I,
+)
+
+
+def lacks_the_number(question: str, sentences: list[dict[str, Any]]) -> bool:
+    """Does ``question`` ask for a number ("how many", "in millimetres") that no sentence states?
+
+    "How far", "how long" and the like are left out on purpose: "well away from the edge" can answer them.
+    """
+    return _ASKS_A_NUMBER.search(question) is not None and not any(
+        _STATES_A_NUMBER.search(s["text"]) for s in sentences
     )
 
 

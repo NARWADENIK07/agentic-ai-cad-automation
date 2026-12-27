@@ -76,6 +76,14 @@ describe("answer card", () => {
     await userEvent.click(within(first).getByRole("button", { name: "Source 2: shop_rules.md, page 3 · Burrs" }));
     expect(within(screen.getByRole("dialog", { name: "shop_rules.md" })).getByText("Text of P2")).toBeInTheDocument();
   });
+  it("shows every passage once, open, under the first sentence that cites it, with a note to check it", () => {
+    showCard(answer());
+    expect(screen.getByText("Check the passage: it may not answer your question.")).toBeInTheDocument();
+    const under = (text: RegExp) => within(screen.getByText(text).closest("div")!).queryAllByRole("figure").map((f) => f.querySelector("blockquote")?.textContent);
+    expect(under(/Use a tool/)).toEqual(["Text of P4", "Text of P2"]);
+    expect(under(/Then assemble/)).toEqual([]);
+    expect(within(screen.getByText(/Then assemble/).closest("p")!).getByRole("button", { name: /^Source 2/ })).toBeInTheDocument();
+  });
   it("folds the closest passages when the documents do not answer", () => {
     showCard(answer({ outcome: "not_found", sentences: [], note: "x" }));
     expect(screen.getByText("Your documents do not seem to answer this.")).toBeInTheDocument();

@@ -83,6 +83,8 @@ test("from an uploaded file to a cited answer, which stays when the document is 
   await expect(card(page)).toContainText(QUOTE);
   await expect(page.getByTestId("announcer")).toHaveText("The answer from your documents is ready.");
   await expect(page.getByRole("region", { name: "Plan" })).toHaveCount(0);
+  await expect(card(page)).toContainText("Check the passage: it may not answer your question.");
+  await expect(card(page).getByRole("figure", { name: "Passage 1" })).toContainText(QUOTE); // open, without a click (D-086)
   const cite = card(page).getByRole("button", { name: /^Source 1: shop_rules\.md/ });
   await cite.focus();
   await page.keyboard.press("Enter"); // the keyboard path: open, read, close, back on the citation

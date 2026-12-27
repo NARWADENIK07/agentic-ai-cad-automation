@@ -289,15 +289,24 @@ def test_without_documents_or_for_an_assistant_the_refusal_stays(
     assert got.error["details"]["reason"] == "unsupported_intent"
 
 
-@pytest.mark.parametrize("confidence", [0.9, 0.1])
+@pytest.mark.parametrize("confidence", [1.0, 0.9, 0.1])
 @pytest.mark.parametrize(
     "intent",
-    ["create_box", "unsupported", "knowledge_question", "x"],
+    [
+        "create_box",
+        "create_mounting_plate",
+        "create_cylinder",
+        "modify_parameter",
+        "inspect_document",
+        "unsupported",
+        "knowledge_question",
+        "x",
+    ],
 )
 def test_the_bracket_is_refused_for_its_shape_whatever_the_model_says(
     tmp_path, intent, confidence
 ):
-    """The owner's condition for 2B."""
+    """The owner's condition for 2B (D-085), also for a sure "change" or "inspection" (D-086)."""
     source = Source([hit(1, RULE)])
     reply = {"intent": intent, "confidence": confidence, "reason": "test"}
     got = ask(Env(tmp_path, knowledge=source, script=[reply]), BRACKET)
@@ -331,3 +340,52 @@ def test_an_unsure_question_about_a_cad_document_is_not_looked_up(tmp_path):
     text = "What is the size of the document plate?"
     got = ask(Env(tmp_path, knowledge=source, script=[reply]), text)
     assert got.status == "failed" and not source.asked
+
+
+# ---- D-086 -------------------------------------------------------------------------------
+EDGE = "how far should a hole be from the edge of the plate"
+CHANGE = {"intent": "modify_parameter", "confidence": 0.9, "reason": "test"}
+
+
+@pytest.mark.parametrize("confidence", [0.9, 0.1])
+def test_a_question_that_the_model_calls_a_change_is_answered(tmp_path, confidence):
+    """1A: ``q01`` of run 2."""
+    script = [CHANGE | {"confidence": confidence}, says(RULE, "P1"), ANSWERS]
+    got = ask(Env(tmp_path, knowledge=Source([hit(1, RULE)]), script=script), EDGE)
+    assert got.status == "completed" and got.answer["outcome"] == "answered"
+    assert not got.questions and got.plan is None
+
+
+def test_a_real_change_is_still_a_change(tmp_path):
+    source = Source([hit(1, RULE)])
+    text = "In document plate change plate_width."
+    fields = {"fields": []}
+    got = ask(Env(tmp_path, knowledge=source, script=[CHANGE, fields]), text)
+    assert got.intent == "modify_parameter" and got.status == "needs_clarification"
+    assert not source.asked
+
+
+def test_the_weather_stays_refused_without_documents(tmp_path):
+    """No documents: the refusal. The new rule acts on ``modify_parameter`` only."""
+    got = ask(Env(tmp_path, knowledge=Source(None), script=[NOT_BUILT]), WEATHER)
+    assert got.error["code"] == "CAPABILITY_UNSUPPORTED" and got.intent == "unsupported"
+
+
+def test_an_answer_without_the_number_asked_for_is_not_shown(tmp_path):
+    """2A: ``c06`` of run 2. The second look is not asked."""
+    text = "Cartons are stacked by customer on the shipping shelf."
+    env = Env(
+        tmp_path, knowledge=Source([hit(1, text)]), script=[ASK, says(text, "P1")]
+    )
+    got = ask(env, "how many cartons may be stacked on each other")
+    assert got.answer["outcome"] == "not_found" and not got.answer["sentences"]
+    assert len(got.answer["passages"]) == 1 and env.provider.remaining == 0
+    assert got.audit_context["llm_calls"] == 2
+
+
+def test_an_answer_with_the_number_goes_to_the_second_look(tmp_path):
+    text = "Stack at most four cartons."
+    script = [ASK, says(text, "P1"), ANSWERS]
+    env = Env(tmp_path, knowledge=Source([hit(1, text)]), script=script)
+    got = ask(env, "how many cartons may be stacked on each other")
+    assert got.answer["outcome"] == "answered"

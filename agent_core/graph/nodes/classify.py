@@ -24,13 +24,14 @@ from agent_core.graph.nodes._util import (
     unsupported_error,
 )
 from agent_core.graph.state import AgentState
-from agent_core.knowledge_answers import is_plain_question
+from agent_core.knowledge_answers import is_plain_question, is_question_not_change
 from agent_core.prompts import load_prompt, wrap_request
 from agent_core.requirements import INTENTS
 from agent_core.requirements.shapes import (
     ShapeProblem,
     new_part_intent,
     refused_build,
+    refused_new_part,
     shape_problem,
 )
 from common.errors import ErrorCode
@@ -80,6 +81,13 @@ def make_classify_intent(deps: AgentDeps):
         name = got.intent.strip().lower()
         if name == "modify_parameter":
             name = new_part_intent(state["user_request"]) or name
+        if (
+            name == "modify_parameter"
+            and deps.knowledge is not None
+            and not state.get("drawing_interpretation")
+            and is_question_not_change(state["user_request"])
+        ):
+            name = "knowledge_question"  # D-086, 1A
         intent = {"confidence": got.confidence, "reason": got.reason}
 
         def refused(problem: ShapeProblem) -> dict[str, Any]:
@@ -99,13 +107,15 @@ def make_classify_intent(deps: AgentDeps):
                 ),
             }
 
-        build = (
-            refused_build(state["user_request"])
-            if name not in INTENTS
+        build: ShapeProblem | None = None
+        if (
+            name not in INTENTS
             or not INTENTS[name].executable
             or got.confidence < deps.min_intent_confidence
-            else None
-        )
+        ):
+            build = refused_build(state["user_request"])
+        elif name in ("modify_parameter", "inspect_document"):  # D-086
+            build = refused_new_part(state["user_request"])
         if build is not None and build.words:
             return refused(build)
         if (

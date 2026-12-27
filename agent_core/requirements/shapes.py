@@ -173,6 +173,34 @@ def refused_build(request: str) -> ShapeProblem | None:
     return None if _first(rf"{_FLAT}|{_ROUND}", request) else ShapeProblem("")
 
 
+_A_CHANGE = re.compile(
+    r"(?:\w+\s+){0,2}(?:change|modification|adjustment|update|edit|correction|copy)\b",
+    re.I,
+)
+
+
+# Where the thing itself ends: "a hole | in the bracket". "in the shape of" still describes it.
+_ITS_PLACE = re.compile(r"\b(?:in(?! the shape)|on|to|into|from|inside|at)\b", re.I)
+
+
+def refused_new_part(request: str) -> ShapeProblem | None:
+    """``refused_build`` for a request that the model calls a change or an inspection (F35, D-086).
+
+    Only an order to build a new thing ("an L-shaped bracket") that is itself a shape or feature no intent builds.
+    "Make the slot wider", "make a change to the slot" and "make a hole in the bracket bigger" stay changes.
+    """
+    opening = _BUILD.match(request)
+    if (
+        opening is None
+        or not re.search(r"\b(?:an?|another|some)\s+$", opening.group(), re.I)
+        or _A_CHANGE.match(request, opening.end())
+    ):
+        return None
+    place = _ITS_PLACE.search(request, opening.end())
+    problem = refused_build(request[: place.start()] if place else request)
+    return problem if problem is not None and problem.words else None
+
+
 # ---- a new part, whatever the model says (F36-BOX-NAME) ----------------------------------
 _NEW_PART = re.compile(
     r"\s*(?:please\s+)?(?:(?:(?:create|make|build|design|draw|need|want)\s+(?:me\s+)?)?an?\s+)?"
@@ -191,6 +219,11 @@ _NUMBERS_OF = {
     "plate": ("create_mounting_plate", 3),
     "cylinder": ("create_cylinder", 2),
 }
+
+
+def may_be_a_change(text: str) -> bool:
+    """Does ``text`` have a word that can mean a change of an existing part?"""
+    return _MAY_BE_A_CHANGE.search(text) is not None
 
 
 def new_part_intent(request: str) -> str | None:

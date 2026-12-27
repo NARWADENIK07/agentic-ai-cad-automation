@@ -7,6 +7,8 @@ import pytest
 from agent_core.knowledge_answers import (
     ModelAnswer,
     is_plain_question,
+    is_question_not_change,
+    lacks_the_number,
     passage_text,
     quantities,
     reference,
@@ -152,3 +154,41 @@ def test_only_exact_repeats_are_left_out() -> None:
     items = [{"text": t, "passages": ["P2"]} for t in texts]
     answer = ModelAnswer.model_validate({"found": True, "sentences": items})
     assert [s["text"] for s in without_repeats(answer)] == [texts[0], *texts[2:]]
+
+
+@pytest.mark.parametrize(
+    ("text", "question"),
+    [
+        ("how far should a hole be from the edge of the plate", True),
+        ("Which tool removes burrs?", True),
+        ("What if the plate is 12 mm thick?", False),
+        ("Why not change the thickness to 12?", False),
+        ("How do I move the hole closer to the edge?", False),
+        ("What is the plate thickness now?", False),
+        ("Set the width to twelve", False),
+        ("Design an L-shaped bracket 100 mm long.", False),
+    ],
+)
+def test_a_question_is_told_from_a_change(text: str, question: bool) -> None:
+    assert is_question_not_change(text) is question
+
+
+@pytest.mark.parametrize(
+    ("question", "answer", "lacks"),
+    [
+        ("how many cartons may be stacked", "Cartons are stacked by customer.", True),
+        ("how many cartons may be stacked", "Stack four cartons.", False),
+        ("how many cartons may be stacked", "One of the crew stacks them.", True),
+        ("How many coats?", "A single coat is enough.", False),
+        ("how many sheets arrive", "Sheets arrive in the T6 temper.", True),
+        ("the smallest thickness in millimetres?", "Use calipers.", True),
+        ("the smallest thickness in millimetres?", "At least 3 mm.", False),
+        ("how far from the edge", "Well away from the edge.", False),  # not covered
+        ("how long does it take", "Allow a full week.", False),  # not covered
+        ("what do we do in the hall", "Sweep it.", False),
+    ],
+)
+def test_a_number_that_was_asked_for_has_to_be_there(
+    question: str, answer: str, lacks: bool
+) -> None:
+    assert lacks_the_number(question, [{"text": answer, "citations": ["P1"]}]) is lacks

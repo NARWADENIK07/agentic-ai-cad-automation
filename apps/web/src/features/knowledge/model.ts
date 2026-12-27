@@ -3,6 +3,7 @@ import type { Answer, AnswerOutcome, AnswerPassage, Place, Rule, RuleLimit } fro
 
 export const KNOWLEDGE_ACCEPT = ".pdf,.docx,.md,.markdown,.txt";
 export const PASSAGES_LABEL = "Closest passages, may not be relevant.";
+export const ANSWER_NOTE = "Check the passage: it may not answer your question.";
 export const ANSWER_FOOTER = "From your documents. Check the passage before you use a value.";
 
 export const KIND_NAME: Record<string, string> = { pdf: "PDF", docx: "Word", markdown: "Markdown", text: "Text" };
@@ -35,6 +36,18 @@ export interface Source {
 export function sourcesOf(answer: Answer): Source[] {
   const ids = [...new Set(answer.sentences.flatMap((s) => s.citations))];
   return ids.flatMap((id) => answer.passages.filter((p) => p.id === id).slice(0, 1)).map((passage, i) => ({ number: i + 1, passage }));
+}
+
+/** The sentences in order, each with the sources that no earlier sentence cites (D-086): every passage is shown once. */
+export function withPassages(answer: Answer): { text: string; cites: Source[]; opens: Source[] }[] {
+  const sources = sourcesOf(answer);
+  const seen = new Set<string>();
+  return answer.sentences.map((s) => {
+    const cites = sources.filter((x) => s.citations.includes(x.passage.id));
+    const opens = cites.filter((x) => !seen.has(x.passage.id));
+    opens.forEach((x) => seen.add(x.passage.id));
+    return { text: s.text, cites, opens };
+  });
 }
 
 const limit = (v: RuleLimit): string =>

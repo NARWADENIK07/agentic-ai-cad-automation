@@ -28,6 +28,7 @@ from agent_core.knowledge_answers import (
     Outcome,
     passage_text,
     reference,
+    lacks_the_number,
     refusal,
     without_repeats,
 )
@@ -165,6 +166,9 @@ def make_answer_question(deps: AgentDeps):
         if why is not None:
             return done("passages_only", audit_context=audit)
         sentences = without_repeats(answer)
+        if lacks_the_number(question, sentences):  # D-086, 2A: no model is asked
+            why = "number_not_given"
+            return done("not_found", audit_context=audit)
         look = load_prompt("check_answer")
         res = deps.gateway.structured(
             [
