@@ -1,5 +1,6 @@
 /** Calls and shapes the chat workspace uses. The API returns plain JSON for requests (no OpenAPI model), so the shapes are written here. */
 import { request } from "./api";
+import type { Decision, DrawingGate } from "./intake-api";
 
 export interface Question {
   field: string;
@@ -184,8 +185,12 @@ export interface RequestView {
   conversation_id?: string;
   text?: string;
   status: string;
-  awaiting: "approval" | "clarification" | null;
+  awaiting: "approval" | "clarification" | "drawing_confirmation" | null;
   questions: Question[];
+  /** The values read from the attached drawing that a person must decide (C19). */
+  drawing_confirmation?: DrawingGate | null;
+  drawing_id?: string | null;
+  drawing_deleted?: boolean;
   approval: Approval | null;
   plan: Plan | null;
   report: Report | null;
@@ -259,15 +264,18 @@ export const chatApi = {
       const row = r.items.find((a) => a.id === LIVE_ADAPTER);
       return { enabled: row?.enabled ?? false, available: row?.available ?? false, reason: row?.reason ?? null };
     }),
-  create: (project: string, text: string, conversationId: string | null, key: string, adapterId?: string) =>
+  create: (project: string, text: string, conversationId: string | null, key: string, adapterId?: string, drawingId?: string) =>
     request<Accepted>("POST", `${P(project)}/requests`, {
-      body: { text, ...(conversationId ? { conversation_id: conversationId } : {}), ...(adapterId ? { adapter_id: adapterId } : {}) },
+      body: { text, ...(conversationId ? { conversation_id: conversationId } : {}), ...(adapterId ? { adapter_id: adapterId } : {}), ...(drawingId ? { drawing_id: drawingId } : {}) },
       idempotencyKey: key,
     }),
   list: (project: string) => request<{ items: RequestListItem[] }>("GET", `${P(project)}/requests?limit=200`).then((r) => r.items),
   get: (project: string, id: string) => request<RequestView>("GET", `${P(project)}/requests/${id}`),
   clarify: (project: string, id: string, answers: Record<string, string> | null) =>
     request<Accepted>("POST", `${P(project)}/requests/${id}/clarifications`, { body: { answers } }),
+  /** `null` cancels the request. `unit` is the person's statement of the sheet's unit. */
+  confirmDrawing: (project: string, id: string, confirmations: Decision[] | null, unit?: "mm" | "in") =>
+    request<Accepted>("POST", `${P(project)}/requests/${id}/drawing-confirmations`, { body: { confirmations, ...(unit ? { unit } : {}) } }),
   approve: (project: string, id: string, planHash: string) =>
     request<Accepted>("POST", `${P(project)}/requests/${id}/approve`, { body: { plan_hash: planHash } }),
   reject: (project: string, id: string) => request<Accepted>("POST", `${P(project)}/requests/${id}/reject`, { body: {} }),

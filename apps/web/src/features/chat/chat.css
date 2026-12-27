@@ -10,6 +10,7 @@
 .msg { display: flex; gap: var(--space-2); align-items: flex-start; }
 .msg--user { justify-content: flex-start; }
 .msg--user p { background: var(--surface-sunken); border-radius: var(--radius-card); padding: var(--space-3) var(--space-4); font: 400 15px/1.6 var(--font-sans); max-width: 85%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg__file { display: block; margin-top: var(--space-1); font-size: 13px; color: var(--text-muted); }
 .msg--assistant .msg__copy { opacity: 0; width: var(--touch); height: var(--touch); flex: none; }
 .msg--assistant:hover .msg__copy, .msg__copy:focus-visible { opacity: 1; }
 .caret { display: inline-block; width: 2px; height: 1.1em; margin-left: 2px; vertical-align: text-bottom; background: var(--accent); }

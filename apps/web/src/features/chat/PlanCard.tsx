@@ -45,11 +45,12 @@ export function PlanCard({ item, onApprove, onReject, onEdit }: Props) {
       {item.proposedBy && <p data-testid="proposed-by"><Chip tone="warning" icon={<WarnIcon />}>Proposed by assistant: {item.proposedBy}</Chip></p>}
       <p className="prose">{plan.summary}</p>
       <p className="muted">Document <span className="mono">{plan.document_name}</span></p>
+      {item.drawing && <p className="muted" data-testid="plan-drawing">From the drawing {item.drawing.name}{item.drawing.deleted ? " (original deleted)" : ""}</p>}
 
       <h4 className="card__sub">Parameters</h4>
       <ul className="params-list">
         {plan.parameters.map((p) => {
-          const prov = provenance(p);
+          const prov = provenance(p, Boolean(item.drawing));
           return (
             <li key={p.id} className={prov.assumed ? "param param--assumed" : "param"}>
               <span className="param__name">{p.name}</span>

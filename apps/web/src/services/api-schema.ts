@@ -969,7 +969,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Drawings
+         * @description Uploaded drawings, newest first. `status` is `reading`, `ready` or `failed` (interrupted; it can be deleted).
+         *     `retention_days` is the project's setting or null; nothing is deleted automatically yet.
+         */
+        get: operations["list_drawings_api_v1_projects__project_id__drawings_get"];
         put?: never;
         /**
          * Upload Drawing
@@ -977,6 +982,10 @@ export interface paths {
          *     images and scanned PDFs): the response lists every value found with its place on the sheet, its confidence
          *     and what needs confirmation (`pending`). Pass the returned `id` as `drawing_id` of a request. Nothing is
          *     planned or executed by this call. A file that cannot be read is `INVALID_PARAMETERS` with `details.reason`.
+         *
+         *     With `wait=false` the answer is 202 `{drawing_id, job_id, status: "reading"}`: watch the job, then read the drawing.
+         *     An empty, too large or other file is still refused at once; when the reading fails, the job says why and nothing
+         *     is kept. `Idempotency-Key` counts only here.
          */
         post: operations["upload_drawing_api_v1_projects__project_id__drawings_post"];
         delete?: never;
@@ -996,7 +1005,12 @@ export interface paths {
         get: operations["get_drawing_api_v1_projects__project_id__drawings__drawing_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Drawing
+         * @description Remove the file and what was read from it. `CONFLICT` while it is being read or a request still works with it or
+         *     waits for its confirmation. A request that is past the confirmation keeps its values.
+         */
+        delete: operations["delete_drawing_api_v1_projects__project_id__drawings__drawing_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4507,13 +4521,56 @@ export interface operations {
             };
         };
     };
+    list_drawings_api_v1_projects__project_id__drawings_get: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: number;
+                /** @description `next_cursor` of the previous page. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     upload_drawing_api_v1_projects__project_id__drawings_post: {
         parameters: {
             query?: {
                 /** @description A label only; the file type comes from its bytes. */
                 filename?: string;
+                /** @description `false`: store the file, read it in a job and answer 202 at once. */
+                wait?: boolean;
             };
-            header?: never;
+            header?: {
+                /** @description Makes a repeated POST return the same resource. */
+                "Idempotency-Key"?: string | null;
+            };
             path: {
                 project_id: string;
             };
@@ -4565,6 +4622,36 @@ export interface operations {
                         [key: string]: unknown;
                     };
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_drawing_api_v1_projects__project_id__drawings__drawing_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -8,6 +8,7 @@ import { useToast } from "../../components/ui/Toast";
 import { ApiError } from "../../services/api";
 import { adminApi, type DocumentRow, type JobRow, type ProjectRow } from "../../services/admin-api";
 import { useProjects } from "../../stores/projects";
+import { UploadedDrawings } from "../intake/UploadedDrawings";
 import { GEOMETRY_ONLY_NOTE, IMPORT_ACCEPT, importFormatOf } from "../conversion/model";
 import { JOB_LABEL, JOB_TONE, ROLE_LABEL, can, fileFromDesktop, formatWhen } from "./model";
 import { Async, Empty, Page, useLoad } from "./ui";
@@ -235,6 +236,7 @@ export function ProjectPage() {
           )
         }
       </Async>
+      <UploadedDrawings projectId={projectId} role={role} />
     </Page>
   );
 }

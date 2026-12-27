@@ -8,9 +8,11 @@ import { create } from "zustand";
 import { ApiError } from "../services/api";
 import { chatApi, LIVE_ADAPTER, type Diagnostics, type JobEvent, type LiveView, type PublicError, type RequestView } from "../services/chat-api";
 import { followJob, type JobStream } from "../services/job-stream";
+import type { Decision } from "../services/intake-api";
 import { hasResult, useArtifacts } from "./artifacts";
+import { useAttachment } from "./attachment";
 import { useAuth } from "./auth";
-import { buildOperations, COPY, NODE_LABEL, tolerancesOf, type ChatItem } from "../features/chat/model";
+import { buildOperations, COPY, NODE_LABEL, tolerancesOf, type AttachedDrawing, type ChatItem } from "../features/chat/model";
 
 const PROJECT_KEY = "cadstudio.project";
 /** "Draw in my FreeCAD window" is remembered per user, like the theme. */
@@ -45,8 +47,13 @@ interface ChatState {
   loading: boolean;
 
   init: () => Promise<void>;
-  send: (text: string) => Promise<void>;
+  /** Sends the text with the attached drawing. `again` names the drawing of a repeated request instead. */
+  send: (text: string, again?: AttachedDrawing | null) => Promise<void>;
   answer: (answers: Record<string, string> | null) => Promise<void>;
+  /** Decisions about the values of the drawing; `null` cancels the request. */
+  decideDrawing: (decisions: Decision[] | null, unit?: "mm" | "in") => Promise<void>;
+  /** The project new work goes to; made when there is none. */
+  project: () => Promise<string>;
   approve: () => Promise<void>;
   reject: () => Promise<void>;
   edit: (answers: Record<string, string>) => Promise<void>;
@@ -89,7 +96,13 @@ export const useChat = create<ChatState>((set, get) => {
     );
   };
   const closeSteps = (at: string, operations?: ReturnType<typeof buildOperations>) =>
-    patch((items) => items.map((i) => (i.kind === "steps" && i.live ? { ...i, live: false, endedAt: at, operations: operations ?? i.operations } : i)));
+    patch((items) =>
+      items.map((i) =>
+        i.kind === "steps" && i.live ? { ...i, live: false, endedAt: at, operations: operations ?? i.operations }
+        : i.kind === "drawing" && i.state === "busy" ? { ...i, state: "sent" as const, sent: [] } // the unit was all it needed; opened again if not
+        : i,
+      ),
+    );
 
   const fetchView = async (): Promise<RequestView | null> => {
     const { projectId, requestId } = get();
@@ -113,7 +126,21 @@ export const useChat = create<ChatState>((set, get) => {
     if (e instanceof ApiError) fail({ code: e.code, message: e.message, retryable: e.retryable, correlation_id: e.correlationId }, retryText);
     else fail({ code: "INTERNAL_ERROR", message: "Something went wrong in the app. Reload the page, then retry.", retryable: false }, null);
   };
-  const lastUserText = () => [...get().items].reverse().find((i) => i.kind === "user")?.text ?? null;
+  const lastUser = () => [...get().items].reverse().find((i): i is Extract<ChatItem, { kind: "user" }> => i.kind === "user") ?? null;
+  const lastUserText = () => lastUser()?.text ?? null;
+
+  /** The drawing of a request, from its view; the name is only in the view while its values wait, so a known one is kept. */
+  const drawingOf = (v: RequestView): AttachedDrawing | null => {
+    if (!v.drawing_id) return null;
+const known = get().items.find((i) => i.kind === "user" && i.drawing?.id === v.drawing_id);
+    return { id: v.drawing_id, name: v.drawing_confirmation?.source.name ?? (known?.kind === "user" ? known.drawing?.name : undefined) ?? "attached drawing", deleted: v.drawing_deleted ?? false };
+  };
+  const gateItem = (v: RequestView): ChatItem[] =>
+    v.awaiting === "drawing_confirmation" && v.drawing_confirmation
+      ? [{ id: `drawing-${v.id}`, kind: "drawing", requestId: v.id, drawingId: v.drawing_id ?? null, deleted: v.drawing_deleted ?? false, gate: v.drawing_confirmation, state: "open", sent: null }]
+      : [];
+  /** One card per request, always last. It keeps its id, so what the person entered stays when the server refuses a decision. */
+  const showGate = (v: RequestView) => patch((items) => [...items.filter((i) => i.id !== `drawing-${v.id}`), ...gateItem(v)]);
 
   const process = async (e: JobEvent) => {
     if (e.sequence <= get().lastSequence) return;
@@ -138,6 +165,14 @@ export const useChat = create<ChatState>((set, get) => {
             set({ run: "waiting" });
             say(`${COPY.clarifyLead(view.questions.length)} ${view.questions[0]?.question ?? ""}`);
           }
+        } else if (p.phase === "drawing_confirmation_required") {
+          closeSteps(e.timestamp);
+          const view = await fetchView();
+          if (view?.awaiting === "drawing_confirmation" && view.drawing_confirmation) {
+            showGate(view);
+            set({ run: "waiting" });
+            say(view.drawing_confirmation.notice ?? COPY.checkDrawing);
+          }
         }
         break;
       }
@@ -150,7 +185,7 @@ export const useChat = create<ChatState>((set, get) => {
         if (view?.awaiting === "approval" && view.approval) {
           const approval = view.approval;
           patch((items) => items.map((i) => (i.kind === "plan" && i.decision === "pending" ? { ...i, decision: "edited" as const } : i)));
-          push({ id: `plan-${e.sequence}`, kind: "plan", requestId: view.id, proposedBy: view.proposed_by?.name ?? null, approval, decision: "pending" });
+          push({ id: `plan-${e.sequence}`, kind: "plan", requestId: view.id, proposedBy: view.proposed_by?.name ?? null, approval, decision: "pending", drawing: drawingOf(view) });
           set({ run: "waiting" });
           say(COPY.planReady);
         }
@@ -231,14 +266,16 @@ export const useChat = create<ChatState>((set, get) => {
   /** A finished or paused request from its view alone (history: no events are replayed). */
   const itemsFromView = (v: RequestView): ChatItem[] => {
     const out: ChatItem[] = [];
-    if (v.text) out.push({ id: `u-${v.id}`, kind: "user", text: v.text });
+    const drawing = drawingOf(v);
+    if (v.text) out.push({ id: `u-${v.id}`, kind: "user", text: v.text, drawing });
+    out.push(...gateItem(v));
     if (v.awaiting === "clarification" && v.questions.length > 0) {
       out.push({ id: `clar-${v.id}`, kind: "clarification", requestId: v.id, questions: v.questions, answered: null });
     } else if (v.awaiting === "approval" && v.approval) {
-      out.push({ id: `plan-${v.id}`, kind: "plan", requestId: v.id, proposedBy: v.proposed_by?.name ?? null, approval: v.approval, decision: "pending" });
+      out.push({ id: `plan-${v.id}`, kind: "plan", requestId: v.id, proposedBy: v.proposed_by?.name ?? null, approval: v.approval, decision: "pending", drawing });
     } else if (v.plan) {
       const rejected = v.report?.outcome?.toLowerCase().startsWith("rejected") ?? false;
-      out.push({ id: `plan-${v.id}`, kind: "plan", requestId: v.id, proposedBy: v.proposed_by?.name ?? null, approval: { plan: v.plan, plan_hash: "", policy: null }, decision: rejected ? "rejected" : "approved" });
+      out.push({ id: `plan-${v.id}`, kind: "plan", requestId: v.id, proposedBy: v.proposed_by?.name ?? null, approval: { plan: v.plan, plan_hash: "", policy: null }, decision: rejected ? "rejected" : "approved", drawing });
     }
     if (v.report && v.awaiting === null) {
       const steps = buildOperations(v.report, v.plan);
@@ -263,7 +300,7 @@ export const useChat = create<ChatState>((set, get) => {
       if (e instanceof ApiError && e.code === "APPROVAL_REQUIRED") {
         // the plan changed since it was shown: show the new one instead of approving blindly
         const view = await fetchView();
-        if (view?.approval) push({ id: uid("plan"), kind: "plan", requestId: view.id, proposedBy: view.proposed_by?.name ?? null, approval: view.approval, decision: "pending" });
+        if (view?.approval) push({ id: uid("plan"), kind: "plan", requestId: view.id, proposedBy: view.proposed_by?.name ?? null, approval: view.approval, decision: "pending", drawing: drawingOf(view) });
       }
       failFrom(e, null);
       throw e;
@@ -289,6 +326,8 @@ export const useChat = create<ChatState>((set, get) => {
     adapter: null,
     live: null,
     drawLive: false,
+
+    project: ensureProject,
 
     refreshLive: async () => {
       try {
@@ -325,16 +364,17 @@ export const useChat = create<ChatState>((set, get) => {
       }
     },
 
-    send: async (text) => {
+    send: async (text, again) => {
       const body = text.trim();
       if (!body || get().run === "running") return;
-      push({ id: uid("user"), kind: "user", text: body });
+      const drawing = again === undefined ? useAttachment.getState().take() : again;
+      push({ id: uid("user"), kind: "user", text: body, drawing });
       set({ run: "running", announcement: "" });
       try {
         const projectId = await ensureProject();
         const { live, drawLive, adapter, conversationId } = get();
         const target = drawLive && live?.available ? LIVE_ADAPTER : adapter;
-        const accepted = await chatApi.create(projectId, body, conversationId, crypto.randomUUID(), target ?? undefined);
+        const accepted = await chatApi.create(projectId, body, conversationId, crypto.randomUUID(), target ?? undefined, ...(drawing ? [drawing.id] : []));
         chain = Promise.resolve();
         set({ conversationId: accepted.conversation_id ?? get().conversationId, requestId: accepted.id, lastSequence: 0, usedModel: null });
         startStream(accepted.job_id, 0);
@@ -352,6 +392,20 @@ export const useChat = create<ChatState>((set, get) => {
         if (answers === null) push({ id: uid("msg"), kind: "assistant", text: COPY.cancelledClarify, animate: true });
       } catch {
         /* already shown as an error card */
+      }
+    },
+
+    decideDrawing: async (decisions, unit) => {
+      const card = [...get().items].reverse().find((i) => i.kind === "drawing" && i.state === "open");
+      if (!card) return;
+      const mark = (state: "open" | "busy" | "sent" | "cancelled") =>
+        patch((items) => items.map((i) => (i.id === card.id && i.kind === "drawing" ? { ...i, state, sent: state === "sent" ? decisions : null } : i)));
+      mark(decisions === null ? "cancelled" : unit ? "busy" : "sent");
+      try {
+        await command((p, r) => chatApi.confirmDrawing(p, r, decisions, unit), decisions === null ? "Cancelled" : unit ? "Unit set" : "Sent");
+        if (decisions === null) push({ id: uid("msg"), kind: "assistant", text: COPY.cancelledClarify, animate: true });
+      } catch {
+        mark("open"); // shown as an error card; what was entered stays
       }
     },
 
@@ -397,12 +451,12 @@ export const useChat = create<ChatState>((set, get) => {
     },
 
     retry: async () => {
-      const text = lastUserText();
-      if (!text) return;
+      const user = lastUser();
+      if (!user) return;
       patch((items) => items.filter((i) => i.kind !== "error"));
       set({ run: "idle" });
       patch((items) => items.slice(0, items.map((i) => i.kind).lastIndexOf("user")));
-      await get().send(text);
+      await get().send(user.text, user.drawing ?? null);
     },
 
     open: async (conversationId) => {
@@ -410,6 +464,7 @@ export const useChat = create<ChatState>((set, get) => {
       chain = Promise.resolve();
       set({ ...initial, loading: true, conversationId, projectId: get().projectId, recents: get().recents });
       useArtifacts.getState().clear();
+      useAttachment.getState().clear();
       try {
         const projectId = await ensureProject();
         const requests = (await chatApi.list(projectId)).filter((r) => r.conversation_id === conversationId).sort((a, b) => a.created_at.localeCompare(b.created_at));
@@ -444,6 +499,7 @@ export const useChat = create<ChatState>((set, get) => {
       streamHandle = null;
       chain = Promise.resolve();
       useArtifacts.getState().clear();
+      useAttachment.getState().clear();
       set({ ...initial, projectId: get().projectId });
     },
   };

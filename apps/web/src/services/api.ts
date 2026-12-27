@@ -135,9 +135,9 @@ export const api = {
 };
 
 /** Raw-body POST for a document import (`Content-Type: application/octet-stream`). */
-export async function requestUpload<T>(path: string, file: Blob): Promise<T> {
+export async function requestUpload<T>(path: string, file: Blob, idempotencyKey?: string): Promise<T> {
   const send = (token: string | null) =>
-    fetch(`${BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/octet-stream", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: file });
+    fetch(`${BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/octet-stream", ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: file });
   let res: Response;
   try {
     res = await send(tokens.access());

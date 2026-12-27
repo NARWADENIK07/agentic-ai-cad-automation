@@ -1,11 +1,13 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { IconButton } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
-import { PlusIcon, SendIcon, StopIcon } from "../../components/ui/icons";
+import { CloseIcon, PlusIcon, SendIcon, StopIcon } from "../../components/ui/icons";
 import { Menu } from "../../components/ui/Menu";
 import { TextArea } from "../../components/ui/TextArea";
 import { adminApi } from "../../services/admin-api";
+import { useAttachment } from "../../stores/attachment";
 import { useChat } from "../../stores/chat";
+import "../intake/intake.css";
 
 const ADAPTER_LABEL: Record<string, string> = { freecad: "FreeCAD", mock: "Simulated CAD" };
 
@@ -51,20 +53,64 @@ function useProjectModel() {
   return own?.project === projectId ? own.model : model;
 }
 
+export const DRAWING_REQUEST = "Create a mounting plate from the attached drawing.";
+const FILE_STATE = { uploading: "Uploading…", reading: "Reading…", stopping: "Stopping…" } as const;
+
+/** The attached drawing: what happens to it, how much was read, or why it failed. */
+function AttachedFile() {
+  const { file, remove } = useAttachment();
+  if (!file) return null;
+  const said =
+    file.state === "failed" ? file.problem
+    : file.state === "ready" ? (file.values === 1 ? "1 value found" : `${file.values} values found`)
+    : FILE_STATE[file.state];
+  return (
+    <div className={`attached ${file.state === "failed" ? "attached--failed" : ""}`} data-testid="attached" data-state={file.state}>
+      <span className="attached__name">{file.name}</span>
+      <span role="status">{said}</span>
+      <IconButton aria-label={`Remove ${file.name}`} disabled={file.state === "stopping"} onClick={() => void remove()}>
+        <CloseIcon />
+      </IconButton>
+    </div>
+  );
+}
+
 /** Auto-growing field, attach menu, CAD system and model chips, Send that becomes Stop while a job runs (DESIGN_SYSTEM section 5). */
 export function Composer({ placeholder = "Describe a part or a change…", initial = "" }: { placeholder?: string; initial?: string }) {
   const [text, setText] = useState(initial);
-  const { run, send, stop, adapter } = useChat();
+  const { run, send, stop, adapter, project } = useChat();
   const model = useProjectModel();
+  const { file, attach } = useAttachment();
+  const picker = useRef<HTMLInputElement>(null);
   const running = run === "running";
+  // A file that is not read yet, or could not be read, is never left out silently: it blocks Send until it is ready or removed.
+  const blocked = file !== null && file.state !== "ready";
+  const read = file?.state === "ready" ? file.drawingId : null;
+  useEffect(() => {
+    if (read) setText((t) => (t.trim() ? t : DRAWING_REQUEST));
+  }, [read]);
   const submit = () => {
     const t = text.trim();
-    if (!t || running) return;
+    if (!t || running || blocked) return;
     setText("");
     void send(t);
   };
   return (
     <form className="composer" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+      <AttachedFile />
+      <input
+        ref={picker}
+        type="file"
+        hidden
+        data-testid="drawing-file"
+        aria-label="Drawing file"
+        accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+        onChange={(e) => {
+          const chosen = e.target.files?.[0];
+          e.target.value = ""; // the same file can be chosen again
+          if (chosen) void attach(chosen, project);
+        }}
+      />
       <TextArea autoFocus={initial !== ""} aria-label="Describe a part or a change" placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)} onSubmit={submit} />
       <div className="composer__bar">
         <Menu
@@ -72,7 +118,7 @@ export function Composer({ placeholder = "Describe a part or a change…", initi
           up
           trigger={<PlusIcon />}
           items={[
-            { id: "drawing", label: "Drawing (not available yet)", disabled: true, onSelect: () => undefined },
+            { id: "drawing", label: "Drawing (PDF, PNG or JPEG)", onSelect: () => picker.current?.click() },
             { id: "step", label: "STEP file (not available yet)", disabled: true, onSelect: () => undefined },
             { id: "doc", label: "Document (not available yet)", disabled: true, onSelect: () => undefined },
           ]}
@@ -91,7 +137,7 @@ export function Composer({ placeholder = "Describe a part or a change…", initi
             <StopIcon />
           </IconButton>
         ) : (
-          <IconButton type="submit" className="send" aria-label="Send" disabled={!text.trim()}>
+          <IconButton type="submit" className="send" aria-label="Send" disabled={!text.trim() || blocked}>
             <SendIcon />
           </IconButton>
         )}

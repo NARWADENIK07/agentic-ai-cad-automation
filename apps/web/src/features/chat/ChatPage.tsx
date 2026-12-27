@@ -8,6 +8,7 @@ import { useChat } from "../../stores/chat";
 import { useLayout } from "../../stores/layout";
 import { useProjects } from "../../stores/projects";
 import { Home } from "../home/Home";
+import { ConfirmationCard } from "../intake/ConfirmationCard";
 import { formatUsd } from "../workspace/model";
 import { ClarificationCard } from "./ClarificationCard";
 import { Composer } from "./Composer";
@@ -71,7 +72,8 @@ export function ChatPage() {
             {chat.loading && <Skeleton width="60%" height={20} />}
             {chat.items.map((item) => {
               switch (item.kind) {
-                case "user": return <UserMessage key={item.id} text={item.text} />;
+                case "user": return <UserMessage key={item.id} text={item.text} drawing={item.drawing} />;
+                case "drawing": return <ConfirmationCard key={item.id} item={item} projectId={chat.projectId ?? ""} onUnit={(u) => void chat.decideDrawing([], u)} onDecide={(d) => void chat.decideDrawing(d)} onCancel={() => void chat.decideDrawing(null)} />;
                 case "assistant": return <AssistantMessage key={item.id} text={item.text} animate={item.animate} />;
                 case "steps": return <ToolSteps key={item.id} item={item} />;
                 case "clarification": return <ClarificationCard key={item.id} item={item} onAnswer={(a) => void chat.answer(a)} />;

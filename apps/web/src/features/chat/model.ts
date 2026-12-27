@@ -1,4 +1,5 @@
 /** Pure helpers and types for the chat workspace. No React, no network. */
+import type { Decision, DrawingGate } from "../../services/intake-api";
 import type { Check, Plan, PlanParameter, PlanStep, PublicError, Question, Report, Approval } from "../../services/chat-api";
 
 export interface StepNode {
@@ -16,18 +17,27 @@ export interface Operation {
   attempts: number;
 }
 
+/** The drawing a request was sent with (F34). */
+export interface AttachedDrawing {
+  id: string;
+  name: string;
+  deleted: boolean;
+}
+
 export type ChatItem =
-  | { id: string; kind: "user"; text: string }
+  | { id: string; kind: "user"; text: string; drawing?: AttachedDrawing | null }
+  | { id: string; kind: "drawing"; requestId: string; drawingId: string | null; deleted: boolean; gate: DrawingGate; state: "open" | "busy" | "sent" | "cancelled"; sent: Decision[] | null }
   | { id: string; kind: "assistant"; text: string; animate: boolean }
   | { id: string; kind: "steps"; nodes: StepNode[]; operations: Operation[]; open: boolean; startedAt: string; endedAt: string | null; live: boolean }
   | { id: string; kind: "clarification"; requestId: string; questions: Question[]; answered: Record<string, string> | null }
-  | { id: string; kind: "plan"; requestId: string; proposedBy?: string | null; approval: Approval; decision: "pending" | "approved" | "rejected" | "edited" }
+  | { id: string; kind: "plan"; requestId: string; proposedBy?: string | null; approval: Approval; decision: "pending" | "approved" | "rejected" | "edited"; drawing?: AttachedDrawing | null }
   | { id: string; kind: "validation"; report: Report; tolerances: Record<string, { tolerance: number; unit: string | null }> }
   | { id: string; kind: "error"; error: PublicError; retryText: string | null };
 
 /** Labels for the graph nodes shown in the tool-step row. */
 export const NODE_LABEL: Record<string, string> = {
   classify_intent: "Read the request",
+  confirm_drawing: "Took over your decisions about the drawing",
   extract_requirements: "Extracted the dimensions",
   validate_requirements: "Checked what is missing",
   clarify: "Asked a question",
@@ -48,6 +58,7 @@ const QUESTION_LEAD = "I need one more thing to continue.";
 
 export const COPY = {
   clarifyLead: (n: number) => (n === 1 ? QUESTION_LEAD : `I need ${n} more things to continue.`),
+  checkDrawing: "Check the values read from the drawing.",
   planReady: "The plan is ready. Review it, then approve it to run.",
   stopped: "Stopped. Nothing further was run.",
   rejected: "Rejected. Nothing was run.",
@@ -84,9 +95,10 @@ export function paramLines(params: Record<string, unknown>): string[] {
 export type Provenance = { label: string; tone: "neutral" | "warning"; assumed: boolean };
 
 /** The provenance chip of a parameter (DESIGN_SYSTEM section 6). An unconfirmed parameter is never shown as user-given. */
-export function provenance(p: PlanParameter): Provenance {
+export function provenance(p: PlanParameter, fromDrawing = false): Provenance {
   if (p.source === "default" || !p.confirmed) return { label: "Assumed", tone: "warning", assumed: true };
   if (p.source === "user") return { label: "You specified", tone: "neutral", assumed: false };
+  if (p.source === "extracted" && fromDrawing) return { label: "Confirmed by you from the drawing", tone: "neutral", assumed: false };
   if (p.source === "extracted") return { label: "Extracted from your message", tone: "neutral", assumed: false };
   return { label: "Derived", tone: "neutral", assumed: false };
 }

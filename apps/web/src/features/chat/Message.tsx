@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { IconButton } from "../../components/ui/Button";
 import { CopyIcon } from "../../components/ui/icons";
 import { useToast } from "../../components/ui/Toast";
+import type { AttachedDrawing } from "./model";
 
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -21,10 +22,13 @@ export function StreamingText({ text, animate }: { text: string; animate: boolea
   );
 }
 
-export function UserMessage({ text }: { text: string }) {
+export function UserMessage({ text, drawing = null }: { text: string; drawing?: AttachedDrawing | null }) {
   return (
     <div className="msg msg--user">
-      <p>{text}</p>
+      <p>
+        {text}
+        {drawing && <span className="msg__file">Drawing: {drawing.name}{drawing.deleted ? " (original deleted)" : ""}</span>}
+      </p>
     </div>
   );
 }
