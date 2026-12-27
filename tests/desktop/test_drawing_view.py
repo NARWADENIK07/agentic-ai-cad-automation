@@ -7,6 +7,7 @@ not have, so the web app ships the ``legacy`` build. This test fails when the sh
 from __future__ import annotations
 
 import base64
+import json
 import os
 from pathlib import Path
 
@@ -18,8 +19,9 @@ os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--no-sandbox --disable-gpu"
 pytest.importorskip(
     "PySide6.QtWebEngineWidgets", reason="PySide6 with QtWebEngine is not installed"
 )
-from PySide6.QtCore import QUrl  # noqa: E402
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtCore import QPoint, Qt, QTimer, QUrl  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
+from PySide6.QtWidgets import QApplication, QFileDialog, QLineEdit  # noqa: E402
 
 from apps.desktop.gateway import GatewayServer  # noqa: E402
 from apps.desktop.main import DEFAULT_DIST  # noqa: E402
@@ -56,7 +58,46 @@ DARK_PIXELS = """(() => {
 })()"""
 
 
-def test_an_uploaded_pdf_is_shown_with_its_marks_in_the_shell(tmp_path: Path) -> None:
+def choose_in_the_dialog(app: QApplication, window: MainWindow, file: Path) -> None:
+    """The way of a person: Attach, the menu item, then the file dialog that the shell opens."""
+    until_js(app, window, "window.__t.click('^attach$')", 10)
+    where = "[...document.querySelectorAll('[role=menuitem]')].find(e => e.textContent.startsWith('Drawing (PDF'))"
+    until_js(app, window, where, 10)
+    box = json.loads(js(app, window, f"(() => {{ const b = {where}.getBoundingClientRect(); return JSON.stringify([b.x + b.width / 2, b.y + b.height / 2]); }})()"))  # fmt: skip
+    seen: list[str] = []
+
+    def answer() -> None:
+        dialog = QApplication.activeModalWidget()
+        if not isinstance(dialog, QFileDialog):
+            return
+        timer.stop()
+        assert dialog.fileMode() == QFileDialog.FileMode.ExistingFile
+        name = dialog.findChild(QLineEdit, "fileNameEdit")
+        assert name is not None
+        name.setText(str(file))  # typed into "File name", then Open
+        dialog.accept()
+        seen.append(",".join(dialog.selectedFiles()))
+
+    timer = QTimer()  # the dialog has an event loop of its own
+    timer.timeout.connect(answer)
+    timer.start(100)
+    # A page may open a file dialog only after a real click, so this one goes through Qt.
+    QTest.mouseClick(
+        window.view.focusProxy(),
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        QPoint(round(box[0]), round(box[1])),
+    )
+    opened = pump(app, lambda: bool(seen), 15)
+    timer.stop()
+    assert opened, "the shell opened no file dialog"
+    assert seen == [str(file)]
+
+
+@pytest.mark.parametrize("way", ["dialog", "page"])
+def test_an_uploaded_pdf_is_shown_with_its_marks_in_the_shell(
+    way: str, tmp_path: Path
+) -> None:
     app = QApplication.instance() or QApplication(["cadstudio-test"])
     window = gateway = None
     try:
@@ -79,7 +120,10 @@ def test_an_uploaded_pdf_is_shown_with_its_marks_in_the_shell(tmp_path: Path) ->
                 until_js(app, window, f"window.__t.fill('{label}', '{value}')", 10)
             until_js(app, window, "window.__t.click('create account|register')", 10)
             until_js(app, window, "document.querySelector('[data-testid=drawing-file]')", 20)  # fmt: skip
-            js(app, window, ATTACH % base64.b64encode(PLATE.read_bytes()).decode())
+            if way == "dialog":
+                choose_in_the_dialog(app, window, PLATE)
+            else:
+                js(app, window, ATTACH % base64.b64encode(PLATE.read_bytes()).decode())
             until_js(app, window, "document.querySelector('[data-testid=attached][data-state=ready]')", 30)  # fmt: skip
             until_js(app, window, "window.__t.click('^send$')", 10)
             until_js(app, window, "document.querySelector('.mark')", 20)

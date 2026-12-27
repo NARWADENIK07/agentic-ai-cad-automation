@@ -35,6 +35,7 @@
 .value__choices { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
 .value__choices label { display: flex; align-items: center; gap: var(--space-2); min-height: var(--touch); cursor: pointer; }
 .value__choices input { width: 18px; height: 18px; accent-color: var(--accent-strong); }
+[data-theme="dark"] .value { color-scheme: dark; } /* else an empty radio is solid white and looks chosen */
 .value__bad { color: var(--danger); }
 .value .muted { overflow-wrap: anywhere; }
 
