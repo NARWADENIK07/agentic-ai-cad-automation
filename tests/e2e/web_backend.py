@@ -6,7 +6,8 @@ Run: ``python tests/e2e/web_backend.py --port 8765`` (Playwright starts it, see 
 - Authentication is the real one (mode ``required``, open registration): the tests register a user.
 - The adapter is a ``MockAdapter`` that writes small real files (a block mesh, a STEP header, a zipped FCStd) so previews and downloads work.
 - The model is a ``FakeProvider`` that answers the flagship request, exactly as in ``tests/api``, or a parameter change when the text starts "In document plate set" (F21). A fresh provider is
-  built for every graph run, so any number of requests work. Every request is read as the flagship plate.
+  built for every graph run, so any number of requests work. Every other request is read as the flagship plate, except one
+  that names "the attached drawing": it states no dimension (F34).
 """
 
 from __future__ import annotations
@@ -304,6 +305,10 @@ def routed_script() -> list[Any]:
                     _field("new_value", 10, "mm", "10 mm"),
                 ]
             }
+        if any("attached drawing" in m.content for m in messages):
+            return {
+                "fields": []
+            }  # F34: the text states no dimension; every value has to come from the drawing
         return {"fields": flagship_script()[1]["fields"]}
 
     return [classify, extract]

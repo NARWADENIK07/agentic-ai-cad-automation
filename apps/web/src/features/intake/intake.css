@@ -18,9 +18,10 @@
 .sheet__page { position: relative; }
 .sheet__image { display: block; width: 100%; height: auto; }
 .sheet__bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); font-size: 13px; }
-.mark { position: absolute; padding: 0; border: 2px solid #b85a38; border-radius: 3px; background: rgba(217, 119, 87, 0.12); cursor: pointer; }
+.mark { position: absolute; padding: 0; border: 1px solid #b85a38; border-radius: 3px; background: rgba(217, 119, 87, 0.12); cursor: pointer; }
 .mark__number { position: absolute; right: 100%; bottom: 100%; min-width: 16px; padding: 0 3px; font: 500 11px/16px var(--font-sans); text-align: center; color: #ffffff; background: #b85a38; border-radius: 3px; }
-.mark--active { background: rgba(217, 119, 87, 0.35); outline: 2px solid #141413; z-index: 1; }
+.mark--other { border-style: dashed; background: none; }
+.mark--active { border-style: solid; background: rgba(217, 119, 87, 0.3); outline: 2px solid #141413; z-index: 1; }
 
 .uploads { display: flex; flex-direction: column; gap: var(--space-3); }
 

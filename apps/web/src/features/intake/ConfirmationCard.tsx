@@ -34,7 +34,7 @@ export function ConfirmationCard({ item, projectId, onUnit, onDecide, onCancel }
   const numbers = new Map([...pending, ...others].map((i, n) => [i.id, n + 1]));
   const marked = gate.places_shown !== false;
   const marks: Mark[] = marked
-    ? [...pending, ...others].filter((i) => i.w > 0 && i.h > 0 && i.page === 1).map((i) => ({ id: i.id, number: numbers.get(i.id)!, text: i.raw_text, x: i.x, y: i.y, w: i.w, h: i.h }))
+    ? [...pending, ...others].filter((i) => i.w > 0 && i.h > 0 && i.page === 1).map((i) => ({ id: i.id, number: numbers.get(i.id)!, waits: pending.includes(i), text: i.raw_text, x: i.x, y: i.y, w: i.w, h: i.h }))
     : [];
   const change = (id: string, next: Draft) => setDrafts((d) => ({ ...d, [id]: { ...d[id], ...next } }));
   const pick = (id: string) => {

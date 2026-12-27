@@ -5,12 +5,14 @@ import { intakeApi } from "../../services/intake-api";
 import "./intake.css";
 
 const PdfPage = lazy(() => import("./PdfPage"));
-const ZOOMS = [1, 1.5, 2, 3];
+const ZOOMS = [1, 2, 3, 4, 6];
 const PAD = 0.004; // PDF text places are estimates; a little room keeps the text inside its mark
 
 export interface Mark {
   id: string;
   number: number;
+  /** A value that waits for a decision always shows its number; the others only when chosen, to keep the sheet readable. */
+  waits: boolean;
   text: string;
   x: number;
   y: number;
@@ -77,9 +79,9 @@ export function SourceViewer({ projectId, drawingId, name, pages = 1, marks = []
             : <Suspense fallback={null}><PdfPage bytes={source.bytes} label={label} onShown={() => setDrawn(true)} onFailed={failed} /></Suspense>)}
           {drawn && marks.map((m) => (
             // The list beside it does the same for the keyboard, so the marks are not extra tab stops.
-            <button key={m.id} type="button" tabIndex={-1} className={`mark ${m.id === active ? "mark--active" : ""}`} aria-label={`Value ${m.number} on the drawing: ${m.text}`} onClick={() => onPick?.(m.id)}
+            <button key={m.id} type="button" tabIndex={-1} className={`mark ${m.waits ? "" : "mark--other"} ${m.id === active ? "mark--active" : ""}`} aria-label={`Value ${m.number} on the drawing: ${m.text}`} onClick={() => onPick?.(m.id)}
               style={{ left: `${(m.x - PAD) * 100}%`, top: `${(m.y - PAD) * 100}%`, width: `${(m.w + 2 * PAD) * 100}%`, height: `${(m.h + 2 * PAD) * 100}%` }}>
-              <span className="mark__number" aria-hidden="true">{m.number}</span>
+              {(m.waits || m.id === active) && <span className="mark__number" aria-hidden="true">{m.number}</span>}
             </button>
           ))}
         </div>
