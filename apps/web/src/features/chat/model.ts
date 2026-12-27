@@ -105,6 +105,8 @@ export function canApprove(plan: Plan, confirmed: ReadonlySet<string>): boolean 
 export function buildOperations(report: Report | null, plan: Plan | null): Operation[] {
   const steps: PlanStep[] = plan?.steps ?? [];
   const failedStep = report?.error ? report.executed.length : -1;
+  // A change is applied as a whole by the change service, so it is not in `executed` (CH-8-RAN-LABEL).
+  const applied = report?.change?.status === "applied";
   const done = new Map<number, { operation: string; attempts: number }>();
   for (const e of report?.executed ?? []) done.set(e.step, { operation: e.operation, attempts: e.attempt });
   const rows: Operation[] = steps.map((s) => ({
@@ -112,7 +114,7 @@ export function buildOperations(report: Report | null, plan: Plan | null): Opera
     operation: s.operation,
     description: s.description,
     params: paramLines(s.params),
-    status: done.has(s.step) ? "done" : s.step === failedStep ? "failed" : "not_run",
+    status: applied || done.has(s.step) ? "done" : s.step === failedStep ? "failed" : "not_run",
     attempts: done.get(s.step)?.attempts ?? 0,
   }));
   if (rows.length === 0 && report) {
@@ -130,6 +132,7 @@ export function durationSeconds(from: string, to: string | null): number | null 
 export function stepsSummary(item: Extract<ChatItem, { kind: "steps" }>): string {
   if (item.operations.length > 0) {
     const ran = item.operations.filter((o) => o.status === "done").length;
+    if (ran === item.operations.length && item.operations.every((o) => o.operation === "modify_parameter")) return `Applied ${ran} ${ran === 1 ? "change" : "changes"}`;
     return ran === item.operations.length ? `Ran ${ran} ${ran === 1 ? "operation" : "operations"}` : `Ran ${ran} of ${item.operations.length} operations`;
   }
   if (item.live) return "Working…";
