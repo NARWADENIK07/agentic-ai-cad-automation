@@ -18,6 +18,8 @@ from backend.app.jobs.states import TERMINAL, WAITING
 from backend.app.repositories.base import Scope
 from backend.app.repositories.runs import JobRepository
 from backend.app.services.agent_graph import public_error
+from backend.app.services.drawing_files import JOB_KIND as DRAWING_INTAKE
+from backend.app.services.drawing_files import DrawingFiles
 from backend.app.services.pagination import Page, paginate
 from backend.app.services.projects import ProjectService
 from common.errors import CADError, ErrorCode
@@ -164,7 +166,7 @@ class JobService:
         parse_id(job_id, IdPrefix.JOB)
         with self.runtime.session_factory() as session:
             row = JobRepository(session, scope).get(job_id)
-            status = JobStatus(row.status)
+            status, kind, command = JobStatus(row.status), row.kind, row.command or {}
         if status in TERMINAL:
             raise CADError(
                 ErrorCode.CONFLICT,
@@ -173,12 +175,14 @@ class JobService:
             )
         self.store.flag_cancel(job_id)
         if status is JobStatus.QUEUED:
-            self.store.transition(
+            stopped = self.store.transition(
                 job_id,
                 JobStatus.CANCELLED,
                 EventType.CANCELLED,
                 {"reason": "cancelled_by_user"},
             )
+            if stopped and kind == DRAWING_INTAKE:  # no worker will clean up (F34)
+                DrawingFiles(self.runtime, scope).remove(command["drawing_id"])
         elif status in WAITING:
             if self.store.resume(
                 job_id, {**(self.store.get(job_id).command or {}), "action": "cancel"}

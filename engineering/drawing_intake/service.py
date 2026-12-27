@@ -29,15 +29,8 @@ def detect_kind(data: bytes) -> str | None:
     return image_kind(data)
 
 
-def read_drawing(
-    data: bytes,
-    *,
-    name: str,
-    pdf: TextExtractor | None = None,
-    ocr: TextExtractor | None = None,
-    proposer: Proposer | None = None,
-) -> DrawingInterpretation:
-    """Read a drawing. Raises ``CADError`` (``INVALID_PARAMETERS`` or ``CAPABILITY_UNSUPPORTED``) with ``details.reason``."""
+def check_file(data: bytes) -> str:
+    """``pdf``, ``png`` or ``jpeg``; ``INVALID_PARAMETERS`` for an empty, too large or other file. Reads no content."""
     if not data:
         raise CADError(
             ErrorCode.INVALID_PARAMETERS,
@@ -57,6 +50,19 @@ def read_drawing(
             "Only PDF, PNG and JPEG drawings are read.",
             details={"reason": "unsupported_format"},
         )
+    return kind
+
+
+def read_drawing(
+    data: bytes,
+    *,
+    name: str,
+    pdf: TextExtractor | None = None,
+    ocr: TextExtractor | None = None,
+    proposer: Proposer | None = None,
+) -> DrawingInterpretation:
+    """Read a drawing. Raises ``CADError`` (``INVALID_PARAMETERS`` or ``CAPABILITY_UNSUPPORTED``) with ``details.reason``."""
+    kind = check_file(data)
     if kind == "pdf":
         return _read_pdf(data, name=name, pdf=pdf, ocr=ocr, proposer=proposer)
     return _read_image(data, name=name, ocr=ocr, proposer=proposer, kind=kind)
@@ -81,7 +87,7 @@ def _read_image(
     extractor = _ocr(ocr)
     interp = interpret_boxes(
         extractor.extract(data),
-        source_name=_label(name),
+        source_name=safe_label(name),
         source_sha256=hashlib.sha256(data).hexdigest(),
         engine={"text": getattr(extractor, "name", "unknown"), "kind": kind},
     )
@@ -120,7 +126,7 @@ def _read_pdf(
                 pages = 1
         interp = interpret_boxes(
             boxes,
-            source_name=_label(name),
+            source_name=safe_label(name),
             source_sha256=sha,
             pages=pages,
             engine={"text": getattr(extractor, "name", "unknown"), "kind": "pdf"},
@@ -148,7 +154,7 @@ def _read_pdf(
     scan = _ocr(ocr)
     scanned = interpret_boxes(
         scan.extract(image),
-        source_name=_label(name),
+        source_name=safe_label(name),
         source_sha256=sha,
         pages=interp.pages if interp else 1,
         engine={"text": getattr(scan, "name", "unknown"), "kind": "pdf_scan"},
@@ -164,7 +170,7 @@ def _read_pdf(
     return assign_roles(scanned, list(proposer(image, scanned)) if proposer else [])
 
 
-def _label(name: str) -> str:
+def safe_label(name: str) -> str:
     """A safe display name: last path part, printable, at most 80 characters."""
     base = name.replace("\\", "/").rsplit("/", 1)[-1]
     cleaned = "".join(c for c in base if c.isprintable() and c not in '<>"')[

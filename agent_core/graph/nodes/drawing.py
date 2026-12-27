@@ -47,6 +47,7 @@ def drawing_view(interp: DrawingInterpretation) -> dict[str, Any]:
         ],
         "pending": pending_confirmations(interp),
         "notes": list(interp.notes),
+        "places_shown": interp.places_shown,
     }
 
 

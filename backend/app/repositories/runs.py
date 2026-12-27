@@ -61,6 +61,14 @@ class MessageRepository(ScopedRepository[Message]):
             )
         )
 
+    def drawing_of(self, request_id: str) -> str | None:
+        """The uploaded drawing that was attached to this request (F34)."""
+        request = AgentRequestRepository(self.session, self.scope).get(request_id)
+        for message in self.for_conversation(request.conversation_id):
+            if message.data.get("request_id") == request_id:
+                return message.data.get("drawing_id")
+        return None
+
 
 class PlanRepository(ScopedRepository[ExecutionPlan]):
     model = ExecutionPlan
@@ -295,6 +303,16 @@ class RevisionLinkRepository(ScopedRepository[RevisionLink]):
 
 class JobRepository(ScopedRepository[ExecutionJob]):
     model = ExecutionJob
+
+    def unfinished(self) -> list[ExecutionJob]:
+        """Jobs that are queued, running or paused."""
+        return list(
+            self.session.scalars(
+                self._select().where(
+                    ExecutionJob.status.not_in(["completed", "failed", "cancelled"])
+                )
+            )
+        )
 
 
 class JobEventRepository(ScopedRepository[JobEvent]):

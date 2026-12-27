@@ -30,7 +30,7 @@ from backend.app.services.agent_graph import (
     public_error,
     scrub,
 )
-from backend.app.services.drawings import load_interpretation
+from backend.app.services.drawing_files import DrawingFiles, load_interpretation
 from backend.app.services.jobs import JobService
 from backend.app.services.model_access import request_model
 from backend.app.services.pagination import Page, paginate
@@ -226,9 +226,10 @@ class AgentRequestService:
                     ConversationRepository(session, scope).get(
                         conv
                     )  # must be in this project
-                MessageRepository(session, scope).add(
-                    conv, "user", text, {"request_id": request_id}
-                )
+                data = {"request_id": request_id}
+                if drawing_id is not None:  # F34: the page shows the original again
+                    data["drawing_id"] = drawing_id
+                MessageRepository(session, scope).add(conv, "user", text, data)
                 AgentRequestRepository(session, scope).create(
                     request_id,
                     conv,
@@ -300,19 +301,23 @@ class AgentRequestService:
 
     @staticmethod
     def _texts(session: Any, scope: Scope, row: Any) -> dict[str, Any]:
-        """The conversation title and the text the user sent for this request (what a reloaded chat shows)."""
+        """What a reloaded chat shows: the conversation title, the text the user sent and the drawing attached to it."""
         title = ConversationRepository(session, scope).get(row.conversation_id).title
-        text = next(
+        message = next(
             (
-                m.content
+                m
                 for m in MessageRepository(session, scope).for_conversation(
                     row.conversation_id
                 )
                 if m.role == "user" and m.data.get("request_id") == row.id
             ),
-            "",
+            None,
         )
-        return {"title": title, "text": text}
+        return {
+            "title": title,
+            "text": message.content if message else "",
+            "drawing_id": message.data.get("drawing_id") if message else None,
+        }
 
     def get(self, project_id: str, request_id: str) -> dict[str, Any]:
         scope = self.projects.scope(project_id, Action.REQUEST_READ)
@@ -328,6 +333,10 @@ class AgentRequestService:
                 "proposed_by": proposed_by(session, row),
                 "model": request_model(session, scope, request_id),
             }
+        drawing = texts["drawing_id"]
+        texts["drawing_deleted"] = drawing is not None and not DrawingFiles(
+            self.runtime, scope
+        ).is_ready(drawing)
         view = self._view(
             read_result(self._graph(scope, row.adapter_id), request_id), project_id
         )

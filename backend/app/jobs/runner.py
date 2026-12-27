@@ -22,17 +22,23 @@ from agent_core.graph import (
 from backend.app.core.runtime import ApiRuntime
 from backend.app.jobs.batch_run import drive_batch
 from backend.app.jobs.drawing_build import drive_drawing
+from backend.app.jobs.drawing_intake import drive_intake
 from backend.app.jobs.states import EventType, JobStatus
 from backend.app.jobs.stop import Stopped as _Stopped
 from backend.app.jobs.workflow_run import drive_workflow
 from backend.app.jobs.store import JobStore
 from backend.app.repositories.base import Scope
 from backend.app.services.agent_graph import build_request_graph, public_error, scrub
-from backend.app.services.drawings import load_interpretation
+from backend.app.services.drawing_files import load_interpretation
 from common.cancellation import CancelToken, StopReason, use_token
 from common.errors import CADError, ErrorCode, is_retryable_by_default
 
 log = logging.getLogger("backend.jobs")
+# Jobs without an agent and without a pause: they run once and return their result.
+SIMPLE_JOBS = {
+    "drawing_build": drive_drawing,  # F33
+    "drawing_intake": drive_intake,  # F34
+}
 
 
 def _error(code: ErrorCode, message: str, **details: Any) -> dict[str, Any]:
@@ -57,8 +63,8 @@ class JobRunner:
             token.cancel()
         try:
             with use_token(token):
-                if job.kind == "drawing_build":  # F33: no agent, no approval pause
-                    self._drawing(job, command, token)
+                if job.kind in SIMPLE_JOBS:
+                    self._simple(job, command, token)
                     return
                 result = self._drive(job, command, token)
         except _Stopped as stop:
@@ -81,11 +87,11 @@ class JobRunner:
             return
         self._settle(job_id, command, result)
 
-    def _drawing(self, job: Any, command: dict[str, Any], token: CancelToken) -> None:
+    def _simple(self, job: Any, command: dict[str, Any], token: CancelToken) -> None:
         def progress(payload: dict[str, Any]) -> None:
             self.store.add_event(job.id, EventType.PROGRESS, payload)
 
-        summary = drive_drawing(
+        summary = SIMPLE_JOBS[job.kind](
             self.runtime, job, command, self._guard(job.id, token), progress
         )
         self.store.transition(
