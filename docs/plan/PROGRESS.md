@@ -80,7 +80,13 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-None.
+**F34 is built and tested; one item of its Definition of done is open, so it is not DONE.** Code as at `a27cdbc`, branch only local.
+
+- **Open: the CI job `clean-install` with `pdfjs-dist` in the lock file.** It needs a push of the branch (owner's approval) or a local run. The local run of 2026-12-27 failed because Docker Desktop was shut down during it (20:28:02, exit code 0; not by a command of the test). It proves nothing about F34. It could not clean up: when Docker runs again, a project `cadci...` and the image `cadstudio-api:ci` may be left.
+- **Gate on `a27cdbc`:** Python without FreeCAD 3699 passed, 8 skipped, 3 xfailed; FreeCAD 315 passed, 1 skipped, one part at a time (on `74c12d6`; after it only one style line and a desktop test changed); Vitest 231; Playwright 144 of 144, no baseline changed; scanned drawing to a real FreeCAD plate in the browser 1 of 1 (120 x 80 x 10 mm, four 6 mm holes, 94869 mm3, measured in a process of its own); type check, build, ruff, format, openapi, `api-schema.ts`, capability matrix clean; `npm audit` 0; the default database unchanged. No test id of `main` is lost, 43 added at `74c12d6` and 2 after it. CAD engine code unchanged against `main`, so the F24 hashes were not run on their own.
+- **Not run:** Windows; the desktop file dialog by hand (the Qt dialog is tested offscreen, `tests/desktop/test_drawing_view.py`); PostgreSQL; `freecad_gui`.
+- **Waits for the owner:** the three points marked *(proposed)* in D-083.
+- **Then:** ledger row DONE, "Current focus" and "Next up", counts in `docs/build-map/content.json`, commit `feat(F34)`, tag `F34-done` (local).
 
 ## Environment facts
 

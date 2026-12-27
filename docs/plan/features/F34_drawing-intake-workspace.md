@@ -171,7 +171,17 @@ Version: **the next free number**, taken when F34 is built. It is not fixed befo
 
 ## 8. Handoff
 
-Record in PROGRESS: evidence, PDF chunk size, reading time of the fixtures, open issues found. Unblocks F42.
+Unblocks F42. Facts (2026-12-27, Linux, FreeCAD 1.1.4):
+
+- **Contracts 1.45, ADR D-083.** Job kind `drawing_intake`; upload `POST /drawings?wait=false`; list and delete; request view `drawing_id`, `drawing_deleted`; `places_shown`.
+- **Code:** `backend/app/services/drawing_files.py` (files), `backend/app/jobs/drawing_intake.py` (job), `apps/web/src/features/intake/` (card, viewer, list), `apps/web/src/stores/attachment.ts`.
+- **To give a value a new role (F42):** `PlateField` in `services/intake-api.ts`, `ROLES` and `FIELD_LABEL` in `features/intake/model.ts`, and the roles in `engineering/drawing_intake`.
+- **pdf.js:** only the `legacy` build works in the desktop shell (Chromium 140). `PdfPage.tsx` is the only place that opens a PDF. Only the files in its `FILES` table can be loaded; a PDF that needs another standard font is drawn with a system font.
+- **Sizes:** PDF chunk 501 kB (153 kB gzip), worker 1,233 kB, both lazy.
+- **Reading time** (three runs after another, one process): PDF with text at most 0.03 s; scan 1.1 to 1.4 s; 200 dpi PNG about 1.0 s.
+- **Scan fixture:** unit first, then 7 decisions, 2 of them conflicts (`70.000.00`, `10.00.00`).
+- **Scripted model:** `tests/e2e/web_backend.py` finds no dimension in a text that names "attached drawing". With `--freecad <folder>` the CAD is real.
+- **Local model, one observation, not a gate:** `llama3.1:8b` read "Create a mounting plate from the attached drawing." in 4.7 s, invented no value, and the three values that the sheet does not give were asked.
 
 ## 9. Complexity and risks
 
