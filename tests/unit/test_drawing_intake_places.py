@@ -221,7 +221,9 @@ def test_a_scan_whose_image_is_not_the_page_as_shown_has_no_places(change):
 
 
 def test_an_interpretation_stored_before_f34_still_loads():
-    interp = read_drawing(SCAN.read_bytes(), name="s.pdf", ocr=fake_ocr())
+    # A PDF with text: this needs none of the optional image packages, so it runs in CI too.
+    interp = read_drawing(text_pdf(at=(100, 100)), name="s.pdf")
+    assert interp.items
     stored = json.loads(interp.model_dump_json())
     del stored["places_shown"]
     assert DrawingInterpretation.model_validate(stored).places_shown is True
