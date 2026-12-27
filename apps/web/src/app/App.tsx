@@ -7,6 +7,7 @@ import { LoginPage, RegisterPage } from "../features/auth/AuthPages";
 import { BatchPage, BatchesPage, NewBatchPage } from "../features/automation/Batches";
 import { WorkflowPage, WorkflowRunPage, WorkflowsPage } from "../features/automation/Workflows";
 import { ChatPage } from "../features/chat/ChatPage";
+import { KnowledgePage } from "../features/knowledge/KnowledgePage";
 import { AuditPage } from "../features/workspace/Audit";
 import { Dashboard } from "../features/workspace/Dashboard";
 import { DrawingEditorPage } from "../features/drawings/DrawingEditor";
@@ -61,6 +62,7 @@ export function App() {
               <Route path="projects/:projectId/batches" element={<BatchesPage />} />
               <Route path="projects/:projectId/batches/new" element={<NewBatchPage />} />
               <Route path="projects/:projectId/batches/:batchId" element={<BatchPage />} />
+              <Route path="projects/:projectId/knowledge" element={<KnowledgePage />} />
               <Route path="projects/:projectId/audit" element={<AuditPage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>

@@ -13,6 +13,7 @@ import { hasResult, useArtifacts } from "./artifacts";
 import { useAttachment } from "./attachment";
 import { useAuth } from "./auth";
 import { buildOperations, COPY, NODE_LABEL, tolerancesOf, type AttachedDrawing, type ChatItem } from "../features/chat/model";
+import { leadOf } from "../features/knowledge/model";
 
 const PROJECT_KEY = "cadstudio.project";
 /** "Draw in my FreeCAD window" is remembered per user, like the theme. */
@@ -197,6 +198,7 @@ const known = get().items.find((i) => i.kind === "user" && i.drawing?.id === v.d
         const plan = view?.plan ?? lastPlan();
         closeSteps(e.timestamp, view?.report && !rejected ? buildOperations(view.report, plan) : undefined);
         if (rejected) push({ id: uid("msg"), kind: "assistant", text: COPY.rejected, animate: true });
+        else if (view?.answer) push({ id: `answer-${view.id}`, kind: "answer", answer: view.answer });
         else if (view?.report) {
           const r = view.report;
           const saved = r.revision ? ` Saved as revision r${String(r.revision.number).padStart(4, "0")}.` : "";
@@ -204,7 +206,7 @@ const known = get().items.find((i) => i.kind === "user" && i.drawing?.id === v.d
           if (r.validated.length > 0) push({ id: uid("val"), kind: "validation", report: r, tolerances: tolerancesOf(plan) });
         }
         set({ run: "idle" });
-        say(rejected ? COPY.rejected : "The job finished. Validation results are below.");
+        say(rejected ? COPY.rejected : view?.answer ? leadOf(view.answer) : "The job finished. Validation results are below.");
         void get().refreshRecents();
         break;
       }
@@ -277,6 +279,7 @@ const known = get().items.find((i) => i.kind === "user" && i.drawing?.id === v.d
       const rejected = v.report?.outcome?.toLowerCase().startsWith("rejected") ?? false;
       out.push({ id: `plan-${v.id}`, kind: "plan", requestId: v.id, proposedBy: v.proposed_by?.name ?? null, approval: { plan: v.plan, plan_hash: "", policy: null }, decision: rejected ? "rejected" : "approved", drawing });
     }
+    if (v.answer) out.push({ id: `answer-${v.id}`, kind: "answer", answer: v.answer });
     if (v.report && v.awaiting === null) {
       const steps = buildOperations(v.report, v.plan);
       if (steps.length > 0) out.push({ id: `s-${v.id}`, kind: "steps", nodes: [], operations: steps, open: false, startedAt: "", endedAt: "", live: false });

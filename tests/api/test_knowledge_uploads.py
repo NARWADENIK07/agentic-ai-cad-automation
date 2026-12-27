@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
 import threading
 import time
 from typing import Any
@@ -196,3 +198,10 @@ def test_a_viewer_and_a_stranger_cannot_upload(api: Api, gate: Gate):
     assert begin(api, project, client=viewer).status_code == 403
     stranger = api.sign_in("s@example.test")
     assert begin(api, project, client=stranger).status_code == 404
+
+
+def test_the_service_can_be_imported_first() -> None:
+    """Its job imports it back: a new process that starts with this module must not end in a circle."""
+    code = "import backend.app.services.knowledge"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr

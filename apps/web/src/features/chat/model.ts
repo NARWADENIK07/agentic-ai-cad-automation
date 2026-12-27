@@ -1,5 +1,6 @@
 /** Pure helpers and types for the chat workspace. No React, no network. */
 import type { Decision, DrawingGate } from "../../services/intake-api";
+import type { Answer } from "../../services/knowledge-api";
 import type { Check, Plan, PlanParameter, PlanStep, PublicError, Question, Report, Approval } from "../../services/chat-api";
 
 export interface StepNode {
@@ -32,11 +33,13 @@ export type ChatItem =
   | { id: string; kind: "clarification"; requestId: string; questions: Question[]; answered: Record<string, string> | null }
   | { id: string; kind: "plan"; requestId: string; proposedBy?: string | null; approval: Approval; decision: "pending" | "approved" | "rejected" | "edited"; drawing?: AttachedDrawing | null }
   | { id: string; kind: "validation"; report: Report; tolerances: Record<string, { tolerance: number; unit: string | null }> }
+  | { id: string; kind: "answer"; answer: Answer }
   | { id: string; kind: "error"; error: PublicError; retryText: string | null };
 
 /** Labels for the graph nodes shown in the tool-step row. */
 export const NODE_LABEL: Record<string, string> = {
   classify_intent: "Read the request",
+  answer_question: "Looked in your documents",
   confirm_drawing: "Took over your decisions about the drawing",
   extract_requirements: "Extracted the dimensions",
   validate_requirements: "Checked what is missing",

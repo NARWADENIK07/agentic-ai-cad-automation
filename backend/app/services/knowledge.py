@@ -20,7 +20,6 @@ from backend.app.auth.permissions import Action
 from backend.app.core.runtime import ApiRuntime
 from backend.app.database.base import utc_now
 from backend.app.database.models import KnowledgeDocument, RulePackRow
-from backend.app.jobs.store import JobStore
 from backend.app.repositories.base import Scope
 from backend.app.repositories.knowledge import (
     KnowledgeDocumentRepository,
@@ -268,6 +267,10 @@ class KnowledgeService:
         """Set the file aside and queue a ``knowledge_ingest`` job (F35). Type, size, duplicates and the document limit
         are checked now, the content by the job. The key is saved after the work (CH-4); the checksum stops a second
         copy, also while the first is being indexed."""
+        from backend.app.jobs.store import (
+            JobStore,
+        )  # the jobs package imports this module
+
         scope = self.projects.scope(project_id, Action.KNOWLEDGE_WRITE)
         name = clean_name(filename)
         sha = hashlib.sha256(data).hexdigest()

@@ -1,6 +1,7 @@
 /** Calls and shapes the chat workspace uses. The API returns plain JSON for requests (no OpenAPI model), so the shapes are written here. */
 import { request } from "./api";
 import type { Decision, DrawingGate } from "./intake-api";
+import type { Answer } from "./knowledge-api";
 
 export interface Question {
   field: string;
@@ -194,6 +195,8 @@ export interface RequestView {
   approval: Approval | null;
   plan: Plan | null;
   report: Report | null;
+  /** The answer to a question about the project's documents (F35). */
+  answer?: Answer | null;
   artifacts?: ArtifactView[];
   /** The assistant that proposed the request (F58); null when a person did. */
   proposed_by?: { kind: "assistant"; id: string; name: string } | null;

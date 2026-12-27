@@ -10,6 +10,7 @@ import { useProjects } from "../../stores/projects";
 import { Home } from "../home/Home";
 import { ConfirmationCard } from "../intake/ConfirmationCard";
 import { formatUsd } from "../workspace/model";
+import { AnswerCard } from "./AnswerCard";
 import { ClarificationCard } from "./ClarificationCard";
 import { Composer } from "./Composer";
 import { ErrorCard } from "./ErrorCard";
@@ -79,6 +80,7 @@ export function ChatPage() {
                 case "clarification": return <ClarificationCard key={item.id} item={item} onAnswer={(a) => void chat.answer(a)} />;
                 case "plan": return <PlanCard key={item.id} item={item} onApprove={() => void chat.approve()} onReject={() => void chat.reject()} onEdit={(a) => void chat.edit(a)} />;
                 case "validation": return <ValidationCard key={item.id} item={item} />;
+                case "answer": return <AnswerCard key={item.id} answer={item.answer} projectId={chat.projectId ?? ""} />;
                 case "error": return <ErrorCard key={item.id} item={item} onRetry={() => void chat.retry()} />;
               }
             })}

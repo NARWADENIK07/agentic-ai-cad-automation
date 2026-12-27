@@ -80,3 +80,16 @@
 
 @media (max-width: 899px) { .thread { padding: 0 var(--space-4); } .msg--user p { max-width: 100%; } }
 @media (max-width: 599px) { .checks th, .checks td { white-space: normal; padding-right: var(--space-2); } .checks { font-size: 13px; } }
+
+/* Answer from project documents (F35) */
+.answer__text { display: flex; flex-direction: column; gap: var(--space-2); }
+.answer__text p, .card > .prose { overflow-wrap: anywhere; }
+.cite { display: inline-block; min-width: 24px; height: 24px; margin-left: var(--space-1); padding: 0 var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-sunken); color: var(--text); font: 500 13px/22px var(--font-sans); text-align: center; vertical-align: middle; }
+button.cite { cursor: pointer; }
+button.cite:hover { border-color: var(--accent); }
+.answer__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.answer__open { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--touch); padding: 0; border: 0; background: transparent; color: var(--text); font: 400 14px/1.5 var(--font-sans); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.answer__open:hover strong { text-decoration: underline; }
+.answer__open strong { font-weight: 500; }
+.answer__open .cite { flex: none; margin-left: 0; }
+.answer__excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 14px; color: var(--text-muted); overflow-wrap: anywhere; }

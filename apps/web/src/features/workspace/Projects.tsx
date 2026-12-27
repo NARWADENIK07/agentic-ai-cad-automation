@@ -25,6 +25,7 @@ export function ProjectNav({ projectId, role }: { projectId: string; role: strin
       <Link to={`${base}/jobs`}>Jobs</Link>
       <Link to={`${base}/workflows`}>Workflows</Link>
       <Link to={`${base}/batches`}>Batches</Link>
+      <Link to={`${base}/knowledge`}>Knowledge</Link>
       {can(role, "read_audit") && <Link to={`${base}/audit`}>Activity</Link>}
     </nav>
   );
