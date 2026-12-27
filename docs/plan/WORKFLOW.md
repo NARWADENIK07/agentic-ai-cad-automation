@@ -43,6 +43,14 @@
 
 Prefer `/clear` between features: a summary from `/compact` can carry stale or wrong details, while a clean start reads the files, which are the truth. Use `/compact` only mid-feature, right after `/checkpoint`.
 
+## The build map
+
+Open `docs/build-map/index.html` in a browser to see what is built, what is being built and what comes next. It reads `PROGRESS.md` and updates by itself:
+
+- The commit hook rebuilds the map when `PROGRESS.md` is in the commit. Switch the hook on once per clone: `python scripts/check_growth.py --install`.
+- Without the hook: `python scripts/gen_build_map.py`. A test fails while the map is stale, so CI finds it too.
+- `docs/build-map/content.json` holds only the plain words. A new feature without words is shown with its name from the ledger.
+
 ## Rules for you
 
 - Never `/clear` in the middle of a feature without `/checkpoint` first. Uncommitted work and unwritten decisions would exist only in the chat.
