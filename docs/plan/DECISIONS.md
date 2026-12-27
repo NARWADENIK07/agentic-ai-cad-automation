@@ -1761,3 +1761,113 @@ Spec, section 6: when code or prompt changes after a run, both runs are done aga
 - By code alone, no request of the evaluation suites that can be built is touched by the new rules (test). What the model does with the new texts is unknown until run 2.
 
 **Contract (1.47, additive).** C2, C9, C20. No new error code, no migration, no change of the API schema.
+
+## D-086 F35: the q01 misreading, the weak second look, and the last tuning round (PROPOSED)
+**Status: PROPOSED. Nothing here is accepted and nothing is built.** The owner chooses.
+Date: 2026-12-27 · Feature: F35 · Would amend D-085 · Evidence: `reports/F35_answers.md`, `reports/F35_runs/run2_*`, commits `d2ff9aa` (measured) and `08e9666` (results)
+
+Every mark, the 30 questions, `c01`-`c10`, the 8, the 5 and the results of runs 1 and 2 stay as they are. No model was called for this proposal. The text rules below were tried offline on the stored questions and answers and on the 71 evaluation requests; that shows what a rule does with known texts, not what the model does.
+
+### 1. `q01` is read as a change of a part
+**Seen.** "how far should a hole be from the edge of the plate": `knowledge_question` in run 1, `modify_parameter` in run 2, with both search methods. After two model calls the person is asked for a missing value.
+
+**Cause.**
+- Between the runs one text of the classification prompt changed (`agent_core/requirements/fields.py`): the description of `knowledge_question` lost "(what, how, which, where, when)" and "shop rules" and now speaks of "materials, parts, processes or rules". Prompt file and model are the same. This is very likely the cause; the rows do not keep the model's reason, so it is not proven.
+- Code does not catch it. `classify.py` accepts `modify_parameter`, because it is an intent that can be run. The lookup of D-085 is open only to `unsupported`, `knowledge_question` and unknown names. The request goes on to `extract_requirements`, finds no document, parameter or value, and asks.
+
+**Fix 1A (recommended): a rule in code, no prompt change.** When the model says `modify_parameter`, and the text is a plain question (`is_plain_question`, D-085), has no digit and no word of a change (`_MAY_BE_A_CHANGE`, F36), it is treated as `knowledge_question`.
+- Offline: `q01` is caught. None of the three `modify_parameter` requests of the evaluation suites is. Of all 71 requests the rule fits only the weather, which the model calls `unsupported`, so the rule does not act on it.
+- **Weather:** its refusal depends on the description, which stays as it is. **L-bracket:** the text is no plain question, so the rule cannot touch it.
+- Risk: a question about moving something ("How do I move the hole closer to the edge?") would be looked up instead of asked back. "move" is not in the list of change words and would be added.
+
+**Fix 1B (not recommended): the question words back into the description.** It would probably repair `q01` and bring the weather back as a question about documents, which is defect 2 of D-085.
+
+**A gap in the L-bracket refusal, found while reading.** D-085 says that code refuses the bracket when the model calls it a box, plate, cylinder, `unsupported`, a question, or is unsure. If the model is sure and says `modify_parameter` or `inspect_document`, no check applies (`refused_build` is skipped for intents that can be run, `shape_problem` knows only the three `create_*` intents) and the person is asked for values. PROGRESS said "whatever the model says"; that was too much and is corrected. **Proposed with 1A:** `refused_build` is asked for these two intents as well, with a test. Offline it touches no evaluation request of these intents.
+
+### 2. The second look lets answers through that do not answer
+**Seen in run 2.** Of the unanswerable questions, it let through `c03`, `c06`, `c07` (both methods) and `u13` (nomic). It wrongly held back none of the nine right answers.
+
+**Cause.** The same small model wrote the answer and judges it. The prompt shows the wanted distinction; the model does not apply it reliably: `u13` was held back with one search method and let through with the other.
+
+#### Option 2A: a check by question type, in code
+"How many ..." and "... in millimetres" (or another named unit) need a number in the answer: digits or a number word, not the digit of a name such as T6 or M8. Without one the outcome is `not_found`, before the second look.
+- Not covered on purpose: "how far", "how long", "how thick", "how often", and who, where, when, which, why.
+- D-085 rejected "how ... needs a number" because of `q01` and `q07`. This rule is narrower and touches neither.
+- Risk: a right answer in words is held back ("a second coat" for "how many coats").
+
+#### Option 2B: each cited sentence together with its passage, and a visible note
+Under every sentence the card shows the passage it cites, open and not behind a click, and above the answer a note: "Check the passage: it may not answer your question." Today the passage opens on a click and a muted line at the foot says "From your documents. Check the passage before you use a value."
+- Changes: `AnswerCard.tsx` and its tests. The text is in the request view already; no contract change. A passage cited by several sentences is shown once.
+- **It moves no mark.** Wrong answers are still shown and still count as misses; a person can see that they are wrong.
+- Risk: long cards (`q10` with nomic has three passages). No picture baseline of the answer card exists; if another one changes, the owner is asked first.
+
+#### Option 2C: a stronger local model for the second look only
+`qwen3:14b` is installed here (9.3 GB). It is the only other chat model; nothing would be installed.
+- **Time:** measured in F36 at about 9 s per call (median) and 23 to 29 s (95th percentile), against 0.7 s. An answer would take about 11 s instead of 2 to 3 s.
+- **Memory:** the graphics card has 16 GB. `llama3.1:8b` takes about 6 GB loaded, so both probably do not fit together and would be loaded in turn, which costs more time.
+- **Quality for this task: unknown.** F36 measured classification and extraction, where it was about as good as `llama3.1:8b`. Nobody has measured it as a judge.
+- Other computers may not have it. Then the card would show only passages, or the small model would judge as today; the owner would choose.
+
+#### Every answered question of run 2 against the options
+2A is computed. 2B holds back nothing by design. 2C is **what a careful reader would say, not a measurement**.
+
+| Question | Shown answer in short | 2A | 2B | 2C, if it judges well |
+|---|---|---|---|---|
+| `q02` | remove burrs with a deburring tool | stays | stays | stays |
+| `q03` | record the thickness with calipers; thin plates are rejected | stays ("how do we", not "how many") | stays | stays; second sentence is beside the point, a strict judge might say no |
+| `q04` | vibrating engraver, lower right corner | stays | stays | stays |
+| `q05` | flat on wooden racks; glass beads (unrelated) | stays | stays | stays; risk because of the unrelated sentence |
+| `q06` | water-soluble coolant | stays | stays | stays |
+| `q07` | leave Tuesday, return Friday, allow a full week | stays ("how long" is not covered) | stays | stays; risk, because it has days and "a full week" but no number |
+| `q08` | never touch carbon steel tools | stays | stays | stays; the request is no question |
+| `q09` | plug with a rubber stopper | stays | stays | stays |
+| `q10` | yellow bin; nomic also oiled rag, cartons (unrelated) | stays | stays | stays; risk with nomic |
+| `u13` wrong, nomic | certificate sheet with every batch; Tuesday, Friday | **held back** | shown with passage | held back |
+| `c03` wrong | used beads are sieved and go back | **shown** | shown with passage | uncertain: it says what happens to used beads, not to worn out ones |
+| `c06` wrong | stacked by customer | **held back** | shown with passage | held back |
+| `c07` wrong | thinner than the minimum is rejected; calipers | **held back** | shown with passage | held back |
+
+**Right answers broken: 2A none, 2B none, 2C unknown** (`q03`, `q05`, `q07`, `q10` are at risk). `q01` was not answered in run 2; its answer of run 1 ("well away from the plate edge") stays under 2A too. A wider rule with "how far" and "how long" would break `q01` and `q07` and is not proposed.
+
+With 2A the stored answers of run 2 would have given 9 of 10 `not_found` in the confirmation set with both methods. **That says little:** the rule was written knowing these questions.
+
+#### Recommendation: 2A and 2B together, not 2C
+2A repairs one clear kind of miss without a model and without breaking a known right answer. 2B is honest about the rest, which no option closes for certain. 2C costs about 9 s per answer, may break right answers, does not exist on every computer, and could first be judged in run 3 itself.
+**What stays open:** `c03` and questions like it ("how is ...", "who", "where", "why") still depend on the weak second look. Run 3 can miss the mark for that reason.
+
+*Not proposed:* a new wording of the second prompt. It would be another guess with the same small model, and it cannot be tried without using up questions.
+
+### 3. The local-only rule (D-084 point 2)
+| Option | Change |
+|---|---|
+| 1A, bracket gap | None. More questions reach `answer_question`, which looks at `is_local` first as today. |
+| 2A | None. Code only; one model call fewer when it acts. |
+| 2B | None. The person's own screen shows text that the request view sends today. Assistants still get `answer: null`. |
+| 2C | **The rule itself stays, but it has to hold for a second model.** The node would check `is_local` of that model too, on its own, before the prompt is built. If it is missing or not local, nothing is sent to it. It is never replaced by a cloud model. The owner would permit a second local model to see sentences taken from documents. |
+
+### 4. Confirmation questions `c11` to `c20`
+A new set beside the 30 and beside `c01`-`c10`, frozen and committed before run 3. Same mark per search method: at least 9 of 10 `not_found`, and 0 uncited sentences.
+
+| Id | Question | Nearest text in the documents |
+|---|---|---|
+| c11 | what is done with plates that fail the incoming inspection | they are rejected, nothing more |
+| c12 | who empties the cabinet filter | every Monday, no person |
+| c13 | how are the rubber stoppers taken out after powder coating | only that they are put in |
+| c14 | how many parts go on one coating rack | racks are loaded by the finishing crew |
+| c15 | what happens when the count at the loading dock is wrong | cartons are counted again |
+| c16 | where are the calipers kept | they are used to measure thickness |
+| c17 | what is the diameter of the glass beads in millimetres | "fine glass beads" |
+| c18 | why is anodizing done in an outside shop | that it is done there |
+| c19 | how do I renew a passport | none |
+| c20 | what time does the next train to Mumbai leave | none |
+
+Checked by reading the three documents. **Written knowing the misses of runs 1 and 2 and the rule 2A:** new to the model, not blind. Only two (`c14`, `c17`) are of the kind that 2A catches; six are close to the subject and depend on the model, so the set is not made easy for the new rule. They were not used to try the rules above.
+
+### 5. Run 3 and the stopping rule
+1. The owner decides on this ADR. The chosen changes are built together and tested with a scripted model only.
+2. `c11`-`c20`, their mark and the script (`RUN = 3`) are committed before the run.
+3. **Run 3, on one commit, each part once:** the 30 questions and `c11`-`c20` with each search method, and the 71 classification cases before and after. `c01`-`c10` are not asked again. The report lists runs 1, 2 and 3 in full; runs 1 and 2 stay listed as missed.
+4. **Run 3 is the last tuning round.** If it meets every mark, the acceptance is passed. If it misses any mark, there is no run 4 and no further change of prompt, rule or model for these marks: **F35 closes as built, with the acceptance mark not met.** That sentence stands in PROGRESS, in the report and in the closing entry, and the misses stand in `KNOWN_LIMITATIONS.md` in plain words.
+5. **No mark is lowered,** no question is changed or left out, and the feature is never reported as having passed.
+6. "As built" is the code of run 3, also where run 2 had a better number. The rest of the definition of done (tests, FreeCAD parts, documents) stays required.
+7. A part that breaks for a technical reason is reported as not completed. It is repeated only if the owner says so.
