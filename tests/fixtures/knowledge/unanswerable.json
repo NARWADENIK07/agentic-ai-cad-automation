@@ -1,0 +1,22 @@
+{
+  "note": "F35: 17 questions close to the subject that the three documents do not answer. Frozen by the owner on 2026-12-27, before any run on them. Do not edit.",
+  "queries": [
+    {"id": "u01", "kind": "near_negative", "query": "which drill bit diameter do we use for M6 clearance holes", "expected_phrase": null},
+    {"id": "u02", "kind": "near_negative", "query": "how deep must blind holes be drilled", "expected_phrase": null},
+    {"id": "u03", "kind": "near_negative", "query": "what spindle speed do we use on the drill press", "expected_phrase": null},
+    {"id": "u04", "kind": "near_negative", "query": "how thick is the anodizing layer", "expected_phrase": null},
+    {"id": "u05", "kind": "near_negative", "query": "which color is used for powder coating", "expected_phrase": null},
+    {"id": "u06", "kind": "near_negative", "query": "what temperature does the powder coating oven run at", "expected_phrase": null},
+    {"id": "u07", "kind": "near_negative", "query": "what is the minimum distance between two holes in millimetres", "expected_phrase": null},
+    {"id": "u08", "kind": "near_negative", "query": "how much does anodizing cost per batch", "expected_phrase": null},
+    {"id": "u09", "kind": "near_negative", "query": "which alloy number is the aluminium sheet", "expected_phrase": null},
+    {"id": "u10", "kind": "near_negative", "query": "how many plates fit in one carton", "expected_phrase": null},
+    {"id": "u11", "kind": "near_negative", "query": "what flatness tolerance applies to a finished plate", "expected_phrase": null},
+    {"id": "u12", "kind": "near_negative", "query": "which supplier delivers the stainless steel", "expected_phrase": null},
+    {"id": "u13", "kind": "near_negative", "query": "for how many years are certificate sheets kept", "expected_phrase": null},
+    {"id": "u14", "kind": "near_negative", "query": "what air pressure do we use for bead blasting", "expected_phrase": null},
+    {"id": "u15", "kind": "near_negative", "query": "how often is the coolant replaced", "expected_phrase": null},
+    {"id": "u16", "kind": "near_negative", "query": "what is the weight limit of a carton", "expected_phrase": null},
+    {"id": "u17", "kind": "near_negative", "query": "which gloves must be worn when handling steel plate", "expected_phrase": null}
+  ]
+}
