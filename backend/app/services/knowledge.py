@@ -110,6 +110,43 @@ def load_active_packs(runtime: ApiRuntime, scope: Scope) -> list[RulePack]:
     return packs
 
 
+PASSAGES_NOTE = "Closest passages, may not be relevant."
+
+
+def answer_view(
+    runtime: ApiRuntime, scope: Scope, answer: dict[str, Any] | None
+) -> dict[str, Any] | None:
+    """The answer of a question (F35) with the text of its passages, read from the documents as they are now.
+
+    A passage of a deleted document has ``text: null`` and ``deleted: true``; the sentences of the answer stay.
+    """
+    if answer is None:
+        return None
+    wanted = {p["document_id"] for p in answer["passages"]}
+    texts: dict[tuple[str, str], str] = {}
+    if wanted:
+        with runtime.session_factory() as session:
+            active = {
+                r.id for r in KnowledgeDocumentRepository(session, scope).active()
+            }
+        for document_id in wanted & active:
+            path = _path(
+                runtime, "knowledge", scope.project_id, document_id, "chunks.json"
+            )
+            if path.is_file():
+                for c in json.loads(path.read_text(encoding="utf-8")):
+                    texts[document_id, c["chunk_id"]] = c["text"]
+    passages = []
+    for p in answer["passages"]:
+        text = texts.get((p["document_id"], p["chunk_id"]))
+        passages.append({**p, "text": text, "deleted": text is None})
+    return {
+        **answer,
+        "passages": passages,
+        "note": PASSAGES_NOTE if passages and answer["outcome"] != "answered" else None,
+    }
+
+
 class KnowledgeService:
     def __init__(self, runtime: ApiRuntime, actor: str) -> None:
         self.runtime, self.actor = runtime, actor
@@ -380,6 +417,19 @@ class KnowledgeService:
         if hits:
             self._audit(scope, "knowledge.hinted", hits=len(hits), documents=len(rows))
         return [h.model_dump(mode="json") for h in hits]
+
+    def for_question(
+        self, project_id: str, question: str, k: int
+    ) -> list[dict[str, Any]] | None:
+        """The closest passages for a question of the chat (F35); ``None`` when the project has no documents."""
+        scope = self.projects.scope(project_id, Action.KNOWLEDGE_READ)
+        with self.runtime.session_factory() as session:
+            if not KnowledgeDocumentRepository(session, scope).active():
+                return None
+        # A passage that shares nothing with the question scores 0 and is no result.
+        return [
+            h for h in self.search(project_id, question, k)["hits"] if h["score"] > 0
+        ]
 
     # ---- rule packs -----------------------------------------------------------------
     def _pack_view(self, scope: Scope, row: RulePackRow) -> dict[str, Any]:

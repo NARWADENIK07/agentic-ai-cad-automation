@@ -14,3 +14,6 @@ class ServiceKnowledgeSource:
 
     def passages(self, query: str, k: int) -> list[dict[str, Any]]:
         return self._service.hints(self._project_id, query, k)
+
+    def search(self, query: str, k: int) -> list[dict[str, Any]] | None:
+        return self._service.for_question(self._project_id, query, k)

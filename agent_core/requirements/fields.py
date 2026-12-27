@@ -50,6 +50,9 @@ class IntentSpec:
         str, ...
     ] = ()  # can be answered, never asked when absent, not listed to the model
     executable: bool = True
+    question: bool = (
+        False  # F35: answered from the project's documents; nothing is planned or run
+    )
 
     @property
     def field_names(self) -> tuple[str, ...]:
@@ -203,6 +206,13 @@ INTENTS: dict[str, IntentSpec] = {
             "inspect_document",
             "Describe an existing document (features, size).",
             required=("document_name",),
+        ),
+        IntentSpec(
+            "knowledge_question",
+            "Answer a question from the project's own documents and shop rules (what, how, which, where, when); "
+            "nothing is created or changed.",
+            executable=False,
+            question=True,
         ),
         IntentSpec(
             "unsupported",

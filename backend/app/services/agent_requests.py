@@ -32,6 +32,7 @@ from backend.app.services.agent_graph import (
 )
 from backend.app.services.drawing_files import DrawingFiles, load_interpretation
 from backend.app.services.jobs import JobService
+from backend.app.services.knowledge import answer_view
 from backend.app.services.model_access import request_model
 from backend.app.services.pagination import Page, paginate
 from backend.app.services.projects import ProjectService
@@ -133,6 +134,7 @@ class AgentRequestService:
                 "report",
                 "revision",
                 "approval",
+                "answer",
             },
         )
         return {
@@ -337,10 +339,15 @@ class AgentRequestService:
         texts["drawing_deleted"] = drawing is not None and not DrawingFiles(
             self.runtime, scope
         ).is_ready(drawing)
-        view = self._view(
-            read_result(self._graph(scope, row.adapter_id), request_id), project_id
+        result = read_result(self._graph(scope, row.adapter_id), request_id)
+        view = self._view(result, project_id)
+        # F35: an assistant has no right to read project documents, so it does not see what was answered from them.
+        answer = (
+            None
+            if self.assistant is not None
+            else answer_view(self.runtime, scope, result.answer)
         )
-        return {**view, **texts, **job_fields}
+        return {**view, "answer": answer, **texts, **job_fields}
 
     def clarify(
         self, project_id: str, request_id: str, answers: dict[str, str] | None

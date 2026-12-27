@@ -61,6 +61,21 @@ class MessageRepository(ScopedRepository[Message]):
             )
         )
 
+    def add_answer(self, request_id: str, content: str, data: dict[str, Any]) -> None:
+        """The answer to a question (F35), once per request: a run that is repeated adds nothing."""
+        request = AgentRequestRepository(self.session, self.scope).get(request_id)
+        if any(
+            m.role == "assistant" and m.data.get("request_id") == request_id
+            for m in self.for_conversation(request.conversation_id)
+        ):
+            return
+        self.add(
+            request.conversation_id,
+            "assistant",
+            content,
+            {"request_id": request_id, **data},
+        )
+
     def drawing_of(self, request_id: str) -> str | None:
         """The uploaded drawing that was attached to this request (F34)."""
         request = AgentRequestRepository(self.session, self.scope).get(request_id)

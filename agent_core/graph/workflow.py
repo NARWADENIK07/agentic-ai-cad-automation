@@ -3,6 +3,7 @@
 ```
 START -> classify_intent --ok--> extract_requirements -> validate_requirements
               |                                              |
+              +--question--> answer_question --> END (F35)
               +--unsupported/error--> END       complete --> build_cad_ir (F10) or END (no execution deps)
                                                 missing  --> clarify (interrupt)
                                                                 |
@@ -38,6 +39,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agent_core.graph.deps import AgentDeps
 from agent_core.graph.nodes import (
+    make_answer_question,
     make_apply_change,
     make_approval,
     make_artifacts,
@@ -59,14 +61,17 @@ from agent_core.graph.nodes import (
     make_validate_requirements,
 )
 from agent_core.graph.state import AgentState
+from agent_core.requirements import INTENTS
 from common.ids import IdPrefix, new_id
 
 
 def _after_classify(
     state: AgentState,
-) -> Literal["extract_requirements", "confirm_drawing", "__end__"]:
+) -> Literal["extract_requirements", "confirm_drawing", "answer_question", "__end__"]:
     if state.get("status") != "classified" or state.get("error"):
         return END
+    if INTENTS[state["intent"]["name"]].question:  # F35: never planned or run
+        return "answer_question"
     return (
         "confirm_drawing"
         if state.get("drawing_interpretation")
@@ -190,6 +195,8 @@ def build_graph(deps: AgentDeps, checkpointer: Any = None):
     g.add_node("clarify", make_clarify(deps))
     g.add_node("confirm_drawing", make_confirm_drawing(deps))
     g.add_conditional_edges("confirm_drawing", _after_confirm_drawing)
+    g.add_node("answer_question", make_answer_question(deps))
+    g.add_edge("answer_question", END)
     g.add_edge(START, "classify_intent")
     g.add_conditional_edges("classify_intent", _after_classify)
     g.add_conditional_edges("extract_requirements", _after_extract)
@@ -262,6 +269,9 @@ class AgentResult(BaseModel):
     report: dict[str, Any] | None = None
     artifacts: list[dict[str, Any]] = Field(default_factory=list)
     revision: dict[str, Any] | None = None
+    answer: dict[str, Any] | None = (
+        None  # F35: a question's answer, without passage text
+    )
     error: dict[str, Any] | None = None
     audit_context: dict[str, Any] = Field(default_factory=dict)
 
@@ -324,6 +334,7 @@ def read_result(graph: Any, thread_id: str) -> AgentResult:
         report=values.get("report"),
         artifacts=values.get("artifacts") or [],
         revision=values.get("revision"),
+        answer=values.get("answer"),
         error=values.get("error"),
         audit_context=values.get("audit_context") or {},
     )

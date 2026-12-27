@@ -1,0 +1,114 @@
+"""F35: the check that decides whether a model's answer may be shown."""
+
+from __future__ import annotations
+
+import pytest
+
+from agent_core.knowledge_answers import (
+    ModelAnswer,
+    passage_text,
+    quantities,
+    reference,
+    refusal,
+)
+
+PASSAGES = {
+    "P1": "Keep M8 hole centers 12.5 mm from the edge. Parts return on Friday.",
+    "P2": "Section: Offcuts\nPut offcuts in the yellow bin. Wait 4 days.",
+}
+
+
+def check(text: str, *cited: str, found: bool = True) -> str | None:
+    answer = ModelAnswer.model_validate(
+        {"found": found, "sentences": [{"text": text, "passages": list(cited)}]}
+    )
+    return refusal(answer, PASSAGES)
+
+
+def test_a_sentence_with_a_sent_passage_is_accepted() -> None:
+    assert check("Offcuts go in the yellow bin.", "P2") is None
+    assert check("Offcuts go in the bin; parts return on Friday.", "P1", "P2") is None
+
+
+@pytest.mark.parametrize(
+    ("text", "cited", "why"),
+    [
+        ("Offcuts go in the yellow bin.", (), "no_citation"),
+        ("Offcuts go in the yellow bin.", ("P3",), "unknown_passage"),
+        ("Offcuts go in the yellow bin.", ("P2", "p1"), "unknown_passage"),
+        ("  ", ("P2",), "empty_text"),
+        ("Keep 15 mm from the edge.", ("P1",), "number_not_in_passage"),
+        ("Keep 12.5 mm from the edge.", ("P2",), "number_not_in_passage"),
+        ("Keep 12.5 cm from the edge.", ("P1",), "number_not_in_passage"),
+        ("This holds for M10 holes.", ("P1",), "number_not_in_passage"),
+        ("Wait 4 hours.", ("P2",), "number_not_in_passage"),
+        ("Wait five days.", ("P2",), "number_not_in_passage"),
+    ],
+)
+def test_what_is_refused(text: str, cited: tuple[str, ...], why: str) -> None:
+    assert check(text, *cited) == why
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Keep 12.5 mm from the edge.",
+        "Keep 12,5 mm from the edge.",
+        "Keep 12.50 millimetres from the edge.",
+        "Keep 12.5 from the edge of M8 holes.",
+        "One of the rules is about M8 holes.",
+    ],
+)
+def test_the_same_number_written_in_another_way_is_accepted(text: str) -> None:
+    assert check(text, "P1") is None
+
+
+def test_a_number_word_and_a_digit_are_the_same_number() -> None:
+    assert check("Wait four days.", "P2") is None
+
+
+def test_found_without_sentences_and_one_bad_item_refuse_the_whole_answer() -> None:
+    assert refusal(ModelAnswer(found=True), PASSAGES) == "no_sentences"
+    mixed = ModelAnswer.model_validate(
+        {
+            "found": True,
+            "sentences": [
+                {"text": "Offcuts go in the yellow bin.", "passages": ["P2"]},
+                {"text": "Always wear gloves.", "passages": []},
+            ],
+        }
+    )
+    assert refusal(mixed, PASSAGES) == "no_citation"
+
+
+def test_a_number_with_a_thousands_comma_equals_only_itself() -> None:
+    assert quantities("1,000 mm") == [("1,000", "mm")]
+    assert refusal(
+        ModelAnswer.model_validate(
+            {"found": True, "sentences": [{"text": "1000 mm", "passages": ["P"]}]}
+        ),
+        {"P": "1,000 mm"},
+    )
+
+
+def test_in_before_an_article_is_no_unit() -> None:
+    assert quantities("put 4 in the bin") == [(4.0, None)]
+    assert quantities("4 in long") == [(4.0, "in")]
+
+
+def test_the_reference_has_no_passage_text_and_the_model_reads_no_file_name() -> None:
+    hit = {
+        "text": "secret text",
+        "score": 0.4,
+        "citation": {
+            "document_id": "art_1",
+            "document_name": "rules.md",
+            "document_sha256": "0",
+            "chunk_id": "c1",
+            "page": 2,
+            "heading_path": ["A", "B"],
+            "quote": "secret text",
+        },
+    }
+    assert "secret" not in str(reference("P1", hit))
+    assert passage_text(hit) == "Section: A > B\nsecret text"

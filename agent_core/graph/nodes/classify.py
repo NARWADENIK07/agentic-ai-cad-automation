@@ -61,7 +61,7 @@ def make_classify_intent(deps: AgentDeps):
             name = new_part_intent(state["user_request"]) or name
         if (
             name not in INTENTS
-            or not INTENTS[name].executable
+            or not (INTENTS[name].executable or INTENTS[name].question)
             or got.confidence < deps.min_intent_confidence
         ):
             _log.info(

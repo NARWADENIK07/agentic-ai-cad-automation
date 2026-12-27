@@ -28,6 +28,7 @@ from backend.app.jobs.stop import Stopped as _Stopped
 from backend.app.jobs.workflow_run import drive_workflow
 from backend.app.jobs.store import JobStore
 from backend.app.repositories.base import Scope
+from backend.app.repositories.runs import MessageRepository
 from backend.app.services.agent_graph import build_request_graph, public_error, scrub
 from backend.app.services.drawing_files import load_interpretation
 from common.cancellation import CancelToken, StopReason, use_token
@@ -85,6 +86,8 @@ class JobRunner:
                 ),
             )
             return
+        if getattr(result, "answer", None) is not None:
+            self._store_answer(job, result)
         self._settle(job_id, command, result)
 
     def _simple(self, job: Any, command: dict[str, Any], token: CancelToken) -> None:
@@ -203,6 +206,17 @@ class JobRunner:
                 self.store.add_event(job_id, EventType.VALIDATION_STARTED, {})
 
         return observe
+
+    def _store_answer(self, job: Any, result: AgentResult) -> None:
+        """F35: the answer as a message of the conversation. References only, never passage text."""
+        answer = result.answer or {}
+        scope = Scope(job.created_by, job.project_id)
+        with self.runtime.session_factory.begin() as session:
+            MessageRepository(session, scope).add_answer(
+                job.request_id,
+                "\n".join(s["text"] for s in answer["sentences"]),
+                answer,
+            )
 
     # ---- outcomes -------------------------------------------------------------------
     def _settle(

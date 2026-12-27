@@ -2,7 +2,7 @@
 
 A hint is **display data**: a quoted passage with its citation, shown next to a question so the person can decide.
 It is never placed in a prompt, never parsed into a number and never written to a requirement. The only caller is the
-``clarify`` node, which runs no model.
+``clarify`` node, which runs no model. Cited answers are another path: ``agent_core.knowledge_answers`` (F35).
 """
 
 from __future__ import annotations
@@ -33,6 +33,10 @@ class KnowledgeSource(Protocol):
     """Returns ``RetrievalHit``-shaped dicts (``score``, ``text``, ``citation``) for one of the project's own documents."""
 
     def passages(self, query: str, k: int) -> list[dict[str, Any]]: ...
+
+    def search(self, query: str, k: int) -> list[dict[str, Any]] | None:
+        """The closest passages for a question (F35); ``None`` when the project has no documents."""
+        ...
 
 
 def _hint(hit: dict[str, Any]) -> dict[str, Any]:

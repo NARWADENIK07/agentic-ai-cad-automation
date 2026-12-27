@@ -1,5 +1,6 @@
 """Graph nodes. Each ``make_*`` returns a function ``state -> partial state update``."""
 
+from agent_core.graph.nodes.answer import make_answer_question
 from agent_core.graph.nodes.changes import (
     make_apply_change,
     make_change_approval,
@@ -30,6 +31,7 @@ from agent_core.graph.nodes.running import (
 from agent_core.graph.nodes.validate import make_validate_requirements
 
 __all__ = [
+    "make_answer_question",
     "make_apply_change",
     "make_change_approval",
     "make_prepare_change",

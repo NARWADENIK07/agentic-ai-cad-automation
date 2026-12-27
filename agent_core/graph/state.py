@@ -74,6 +74,9 @@ class AgentState(TypedDict, total=False):
     drawing_round: int
     drawing_notice: str | None  # why the last confirmation reply was refused
     # failure and audit
+    answer: dict[
+        str, Any
+    ]  # F35: {outcome, sentences, passages}; passages are references, never their text
     error: dict[str, Any] | None  # C1 error shape
     audit_context: dict[
         str, Any
