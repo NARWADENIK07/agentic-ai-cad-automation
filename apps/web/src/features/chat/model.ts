@@ -171,8 +171,16 @@ export const ERROR_HELP: Record<string, { why: string; next: string }> = {
   AUTHENTICATION_REQUIRED: { why: "Your session ended.", next: "Sign in again." },
 };
 
+/** Cases of `CAPABILITY_UNSUPPORTED` that are the studio's limit; another CAD system would not help (D-082). */
+const STUDIO_LIMIT = "This is a limit of the studio, not of the CAD system.";
+const SHAPE_HELP = new Map([
+  ["unsupported_shape", { why: STUDIO_LIMIT, next: "Describe one of the shapes above, with its dimensions." }],
+  ["no_shape_named", { why: STUDIO_LIMIT, next: "Name the shape you want, with its dimensions." }],
+]);
+
 export function errorHelp(error: PublicError): { why: string; next: string } {
-  return ERROR_HELP[error.code] ?? { why: `Code ${error.code}.`, next: error.retryable ? "Retry in a moment." : "Change the request, then try again." };
+  const shape = error.code === "CAPABILITY_UNSUPPORTED" ? SHAPE_HELP.get(error.reason ?? "") : undefined;
+  return shape ?? ERROR_HELP[error.code] ?? { why: `Code ${error.code}.`, next: error.retryable ? "Retry in a moment." : "Change the request, then try again." };
 }
 
 /** Tolerance by check id, from the plan's expectations (the report itself does not carry it). */

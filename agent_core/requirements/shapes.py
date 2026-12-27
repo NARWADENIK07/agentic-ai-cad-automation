@@ -74,6 +74,11 @@ class ShapeProblem:
     words: str
 
     @property
+    def reason(self) -> str:
+        """The fixed word for ``details.reason`` (C2). Clients choose their help text by it (D-082)."""
+        return "unsupported_shape" if self.words else "no_shape_named"
+
+    @property
     def message(self) -> str:
         if self.words:
             return (

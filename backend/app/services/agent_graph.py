@@ -11,7 +11,7 @@ from typing import Any
 from agent_core.execution import ExecutionDeps
 from agent_core.graph import AgentDeps, build_graph
 from cad_adapters.base import AdapterConfig
-from common.errors import CADError
+from common.errors import CADError, ErrorCode
 from backend.app.core.runtime import ApiRuntime
 from backend.app.database.models import AssistantToken
 from backend.app.repositories.audit_sink import DbAuditSink
@@ -24,6 +24,13 @@ from backend.app.services.knowledge_source import ServiceKnowledgeSource
 from backend.app.services.model_access import gateway_for
 
 PRIVATE_KEYS = {"path", "file", "storage_key", "directory", "working_path"}
+# The only reasons that leave the server in the error of a failed request (C11, D-082). Fixed words, never user text.
+PUBLIC_REASONS = frozenset(
+    {
+        (ErrorCode.CAPABILITY_UNSUPPORTED.value, "unsupported_shape"),
+        (ErrorCode.CAPABILITY_UNSUPPORTED.value, "no_shape_named"),
+    }
+)
 
 
 def scrub(value: Any) -> Any:
@@ -36,13 +43,21 @@ def scrub(value: Any) -> Any:
 
 
 def public_error(error: dict[str, Any] | None) -> dict[str, Any] | None:
+    """What a client sees of an error: code, message, retryable and, when it is listed, the reason (D-082).
+
+    ``error`` comes from the agent (the reason is in ``details``) or is a stored public error (``reason``).
+    """
     if not error:
         return None
-    return {
+    public = {
         "code": error.get("code"),
         "message": error.get("message"),
         "retryable": bool(error.get("retryable", False)),
     }
+    reason = error.get("reason") or (error.get("details") or {}).get("reason")
+    if isinstance(reason, str) and (public["code"], reason) in PUBLIC_REASONS:
+        public["reason"] = reason
+    return public
 
 
 def proposed_by(session: Any, row: Any) -> dict[str, Any] | None:

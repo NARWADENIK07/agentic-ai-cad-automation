@@ -173,6 +173,8 @@ export interface PublicError {
   message: string;
   retryable: boolean;
   correlation_id?: string | null;
+  /** A fixed word that tells apart cases of one code (C11, D-082). Absent when there is nothing to say. */
+  reason?: string;
 }
 
 export type JobStatus = "queued" | "started" | "approval_required" | "needs_clarification" | "completed" | "failed" | "cancelled";

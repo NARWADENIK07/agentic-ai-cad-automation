@@ -105,7 +105,7 @@ def make_classify_intent(deps: AgentDeps):
                     error_dict(
                         ErrorCode.CAPABILITY_UNSUPPORTED,
                         problem.message,
-                        reason="unsupported_shape",
+                        reason=problem.reason,
                     )
                 ),
             }
