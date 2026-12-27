@@ -297,6 +297,8 @@ def is_question(messages: list[Any]) -> bool:
 
 def answer_question(messages: list[Any]) -> dict[str, Any]:
     """Quote a passage that was sent. ``uncited`` in the question makes an answer that the check has to refuse."""
+    if messages[0].content.startswith("You check whether"):  # the second look (D-085)
+        return {"asked_for": "e2e", "answers": True}
     passages, _, question = messages[-1].content.rpartition("<user_request>")
     if "uncited" in question:
         return {"found": True, "sentences": [{"text": "Invented.", "passages": []}]}
@@ -309,7 +311,10 @@ def answer_question(messages: list[Any]) -> dict[str, Any]:
 
 
 def routed_script() -> list[Any]:
-    """Two scripted answers that read the request: a parameter change on ``plate`` or, otherwise, the flagship plate."""
+    """Scripted answers that read the request: a parameter change on ``plate`` or, otherwise, the flagship plate.
+
+    The third is the second look at an answer (F35, D-085).
+    """
 
     def modify(messages: list[Any]) -> bool:
         return "In document plate set" in " ".join(m.content for m in messages)
@@ -342,7 +347,7 @@ def routed_script() -> list[Any]:
             }  # F34: the text states no dimension; every value has to come from the drawing
         return {"fields": flagship_script()[1]["fields"]}
 
-    return [classify, extract]
+    return [classify, extract, extract]
 
 
 # F36: what a project can choose from. Both are scripted here; nothing is sent anywhere.

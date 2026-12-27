@@ -70,7 +70,8 @@ def _after_classify(
 ) -> Literal["extract_requirements", "confirm_drawing", "answer_question", "__end__"]:
     if state.get("status") != "classified" or state.get("error"):
         return END
-    if INTENTS[state["intent"]["name"]].question:  # F35: never planned or run
+    # F35: never planned or run. ``look_up``: refused, but a plain question (D-085).
+    if INTENTS[state["intent"]["name"]].question or state["intent"].get("look_up"):
         return "answer_question"
     return (
         "confirm_drawing"

@@ -90,7 +90,9 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
   - `u13` (for how many years are certificate sheets kept): answered with a true, cited sentence that does not answer the question. The check cannot see that (K5).
   - `unsupported_weather`: now read as a question about documents (K3 had seen it).
   - Seen in the answers, not measured by a mark: the same sentence is shown up to four times (`q10`, nomic), and some items do not belong to the question (`q05`, `q10`).
-- **Next:** D-085 is accepted by the owner (2026-12-27; 1A, 2B on a condition, 3A, confirmation set `c01`-`c10`). Build the three repairs with the scripted model only, commit the questions, their mark and the script, then wait: run 2 needs the owner's go-ahead.
+- **Repairs of D-085 built, 2026-12-27** (accepted by the owner: 1A, 2B on a condition, 3A; contracts 1.47). Tested with a scripted model only; no real model was called. The bracket of the owner's condition is refused with `unsupported_shape` whatever the model says; that needed a code rule of its own (`refused_build`), see D-085 "As built".
+  - Tests on this code, without FreeCAD, Ollama and paid models: 3844 passed, 20 skipped (11 open a FreeCAD window, 9 others: missing optional packages, no Onshape account, checks that do not apply), 3 expected failures, 0 failed. Vitest 250 passed, Playwright 156 passed, no picture baseline changed. ruff and format clean.
+- **Next:** run 2, only with the owner's go-ahead: `scripts/f35_answers.py` `answers` and `confirm` with `hashing` and `nomic`, and `classify`, each once on one commit, then `report`. The confirmation set, its mark (9 of 10 `not_found` per search method, 0 uncited sentences) and the script are committed. A person reads the full answer texts in the report.
 - **Then:** the FreeCAD tests one part at a time, the full gate, `/finish-feature`.
 - **Owner, 2026-12-27:** D-084 is accepted. The 8 passages sent and the 5 shown change only through a new decision of the owner.
 - **Resume:** `.venv/bin/python -m pytest -q -p no:cacheprovider tests/unit/test_knowledge_answers.py tests/agent/test_knowledge_question.py tests/api/test_knowledge_question_api.py tests/api/test_knowledge_uploads.py`. The whole suite: groups of `scripts/ci_tests.py`, at most three side by side.
@@ -271,6 +273,7 @@ Run on the Linux development machine. Windows was not run and is not claimed.
 
 | Date | Contract | Change | ADR | Features affected |
 |---|---|---|---|---|
+| 2026-12-27 | C2, C9, C20 | A second look at an answer by the same local model, repeats dropped, refused plain questions looked up, orders to build something else keep `unsupported_shape`. Contracts version 1.47. Additive. | D-085 |
 | 2026-12-27 | C9, C10, C11, C20 | A question is answered from project documents with citations, only by a local model: `answer` in the request view; `POST /knowledge?wait=false`, job kind `knowledge_ingest`, `indexing` in the document list. Contracts version 1.46. Additive; narrows "passages never reach a prompt". | D-084 | F35 |
 | 2026-12-27 | C10, C11, C19 | A drawing is uploaded as a job (`?wait=false`, kind `drawing_intake`), listed and deleted; request view `drawing_id`, `drawing_deleted`; `places_shown`, places as the page is shown; two different values for one role are refused. Contracts version 1.45. Additive. | D-083 | F34 |
 | 2026-12-27 | C2, C11 | The error of a failed request has an optional `reason` with fixed values; new value `no_shape_named`. Contracts version 1.44. Additive. | D-082 | F57 |

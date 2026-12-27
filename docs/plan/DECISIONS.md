@@ -1751,3 +1751,13 @@ Spec, section 6: when code or prompt changes after a run, both runs are done aga
 4. **Run 2, on one commit, each part once:** the 30 questions with `hashing`, the 30 with `nomic-embed-text`, the 71 classification cases before and after, and `c01`-`c10` with both search methods.
 5. The report lists run 1 (missed: 17 of 20 twice, 70 against 71) and run 2 in full, side by side. Run 1 stays reported as missed whatever run 2 gives. Each part of run 2 has to meet its marks by itself; results are not combined across runs.
 6. If a mark of run 2 is missed: stop and report. Another change needs a new decision, both runs again as run 3, and new confirmation questions, because these are then seen.
+
+### As built (2026-12-27, tested with a scripted model only)
+- **1A:** `check_answer.v1.md`. The second prompt gets the sentences of the answer and the question, not the passages and no document name. It names what is asked for first, then decides.
+- **2B:** `is_plain_question` lets a refused request through only when it opens with a question word, says nothing about creating, making, building, designing, drawing or modelling, and gives no length. `intent` stays `unsupported`.
+- **The owner's condition for 2B needed a rule of its own.** Before, "Design an L-shaped bracket 100 mm long." got `unsupported_shape` only when the model called it a box, plate or cylinder. When the model said `unsupported` the refusal had no reason, and when it said `knowledge_question` the bracket was looked up in the documents. `refused_build` now checks an order to build by code in these cases, and also when the model is unsure. The test covers all of them, in the graph and over the API.
+- An order to build without a known word of a shape ("Design a car.") is refused as `unsupported_intent`, also when the model calls it a question.
+- **3A:** as decided.
+- By code alone, no request of the evaluation suites that can be built is touched by the new rules (test). What the model does with the new texts is unknown until run 2.
+
+**Contract (1.47, additive).** C2, C9, C20. No new error code, no migration, no change of the API schema.

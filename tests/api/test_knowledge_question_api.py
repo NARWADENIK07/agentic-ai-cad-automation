@@ -16,6 +16,7 @@ from knowledge_engine.vector_store import InMemoryVectorStore
 FOLDER = Path(__file__).resolve().parents[1] / "fixtures" / "knowledge"
 GOLD = json.loads((FOLDER / "gold.json").read_text(encoding="utf-8"))["queries"]
 ASK = {"intent": "knowledge_question", "confidence": 0.9, "reason": "test"}
+LOOKED = {"asked_for": "a method", "answers": True}  # the second look (D-085)
 BURRS = "Remove burrs from every drilled hole with a deburring tool."
 
 
@@ -69,7 +70,9 @@ def rows(api: Api, model: Any) -> list[Any]:
 def test_the_answer_is_in_the_view_and_stored_once_as_a_message(kapi: Api) -> None:
     project = kapi.project()
     document = upload(kapi, project)
-    view = ask(kapi, project, "what about burrs after drilling", quoting(BURRS[:-1]))
+    view = ask(
+        kapi, project, "what about burrs after drilling", quoting(BURRS[:-1]), LOOKED
+    )
     assert view["status"] == "completed" and view["job_status"] == "completed"
     assert view["awaiting"] is None and view["plan"] is None and view["report"] is None
     answer = view["answer"]
@@ -107,7 +110,7 @@ def test_no_gold_question_shows_an_uncited_sentence(kapi: Api, question: Any) ->
     for name in ("shop_rules.md", "material_notes.md", "finishing_guide.txt"):
         upload(kapi, project, name)
     phrase = question["expected_phrase"] or "a phrase that no document has"
-    answer = ask(kapi, project, question["query"], quoting(phrase))["answer"]
+    answer = ask(kapi, project, question["query"], quoting(phrase), LOOKED)["answer"]
     ids = {p["id"]: p["text"] for p in answer["passages"]}
     assert answer["outcome"] == (
         "not_found" if question["kind"] == "negative" else "answered"
@@ -143,7 +146,9 @@ def test_after_the_document_is_deleted_the_sentence_stays_without_its_passage(
 ) -> None:
     project = kapi.project()
     document = upload(kapi, project)
-    view = ask(kapi, project, "what about burrs after drilling", quoting(BURRS[:-1]))
+    view = ask(
+        kapi, project, "what about burrs after drilling", quoting(BURRS[:-1]), LOOKED
+    )
     base = f"{V1}/projects/{project}"
     assert kapi.client.delete(f"{base}/knowledge/{document}").status_code == 200
     again = kapi.client.get(f"{base}/requests/{view['id']}").json()["answer"]
@@ -154,7 +159,9 @@ def test_after_the_document_is_deleted_the_sentence_stays_without_its_passage(
 def test_a_viewer_reads_the_answer_and_a_part_request_has_none(kapi: Api) -> None:
     project = kapi.project()
     upload(kapi, project)
-    view = ask(kapi, project, "what about burrs after drilling", quoting(BURRS[:-1]))
+    view = ask(
+        kapi, project, "what about burrs after drilling", quoting(BURRS[:-1]), LOOKED
+    )
     viewer = kapi.add_member(project, "v@example.test", "viewer")
     url = f"{V1}/projects/{project}/requests"
     assert viewer.get(f"{url}/{view['id']}").json()["answer"]["outcome"] == "answered"
@@ -166,7 +173,9 @@ def test_an_assistant_gets_no_text_of_a_document(kapi: Api) -> None:
     """D-e: its own question is refused; in a person's request the answer is hidden."""
     project = kapi.project()
     upload(kapi, project)
-    view = ask(kapi, project, "what about burrs after drilling", quoting(BURRS[:-1]))
+    view = ask(
+        kapi, project, "what about burrs after drilling", quoting(BURRS[:-1]), LOOKED
+    )
     made = kapi.client.post(f"{V1}/assistant-tokens", json={"name": "Helper"})
     assert made.status_code == 201, made.text
     helper = kapi.anonymous()
@@ -183,3 +192,31 @@ def test_an_assistant_gets_no_text_of_a_document(kapi: Api) -> None:
     settled = kapi.settle(project, own.json()["id"])
     assert settled["error"]["code"] == "PERMISSION_DENIED"
     assert settled["answer"] is None and len(kapi.provider.calls) == calls + 1
+
+
+@pytest.mark.parametrize("intent", ["unsupported", "knowledge_question", "create_box"])
+def test_the_bracket_keeps_its_refusal_in_a_project_with_documents(
+    kapi: Api, intent: str
+) -> None:
+    """D-085, the owner's condition for 2B."""
+    project = kapi.project()
+    upload(kapi, project)
+    kapi.provider.queue({"intent": intent, "confidence": 0.9, "reason": "test"})
+    text = "Design an L-shaped bracket 100 mm long."
+    view = kapi.submit_settled(project, text=text, script=False)
+    assert view["status"] == "failed" and view["answer"] is None
+    assert view["error"]["code"] == "CAPABILITY_UNSUPPORTED"
+    assert view["error"]["reason"] == "unsupported_shape"
+
+
+def test_a_refused_question_is_looked_up_only_where_documents_are(kapi: Api) -> None:
+    refused = {"intent": "unsupported", "confidence": 0.9, "reason": "test"}
+    text = "What is the weather in Pune tomorrow?"
+    kapi.provider.queue(refused)
+    empty = kapi.submit_settled(kapi.project("Empty"), text=text, script=False)
+    assert empty["error"]["code"] == "CAPABILITY_UNSUPPORTED"
+    project = kapi.project()
+    upload(kapi, project)
+    kapi.provider.queue(refused, {"found": False, "sentences": []})
+    view = kapi.submit_settled(project, text=text, script=False)
+    assert view["error"] is None and view["answer"]["outcome"] == "not_found"

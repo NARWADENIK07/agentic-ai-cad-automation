@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from agent_core.requirements.shapes import shape_problem
+from agent_core.requirements.shapes import refused_build, shape_problem
 
 PLATE, BOX, ROUND = "create_mounting_plate", "create_box", "create_cylinder"
 
@@ -99,3 +99,30 @@ def test_a_long_text_is_checked_quickly():
         start = time.perf_counter()
         shape_problem(BOX, text)
         assert time.perf_counter() - start < 1.0
+
+
+@pytest.mark.parametrize(
+    ("text", "words"),
+    [
+        ("Design an L-shaped bracket 100 mm long.", "L-shaped"),
+        ("could you please make me a sphere?", "sphere"),
+        ("I want to build a hollow box", "hollow"),
+        ("Design a car.", ""),
+    ],
+)
+def test_an_order_to_build_something_else_is_recognised(text, words):
+    assert refused_build(text).words == words
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Create a box 10 mm x 20 mm x 30 mm",  # can be built
+        "Make a list of the shop rules",
+        "Design rules for holes",
+        "What do we do with a bracket?",
+        "How is a gear stored?",
+    ],
+)
+def test_what_is_no_order_to_build_something_else(text):
+    assert refused_build(text) is None

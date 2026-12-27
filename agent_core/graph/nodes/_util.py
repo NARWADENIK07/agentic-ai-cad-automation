@@ -27,6 +27,15 @@ def error_dict(code: ErrorCode, message: str, **details: Any) -> dict[str, Any]:
     }
 
 
+def unsupported_error() -> dict[str, Any]:
+    """The refusal of a request that is nothing the studio does."""
+    return error_dict(
+        ErrorCode.CAPABILITY_UNSUPPORTED,
+        "This request is not something the studio can build yet.",
+        reason="unsupported_intent",
+    )
+
+
 def envelope_error(res: ResultEnvelope[Any]) -> dict[str, Any]:
     assert res.error is not None
     return res.error.model_dump(mode="json")

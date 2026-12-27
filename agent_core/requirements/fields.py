@@ -209,8 +209,8 @@ INTENTS: dict[str, IntentSpec] = {
         ),
         IntentSpec(
             "knowledge_question",
-            "Answer a question from the project's own documents and shop rules (what, how, which, where, when); "
-            "nothing is created or changed.",
+            "Answer a question about the workshop's own materials, parts, processes or rules from the project's "
+            "documents; nothing is created or changed.",
             executable=False,
             question=True,
         ),

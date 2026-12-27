@@ -4,7 +4,9 @@ Only the user's request is sent. Attachments are never shown to this step, so
 uploaded text cannot influence the intent. An unknown or low-confidence intent
 becomes ``unsupported``, never an executable category. A shape the intent cannot build
 is refused by code from the user's words (CH-7), whatever the model answered. A request that opens with a shape and
-all its dimensions is a new part, also when the model calls it a change (F36).
+all its dimensions is a new part, also when the model calls it a change (F36). An order to build
+something is refused, also when the model calls it a question; a plain question that the model refuses is looked up in
+the project's documents, if it has any (F35, D-085).
 """
 
 from __future__ import annotations
@@ -19,11 +21,18 @@ from agent_core.graph.nodes._util import (
     envelope_error,
     error_dict,
     failure_update,
+    unsupported_error,
 )
 from agent_core.graph.state import AgentState
+from agent_core.knowledge_answers import is_plain_question
 from agent_core.prompts import load_prompt, wrap_request
 from agent_core.requirements import INTENTS
-from agent_core.requirements.shapes import new_part_intent, shape_problem
+from agent_core.requirements.shapes import (
+    ShapeProblem,
+    new_part_intent,
+    refused_build,
+    shape_problem,
+)
 from common.errors import ErrorCode
 from common.logging import get_logger
 from llm_gateway import Message
@@ -39,6 +48,18 @@ class IntentClassification(BaseModel):
     intent: str
     confidence: float = Field(ge=0.0, le=1.0)
     reason: str = Field(default="", max_length=300)
+
+
+def _look_up(state: AgentState, deps: AgentDeps, said: str) -> bool:
+    """D-085, 2B: a plain question that is nothing the studio builds. ``said`` is the model's intent."""
+    of_the_documents = said in ("unsupported", "knowledge_question")
+    return (
+        (of_the_documents or said not in INTENTS)
+        and deps.knowledge is not None
+        and (deps.execution is None or deps.execution.proposed_by is None)
+        and not state.get("drawing_interpretation")
+        and is_plain_question(state["user_request"])
+    )
 
 
 def make_classify_intent(deps: AgentDeps):
@@ -59,47 +80,15 @@ def make_classify_intent(deps: AgentDeps):
         name = got.intent.strip().lower()
         if name == "modify_parameter":
             name = new_part_intent(state["user_request"]) or name
-        if (
-            name not in INTENTS
-            or not (INTENTS[name].executable or INTENTS[name].question)
-            or got.confidence < deps.min_intent_confidence
-        ):
-            _log.info(
-                "request classified as unsupported",
-                extra={"fields": {"request_id": state.get("request_id")}},
-            )
-            return {
-                "intent": {
-                    "name": "unsupported",
-                    "confidence": got.confidence,
-                    "reason": got.reason,
-                },
-                "audit_context": audit,
-                **failure_update(
-                    error_dict(
-                        ErrorCode.CAPABILITY_UNSUPPORTED,
-                        "This request is not something the studio can build yet.",
-                        reason="unsupported_intent",
-                    )
-                ),
-            }
-        problem = shape_problem(
-            name,
-            state["user_request"],
-            [a["text"] for a in state.get("attachments") or []],
-            drawing=bool(state.get("drawing_interpretation")),
-        )
-        if problem is not None:
+        intent = {"confidence": got.confidence, "reason": got.reason}
+
+        def refused(problem: ShapeProblem) -> dict[str, Any]:
             _log.info(
                 "request asks for a shape that cannot be built",
                 extra={"fields": {"request_id": state.get("request_id")}},
             )
             return {
-                "intent": {
-                    "name": "unsupported",
-                    "confidence": got.confidence,
-                    "reason": got.reason,
-                },
+                "intent": {"name": "unsupported", **intent},
                 "audit_context": audit,
                 **failure_update(
                     error_dict(
@@ -109,13 +98,49 @@ def make_classify_intent(deps: AgentDeps):
                     )
                 ),
             }
+
+        build = (
+            refused_build(state["user_request"])
+            if name not in INTENTS
+            or not INTENTS[name].executable
+            or got.confidence < deps.min_intent_confidence
+            else None
+        )
+        if build is not None and build.words:
+            return refused(build)
+        if (
+            build is not None
+            or name not in INTENTS
+            or not (INTENTS[name].executable or INTENTS[name].question)
+            or got.confidence < deps.min_intent_confidence
+        ):
+            _log.info(
+                "request classified as unsupported",
+                extra={"fields": {"request_id": state.get("request_id")}},
+            )
+            if _look_up(state, deps, name):
+                return {
+                    "status": "classified",
+                    "intent": {"name": "unsupported", "look_up": True, **intent},
+                    "audit_context": audit,
+                    "error": None,
+                }
+            return {
+                "intent": {"name": "unsupported", **intent},
+                "audit_context": audit,
+                **failure_update(unsupported_error()),
+            }
+        problem = shape_problem(
+            name,
+            state["user_request"],
+            [a["text"] for a in state.get("attachments") or []],
+            drawing=bool(state.get("drawing_interpretation")),
+        )
+        if problem is not None:
+            return refused(problem)
         return {
             "status": "classified",
-            "intent": {
-                "name": name,
-                "confidence": got.confidence,
-                "reason": got.reason,
-            },
+            "intent": {"name": name, **intent},
             "audit_context": audit,
             "error": None,
         }

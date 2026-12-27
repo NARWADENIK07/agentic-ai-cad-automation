@@ -144,6 +144,35 @@ def shape_problem(
     return ShapeProblem("")
 
 
+# ---- a request to build something, whatever the model says (F35, D-085) --------------------
+_BUILD = re.compile(
+    r"^\W*(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?|let'?s\s+"
+    r"|i\s+(?:want|need)\s+(?:you\s+)?to\s+|i\s+would\s+like\s+(?:you\s+)?to\s+)?"
+    r"(?:create|make|build|design|draw|model|sketch|construct|generate)\s+(?:me\s+|us\s+)?"
+    r"(?:an?|the|one|another|some|this|that|\d+)\s+(?!(?:\w+\s+)?(?:list|summary|overview)\b)",
+    re.I,
+)
+
+
+def refused_build(request: str) -> ShapeProblem | None:
+    """The problem when ``request`` opens as an order to build something that no intent builds, else None.
+
+    For requests that the model calls unsupported or a question about documents. ``words`` is empty when no known word
+    of a shape is in the text ("Design a car"). An order that names a shape the studio can build gives None.
+    """
+    if not _BUILD.match(request):
+        return None
+    bare = _PURPOSE.sub(" ", request)
+    words = (
+        _first(_LETTER, request)
+        or _first(_CHANGED, request)
+        or _first(rf"(?:{_THINGS})s?", bare, may_describe_holes=True)
+    )
+    if words:
+        return ShapeProblem(words)
+    return None if _first(rf"{_FLAT}|{_ROUND}", request) else ShapeProblem("")
+
+
 # ---- a new part, whatever the model says (F36-BOX-NAME) ----------------------------------
 _NEW_PART = re.compile(
     r"\s*(?:please\s+)?(?:(?:(?:create|make|build|design|draw|need|want)\s+(?:me\s+)?)?an?\s+)?"

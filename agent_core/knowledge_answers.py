@@ -45,6 +45,45 @@ class ModelAnswer(BaseModel):
     )
 
 
+class AnswerCheck(BaseModel):
+    """The second look of the local model (D-085): do the sentences give what the question asks for?
+
+    ``asked_for`` comes first, so that the model names it before it decides. It is not used otherwise.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    asked_for: str
+    answers: bool
+
+
+# ---- a refused request that is a question (D-085, 2B) -------------------------------------
+_ASKS = re.compile(
+    r"^\W*(?:(?:for|at|in|on|by|to|from|with|under|after)\s+)?"
+    r"(?:what|which|who|whom|whose|when|where|why|how)\b(?!\s+about\s+(?:an?|another)\b)",
+    re.I,
+)
+_ABOUT_BUILDING = re.compile(
+    r"\b(?:creat(?:e|es|ed|ing)|mak(?:e|es|ing)|made|build|builds|building|built|design|designs|designing|designed"
+    r"|draw|draws|drawing|drawn|model|models|modell?ing|sketch|generate|generating|construct|constructing)\b"
+    r"|\d\s*(?:mm|cm|m|in|inch|inches|\")(?![a-z])",
+    re.I,
+)
+
+
+def is_plain_question(text: str) -> bool:
+    """May a request that the classification refused still be looked up in the documents?
+
+    Only when it opens with a question word, says nothing about building something and gives no length. Whatever
+    could be a request to build or change a part keeps its refusal.
+    """
+    return (
+        len(text) <= MAX_QUESTION_CHARS
+        and _ASKS.search(text) is not None
+        and _ABOUT_BUILDING.search(text) is None
+    )
+
+
 # ---- numbers -----------------------------------------------------------------------------
 _NUMBER = re.compile(
     r"(?P<n>\d+(?:[.,]\d+)*)(?:\s*-?\s*(?P<u>[a-z°%\"]+))?(?P<next>\s+[a-z]+)?", re.I
@@ -117,6 +156,19 @@ def refusal(answer: ModelAnswer, passages: Mapping[str, str]) -> str | None:
         if not all(_stated(n, u, source) for n, u in quantities(item.text)):
             return "number_not_in_passage"
     return None
+
+
+def without_repeats(answer: ModelAnswer) -> list[dict[str, Any]]:
+    """The sentences to show. One that was there already (spaces, case and the final period ignored) is left out, and
+    its citations go to the first. Call it after ``refusal``, which has to see every item."""
+    shown: dict[str, dict[str, Any]] = {}
+    for item in answer.sentences:
+        key = " ".join(item.text.split()).rstrip(". ").casefold()
+        first = shown.setdefault(key, {"text": item.text.strip(), "citations": []})
+        first["citations"] += [
+            p for p in dict.fromkeys(item.passages) if p not in first["citations"]
+        ]
+    return list(shown.values())
 
 
 # ---- passages ----------------------------------------------------------------------------

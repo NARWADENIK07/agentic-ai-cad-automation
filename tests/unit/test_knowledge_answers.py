@@ -6,10 +6,12 @@ import pytest
 
 from agent_core.knowledge_answers import (
     ModelAnswer,
+    is_plain_question,
     passage_text,
     quantities,
     reference,
     refusal,
+    without_repeats,
 )
 
 PASSAGES = {
@@ -112,3 +114,41 @@ def test_the_reference_has_no_passage_text_and_the_model_reads_no_file_name() ->
     }
     assert "secret" not in str(reference("P1", hit))
     assert passage_text(hit) == "Section: A > B\nsecret text"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "what colour is the van",
+        "Who cleans the hall?",
+        "at which gate do visitors wait",
+        "How is a ladder checked?",
+        "What about visitors?",
+    ],
+)
+def test_a_plain_question(text: str) -> None:
+    assert is_plain_question(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Design an L-shaped bracket 100 mm long.",
+        "How do I design a car?",
+        "How about a sphere?",
+        "What about another gear?",
+        "Can you make a chair?",
+        "Which of the plates can be 12 mm thick?",
+        "a song about the sea",
+        "what " * 200,
+    ],
+)
+def test_what_could_be_a_build_request_is_no_plain_question(text: str) -> None:
+    assert not is_plain_question(text)
+
+
+def test_only_exact_repeats_are_left_out() -> None:
+    texts = ["Wait 4 days.", "wait  4 days", "Wait 4 days in the hall.", "Wait."]
+    items = [{"text": t, "passages": ["P2"]} for t in texts]
+    answer = ModelAnswer.model_validate({"found": True, "sentences": items})
+    assert [s["text"] for s in without_repeats(answer)] == [texts[0], *texts[2:]]

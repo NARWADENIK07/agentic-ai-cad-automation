@@ -1,6 +1,8 @@
 """answer_question: a question about the project's documents, answered from passages with citations (F35, D-084).
 
-The only node that puts passage text into a prompt, and only for a model on this computer. What it writes is text for
+The only node that puts passage text into a prompt, and only for a model on this computer. It asks twice: for the
+answer, and, when code found nothing wrong with it, whether it gives what the question asks for (D-085). The second
+prompt gets the question and the sentences. What it writes is text for
 the screen; the run ends here, without requirements, a plan or CAD.
 """
 
@@ -14,17 +16,20 @@ from agent_core.graph.nodes._util import (
     envelope_error,
     error_dict,
     failure_update,
+    unsupported_error,
 )
 from agent_core.graph.state import AgentState
 from agent_core.knowledge_answers import (
     MAX_QUESTION_CHARS,
     PASSAGES_SENT,
     PASSAGES_SHOWN,
+    AnswerCheck,
     ModelAnswer,
     Outcome,
     passage_text,
     reference,
     refusal,
+    without_repeats,
 )
 from agent_core.prompts import load_prompt, wrap_request, wrap_untrusted
 from common.errors import CADError, ErrorCode
@@ -118,6 +123,10 @@ def make_answer_question(deps: AgentDeps):
         why: str | None = None
         passages = {f"P{n}": h for n, h in enumerate(hits or [], start=1)}
         if hits is None:
+            if state["intent"].get(
+                "look_up"
+            ):  # refused, and there is nothing to look in
+                return failure_update(unsupported_error())
             return done("no_documents")
         if not deps.gateway.provider.info.is_local:
             # Owner's decision D-a: no setting opens this. Checked before any text goes into a prompt.
@@ -155,16 +164,37 @@ def make_answer_question(deps: AgentDeps):
         why = refusal(answer, texts)
         if why is not None:
             return done("passages_only", audit_context=audit)
-        return done(
-            "answered",
+        sentences = without_repeats(answer)
+        look = load_prompt("check_answer")
+        res = deps.gateway.structured(
             [
-                {
-                    "text": s.text.strip(),
-                    "citations": list(dict.fromkeys(s.passages)),
-                }
-                for s in answer.sentences
+                Message(role="system", content=look.render()),
+                Message(
+                    role="user",
+                    content=wrap_untrusted(
+                        "answer", "sentences", "\n".join(s["text"] for s in sentences)
+                    )
+                    + "\n"
+                    + wrap_request(question),
+                ),
             ],
-            audit_context=audit,
+            AnswerCheck,
         )
+        if not res.ok or res.data is None:
+            failed = envelope_error(res)
+            if failed["code"] != ErrorCode.LLM_OUTPUT_INVALID.value:
+                return failure_update(failed)
+            why = "unusable_check"
+            return done("passages_only", audit_context=audit)
+        audit = audit_with(
+            {**state, "audit_context": audit},
+            look.ref,
+            res.data.usage,
+            deps.gateway.provider.info.model_id,
+        )
+        if not res.data.value.answers:
+            why = "question_not_answered"
+            return done("not_found", audit_context=audit)
+        return done("answered", sentences, audit_context=audit)
 
     return answer_question

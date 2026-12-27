@@ -187,6 +187,7 @@ The 17 new unanswerable questions (`u01` to `u17`):
 - `passages_only` counts as a miss in both groups.
 - 8 passages are sent and at most 5 are shown without an answer. Fixed before the first run (owner, 2026-12-27); a change needs a new decision of the owner.
 - A failed run is reported as failed. Questions, expected phrases and pass marks do not change after a run. When the code or the prompt changes after a run, both runs are done again and the report lists every run.
+- Run 2 follows D-085: the repairs, and a confirmation set of ten questions (`c01` to `c10`) with a mark of its own. The questions and marks above are unchanged.
 
 ## 7. Definition of done
 
