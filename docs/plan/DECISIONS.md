@@ -1609,7 +1609,7 @@ Date: 2026-12-27 · Chore: F57-REFUSAL-HINT
 **Rejected.** Send all of `details` (it can hold limits, names and internal state). Recognise the server's sentence in the web app (it breaks without a word when the sentence changes). A new error code (every client would have to learn it, and the code is right).
 
 ## D-083 F34: a drawing is uploaded as a job, checked beside its sheet, and never settles two values for one role
-**Status:** the decisions D-a to D-d of the spec were accepted by the owner (in chat, 2026-12-25). The points marked *(proposed)* were settled while building and wait for the owner.
+**Status:** the decisions D-a to D-d of the spec were accepted by the owner (in chat, 2026-12-25). The three points marked *(proposed)* were settled while building; the owner accepted them as written (in chat, 2026-12-27).
 Date: 2026-12-27 · Feature: F34
 
 **Context.** F25 reads a drawing and stops a request until a person has decided its values, but only through the API. A person in the web app could not attach a drawing, see where a value was read, or find it again.
