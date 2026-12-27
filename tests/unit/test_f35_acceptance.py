@@ -14,6 +14,7 @@ import pytest
 from llm_gateway import FakeProvider, LLMGateway
 
 ROOT = Path(__file__).resolve().parents[2]
+DECISIONS = (ROOT / "docs/plan/DECISIONS.md").read_text("utf-8")
 SPEC = (ROOT / "docs/plan/features/F35_knowledge-workspace.md").read_text("utf-8")
 _spec = importlib.util.spec_from_file_location("f35", ROOT / "scripts/f35_answers.py")
 assert _spec and _spec.loader
@@ -119,6 +120,77 @@ def test_a_run_is_never_repeated(
     monkeypatch.setattr(f35, "RUNS", tmp_path)
     monkeypatch.setattr(f35, "_commit", lambda: "c")
     monkeypatch.setattr(f35, "Studio", lambda _e: None)
-    (tmp_path / "hashing.jsonl").write_text(json.dumps({}), encoding="utf-8")
-    with pytest.raises(FileExistsError):
-        f35.run_answers("hashing")
+    for name in ("run2_hashing", "run2_confirm_hashing"):
+        (tmp_path / f"{name}.jsonl").write_text("{}", encoding="utf-8")
+    for confirm in (False, True):
+        with pytest.raises(FileExistsError):
+            f35.run_answers("hashing", confirm=confirm)
+
+
+def test_the_confirmation_set_is_the_one_of_the_decision() -> None:
+    """D-085: ten questions of their own, none of the 30, none with an answer."""
+    decision = DECISIONS[DECISIONS.index("## D-085") :]
+    asked = f35.confirmation()
+    accepted = re.findall(r"^\| `(c\d\d)` \| (.+?) \|", decision, re.M)
+    assert [(q["id"], q["query"]) for q in asked] == accepted and len(accepted) == 10
+    assert all(q["expected_phrase"] is None for q in asked)
+    assert not {q["query"] for q in asked} & {q["query"] for q in f35.questions()}
+    assert f"at least {f35.MIN_CONFIRMED} of 10 `not_found`" in decision
+
+
+@pytest.mark.parametrize(
+    ("found", "uncited", "passed"), [(9, 0, [True, True]), (8, 1, [False, False])]
+)
+def test_the_marks_of_the_confirmation_set(
+    found: int, uncited: int, passed: list[bool]
+) -> None:
+    rows = [{"ok": n < found, "uncited": 0} for n in range(10)]
+    rows[0]["uncited"] = uncited
+    assert [m["ok"] for m in f35.confirmation_marks(rows)] == passed
+    assert not f35.confirmation_marks(rows[:9])[1]["ok"]  # an unfinished run
+
+
+def test_run_one_stays_in_the_report_as_missed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every run is listed, and every answered question is there in full."""
+    first = [p for p in f35.RUNS.iterdir() if not p.name.startswith("run")]
+    assert len(first) == 3
+    for path in first:
+        (tmp_path / path.name).write_bytes(path.read_bytes())
+    monkeypatch.setattr(f35, "RUNS", tmp_path)
+    text = f35.report()
+    assert text.count("| 17 of 20 | **MISSED** |") == 4  # overview and details
+    assert "| 1 | Classification |" in text and "before 71, after 70" in text
+    assert text.count("| 2 | ") == 5 and "not run" in text
+    row = {
+        **f35.confirmation()[0],
+        "outcome": "answered",
+        "ok": False,
+        "uncited": 0,
+        "right_passage": None,
+        "seconds": 1.0,
+        "sentences": [{"text": "The oven runs.", "citations": ["P1"]}],
+        "passages": [{"id": "P1", "document_name": "a.txt", "heading_path": []}],
+    }
+    head = {"commit": "abcdefgh", "model": "m", "embedder": "hashing", "started": "x"}
+    lines = "\n".join(json.dumps(x) for x in (head, row))
+    (tmp_path / "run2_confirm_hashing.jsonl").write_text(lines, encoding="utf-8")
+    text = f35.report()
+    assert "- The oven runs. [P1: a.txt, no heading]" in text
+    for name in ("hashing", "nomic"):
+        for stored in f35._read(name, 1)[1]:
+            for sentence in stored["sentences"]:
+                assert " ".join(sentence["text"].split()) in text
+
+
+def test_the_new_code_rules_touch_no_case_that_can_be_built() -> None:
+    """D-085, 2B: what code decides alone, over all requests of the evaluation suites."""
+    from agent_core.eval.suites import load_suite
+    from agent_core.knowledge_answers import is_plain_question
+    from agent_core.requirements.shapes import refused_build
+
+    for case in load_suite("all"):
+        if case.intent != "unsupported":
+            assert refused_build(case.request) is None, case.id
+            assert not is_plain_question(case.request), case.id

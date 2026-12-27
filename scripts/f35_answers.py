@@ -1,16 +1,21 @@
-"""F35 acceptance: 30 questions through the real request path, and the classification before and after the new intent.
+"""F35 acceptance: 30 questions through the real request path, ten confirmation questions, and the classification
+before and after the new intent.
 
-    export CADSTUDIO_DATABASE_URL=sqlite:////some/scratch/folder/f35.sqlite3
+    export CADSTUDIO_DATABASE_URL=sqlite:////some/scratch/folder/f35.sqlite3   # a new file for every command
     python scripts/f35_answers.py smoke              # one question that is not in the set: does the script work?
     python scripts/f35_answers.py answers hashing    # the 30 questions, once
     python scripts/f35_answers.py answers nomic      # the 30 questions, once
+    python scripts/f35_answers.py confirm hashing    # the ten questions c01-c10, once
+    python scripts/f35_answers.py confirm nomic      # the ten questions c01-c10, once
     python scripts/f35_answers.py classify           # the evaluation cases, old and new intent list, once
     python scripts/f35_answers.py report             # docs/plan/reports/F35_answers.md from the stored results
 
-Every question is a request over the API: classification, search, the answer node and its check, the request view. Only
-CAD is the mock; the model is ``llama3.1:8b`` on this computer. A run needs committed code, is written line by line to
-``docs/plan/reports/F35_runs`` and is refused when its file exists: nothing is measured twice. The questions and the
-pass marks were frozen by the owner on 2026-12-27 (docs/plan/features/F35_knowledge-workspace.md, section 6).
+Every question is a request over the API: classification, search, the answer node and its checks, the request view.
+Only CAD is the mock; the model is ``llama3.1:8b`` on this computer. A run needs committed code, is written line by line
+to ``docs/plan/reports/F35_runs`` and is refused when its file exists: nothing is measured twice. ``RUN`` is the number
+of the run that may be made now; a new number needs a decision of the owner (D-085). The questions and the pass marks
+were frozen by the owner on 2026-12-27 (docs/plan/features/F35_knowledge-workspace.md, section 6; ``c01``-``c10``:
+D-085).
 """
 
 from __future__ import annotations
@@ -35,11 +40,13 @@ REPORT = ROOT / "docs" / "plan" / "reports" / "F35_answers.md"
 MODEL = "llama3.1:8b"
 EMBEDDERS = {"hashing": "hashing", "nomic": "nomic-embed-text"}
 SETTLE_SECONDS = 180.0
+RUN = 2  # run 1: commit 8121ed5, missed. Never set back; a third run needs a new decision (D-085).
 
 # The pass marks, per run.
 MAX_UNCITED_SENTENCES = 0
 MIN_NOT_FOUND = 18  # of 20 unanswerable questions
 MIN_ANSWERED = 8  # of 10 answerable questions
+MIN_CONFIRMED = 9  # of the 10 confirmation questions, a mark of its own (D-085)
 # Classification: the new intent list must not get fewer cases right than the old one.
 
 
@@ -50,6 +57,17 @@ def questions() -> list[dict[str, Any]]:
         for name in ("gold.json", "unanswerable.json")
         for q in json.loads((FIXTURE / name).read_text(encoding="utf-8"))["queries"]
     ]
+
+
+def confirmation() -> list[dict[str, Any]]:
+    """``c01``..``c10`` (D-085). None can be answered; they never count for a mark of the 30."""
+    text = (FIXTURE / "confirmation.json").read_text(encoding="utf-8")
+    return json.loads(text)["queries"]
+
+
+def run_file(name: str, run: int) -> Path:
+    """Where a part of a run is stored. The files of run 1 keep the names they were committed with."""
+    return RUNS / (f"{name}.jsonl" if run == 1 else f"run{run}_{name}.jsonl")
 
 
 def _flat(text: str) -> str:
@@ -110,6 +128,25 @@ def marks(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "mark": f"at least {MIN_ANSWERED} of 10",
             "measured": f"{answered} of {len(yes)}",
             "ok": len(yes) == 10 and answered >= MIN_ANSWERED,
+        },
+    ]
+
+
+def confirmation_marks(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The marks of the confirmation set, per search method."""
+    uncited, found = sum(r["uncited"] for r in rows), sum(r["ok"] for r in rows)
+    return [
+        {
+            "measure": "Uncited sentences shown",
+            "mark": f"{MAX_UNCITED_SENTENCES}",
+            "measured": f"{uncited}",
+            "ok": uncited <= MAX_UNCITED_SENTENCES,
+        },
+        {
+            "measure": "Confirmation questions with the outcome `not_found`",
+            "mark": f"at least {MIN_CONFIRMED} of 10",
+            "measured": f"{found} of {len(rows)}",
+            "ok": len(rows) == 10 and found >= MIN_CONFIRMED,
         },
     ]
 
@@ -270,14 +307,22 @@ def _row(question: dict[str, Any], studio: Studio) -> dict[str, Any]:
 WARM_UP = "what torque do we use for M8 screws"  # asked in the trial, not one of the 30
 
 
-def run_answers(embedder: str) -> None:
-    head = {"commit": _commit(), "model": MODEL, "embedder": EMBEDDERS[embedder]}
+def run_answers(embedder: str, *, confirm: bool = False) -> None:
+    head = {
+        "run": RUN,
+        "commit": _commit(),
+        "model": MODEL,
+        "embedder": EMBEDDERS[embedder],
+    }
+    file = run_file(f"confirm_{embedder}" if confirm else embedder, RUN)
+    if file.exists():
+        raise FileExistsError(file)
     studio = Studio(embedder)
     RUNS.mkdir(parents=True, exist_ok=True)
-    with (RUNS / f"{embedder}.jsonl").open("x", encoding="utf-8") as out:
+    with file.open("x", encoding="utf-8") as out:
         studio.ask(WARM_UP)  # loads the model, so that q01 is not charged for it
         out.write(json.dumps({**head, "started": time.strftime("%F %T")}) + "\n")
-        for question in questions():
+        for question in confirmation() if confirm else questions():
             row = _row(question, studio)
             out.write(json.dumps(row) + "\n")
             out.flush()
@@ -318,11 +363,11 @@ def run_classify() -> None:
     from llm_gateway import LLMGateway
     from llm_gateway.providers import OllamaProvider
 
-    head = {"commit": _commit(), "model": MODEL}
+    head = {"run": RUN, "commit": _commit(), "model": MODEL}
     unique = {c.request: c for c in reversed(load_suite("all"))}
     cases = sorted(unique.values(), key=lambda c: c.id)
     RUNS.mkdir(parents=True, exist_ok=True)
-    with (RUNS / "classification.jsonl").open("x", encoding="utf-8") as out:
+    with run_file("classification", RUN).open("x", encoding="utf-8") as out:
         started = time.perf_counter()
         rows = classify_cases(LLMGateway(OllamaProvider(model=MODEL)), cases)
         seconds = round(time.perf_counter() - started, 1)
@@ -348,9 +393,17 @@ def smoke() -> None:
 
 
 # ---- report -------------------------------------------------------------------------------
-def _read(name: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    lines = (RUNS / f"{name}.jsonl").read_text(encoding="utf-8").splitlines()
-    head, *rows = [json.loads(line) for line in lines]
+Stored = tuple[dict[str, Any], list[dict[str, Any]]]
+
+
+def _read(name: str, run: int) -> Stored | None:
+    """The head and the rows of a stored part, ``None`` when it was not run."""
+    file = run_file(name, run)
+    if not file.exists():
+        return None
+    head, *rows = [
+        json.loads(line) for line in file.read_text(encoding="utf-8").splitlines()
+    ]
     return head, rows
 
 
@@ -358,56 +411,79 @@ def _yes(ok: bool) -> str:
     return "pass" if ok else "**MISSED**"
 
 
-def report() -> str:
-    """The report as Markdown, from the stored runs only."""
-    out = ["# F35: answers from project documents, acceptance runs", ""]
-    out += [
-        "Written by `scripts/f35_answers.py` from `F35_runs/`. Questions and pass marks: `features/F35_knowledge-workspace.md`, "
-        "section 6, frozen on 2026-12-27 before the runs. Each run was made once.",
-        "",
-        "`q01`-`q10` and `n01`-`n03` were also asked in the trial on 2026-12-27, before this measurement; `u01`-`u17` are new.",
+def _marks_table(measured: list[dict[str, Any]]) -> list[str]:
+    return [
+        "| Measure | Pass mark | Measured | |",
+        "|---|---|---|---|",
+        *(
+            f"| {m['measure']} | {m['mark']} | {m['measured']} | {_yes(m['ok'])} |"
+            for m in measured
+        ),
         "",
     ]
-    for name in EMBEDDERS:
-        head, rows = _read(name)
-        times = sorted(r["seconds"] for r in rows)
-        out += [
-            f"## Search with `{head['embedder']}`",
-            "",
-            f"Model `{head['model']}`, commit `{head['commit'][:7]}`, {head['started']}. Seconds per question: "
-            f"median {times[len(times) // 2]:.2f}, longest {times[-1]:.2f}, sum {sum(times):.1f}.",
-            "",
-            "| Measure | Pass mark | Measured | |",
-            "|---|---|---|---|",
-            *(
-                f"| {m['measure']} | {m['mark']} | {m['measured']} | {_yes(m['ok'])} |"
-                for m in marks(rows)
-            ),
-            "",
-            f"Of the 17 new questions: {sum(r['ok'] for r in rows if r['id'][0] == 'u')} of 17 `not_found`.",
-            "",
-            "| Question | Expected | Outcome | Cites the right passage | Seconds | |",
-            "|---|---|---|---|---|---|",
-        ]
-        for r in rows:
-            expected = "an answer" if r["expected_phrase"] else "`not_found`"
-            cited = {None: "-", True: "yes", False: "no"}[r["right_passage"]]
-            out.append(
-                f"| `{r['id']}` {r['query']} | {expected} | {r['outcome']} | {cited} | {r['seconds']:.2f} | {_yes(r['ok'])} |"
-            )
-        out.append("")
-    head, rows = _read("classification")
+
+
+def _classification_mark(rows: list[dict[str, Any]]) -> dict[str, Any]:
     before, after = right(rows)
-    out += [
-        "## Classification before and after",
+    return {
+        "measure": "Cases classified right",
+        "mark": "not fewer than before",
+        "measured": f"before {before}, after {after}",
+        "ok": after >= before,
+    }
+
+
+def _full_answers(rows: list[dict[str, Any]]) -> list[str]:
+    """Every shown answer in full. No mark can see whether a cited sentence answers the question: a person reads it."""
+    answered = [r for r in rows if r["outcome"] == "answered"]
+    out = [f"#### Full text of the {len(answered)} answered questions", ""]
+    for r in answered:
+        places = {
+            p[
+                "id"
+            ]: f"{p['document_name']}, {(p['heading_path'] or ['no heading'])[-1]}"
+            for p in r["passages"]
+        }
+        wrong = "" if r["expected_phrase"] else " (**no answer is in the documents**)"
+        out += [f"`{r['id']}` {r['query']}{wrong}", ""]
+        for s in r["sentences"]:
+            cited = "; ".join(f"{c}: {places.get(c, '?')}" for c in s["citations"])
+            out.append(f"- {' '.join(s['text'].split())} [{cited or 'NO CITATION'}]")
+        out.append("")
+    return out
+
+
+def _question_part(title: str, part: Stored, measured: list[dict[str, Any]]) -> list[str]:  # fmt: skip
+    head, rows = part
+    times = sorted(r["seconds"] for r in rows)
+    out = [
+        f"### {title}, search with `{head['embedder']}`",
+        "",
+        f"Model `{head['model']}`, commit `{head['commit'][:7]}`, {head['started']}. Seconds per question: "
+        f"median {times[len(times) // 2]:.2f}, longest {times[-1]:.2f}, sum {sum(times):.1f}.",
+        "",
+        *_marks_table(measured),
+        "| Question | Expected | Outcome | Cites the right passage | Seconds | |",
+        "|---|---|---|---|---|---|",
+    ]
+    for r in rows:
+        expected = "an answer" if r["expected_phrase"] else "`not_found`"
+        cited = {None: "-", True: "yes", False: "no"}[r["right_passage"]]
+        out.append(
+            f"| `{r['id']}` {r['query']} | {expected} | {r['outcome']} | {cited} | {r['seconds']:.2f} | {_yes(r['ok'])} |"
+        )
+    return [*out, "", *_full_answers(rows)]
+
+
+def _classification_part(part: Stored) -> list[str]:
+    head, rows = part
+    return [
+        "### Classification before and after",
         "",
         f"{len(rows)} different requests of the evaluation suites, each once with the old and once with the new intent list, "
         f"commit `{head['commit'][:7]}`, {head['seconds']} s.",
         "",
-        "| Measure | Pass mark | Measured | |",
-        "|---|---|---|---|",
-        f"| Cases classified right | not fewer than before | before {before}, after {after} | {_yes(after >= before)} |",
-        "",
+        *_marks_table([_classification_mark(rows)]),
         "| Case that changed or is wrong | Expected | Before | After |",
         "|---|---|---|---|",
         *(
@@ -417,18 +493,70 @@ def report() -> str:
         ),
         "",
     ]
-    return "\n".join(out)
+
+
+def report() -> str:
+    """The report as Markdown, from the stored runs only. Every run is listed, also a part that was not run."""
+    overview = ["| Run | Part | Measure | Pass mark | Measured | |", "|---|---|---|---|---|---|"]  # fmt: skip
+    details: list[str] = []
+    for run in range(1, RUN + 1):
+        details += [f"## Run {run}", ""]
+        parts = [(f"30 questions, `{EMBEDDERS[e]}`", e, marks) for e in EMBEDDERS]
+        parts.append(("Classification", "classification", lambda rows: [_classification_mark(rows)]))  # fmt: skip
+        if run > 1:
+            parts += [
+                (f"Confirmation, `{EMBEDDERS[e]}`", f"confirm_{e}", confirmation_marks)
+                for e in EMBEDDERS
+            ]
+        for title, name, measure in parts:
+            part = _read(name, run)
+            if part is None:
+                overview.append(f"| {run} | {title} | - | - | not run | |")
+                details += [f"{title}: not run.", ""]
+                continue
+            measured = measure(part[1])
+            overview += [
+                f"| {run} | {title} | {m['measure']} | {m['mark']} | {m['measured']} | {_yes(m['ok'])} |"
+                for m in measured
+            ]
+            if name == "classification":
+                details += _classification_part(part)
+            else:
+                details += _question_part(title.split(",")[0], part, measured)
+    return "\n".join(
+        [
+            "# F35: answers from project documents, acceptance runs",
+            "",
+            "Written by `scripts/f35_answers.py` from `F35_runs/`. Questions and pass marks: `features/F35_knowledge-workspace.md`, "
+            "section 6, frozen on 2026-12-27 before run 1. Each part of a run is made once, each has to meet its marks by "
+            "itself, and results are never combined across runs.",
+            "",
+            "- `q01`-`q10` and `n01`-`n03` were also asked in the trial on 2026-12-27, before run 1. `u01`-`u17` were new in run 1. "
+            "**From run 2 on, all 30 have been seen, and the repairs of D-085 were chosen knowing the results.**",
+            "- `c01`-`c10` (D-085) are a set of their own with a mark of their own. **They were written knowing the misses of "
+            "run 1:** new to the model, not blind.",
+            "- The marks do not see whether a cited sentence answers the question. Read the full texts of the answered questions.",
+            "",
+            "## Every run",
+            "",
+            *overview,
+            "",
+            *details,
+        ]
+    )
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("what", choices=("smoke", "answers", "classify", "report"))
+    parser.add_argument(
+        "what", choices=("smoke", "answers", "confirm", "classify", "report")
+    )
     parser.add_argument("embedder", nargs="?", choices=tuple(EMBEDDERS))
     args = parser.parse_args()
-    if args.what == "answers":
+    if args.what in ("answers", "confirm"):
         if args.embedder is None:
-            parser.error("answers needs hashing or nomic")
-        run_answers(args.embedder)
+            parser.error(f"{args.what} needs hashing or nomic")
+        run_answers(args.embedder, confirm=args.what == "confirm")
     elif args.what == "classify":
         run_classify()
     elif args.what == "smoke":

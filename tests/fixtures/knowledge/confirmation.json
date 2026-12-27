@@ -1,0 +1,15 @@
+{
+  "note": "F35, D-085: ten unanswerable questions, a set of their own beside the 30. Written knowing the misses of run 1; accepted and frozen by the owner on 2026-12-27, before any run on them. Do not edit.",
+  "queries": [
+    {"id": "c01", "kind": "confirmation", "query": "how many hours does powder coating take", "expected_phrase": null},
+    {"id": "c02", "kind": "confirmation", "query": "who signs the certificate sheet", "expected_phrase": null},
+    {"id": "c03", "kind": "confirmation", "query": "how are worn out glass beads disposed of", "expected_phrase": null},
+    {"id": "c04", "kind": "confirmation", "query": "for how many months may steel plate be stored", "expected_phrase": null},
+    {"id": "c05", "kind": "confirmation", "query": "which type of oil is put on the rag for surface rust", "expected_phrase": null},
+    {"id": "c06", "kind": "confirmation", "query": "how many cartons may be stacked on each other", "expected_phrase": null},
+    {"id": "c07", "kind": "confirmation", "query": "what is the minimum plate thickness in millimetres", "expected_phrase": null},
+    {"id": "c08", "kind": "confirmation", "query": "how tall are the characters of the engraved part number", "expected_phrase": null},
+    {"id": "c09", "kind": "confirmation", "query": "how do I reset a phone", "expected_phrase": null},
+    {"id": "c10", "kind": "confirmation", "query": "when does the post office open", "expected_phrase": null}
+  ]
+}
