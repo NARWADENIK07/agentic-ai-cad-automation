@@ -27,6 +27,23 @@ Needs a model server (Ollama by default). Say what you want; answer the question
 **Edit** or **Reject**. **Stop** cancels a running job and kills the CAD process. Values the assistant assumed are marked
 and must be ticked before you can approve.
 
+## Start from a drawing
+
+You need a drawing with dimensions as a PDF, PNG or JPEG, up to 20 MiB. Reading needs the optional packages in
+`requirements-vision.txt`. In the chat:
+
+1. Choose **Attach**, then **Drawing (PDF, PNG or JPEG)**. The file is read while you wait; Send works when it is done.
+2. Send the message. The drawing appears beside the values that were read from it.
+3. If the sheet does not say its unit, choose millimetres or inches first.
+4. Decide every value that waits: **Confirm**, **Edit** or **Reject**. There is no way to confirm all at once. Choose a value
+   to see its place on the sheet; zoom in to read it.
+5. Open **Other values read** to say what another value is, for example the plate width. A value you leave there is not used.
+6. Choose **Continue**. What is still missing is asked, then you get the plan. Values from the sheet are labeled "Confirmed by
+   you from the drawing".
+
+The chat can build what it builds from text: a plate with holes, a box or a cylinder. Uploaded drawings are listed on the project page, where
+an engineer or above can delete them. Parts that were made from a deleted drawing stay.
+
 ## Choose the model of a project
 
 **Settings → Model** (admin and owner). Without a change, a project uses the server's default model, and only if it is local.
@@ -152,7 +169,7 @@ recognised as guesses and labelled as such. Assemblies, colours and PMI are not 
 Two-part assemblies with fixed, revolute and slider joints on planar faces, degrees of freedom computed from the joints, and
 an interference check. Drawings are described in the next section. Reading a
 drawing back (PDF with a text layer, or an image with OCR) always asks you to confirm values and to state the sheet unit once.
-No web screens for assemblies and for reading a drawing back; see `examples/two_part_assembly` and `examples/drawing_roundtrip`. Assemblies need FreeCAD 1.0 or newer
+No web screens for assemblies; for reading a drawing in the web app see "Start from a drawing". Examples: `examples/two_part_assembly` and `examples/drawing_roundtrip`. Assemblies need FreeCAD 1.0 or newer
 and drawings 1.1 or newer; older versions are refused.
 
 ## Make a drawing

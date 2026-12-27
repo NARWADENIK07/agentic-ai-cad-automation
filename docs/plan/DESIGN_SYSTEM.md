@@ -92,6 +92,7 @@ Self-host fonts with `@fontsource` packages so the desktop app works offline. Pr
 | Message | Streaming text with a soft caret. Copy action on hover or focus. |
 | Tool-step row | One collapsed line: chevron, summary ("Created sketch and padded 10 mm"), step count, duration. Expands to a timeline of operations with parameters in mono and status icons. |
 | Clarification card | The question in plain words, quick-answer chips for likely values, a free-text field. Required values are labeled "Needed to continue". |
+| Drawing card (F34) | The sheet beside the values read from it; below 900 px the sheet is on top. Marks are numbered for waiting values, dashed for the others. Each waiting value has Confirm, Edit, Reject; there is no "confirm all". **Continue** is disabled until every one is decided. The sheet is white in both themes. |
 | Plan card | Ordered operations with parameters, units, dependencies and risk. Parameters carry provenance chips (see §6). Buttons: **Approve and run**, **Edit**, **Reject**. Approve is disabled while any critical parameter is assumed or unconfirmed. |
 | Validation card | Rows of check · expected · measured · tolerance · pass/fail icon. Summary line at top. Footer states: "Geometric checks only. This does not certify the design." |
 | Error card | What happened, why in one line, what to do next, a retry action if retryable. No apology, no vague wording. |
@@ -103,7 +104,7 @@ Self-host fonts with `@fontsource` packages so the desktop app works offline. Pr
 
 ## 6. CAD-specific patterns
 
-- **Provenance chips** on every parameter: `You specified` (neutral), `Extracted from your message` (neutral, with source text on hover), `Derived` (neutral), `Assumed` (warning color, requires confirmation). Never show an assumed value in the same style as a user-given value.
+- **Provenance chips** on every parameter: `You specified` (neutral), `Extracted from your message` (neutral, with source text on hover), `Confirmed by you from the drawing` (neutral, F34, only for a request with a drawing), `Derived` (neutral), `Assumed` (warning color, requires confirmation). Never show an assumed value in the same style as a user-given value.
 - **Dimension text** is always `value unit` in mono (`120.00 mm`), with tolerance when relevant (`±0.01 mm`).
 - **Revision chips**: `r0003` in mono; the active revision is marked, old ones are read-only.
 - **Approval gate**: a plan that modifies an existing document shows a before/after summary (changed features and expected geometry delta) above the buttons.

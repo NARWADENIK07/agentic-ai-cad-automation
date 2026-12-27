@@ -1607,3 +1607,30 @@ Date: 2026-12-27 · Chore: F57-REFUSAL-HINT
 **Known limits.** A request that the model does not recognise at all ("Design a car.") is another path (`unsupported_intent`) and keeps the old text (Open issues, `F57-REFUSAL-INTENT`). The `failed` event of a job that fails by itself still carries `details`, as before (`F57-EVENT-DETAILS`).
 
 **Rejected.** Send all of `details` (it can hold limits, names and internal state). Recognise the server's sentence in the web app (it breaks without a word when the sentence changes). A new error code (every client would have to learn it, and the code is right).
+
+## D-083 F34: a drawing is uploaded as a job, checked beside its sheet, and never settles two values for one role
+**Status:** the decisions D-a to D-d of the spec were accepted by the owner (in chat, 2026-12-25). The points marked *(proposed)* were settled while building and wait for the owner.
+Date: 2026-12-27 · Feature: F34
+
+**Context.** F25 reads a drawing and stops a request until a person has decided its values, but only through the API. A person in the web app could not attach a drawing, see where a value was read, or find it again.
+
+**Decision.**
+
+1. **Upload (D-a).** `POST /drawings` keeps its 201 answer. `?wait=false` answers 202 with a job of the new kind `drawing_intake`; the web app uses that. `Idempotency-Key` counts only there. The gap of CH-4 (the key is saved after the work) stays open for this route (D-b).
+2. **A reading leaves something usable or nothing.** A failed, cancelled or timed-out reading removes its files. A reading that was interrupted by a crash is listed as `failed` and can be deleted *(proposed)*.
+3. **List and delete.** `GET /drawings` and `DELETE /drawings/{id}`. Deleting is refused with `CONFLICT` while the drawing is read or a request waits for its values. A finished request keeps the values; its view says `drawing_deleted: true`.
+4. **Retention (D-c).** `retain_until` is stored when the project has `retention_days`. Nothing is deleted automatically before F55, and the page says so.
+5. **One role, one value.** Two confirmed values or hole counts that differ for one role are refused (`INVALID_PARAMETERS`, `details.reason = duplicate_role`). Before, the first won without a word. Equal values are allowed.
+6. **Places are fractions of the page as it is shown:** after `/Rotate`, the crop box and the straightening of a skewed image. Where they cannot be mapped, `places_shown` is false and no mark is drawn.
+7. **The card.** One decision per waiting value and no "confirm all". Confirm is not offered for a conflict or a value without a number. Everything is sent together, because the gate allows 8 rounds. A radius is offered no role *(proposed)*: used as a diameter it would be half the size.
+8. **PDF view (D-d).** `pdfjs-dist` 6.5.438, pinned exactly, in a chunk that loads only when a PDF is shown. Page 1 is drawn on a canvas; no annotation layer, no form, no link, no scripting; decoders and fonts come from the app itself.
+9. **The `legacy` build of pdf.js** *(proposed)*. The desktop shell runs Chromium 140, which has no `Map.getOrInsertComputed` and no `Math.sumPrecise`; with the modern build the sheet stayed empty there. `tests/desktop/test_drawing_view.py` failed before and passes after.
+10. **Plan card.** "Confirmed by you from the drawing" for a confirmed `extracted` value, only when the request has a drawing. All other labels stay.
+
+**Contract (1.45, additive).** C10: job kind `drawing_intake`. C11: `?wait=false` with `Idempotency-Key`, list and delete. C19: `drawing_id`, `drawing_deleted`, `places_shown`, places as shown, the duplicate-role refusal. No new error code, no migration.
+
+**Consequences.** Assistant tokens (F58) cannot use the new routes, because their allowlist does not name them. The PDF chunk is 501 kB (153 kB gzip) and its worker 1.2 MB; neither loads before a PDF is shown.
+
+**Known limits.** Only page 1 is read and shown. A running reading cannot be interrupted: it ends, then its result is thrown away. The API itself still accepts `hole_diameter` for a radius item (Open issues, `F34-RADIUS-ROLE`).
+
+**Rejected.** 202 as the default (breaks existing callers). The browser's own PDF viewer (follows links, runs forms, cannot carry marks). Drawing the page once at a large size and letting the browser shrink it (thin lines disappear).

@@ -106,6 +106,8 @@ Columns: method, path, purpose, request schema, success response, authentication
 | GET | `/api/v1/projects/{project_id}/documents/{name}/revisions/{revision_id}/download` | Download Revision | — | 200 JSON | Bearer | document.download | tests/api/test_documents.py, test_conversion.py |
 | POST | `/api/v1/projects/{project_id}/documents/{name}/revisions/{revision_id}/rollback` | Rollback Revision | RollbackBody | 201 JSON | Bearer | document.rollback | tests/api/test_documents.py, test_conversion.py |
 | POST | `/api/v1/projects/{project_id}/drawings` | Upload Drawing | — | 201 JSON | Bearer | request.create | tests/api/test_drawings_api.py |
+| GET | `/api/v1/projects/{project_id}/drawings` | List Drawings | — | 200 JSON | Bearer | request.read | tests/api/test_drawing_uploads.py |
+| DELETE | `/api/v1/projects/{project_id}/drawings/{drawing_id}` | Delete Drawing | — | 204 | Bearer | request.create | tests/api/test_drawing_uploads.py |
 | GET | `/api/v1/projects/{project_id}/drawings/{drawing_id}` | Get Drawing | — | 200 JSON | Bearer | request.read | tests/api/test_drawings_api.py |
 | GET | `/api/v1/projects/{project_id}/drawings/{drawing_id}/source` | Drawing Source | — | 200 JSON | Bearer | request.read | tests/api/test_drawings_api.py |
 | GET | `/api/v1/projects/{project_id}/jobs` | List Jobs | — | 200 JSON | Bearer | job.read | tests/api/test_jobs.py |
@@ -177,12 +179,13 @@ Each row: method, path, purpose, request → response, permission, main errors, 
 
 ### F34 Drawing-to-CAD workspace
 
-Existing and reused without change: `GET .../drawings/{drawing_id}`, `GET .../drawings/{drawing_id}/source`, `POST .../requests/{request_id}/drawing-confirmations`. Only the list route is new.
+Existing and reused without change: `GET .../drawings/{drawing_id}`, `GET .../drawings/{drawing_id}/source`, `POST .../requests/{request_id}/drawing-confirmations`. List and delete are new. **Built on 2026-12-27 (D-083).**
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
-| POST | `/projects/{pid}/drawings` | Existing route (201 today). Becomes 202 + job (`?wait=true` keeps the old synchronous answer) | `request.create` |
+| POST | `/projects/{pid}/drawings` | Existing route, 201 as before. `?wait=false`: 202 + job, with `Idempotency-Key` | `request.create` |
 | GET | `/projects/{pid}/drawings` | New: list uploaded drawings with status | `request.read` |
+| DELETE | `/projects/{pid}/drawings/{drawing_id}` | New: delete a drawing; 409 while it is in use | `request.create` |
 
 ### F35 Knowledge workspace
 

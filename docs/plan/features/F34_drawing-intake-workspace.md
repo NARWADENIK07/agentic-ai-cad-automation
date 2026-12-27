@@ -6,10 +6,10 @@
 | Milestone | M8 |
 | Depends on | F25, F18, F16 |
 | Spec depth | detailed |
-| Branch | `feature/F34-drawing-intake-workspace` (from `feature/F33-drawing-workspace`; `main` does not contain F32 and F33) |
+| Branch | `feature/F34-drawing-intake-workspace` (from `main`) |
 | Estimated size | M (2 sessions) |
 
-> Detailed on 2026-12-25 from the code on `e56af7b`. **The owner approved the decisions of section 0.2 in chat on 2026-12-25. Not started: no code and no branch until the owner confirms that F33 is closed.** Cold start: read `CLAUDE.md`, `PROGRESS.md`, `CONTRACTS.md`, `CODEMAP.md`, then only section 2.
+> Detailed on 2026-12-25 from the code on `e56af7b`. **The owner approved the decisions of section 0.2 in chat on 2026-12-25. Built from 2026-12-27.** Cold start: read `CLAUDE.md`, `PROGRESS.md`, `CONTRACTS.md`, `CODEMAP.md`, then only section 2.
 
 ## 0. What the code says today
 

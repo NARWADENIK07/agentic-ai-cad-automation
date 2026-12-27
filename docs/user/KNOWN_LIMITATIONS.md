@@ -47,6 +47,9 @@ What does not work yet or has not been checked, in plain words. The security reg
   a plate gets thicker or thinner, the holes and cuts on its top face follow and keep their depth; the plan warns when a hole goes
   through after the change and did not before, or the other way round. Cuts that start at another height do not follow; the plan
   warns about them. A change shows in the FreeCAD window only when the switch was on for that request.
+- **Reading a drawing:** only page 1 is read. Roles are guessed for the length and one hole diameter; you say what the other
+  values are. A lost diameter sign can turn `Ø6.00` into a plain `6.00`, so compare every value with the sheet. A reading that has
+  started cannot be interrupted; it ends first and is then thrown away. Not verified on Windows.
 - **Knowledge search, drawing OCR:** need optional packages that the container image does not include; knowledge search
   against the Compose Ollama service is not wired (the embedder address is fixed to localhost).
 
