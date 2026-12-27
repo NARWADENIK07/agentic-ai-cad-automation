@@ -1636,6 +1636,7 @@ Date: 2026-12-27 · Feature: F34
 **Rejected.** 202 as the default (breaks existing callers). The browser's own PDF viewer (follows links, runs forms, cannot carry marks). Drawing the page once at a large size and letting the browser shrink it (thin lines disappear).
 
 ## D-084 F35: answers from project documents, cited, checked by code, and written only by a local model
+**Amended by D-085** (a second local prompt; refused questions are looked up; repeats are dropped).
 **Status:** the decisions D-a to D-e of the spec were made by the owner (in chat, 2026-12-27; D-a: local models only). The three points settled while building (another unit is refused, 8 passages sent and at most 5 shown, running uploads in the document list) were accepted by the owner in chat on 2026-12-27.
 Date: 2026-12-27 · Feature: F35 · Narrows D-037 ("never in a prompt")
 
@@ -1659,11 +1660,19 @@ Date: 2026-12-27 · Feature: F35 · Narrows D-037 ("never in a prompt")
 
 **Rejected.** Cloud models under the project's model policy (owner). 202 as the default (breaks callers, as in D-083). Passage text in the checkpoint (it would outlive the document).
 
-## D-085 F35: three defects found by the acceptance runs (PROPOSED)
-**Status: PROPOSED. Nothing here is accepted and nothing is built.** The owner chooses an option for each defect.
-Date: 2026-12-27 · Feature: F35 · Would amend D-084 (points 1 and 3) · Evidence: `reports/F35_answers.md`, `reports/F35_runs/`, commit `8121ed5`
+## D-085 F35: three defects found by the acceptance runs
+**Status: accepted by the owner in chat, 2026-12-27, with the options 1A, 2B and 3A, the ten confirmation questions as written and their mark.** The options that were not chosen stay below for the record.
+Date: 2026-12-27 · Feature: F35 · Amends D-084 (points 1 and 3) · Evidence: `reports/F35_answers.md`, `reports/F35_runs/`, commit `8121ed5`
 
 All pass marks, the 30 questions, the 8 passages sent and the 5 shown stay as they are. The causes come from reading the code and the stored rows. The rows keep the intent and the shown sentences, not the model's `reason` or `confidence`, so why the model chose something is marked as an assumption.
+
+### What the owner decided
+- **1A.** The second local prompt is permitted. It sees text from passages only on a local model and only after the local-only check of D-084 point 2.
+- **2B, on a condition:** real build requests keep the visible refusal. A test proves that "Design an L-shaped bracket 100 mm long." still gives the refusal with the reason `unsupported_shape`.
+- **3A.**
+- **Confirmation set:** `c01` to `c10` as written below. Mark, per search method: at least 9 of 10 `not_found`, and 0 uncited sentences. **The questions were written knowing the misses of run 1.** They are new to the model, not blind, and the report says so.
+- **The report shows the full text of every answered question,** so that a person can read whether it answers. The marks cannot see that.
+- No mark, not the 8, not the 5 and none of the 30 questions changes. No run before the questions, their mark and the script are committed.
 
 ### What limits every choice
 - `not_found` was 17 of 20. The misses are `u13`, `n01` and `n03`. Repairing `u13` alone gives **18 of 20: the mark, with nothing to spare.** `n01` and `n03` are refused by the classification (`intent: unsupported`, one model call).
@@ -1716,7 +1725,7 @@ All pass marks, the 30 questions, the 8 passages sent and the 5 shown stay as th
 **Recommendation: 3A.** Not covered by any option: items that do not belong to the question (`q05` in both runs, `q10` with nomic). It stays a known limit.
 
 ### A separate confirmation set
-All 30 questions have been seen now, so a second run on them shows mainly that the repairs work on known cases. Ten questions that no model has been asked are proposed as a set of their own, never added to the 30 and never counted in a mark of the 30:
+All 30 questions have been seen now, so a second run on them shows mainly that the repairs work on known cases. Ten questions that no model has been asked are a set of their own, never added to the 30 and never counted in a mark of the 30:
 
 | Id | Question | Nearest text in the documents |
 |---|---|---|
@@ -1731,12 +1740,12 @@ All 30 questions have been seen now, so a second run on them shows mainly that t
 | `c09` | how do I reset a phone | none |
 | `c10` | when does the post office open | none |
 
-They were checked by reading the three documents. They were written after the misses were known (`c01`, `c04` and `c06` are of the kind of `u13`), so they are new to the model, not blind. The owner may replace any of them before they are frozen. Proposed mark, for the owner to set before the run: at least 9 of 10 `not_found` per search method, the same share as 18 of 20, and 0 uncited sentences.
+They were checked by reading the three documents. They were written after the misses were known (`c01`, `c04` and `c06` are of the kind of `u13`), so they are new to the model, not blind. Mark, accepted by the owner before the run: at least 9 of 10 `not_found` per search method, the same share as 18 of 20, and 0 uncited sentences.
 
 ### How the rule for a second run applies
 Spec, section 6: when code or prompt changes after a run, both runs are done again and the report lists every run.
 
-1. The owner decides on this ADR and on the confirmation set.
+1. The owner decided on this ADR and on the confirmation set (2026-12-27).
 2. The chosen repairs are built together and tested with the scripted model only. Neither the 30 questions nor `c01`-`c10` are tried on the real model meanwhile.
 3. The confirmation set, its mark and the script are committed before the run. `scripts/f35_answers.py` refuses a second run today and its report knows one run only; it gets a run number. The files of run 1 are not touched.
 4. **Run 2, on one commit, each part once:** the 30 questions with `hashing`, the 30 with `nomic-embed-text`, the 71 classification cases before and after, and `c01`-`c10` with both search methods.
