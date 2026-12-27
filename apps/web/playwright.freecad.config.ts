@@ -13,6 +13,7 @@ mkdirSync(folder, { recursive: true });
 
 export default defineConfig({
   testDir: "e2e-freecad",
+  testMatch: "drawing.spec.ts", // intake.spec.ts has its own servers: playwright.freecad-intake.config.ts
   outputDir: resolve(folder, "test-results"),
   timeout: 600_000,
   workers: 1,

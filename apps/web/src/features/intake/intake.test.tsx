@@ -320,6 +320,6 @@ describe("the PDF library", () => {
     expect(major * 1e6 + minor * 1e3 + patch).toBeGreaterThanOrEqual(6_002_108);
   });
   it("runs no code from a string", () => {
-    for (const file of ["pdf.min.mjs", "pdf.worker.min.mjs"]) expect(readFileSync(`node_modules/pdfjs-dist/build/${file}`, "utf8")).not.toMatch(/\beval\(|new Function\(/);
+    for (const file of ["pdf.mjs", "pdf.worker.min.mjs"]) expect(readFileSync(`node_modules/pdfjs-dist/legacy/build/${file}`, "utf8")).not.toMatch(/\beval\(|new Function\(/);
   });
 });

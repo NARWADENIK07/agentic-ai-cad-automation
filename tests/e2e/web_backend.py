@@ -28,7 +28,7 @@ import uvicorn  # noqa: E402
 
 from backend.app.api import create_app  # noqa: E402
 from backend.app.auth.service import AuthSettings  # noqa: E402
-from backend.app.core.runtime import ApiRuntime  # noqa: E402
+from backend.app.core.runtime import ApiRuntime, builtin_registry  # noqa: E402
 from backend.app.database import make_engine, make_session_factory  # noqa: E402
 from backend.app.database.migrate import upgrade  # noqa: E402
 from cad_adapters.base import AdapterRegistry  # noqa: E402
@@ -335,12 +335,13 @@ MODELS = ProvidersConfig.model_validate(
 )
 
 
-def build_runtime(folder: Path) -> ApiRuntime:
+def build_runtime(folder: Path, freecad: bool = False) -> ApiRuntime:
     url = f"sqlite:///{(folder / 'e2e.sqlite3').as_posix()}"
     upgrade(url)
-    registry = AdapterRegistry()
+    registry = builtin_registry() if freecad else AdapterRegistry()
     # F33: a drawing is built by a new adapter of its own (``registry.create``); everything else shares one.
-    registry.register("mock", lambda: GeometryStubAdapter(folder / "stub_exports"))
+    if not freecad:
+        registry.register("mock", lambda: GeometryStubAdapter(folder / "stub_exports"))
     return ApiRuntime(
         session_factory=make_session_factory(make_engine(url)),
         workspace=folder / "ws",
@@ -356,7 +357,7 @@ def build_runtime(folder: Path) -> ApiRuntime:
             provider_id=name,
             model_id=MODELS.providers[name].model,
         ),
-        default_adapter="mock",
+        default_adapter="freecad" if freecad else "mock",
         event_poll_seconds=0.05,
         auth_settings=AuthSettings(secret="e" * 48, rate_limit=1000),
     )
@@ -408,9 +409,14 @@ def add_test_routes(app: Any, runtime: ApiRuntime) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument(
+        "--freecad",
+        type=Path,
+        help="F34: a new folder; the parts are built there by the real FreeCAD, only the model stays scripted",
+    )
     args = parser.parse_args()
-    folder = Path(tempfile.mkdtemp(prefix="cadstudio_e2e_"))
-    runtime = build_runtime(folder)
+    folder = args.freecad or Path(tempfile.mkdtemp(prefix="cadstudio_e2e_"))
+    runtime = build_runtime(folder, freecad=args.freecad is not None)
     app = create_app(runtime)
     add_test_routes(app, runtime)
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")

@@ -2,14 +2,15 @@
  * Page 1 of a PDF, drawn on a canvas by pdf.js (F34). Loaded only when a PDF is shown, because the library is large.
  * An uploaded PDF is untrusted: only pixels come out of it. There is no annotation layer, so no link can be followed and
  * no form can be sent; the scripting sandbox of pdf.js is not part of the build; nothing is loaded from another address.
+ * The `legacy` build brings the newest JavaScript functions along: the engine of the desktop app does not have them all.
  */
-import { AnnotationMode, getDocument, GlobalWorkerOptions, RenderingCancelledException, type PDFPageProxy, type RenderTask } from "pdfjs-dist";
+import { AnnotationMode, getDocument, GlobalWorkerOptions, RenderingCancelledException, type PDFPageProxy, type RenderTask } from "pdfjs-dist/legacy/build/pdf.mjs";
 import jbig2 from "pdfjs-dist/wasm/jbig2.wasm?url";
 import openjpeg from "pdfjs-dist/wasm/openjpeg.wasm?url";
 import qcms from "pdfjs-dist/wasm/qcms_bg.wasm?url";
 import dingbats from "pdfjs-dist/standard_fonts/FoxitDingbats.pfb?url";
 import symbol from "pdfjs-dist/standard_fonts/FoxitSymbol.pfb?url";
-import PdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?worker";
+import PdfWorker from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker";
 import { useEffect, useRef } from "react";
 
 const MAX_SIDE_PX = 5000; // of the canvas, whatever the zoom and the screen
