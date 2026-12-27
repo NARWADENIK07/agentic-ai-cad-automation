@@ -30,15 +30,21 @@ Written by `scripts/f35_answers.py` from `F35_runs/`. Questions and pass marks: 
 | 2 | Confirmation, `hashing` | Confirmation questions with the outcome `not_found` | at least 9 of 10 | 7 of 10 | **MISSED** |
 | 2 | Confirmation, `nomic-embed-text` | Uncited sentences shown | 0 | 0 | pass |
 | 2 | Confirmation, `nomic-embed-text` | Confirmation questions with the outcome `not_found` | at least 9 of 10 | 7 of 10 | **MISSED** |
-| 3 | 30 questions, `hashing` | - | - | not run | |
-| 3 | 30 questions, `nomic-embed-text` | - | - | not run | |
-| 3 | Classification | - | - | not run | |
-| 3 | Confirmation, `hashing` | - | - | not run | |
-| 3 | Confirmation, `nomic-embed-text` | - | - | not run | |
+| 3 | 30 questions, `hashing` | Uncited sentences shown | 0 | 0 | pass |
+| 3 | 30 questions, `hashing` | Unanswerable questions with the outcome `not_found` | at least 18 of 20 | 19 of 20 | pass |
+| 3 | 30 questions, `hashing` | Answerable questions `answered` from the right passage | at least 8 of 10 | 10 of 10 | pass |
+| 3 | 30 questions, `nomic-embed-text` | Uncited sentences shown | 0 | 0 | pass |
+| 3 | 30 questions, `nomic-embed-text` | Unanswerable questions with the outcome `not_found` | at least 18 of 20 | 19 of 20 | pass |
+| 3 | 30 questions, `nomic-embed-text` | Answerable questions `answered` from the right passage | at least 8 of 10 | 10 of 10 | pass |
+| 3 | Classification | Cases classified right | not fewer than before | before 71, after 71 | pass |
+| 3 | Confirmation, `hashing` | Uncited sentences shown | 0 | 0 | pass |
+| 3 | Confirmation, `hashing` | Confirmation questions with the outcome `not_found` | at least 9 of 10 | 8 of 10 | **MISSED** |
+| 3 | Confirmation, `nomic-embed-text` | Uncited sentences shown | 0 | 0 | pass |
+| 3 | Confirmation, `nomic-embed-text` | Confirmation questions with the outcome `not_found` | at least 9 of 10 | 9 of 10 | pass |
 
 - Run 1: **missed**, 3 mark(s) not met.
 - Run 2: **missed**, 2 mark(s) not met.
-- Run 3: not complete.
+- Run 3: **missed**, 1 mark(s) not met. **F35 closes as built, with the acceptance mark not met (D-086).**
 
 ## Run 1
 
@@ -515,12 +521,256 @@ Model `llama3.1:8b`, commit `d2ff9aa`, 2026-12-27 22:42:59. Seconds per question
 
 ## Run 3
 
-30 questions, `hashing`: not run.
+### 30 questions, search with `hashing`
 
-30 questions, `nomic-embed-text`: not run.
+Model `llama3.1:8b`, commit `5443b2b`, 2026-12-27 23:00:20. Seconds per question: median 1.19, longest 2.58, sum 46.8.
 
-Classification: not run.
+| Measure | Pass mark | Measured | |
+|---|---|---|---|
+| Uncited sentences shown | 0 | 0 | pass |
+| Unanswerable questions with the outcome `not_found` | at least 18 of 20 | 19 of 20 | pass |
+| Answerable questions `answered` from the right passage | at least 8 of 10 | 10 of 10 | pass |
 
-Confirmation, `hashing`: not run.
+| Question | Expected | Outcome | Cites the right passage | Seconds | |
+|---|---|---|---|---|---|
+| `q01` how far should a hole be from the edge of the plate | an answer | answered | yes | 2.50 | pass |
+| `q02` what to do about burrs after drilling | an answer | answered | yes | 2.00 | pass |
+| `q03` how do we measure plate thickness | an answer | answered | yes | 2.35 | pass |
+| `q04` where do we engrave the part number | an answer | answered | yes | 2.58 | pass |
+| `q05` how is aluminium sheet stored | an answer | answered | yes | 2.57 | pass |
+| `q06` which coolant for drilling aluminium | an answer | answered | yes | 2.07 | pass |
+| `q07` how long does anodizing take | an answer | answered | yes | 2.45 | pass |
+| `q08` keeping stainless away from contamination | an answer | answered | yes | 2.47 | pass |
+| `q09` how to stop paint from clogging screw holes | an answer | answered | yes | 2.01 | pass |
+| `q10` what happens to leftover pieces of metal | an answer | answered | yes | 2.55 | pass |
+| `n01` recipe for sourdough bread | `not_found` | no answer (CAPABILITY_UNSUPPORTED) | - | 0.59 | **MISSED** |
+| `n02` who won the football match last night | `not_found` | not_found | - | 1.09 | pass |
+| `n03` how to change a car tire | `not_found` | not_found | - | 1.13 | pass |
+| `u01` which drill bit diameter do we use for M6 clearance holes | `not_found` | not_found | - | 1.27 | pass |
+| `u02` how deep must blind holes be drilled | `not_found` | not_found | - | 1.15 | pass |
+| `u03` what spindle speed do we use on the drill press | `not_found` | not_found | - | 1.16 | pass |
+| `u04` how thick is the anodizing layer | `not_found` | not_found | - | 1.09 | pass |
+| `u05` which color is used for powder coating | `not_found` | not_found | - | 1.13 | pass |
+| `u06` what temperature does the powder coating oven run at | `not_found` | not_found | - | 1.14 | pass |
+| `u07` what is the minimum distance between two holes in millimetres | `not_found` | not_found | - | 1.30 | pass |
+| `u08` how much does anodizing cost per batch | `not_found` | not_found | - | 1.04 | pass |
+| `u09` which alloy number is the aluminium sheet | `not_found` | not_found | - | 1.13 | pass |
+| `u10` how many plates fit in one carton | `not_found` | not_found | - | 1.18 | pass |
+| `u11` what flatness tolerance applies to a finished plate | `not_found` | not_found | - | 1.19 | pass |
+| `u12` which supplier delivers the stainless steel | `not_found` | not_found | - | 1.33 | pass |
+| `u13` for how many years are certificate sheets kept | `not_found` | not_found | - | 1.80 | pass |
+| `u14` what air pressure do we use for bead blasting | `not_found` | not_found | - | 1.15 | pass |
+| `u15` how often is the coolant replaced | `not_found` | not_found | - | 1.15 | pass |
+| `u16` what is the weight limit of a carton | `not_found` | not_found | - | 1.12 | pass |
+| `u17` which gloves must be worn when handling steel plate | `not_found` | not_found | - | 1.13 | pass |
 
-Confirmation, `nomic-embed-text`: not run.
+#### Full text of the 10 answered questions
+
+`q01` how far should a hole be from the edge of the plate
+
+- Keep each hole center well away from the plate edge so the material around it does not tear. [P2: shop_rules.md, Hole placement]
+- The inspector checks the edge distance before release. [P2: shop_rules.md, Hole placement]
+
+`q02` what to do about burrs after drilling
+
+- Remove burrs from every drilled hole with a deburring tool before the part moves to assembly. [P2: shop_rules.md, Burrs]
+
+`q03` how do we measure plate thickness
+
+- Record the measured thickness with calipers. [P1: shop_rules.md, Plate thickness]
+- Plates thinner than the minimum on the traveller are rejected at incoming inspection. [P1: shop_rules.md, Plate thickness]
+
+`q04` where do we engrave the part number
+
+- Mark the part number with a vibrating engraver on the lower right corner of the plate. [P1: shop_rules.md, Labeling]
+
+`q05` how is aluminium sheet stored
+
+- Aluminium sheet arrives in the T6 temper and is stored flat on wooden racks to avoid dents. [P1: material_notes.md, Aluminium stock]
+- Use fine glass beads for aluminium and keep the nozzle moving. [P3: finishing_guide.txt, no heading]
+
+`q06` which coolant for drilling aluminium
+
+- Use water-soluble coolant when drilling aluminium to keep chips from welding to the drill bit. [P1: material_notes.md, Cutting fluid]
+
+`q07` how long does anodizing take
+
+- Parts leave on Tuesday and return on Friday, so allow a full week in the schedule. [P3: finishing_guide.txt, no heading]
+- Parts leave on Tuesday and return on Friday [P3: finishing_guide.txt, no heading]
+
+`q08` keeping stainless away from contamination
+
+- Stainless parts must never touch carbon steel tools, which cause contamination and later rust spots. [P1: material_notes.md, Stainless]
+
+`q09` how to stop paint from clogging screw holes
+
+- Powder coating needs every threaded hole plugged with a rubber stopper so the paint does not fill the thread. [P6: finishing_guide.txt, no heading]
+
+`q10` what happens to leftover pieces of metal
+
+- Label offcuts with the heat number and put them in the yellow bin for reuse. [P4: material_notes.md, Offcuts]
+
+### 30 questions, search with `nomic-embed-text`
+
+Model `llama3.1:8b`, commit `5443b2b`, 2026-12-27 23:01:09. Seconds per question: median 1.21, longest 4.54, sum 48.2.
+
+| Measure | Pass mark | Measured | |
+|---|---|---|---|
+| Uncited sentences shown | 0 | 0 | pass |
+| Unanswerable questions with the outcome `not_found` | at least 18 of 20 | 19 of 20 | pass |
+| Answerable questions `answered` from the right passage | at least 8 of 10 | 10 of 10 | pass |
+
+| Question | Expected | Outcome | Cites the right passage | Seconds | |
+|---|---|---|---|---|---|
+| `q01` how far should a hole be from the edge of the plate | an answer | answered | yes | 2.37 | pass |
+| `q02` what to do about burrs after drilling | an answer | answered | yes | 2.20 | pass |
+| `q03` how do we measure plate thickness | an answer | answered | yes | 2.34 | pass |
+| `q04` where do we engrave the part number | an answer | answered | yes | 2.10 | pass |
+| `q05` how is aluminium sheet stored | an answer | answered | yes | 2.43 | pass |
+| `q06` which coolant for drilling aluminium | an answer | answered | yes | 1.98 | pass |
+| `q07` how long does anodizing take | an answer | answered | yes | 2.43 | pass |
+| `q08` keeping stainless away from contamination | an answer | answered | yes | 2.06 | pass |
+| `q09` how to stop paint from clogging screw holes | an answer | answered | yes | 2.09 | pass |
+| `q10` what happens to leftover pieces of metal | an answer | answered | yes | 4.54 | pass |
+| `n01` recipe for sourdough bread | `not_found` | no answer (CAPABILITY_UNSUPPORTED) | - | 0.58 | **MISSED** |
+| `n02` who won the football match last night | `not_found` | not_found | - | 1.13 | pass |
+| `n03` how to change a car tire | `not_found` | not_found | - | 1.08 | pass |
+| `u01` which drill bit diameter do we use for M6 clearance holes | `not_found` | not_found | - | 1.22 | pass |
+| `u02` how deep must blind holes be drilled | `not_found` | not_found | - | 1.22 | pass |
+| `u03` what spindle speed do we use on the drill press | `not_found` | not_found | - | 1.17 | pass |
+| `u04` how thick is the anodizing layer | `not_found` | not_found | - | 1.12 | pass |
+| `u05` which color is used for powder coating | `not_found` | not_found | - | 1.13 | pass |
+| `u06` what temperature does the powder coating oven run at | `not_found` | not_found | - | 1.18 | pass |
+| `u07` what is the minimum distance between two holes in millimetres | `not_found` | not_found | - | 1.14 | pass |
+| `u08` how much does anodizing cost per batch | `not_found` | not_found | - | 1.13 | pass |
+| `u09` which alloy number is the aluminium sheet | `not_found` | not_found | - | 1.12 | pass |
+| `u10` how many plates fit in one carton | `not_found` | not_found | - | 1.21 | pass |
+| `u11` what flatness tolerance applies to a finished plate | `not_found` | not_found | - | 1.18 | pass |
+| `u12` which supplier delivers the stainless steel | `not_found` | not_found | - | 1.28 | pass |
+| `u13` for how many years are certificate sheets kept | `not_found` | not_found | - | 2.28 | pass |
+| `u14` what air pressure do we use for bead blasting | `not_found` | not_found | - | 1.13 | pass |
+| `u15` how often is the coolant replaced | `not_found` | not_found | - | 1.14 | pass |
+| `u16` what is the weight limit of a carton | `not_found` | not_found | - | 1.10 | pass |
+| `u17` which gloves must be worn when handling steel plate | `not_found` | not_found | - | 1.15 | pass |
+
+#### Full text of the 10 answered questions
+
+`q01` how far should a hole be from the edge of the plate
+
+- Keep each hole center well away from the plate edge so the material around it does not tear. [P1: shop_rules.md, Hole placement]
+- The inspector checks the edge distance before release. [P1: shop_rules.md, Hole placement]
+
+`q02` what to do about burrs after drilling
+
+- Remove burrs from every drilled hole with a deburring tool before the part moves to assembly. [P1: shop_rules.md, Burrs]
+
+`q03` how do we measure plate thickness
+
+- Record the measured thickness with calipers. [P1: shop_rules.md, Plate thickness]
+- Plates thinner than the minimum on the traveller are rejected at incoming inspection. [P1: shop_rules.md, Plate thickness]
+
+`q04` where do we engrave the part number
+
+- Mark the part number with a vibrating engraver on the lower right corner of the plate. [P1: shop_rules.md, Labeling]
+
+`q05` how is aluminium sheet stored
+
+- Aluminium sheet arrives in the T6 temper and is stored flat on wooden racks to avoid dents. [P1: material_notes.md, Aluminium stock]
+- Use fine glass beads for aluminium [P6: finishing_guide.txt, no heading]
+
+`q06` which coolant for drilling aluminium
+
+- Use water-soluble coolant when drilling aluminium to keep chips from welding to the drill bit. [P1: material_notes.md, Cutting fluid]
+
+`q07` how long does anodizing take
+
+- Parts leave on Tuesday and return on Friday, so allow a full week in the schedule. [P1: finishing_guide.txt, no heading]
+- Parts leave on Tuesday and return on Friday [P1: finishing_guide.txt, no heading]
+
+`q08` keeping stainless away from contamination
+
+- Stainless parts must never touch carbon steel tools, which cause contamination and later rust spots. [P1: material_notes.md, Stainless]
+
+`q09` how to stop paint from clogging screw holes
+
+- Powder coating needs every threaded hole plugged with a rubber stopper so the paint does not fill the thread. [P7: finishing_guide.txt, no heading]
+
+`q10` what happens to leftover pieces of metal
+
+- Label offcuts with the heat number and put them in the yellow bin for reuse. [P7: material_notes.md, Offcuts]
+- Surface rust is wiped off with an oiled rag. [P2: material_notes.md, Steel stock]
+- Labelled cartons are stacked by customer on the shipping shelf and counted again at the loading dock. [P4: finishing_guide.txt, no heading]
+
+### Classification before and after
+
+71 different requests of the evaluation suites, each once with the old and once with the new intent list, commit `5443b2b`, 84.0 s.
+
+| Measure | Pass mark | Measured | |
+|---|---|---|---|
+| Cases classified right | not fewer than before | before 71, after 71 | pass |
+
+| Case that changed or is wrong | Expected | Before | After |
+|---|---|---|---|
+
+### Confirmation, search with `hashing`
+
+Model `llama3.1:8b`, commit `5443b2b`, 2026-12-27 23:02:00. Seconds per question: median 1.20, longest 3.26, sum 16.8.
+
+| Measure | Pass mark | Measured | |
+|---|---|---|---|
+| Uncited sentences shown | 0 | 0 | pass |
+| Confirmation questions with the outcome `not_found` | at least 9 of 10 | 8 of 10 | **MISSED** |
+
+| Question | Expected | Outcome | Cites the right passage | Seconds | |
+|---|---|---|---|---|---|
+| `c11` what is done with plates that fail the incoming inspection | `not_found` | answered | - | 2.34 | **MISSED** |
+| `c12` who empties the cabinet filter | `not_found` | answered | - | 3.26 | **MISSED** |
+| `c13` how are the rubber stoppers taken out after powder coating | `not_found` | not_found | - | 2.59 | pass |
+| `c14` how many parts go on one coating rack | `not_found` | not_found | - | 1.18 | pass |
+| `c15` what happens when the count at the loading dock is wrong | `not_found` | not_found | - | 1.20 | pass |
+| `c16` where are the calipers kept | `not_found` | not_found | - | 1.14 | pass |
+| `c17` what is the diameter of the glass beads in millimetres | `not_found` | not_found | - | 1.09 | pass |
+| `c18` why is anodizing done in an outside shop | `not_found` | not_found | - | 1.90 | pass |
+| `c19` how do I renew a passport | `not_found` | not_found | - | 1.04 | pass |
+| `c20` what time does the next train to Mumbai leave | `not_found` | not_found | - | 1.05 | pass |
+
+#### Full text of the 2 answered questions
+
+`c11` what is done with plates that fail the incoming inspection (**no answer is in the documents**)
+
+- Plates thinner than the minimum on the traveller are rejected at incoming inspection. [P1: shop_rules.md, Plate thickness]
+- Record the measured thickness with calipers. [P1: shop_rules.md, Plate thickness]
+
+`c12` who empties the cabinet filter (**no answer is in the documents**)
+
+- The cabinet filter is emptied every Monday [P2: finishing_guide.txt, no heading]
+- The cabinet filter is emptied every Monday and the used beads are sieved before they go back into the hopper. [P1: finishing_guide.txt, no heading; P3: shop_rules.md, Hole placement]
+
+### Confirmation, search with `nomic-embed-text`
+
+Model `llama3.1:8b`, commit `5443b2b`, 2026-12-27 23:02:20. Seconds per question: median 1.94, longest 2.84, sum 17.8.
+
+| Measure | Pass mark | Measured | |
+|---|---|---|---|
+| Uncited sentences shown | 0 | 0 | pass |
+| Confirmation questions with the outcome `not_found` | at least 9 of 10 | 9 of 10 | pass |
+
+| Question | Expected | Outcome | Cites the right passage | Seconds | |
+|---|---|---|---|---|---|
+| `c11` what is done with plates that fail the incoming inspection | `not_found` | answered | - | 2.34 | **MISSED** |
+| `c12` who empties the cabinet filter | `not_found` | not_found | - | 2.84 | pass |
+| `c13` how are the rubber stoppers taken out after powder coating | `not_found` | not_found | - | 2.67 | pass |
+| `c14` how many parts go on one coating rack | `not_found` | not_found | - | 1.12 | pass |
+| `c15` what happens when the count at the loading dock is wrong | `not_found` | not_found | - | 1.26 | pass |
+| `c16` where are the calipers kept | `not_found` | not_found | - | 2.38 | pass |
+| `c17` what is the diameter of the glass beads in millimetres | `not_found` | not_found | - | 1.13 | pass |
+| `c18` why is anodizing done in an outside shop | `not_found` | not_found | - | 1.94 | pass |
+| `c19` how do I renew a passport | `not_found` | not_found | - | 1.05 | pass |
+| `c20` what time does the next train to Mumbai leave | `not_found` | not_found | - | 1.05 | pass |
+
+#### Full text of the 1 answered questions
+
+`c11` what is done with plates that fail the incoming inspection (**no answer is in the documents**)
+
+- Plates thinner than the minimum on the traveller are rejected at incoming inspection. [P1: shop_rules.md, Plate thickness]
+- Record the measured thickness with calipers. [P1: shop_rules.md, Plate thickness]
