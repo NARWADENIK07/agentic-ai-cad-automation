@@ -101,7 +101,10 @@ def test_a_grid_of_holes_and_its_changes(part) -> None:  # noqa: F811
 
     error = part.refused(change("row", "spacing", 25), name, FAILED)
     assert error.details["reason"] == "copy_misses_part"
-    assert error.details["copies"] == [3, 7]
+    # By hand: the block is 60 long, the first hole is at x = 8 with radius 3, spacing 25, 4 places in a row.
+    # copy 1: 8 + 25 = 33, 30 to 36, in the block      copy 2: 8 + 50 = 58, 55 to 61, 1 mm past the edge
+    # copy 3: 8 + 75 = 83, 80 to 86, outside           copies 5, 6, 7: the same x in the second row (4 is x = 8)
+    assert error.details["copies"] == [2, 3, 6, 7]
     error = part.refused(change("row", "spacing_2", 4), name, FAILED)
     assert error.details["reason"] == "copy_overlaps"
     error = part.refused(change("base", "base_w", 45), name, FAILED)
@@ -111,7 +114,9 @@ def test_a_grid_of_holes_and_its_changes(part) -> None:  # noqa: F811
 @pytest.mark.parametrize(
     "steps, reason, copies, words",
     [
-        ((*DRILLED, linear(["h"], way("X", 25, 4))), "copy_misses_part", [3], "copy 3 does not lie wholly"),
+        # By hand: the block is 60 long, the first hole is at x = 8 with radius 3, spacing 25.
+        # copy 1: 33, 30 to 36, in the block; copy 2: 58, 55 to 61, 1 mm past the edge; copy 3: 83, 80 to 86, outside
+        ((*DRILLED, linear(["h"], way("X", 25, 4))), "copy_misses_part", [2, 3], "copies 2, 3 do not lie wholly"),
         # the third hole runs over the edge: only a part of it is in the block
         ((*DRILLED, linear(["h"], way("X", 25, 3))), "copy_misses_part", [2], "copy 2 does not lie wholly"),
         ((*DRILLED, linear(["h"], way("X", 14, 2, reversed=True))), "copy_misses_part", [1], "copy 1"),
