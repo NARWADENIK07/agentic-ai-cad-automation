@@ -6,13 +6,13 @@ an IR read back from JSON equals the IR that was written.
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 from pydantic import Field, field_validator, model_validator
 
 from cad_ir.feature_graph.graph import FeatureGraphError, ancestors, topological_order
 from cad_ir.models.base import SCHEMA_VERSION, Ident, IRModel
-from cad_ir.models.feature_types import FEATURE_SPECS, POSITION_KEYS
+from cad_ir.models.feature_types import FEATURE_SPECS, POSITION_KEYS, FeatureSpec
 from cad_ir.models.values import collect_refs, contains_null
 from common.units import ANGLE_TO_DEG, LENGTH_TO_MM
 
@@ -121,8 +121,10 @@ class ValidationExpectation(IRModel):
         return self
 
 
-def _missing(feature: Feature, params: dict[str, Parameter]) -> list[str]:
-    spec = FEATURE_SPECS.get(feature.type)
+def _missing(
+    feature: Feature, params: dict[str, Parameter], specs: dict[str, FeatureSpec]
+) -> list[str]:
+    spec = specs.get(feature.type)
     if spec is None:
         return []
     given = feature.parameters
@@ -140,6 +142,10 @@ def _missing(feature: Feature, params: dict[str, Parameter]) -> list[str]:
 class CADIR(IRModel):
     """The whole design. Validation enforces C6: a DAG, no dangling references, no implicit units."""
 
+    feature_specs: ClassVar[dict[str, FeatureSpec]] = FEATURE_SPECS
+    positional_types: ClassVar[frozenset[str]] = frozenset({"hole_pattern"})
+    version: ClassVar[str] = SCHEMA_VERSION
+
     schema_version: Literal["0.1"]
     document: Document
     coordinate_systems: list[CoordinateSystem] = Field(default_factory=list)
@@ -152,9 +158,9 @@ class CADIR(IRModel):
     @field_validator("schema_version", mode="before")
     @classmethod
     def _version(cls, v: Any) -> Any:
-        if v != SCHEMA_VERSION:
+        if v != cls.version:
             raise ValueError(
-                f"unsupported schema_version {v!r}; this reader handles {SCHEMA_VERSION!r}"
+                f"unsupported schema_version {v!r}; this reader handles {cls.version!r}"
             )
         return v
 
@@ -194,14 +200,14 @@ class CADIR(IRModel):
                 raise ValueError(
                     f"feature {f.id!r} uses unknown coordinate system {f.coordinate_system!r}"
                 )
-            positional = f.type == "hole_pattern" or bool(
+            positional = f.type in self.positional_types or bool(
                 POSITION_KEYS & set(f.parameters)
             )
             if positional and f.coordinate_system is None:
                 raise ValueError(
                     f"feature {f.id!r} has positions; it needs a coordinate_system"
                 )
-            spec = FEATURE_SPECS.get(f.type)
+            spec = self.feature_specs.get(f.type)
             if spec is not None:
                 extra = sorted(set(f.parameters) - spec.allowed)
                 if extra:
@@ -229,9 +235,9 @@ class CADIR(IRModel):
             raise ValueError(str(exc)) from exc
 
         for f in self.features:  # status is derived, never trusted from the input
-            f.blocked_by = _missing(f, params)
+            f.blocked_by = _missing(f, params, self.feature_specs)
             if f.status in ("ready", "blocked_missing_parameters"):
-                if f.type not in FEATURE_SPECS:
+                if f.type not in self.feature_specs:
                     f.status = "unsupported"
                 else:
                     f.status = "blocked_missing_parameters" if f.blocked_by else "ready"

@@ -51,6 +51,8 @@ C5_NAMES = {
     # F33 stage b (ADR D-048)
     "inspect_shape", "add_section_view", "add_detail_view",
     "add_annotation", "set_title_block",
+    # F38 session 1 (ADR D-091)
+    "create_datum_plane", "add_revolve", "add_groove",
 }  # fmt: skip
 
 

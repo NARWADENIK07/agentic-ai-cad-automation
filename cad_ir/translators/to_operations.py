@@ -21,6 +21,11 @@ pocket             add_pocket      translated
 hole_pattern       add_hole        translated (explicit positions only)
 =================  ==============  ===========================================
 
+CAD-IR 0.3 (F38, D-091) adds ``sketch`` (create_sketch), ``datum_plane`` (create_datum_plane),
+``revolve`` and ``groove`` (add_revolve, add_groove), and sketches on a face (``on``). Its first
+solid feature may be a revolve. A sketch or datum plane on a face must depend on the solid
+feature before it, because the face is chosen on that solid.
+
 Anything else, or a supported type used in a way the operations cannot express
 (see ``_context_problems``), is ``unsupported`` and fails loudly. Nothing is
 substituted. A feature with unknown parameters is never translated.
@@ -34,7 +39,15 @@ from pydantic import BaseModel, ValidationError
 
 from cad_engine.schemas.features import ALL_MODELING_PARAMS
 from cad_ir.feature_graph.graph import ancestors
-from cad_ir.models.feature_types import PRIMITIVE_TYPES, SKETCH_TYPES, SOLID_TYPES
+from cad_ir.models.base import PART_SCHEMA_VERSION_03
+from cad_ir.models.feature_types import (
+    FIRST_SOLID_TYPES,
+    PRIMITIVE_TYPES,
+    PROFILE_TYPES,
+    SKETCH_TYPES,
+    SKETCH_TYPES_03,
+    SOLID_TYPES_03,
+)
 from cad_ir.models.ir import CADIR, Feature
 from cad_ir.models.values import is_ref, resolve
 from common.errors import CADError, ErrorCode
@@ -52,6 +65,13 @@ _OPERATION = {
     "hole_pattern": "add_hole",
     "fillet": "create_fillet",
     "chamfer": "create_chamfer",
+}
+_OPERATION_03 = {
+    **_OPERATION,
+    "sketch": "create_sketch",
+    "datum_plane": "create_datum_plane",
+    "revolve": "add_revolve",
+    "groove": "add_groove",
 }
 _ZERO_MM = {"value": 0.0, "unit": "mm"}
 
@@ -100,7 +120,10 @@ def _context_problems(ir: CADIR, order: list[Feature]) -> dict[str, str]:
     deps = ir.dependency_map()
     problems: dict[str, str] = {}
     primitives = [f for f in order if f.type in PRIMITIVE_TYPES]
-    body = [f for f in order if f.type in SKETCH_TYPES | SOLID_TYPES]
+    # 0.1 has none of the types that only 0.3 knows: there they are unsupported before this is asked.
+    body = [
+        f for f in order if f.type in SKETCH_TYPES_03 | SOLID_TYPES_03 | {"datum_plane"}
+    ]
     if primitives and body:
         for f in body:
             problems[f.id] = (
@@ -109,17 +132,37 @@ def _context_problems(ir: CADIR, order: list[Feature]) -> dict[str, str]:
     for f in primitives[1:]:
         problems[f.id] = "only one primitive per CAD-IR can be translated"
     for f in order:
-        if f.type in ("extrude", "pocket"):
+        if f.type in PROFILE_TYPES:
             sketch = by_id.get(f.inputs[0]) if len(f.inputs) == 1 else None
-            if sketch is None or sketch.type not in SKETCH_TYPES:
+            if sketch is None or sketch.type not in SKETCH_TYPES_03:
                 problems.setdefault(f.id, "needs exactly one sketch feature in inputs")
-    solids = [f for f in order if f.type in SOLID_TYPES and f.id not in problems]
+    new = ir.schema_version == PART_SCHEMA_VERSION_03
+    first = FIRST_SOLID_TYPES if new else {"extrude"}
     previous: Feature | None = None
-    for f in solids:
-        if previous is None and f.type != "extrude":
+    for f in order:
+        if f.id in problems:
+            continue
+        if f.type not in SOLID_TYPES_03:
+            if f.parameters.get("on") is not None and (
+                previous is None or previous.id not in ancestors(deps, f.id)
+            ):
+                problems[f.id] = (
+                    "a face can only be chosen on the solid before it; "
+                    + (
+                        f"depend on {previous.id!r}"
+                        if previous
+                        else "there is none yet"
+                    )
+                )
+            continue
+        if previous is None and f.type not in first:
             problems[f.id] = (
-                "the first solid feature must be an extrude; there is no solid to modify yet"
+                "the first solid feature must be an extrude"
+                + (" or a revolve" if new else "")
+                + "; there is no solid to modify yet"
             )
+        elif previous is None and f.parameters.get("up_to") is not None:
+            problems[f.id] = "there is no solid yet whose face it could reach"
         elif previous is not None and previous.id not in ancestors(deps, f.id):
             problems[f.id] = (
                 f"must depend on the previous solid feature {previous.id!r} (no branching history)"
@@ -163,6 +206,33 @@ def _dimension(
         return {"type": "equal", "a": used[name], "b": a}
     used[name] = a
     return {"type": kind, "name": name, "value": value, "a": a}
+
+
+def _place(p: dict[str, Any]) -> dict[str, Any]:
+    if p.get("on") is not None:
+        return {"on": p["on"]}
+    return {
+        "plane": p.get("plane", "XY"),
+        "plane_offset": p.get("plane_offset", _ZERO_MM),
+    }
+
+
+def _free_sketch(f: Feature, p: dict[str, Any]) -> dict[str, Any]:
+    """A 0.3 ``sketch``. A dimension without a name gets the id of the parameter that drives it."""
+    constraints = []
+    raw_constraints = f.parameters.get("constraints") or []
+    for raw, given in zip(raw_constraints, p.get("constraints") or [], strict=True):
+        item = dict(given)
+        value = raw.get("value")
+        if "name" not in item and is_ref(value):
+            item["name"] = value["ref"]
+        constraints.append(item)
+    return {
+        "sketch_id": f.id,
+        **_place(p),
+        "geometry": p["geometry"],
+        "constraints": constraints,
+    }
 
 
 def _sketch(f: Feature, p: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
@@ -215,8 +285,7 @@ def _sketch(f: Feature, p: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
         notes.append("position is pinned with a fixed point, not driven by a parameter")
     params = {
         "sketch_id": f.id,
-        "plane": p.get("plane", "XY"),
-        "plane_offset": p.get("plane_offset", _ZERO_MM),
+        **_place(p),
         "geometry": geometry,
         "constraints": constraints,
     }
@@ -225,7 +294,7 @@ def _sketch(f: Feature, p: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
 
 def _extrusion(f: Feature, p: dict[str, Any]) -> dict[str, Any]:
     params: dict[str, Any] = {"feature_id": f.id, "sketch_id": f.inputs[0]}
-    for key in ("length", "through_all", "reversed", "midplane"):
+    for key in ("length", "through_all", "up_to", "reversed", "midplane"):
         if p.get(key) is not None:
             params[key] = p[key]
     return params
@@ -246,6 +315,13 @@ def _build(f: Feature, p: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
         return _sketch(f, p)
     if f.type in ("extrude", "pocket"):
         return _extrusion(f, p), []
+    if f.type == "sketch":
+        return _free_sketch(f, p), []
+    if f.type == "datum_plane":
+        return _plain(f, p, ("plane", "on", "offset", "tilt")), []
+    if f.type in ("revolve", "groove"):
+        params = _plain(f, p, ("axis", "angle", "reversed"))
+        return {**params, "sketch_id": f.inputs[0]}, []
     if f.type == "hole_pattern":
         return _plain(
             f,
@@ -281,6 +357,7 @@ def build_report(ir: CADIR) -> TranslationReport:
             schema (for example a length without a unit).
     """
     order = ir.ordered_features()
+    table = _OPERATION_03 if ir.schema_version == PART_SCHEMA_VERSION_03 else _OPERATION
     context = _context_problems(ir, order)
     quantities = _quantities(ir)
     features: list[FeatureTranslation] = []
@@ -288,13 +365,15 @@ def build_report(ir: CADIR) -> TranslationReport:
     blocked_ids: set[str] = set()
 
     for f in order:
-        if f.type not in _OPERATION:
+        if f.type not in table:
             features.append(
                 FeatureTranslation(
                     feature_id=f.id,
                     type=f.type,
                     status="unsupported",
-                    notes=[f"feature type {f.type!r} is not in the v0.1 subset"],
+                    notes=[
+                        f"feature type {f.type!r} is not in the v{ir.schema_version} subset"
+                    ],
                 )
             )
             continue
@@ -323,7 +402,7 @@ def build_report(ir: CADIR) -> TranslationReport:
         try:
             resolved = {k: resolve(v, quantities) for k, v in f.parameters.items()}
             params, notes = _build(f, resolved)
-            op = _OPERATION[f.type]
+            op = table[f.type]
             if op in ALL_MODELING_PARAMS:
                 ALL_MODELING_PARAMS[op].model_validate(params)
             else:

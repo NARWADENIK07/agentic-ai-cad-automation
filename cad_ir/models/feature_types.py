@@ -1,4 +1,4 @@
-"""The feature types CAD-IR v0.1 knows, and which parameters each needs.
+"""The feature types CAD-IR knows (v0.1, and v0.3 at the end), and which parameters each needs.
 
 ``required`` keys that are absent or null block the feature. Each ``one_of`` group
 needs exactly one member. Unknown keys are rejected so a typo cannot hide a value.
@@ -45,3 +45,22 @@ PRIMITIVE_TYPES = frozenset({"box", "cylinder"})
 SKETCH_TYPES = frozenset({"rectangle_sketch", "circle_sketch"})
 SOLID_TYPES = frozenset({"extrude", "pocket", "hole_pattern", "fillet", "chamfer"})
 POSITION_KEYS = frozenset({"positions", "origin", "center"})
+
+# CAD-IR 0.3 (F38, D-091): every 0.1 type, some with new keys, and the types below.
+_PLACE = "plane plane_offset on"
+FEATURE_SPECS_03: dict[str, FeatureSpec] = {
+    **FEATURE_SPECS,
+    "rectangle_sketch": _spec("origin width height", _PLACE),
+    "circle_sketch": _spec("center radius", _PLACE),
+    "sketch": _spec("geometry", f"constraints {_PLACE}"),
+    "datum_plane": _spec("offset", "tilt", (("plane", "on"),)),
+    "extrude": _spec("", "reversed midplane", (("length", "up_to"),)),
+    "pocket": _spec("", "reversed midplane", (("length", "through_all", "up_to"),)),
+    "revolve": _spec("axis angle", "reversed"),
+    "groove": _spec("axis angle", "reversed"),
+}
+SKETCH_TYPES_03 = SKETCH_TYPES | {"sketch"}
+SOLID_TYPES_03 = SOLID_TYPES | {"revolve", "groove"}
+# These use one sketch as their profile; the first two can start a part.
+FIRST_SOLID_TYPES = frozenset({"extrude", "revolve"})
+PROFILE_TYPES = frozenset({"extrude", "revolve", "pocket", "groove"})

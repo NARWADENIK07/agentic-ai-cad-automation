@@ -195,6 +195,15 @@ def test_unsupported_operations_are_rejected_and_no_request_is_sent(fake, tmp_pa
                 "end": {"x": mm(5), "y": mm(0)},
             }
         ],
+        [{**SKETCH["geometry"][0], "construction": True}],
+        [
+            {
+                "type": "slot",
+                "start": {"x": mm(0), "y": mm(0)},
+                "end": {"x": mm(9), "y": mm(0)},
+                "width": mm(4),
+            }
+        ],
     ],
 )
 def test_sketch_geometry_outside_the_mapping_is_refused_before_any_request(
@@ -234,6 +243,32 @@ def test_extrude_options_without_documented_json_are_refused(fake, tmp_path):
         result.error.code == ErrorCode.CAPABILITY_UNSUPPORTED
         and len(fake.requests) == n
     )
+
+
+def test_a_sketch_on_a_face_and_a_length_up_to_a_face_are_refused(fake, tmp_path):
+    """F38: the new options are refused, never left out silently."""
+    a = adapter_for(fake, tmp_path)
+    top = {"normal": "+Z", "at": "max"}
+    result = a.execute_operation(
+        OperationRequest(
+            operation="create_sketch", params={**SKETCH, "on": top}, target_name="s"
+        )
+    )
+    assert result.error.code == ErrorCode.CAPABILITY_UNSUPPORTED and fake.requests == []
+    assert a.execute_operation(
+        OperationRequest(operation="create_sketch", params=SKETCH, target_name="s1")
+    ).ok
+    n = len(fake.requests)
+    result = a.execute_operation(
+        OperationRequest(
+            operation="add_pad",
+            params={"feature_id": "p", "sketch_id": "base_sketch", "up_to": top},
+            source=DocumentRef(name="s1"),
+            target_name="s2",
+        )
+    )
+    assert result.error.code == ErrorCode.CAPABILITY_UNSUPPORTED
+    assert len(fake.requests) == n
 
 
 # -------------------------------------------------------------------- modeling

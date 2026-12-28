@@ -81,6 +81,18 @@ _OPERATIONS: dict[str, tuple[Support, str]] = {
         "unsupported",
         "A revolve feature is not documented in the public Onshape API pages.",
     ),
+    "add_revolve": (
+        "unsupported",
+        "A revolve feature is not documented in the public Onshape API pages.",
+    ),
+    "add_groove": (
+        "unsupported",
+        "A revolve feature is not documented in the public Onshape API pages.",
+    ),
+    "create_datum_plane": (
+        "unsupported",
+        "No plane feature request is documented in the public Onshape API pages.",
+    ),
     "create_sketch": (
         "limited",
         f"Rectangles and circles on the origin planes only, no constraints or offsets. {_UNVERIFIED}",

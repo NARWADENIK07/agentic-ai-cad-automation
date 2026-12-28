@@ -2,6 +2,8 @@
 
 from .common import BODY_NAME, _Failure
 from .holes import _holes_info, _holes_with_sides
+from .placement import _rule_of
+from .planes import _datum_summary
 from .recognition import _recognize_features
 from .sketch import (
     _body_solid,
@@ -9,6 +11,7 @@ from .sketch import (
     _sketch_summary,
     _solver_status,
 )
+from .turned import _turn_summary
 from .validation import _check, _report
 
 
@@ -17,6 +20,8 @@ _TYPE_NAMES = {
     "PartDesign::Pad": "pad",
     "PartDesign::Pocket": "pocket",
     "PartDesign::Plane": "datum_plane",
+    "PartDesign::Revolution": "revolve",
+    "PartDesign::Groove": "groove",
     "PartDesign::Fillet": "fillet",
     "PartDesign::Chamfer": "chamfer",
 }
@@ -47,10 +52,27 @@ def _inspect_feature(obj):
             "reversed": bool(obj.Reversed),
             "midplane": bool(obj.Midplane),
         }
+        rule = _rule_of(obj)
+        if (
+            rule is not None
+        ):  # the length is what the face gives, not a number of the feature
+            del parameters["length_mm"]
+            parameters["up_to"] = rule["up_to"]
         if obj.Profile and obj.Profile[0] is not None:
             upstream.append(obj.Profile[0].Name)
         if obj.BaseFeature is not None:
             upstream.append(obj.BaseFeature.Name)
+    elif obj.TypeId in ("PartDesign::Revolution", "PartDesign::Groove"):
+        parameters = _turn_summary(obj)
+        if obj.Profile and obj.Profile[0] is not None:
+            upstream.append(obj.Profile[0].Name)
+        if obj.BaseFeature is not None:
+            upstream.append(obj.BaseFeature.Name)
+    elif obj.TypeId == "PartDesign::Plane":
+        parameters = _datum_summary(obj)
+        support = obj.AttachmentSupport[0][0] if obj.AttachmentSupport else None
+        if support is not None and support.TypeId == "PartDesign::Plane":
+            upstream.append(support.Name)
     elif obj.TypeId in ("PartDesign::Fillet", "PartDesign::Chamfer"):
         key, prop = (
             ("radius_mm", "Radius")

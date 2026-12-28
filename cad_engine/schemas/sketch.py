@@ -25,6 +25,16 @@ Constraints: ``coincident``, ``horizontal``, ``vertical``, ``equal``,
 ``distance``, ``radius``, ``diameter``, ``symmetric``, ``fix``. Dimensional
 constraints (``distance``, ``radius``, ``diameter``) require ``name``, the id of
 the CAD-IR parameter that drives them.
+
+F38 adds (D-091): ``polyline`` (closed, lines and arcs), ``slot``, ``rounded_rectangle``,
+``construction`` on any item, and the constraints ``tangent``, ``perpendicular``,
+``parallel``, ``angle`` (named, degrees) and ``point_on_object``. A part of a polyline is
+named by ``segment``. A sketch may stand on a face chosen by a rule (``on``,
+``FaceSelector``) instead of a plane with a fixed offset.
+
+Frame of a sketch: on XY local x, y are global X, Y; on XZ they are X, Z; on YZ they are
+Y, Z. A sketch ``on`` a face has the frame of the origin plane that is parallel to it, also
+on a face that looks the other way. A pad then goes out of the part and a pocket into it.
 """
 
 from __future__ import annotations
@@ -69,6 +79,29 @@ PlaneName = Annotated[
 ]
 
 _STRICT = ConfigDict(extra="forbid", allow_inf_nan=False)
+MAX_SEGMENTS = 200
+Direction = Literal["+X", "-X", "+Y", "-Y", "+Z", "-Z"]
+
+
+# ---------------------------------------------------------- faces by rule
+class FaceOffset(BaseModel):
+    """The global coordinate (mm) of a face on the axis of its normal."""
+
+    model_config = _STRICT
+    offset: Length
+
+
+class FaceSelector(BaseModel):
+    """A planar face by a rule, never by a CAD name (D-090, D-091).
+
+    ``normal`` is the outward direction. ``at`` is ``max`` (the face that lies furthest in
+    that direction; the top face for ``+Z``), ``min`` (the one furthest back) or a fixed
+    coordinate. The rule must match exactly one face.
+    """
+
+    model_config = _STRICT
+    normal: Direction
+    at: Literal["max", "min"] | FaceOffset
 
 
 # --------------------------------------------------------------- geometry
@@ -81,6 +114,7 @@ class Point2D(BaseModel):
 class LineGeometry(BaseModel):
     model_config = _STRICT
     type: Literal["line"]
+    construction: bool | None = None
     start: Point2D
     end: Point2D
 
@@ -94,6 +128,7 @@ class LineGeometry(BaseModel):
 class RectangleGeometry(BaseModel):
     model_config = _STRICT
     type: Literal["rectangle"]
+    construction: bool | None = None
     origin: Point2D
     width: PositiveLength
     height: PositiveLength
@@ -102,6 +137,7 @@ class RectangleGeometry(BaseModel):
 class CircleGeometry(BaseModel):
     model_config = _STRICT
     type: Literal["circle"]
+    construction: bool | None = None
     center: Point2D
     radius: PositiveLength
 
@@ -111,6 +147,7 @@ class ArcGeometry(BaseModel):
 
     model_config = _STRICT
     type: Literal["arc"]
+    construction: bool | None = None
     center: Point2D
     radius: PositiveLength
     start_angle: Angle
@@ -123,8 +160,99 @@ class ArcGeometry(BaseModel):
         return self
 
 
+def _gap(a: Point2D, b: Point2D) -> float:
+    return math.hypot(a.x - b.x, a.y - b.y)
+
+
+class LineTo(BaseModel):
+    model_config = _STRICT
+    type: Literal["line"]
+    end: Point2D
+
+
+class ArcTo(BaseModel):
+    """An arc from the last point over ``via`` to ``end``."""
+
+    model_config = _STRICT
+    type: Literal["arc"]
+    via: Point2D
+    end: Point2D
+
+
+class PolylineGeometry(BaseModel):
+    """A closed outline. The last segment must end at ``start``; neighbours are joined."""
+
+    model_config = _STRICT
+    type: Literal["polyline"]
+    construction: bool | None = None
+    start: Point2D
+    segments: list[Annotated[LineTo | ArcTo, Field(discriminator="type")]] = Field(
+        min_length=2, max_length=MAX_SEGMENTS
+    )
+
+    @model_validator(mode="after")
+    def _closed(self) -> PolylineGeometry:
+        at = self.start
+        for i, piece in enumerate(self.segments):
+            if _gap(at, piece.end) < 1e-6:
+                raise ValueError(f"segments[{i}] starts and ends at the same point")
+            if isinstance(piece, ArcTo):
+                cross = (piece.via.x - at.x) * (piece.end.y - at.y) - (
+                    piece.via.y - at.y
+                ) * (piece.end.x - at.x)
+                if abs(cross) < 1e-6 * _gap(at, piece.end):
+                    raise ValueError(f"segments[{i}]: the arc's points lie on one line")
+            at = piece.end
+        if _gap(at, self.start) > 1e-6:
+            raise ValueError("the outline is not closed: it must end at its start")
+        if len(self.segments) == 2 and all(p.type == "line" for p in self.segments):
+            raise ValueError("two lines enclose nothing")
+        return self
+
+
+class SlotGeometry(BaseModel):
+    """A slot with round ends. ``start`` and ``end`` are the centers of the ends."""
+
+    model_config = _STRICT
+    type: Literal["slot"]
+    construction: bool | None = None
+    start: Point2D
+    end: Point2D
+    width: PositiveLength
+
+    @model_validator(mode="after")
+    def _has_length(self) -> SlotGeometry:
+        if _gap(self.start, self.end) < 1e-6:
+            raise ValueError("slot start and end are the same point; use a circle")
+        return self
+
+
+class RoundedRectangleGeometry(BaseModel):
+    """``origin`` is where the lower-left corner would be without the rounding."""
+
+    model_config = _STRICT
+    type: Literal["rounded_rectangle"]
+    construction: bool | None = None
+    origin: Point2D
+    width: PositiveLength
+    height: PositiveLength
+    corner_radius: PositiveLength
+
+    @model_validator(mode="after")
+    def _corners_fit(self) -> RoundedRectangleGeometry:
+        if 2 * self.corner_radius >= min(self.width, self.height) - 1e-6:
+            raise ValueError("the corners do not fit: the radius is too large")
+        return self
+
+
 Geometry = Annotated[
-    LineGeometry | RectangleGeometry | CircleGeometry | ArcGeometry,
+    LineGeometry
+    | RectangleGeometry
+    | CircleGeometry
+    | ArcGeometry
+    | PolylineGeometry
+    | SlotGeometry
+    | RoundedRectangleGeometry,
     Field(discriminator="type"),
 ]
 
@@ -136,14 +264,25 @@ PART_KINDS: dict[str, dict[str, str]] = {
         "sw": "point", "se": "point", "ne": "point", "nw": "point",
         "bottom": "line", "right": "line", "top": "line", "left": "line",
     },
+    "slot": {"start": "point", "end": "point", "side": "line", "arc": "curve"},
+    "rounded_rectangle": {
+        "bottom": "line", "right": "line", "top": "line", "left": "line",
+        "south": "point", "east": "point", "north": "point", "west": "point",
+        "corner": "curve",
+    },
 }  # fmt: skip
 
 
 class Ref(BaseModel):
-    """Reference to a point or edge of one geometry item."""
+    """Reference to a point or edge of one geometry item.
+
+    ``segment`` is required for a polyline and refused for anything else. The points
+    ``south``, ``east``, ``north`` and ``west`` of a rounded rectangle lie on its sides.
+    """
 
     model_config = _STRICT
     geometry: int = Field(ge=0, le=999)
+    segment: int | None = Field(default=None, ge=0, lt=MAX_SEGMENTS)
     part: Literal[
         "start",
         "end",
@@ -157,6 +296,13 @@ class Ref(BaseModel):
         "right",
         "top",
         "left",
+        "side",
+        "arc",
+        "corner",
+        "south",
+        "east",
+        "north",
+        "west",
     ] = "edge"
 
 
@@ -223,6 +369,48 @@ class FixConstraint(BaseModel):
     a: Ref
 
 
+class TangentConstraint(BaseModel):
+    """Two edges touch, or two end points meet without a corner (which also joins them)."""
+
+    model_config = _STRICT
+    type: Literal["tangent"]
+    a: Ref
+    b: Ref
+
+
+class LinePairConstraint(BaseModel):
+    model_config = _STRICT
+    type: Literal["perpendicular", "parallel"]
+    a: Ref
+    b: Ref
+
+
+class AngleConstraint(BaseModel):
+    """Direction of line ``b`` against line ``a``, or of ``a`` against local x; counter-clockwise."""
+
+    model_config = _STRICT
+    type: Literal["angle"]
+    name: Ident
+    value: Angle
+    a: Ref
+    b: Ref | None = None
+
+    @model_validator(mode="after")
+    def _turns(self) -> AngleConstraint:
+        if not 1e-6 < abs(self.value) < 360:
+            raise ValueError("an angle must be between 0 and 360 degrees; use parallel")
+        return self
+
+
+class PointOnObjectConstraint(BaseModel):
+    """Point ``a`` lies on edge ``b`` (or on its extension)."""
+
+    model_config = _STRICT
+    type: Literal["point_on_object"]
+    a: Ref
+    b: Ref
+
+
 Constraint = Annotated[
     CoincidentConstraint
     | OrientationConstraint
@@ -230,28 +418,49 @@ Constraint = Annotated[
     | DistanceConstraint
     | RadiusConstraint
     | SymmetricConstraint
-    | FixConstraint,
+    | FixConstraint
+    | TangentConstraint
+    | LinePairConstraint
+    | AngleConstraint
+    | PointOnObjectConstraint,
     Field(discriminator="type"),
 ]
 
 
 # ----------------------------------------------------------------- sketch
 class CreateSketchParams(BaseModel):
-    """``create_sketch``: a sketch in the document's PartDesign Body."""
+    """``create_sketch``: a sketch in the document's PartDesign Body.
+
+    It stands on ``plane`` (with ``plane_offset``) or on the face that ``on`` chooses.
+    """
 
     model_config = _STRICT
     sketch_id: Ident
     plane: PlaneName = "XY"
     plane_offset: Length = 0.0
+    on: FaceSelector | None = None
     geometry: list[Geometry] = Field(min_length=1, max_length=500)
     constraints: list[Constraint] = Field(default_factory=list, max_length=1000)
+
+    @model_validator(mode="after")
+    def _one_place(self) -> CreateSketchParams:
+        if self.on is not None and (self.plane != "XY" or self.plane_offset != 0.0):
+            raise ValueError("give plane or on, not both")
+        return self
 
     @model_validator(mode="after")
     def _check_references(self) -> CreateSketchParams:
         def kind(ref: Ref, label: str) -> str:
             if ref.geometry >= len(self.geometry):
                 raise ValueError(f"{label}: geometry {ref.geometry} does not exist")
-            g_type = self.geometry[ref.geometry].type
+            item = self.geometry[ref.geometry]
+            g_type = item.type
+            if isinstance(item, PolylineGeometry):
+                if ref.segment is None or ref.segment >= len(item.segments):
+                    raise ValueError(f"{label}: name an existing segment of a polyline")
+                g_type = item.segments[ref.segment].type
+            elif ref.segment is not None:
+                raise ValueError(f"{label}: only a polyline has segments")
             try:
                 return PART_KINDS[g_type][ref.part]
             except KeyError:
@@ -304,7 +513,23 @@ class CreateSketchParams(BaseModel):
                 need(c.about, ("point", "line"), label)
             elif isinstance(c, FixConstraint):
                 kind(c.a, label)
-            if isinstance(c, (DistanceConstraint, RadiusConstraint)):
+            elif isinstance(c, TangentConstraint):
+                ka, kb = kind(c.a, label), kind(c.b, label)
+                if (ka == "point") != (kb == "point") or (ka == kb == "line"):
+                    raise ValueError(
+                        f"{label}: give two end points, or two edges of which one is a curve"
+                    )
+            elif isinstance(c, LinePairConstraint):
+                need(c.a, ("line",), label)
+                need(c.b, ("line",), label)
+            elif isinstance(c, AngleConstraint):
+                need(c.a, ("line",), label)
+                if c.b is not None:
+                    need(c.b, ("line",), label)
+            elif isinstance(c, PointOnObjectConstraint):
+                need(c.a, ("point",), label)
+                need(c.b, ("line", "curve"), label)
+            if isinstance(c, (DistanceConstraint, RadiusConstraint, AngleConstraint)):
                 if c.name in names:
                     raise ValueError(
                         f"{label}: constraint name {c.name!r} is used twice"
@@ -320,18 +545,24 @@ class _ExtrudeBase(BaseModel):
     sketch_id: Ident
     length: PositiveLength | None = None
     through_all: bool = False
+    up_to: FaceSelector | None = None
     reversed: bool = False
     midplane: bool = False
 
     @model_validator(mode="after")
     def _length_or_through_all(self) -> _ExtrudeBase:
-        if self.through_all == (self.length is not None):
+        if self.up_to is not None:
+            if self.through_all or self.length is not None:
+                raise ValueError("give exactly one of length, through_all or up_to")
+            if self.reversed or self.midplane:
+                raise ValueError("the face of up_to sets the direction")
+        elif self.through_all == (self.length is not None):
             raise ValueError("give exactly one of length or through_all")
         return self
 
 
 class AddPadParams(_ExtrudeBase):
-    """``add_pad``: extrude a sketch along its normal (``reversed`` flips it)."""
+    """``add_pad``: extrude a sketch along its normal (``reversed`` flips it), or ``up_to`` a parallel face."""
 
     @model_validator(mode="after")
     def _no_through_all(self) -> AddPadParams:

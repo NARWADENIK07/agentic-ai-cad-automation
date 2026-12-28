@@ -4,6 +4,14 @@ import math
 
 from .common import _Failure
 from .holes import _bore_inside, _measure_holes
+from .placement import _planar_faces, _rule_of
+from .planes import (
+    _datum_summary,
+    _fixed_offset,
+    _follow_rules,
+    _rule_checks,
+    _set_datum_offset,
+)
 from .sketch import (
     _body_solid,
     _extrude,
@@ -22,6 +30,13 @@ from .validation import _check, _report
 
 _DIMENSIONAL = ("Distance", "DistanceX", "DistanceY", "Radius", "Diameter")
 
+_PROFILE_FEATURES = (
+    "PartDesign::Pad",
+    "PartDesign::Pocket",
+    "PartDesign::Revolution",
+    "PartDesign::Groove",
+)
+
 _POSITIVE_ONLY = ("Distance", "Radius", "Diameter")
 
 _AXES = {"X": (1, 0, 0), "Y": (0, 1, 0), "Z": (0, 0, 1)}
@@ -29,14 +44,7 @@ _AXES = {"X": (1, 0, 0), "Y": (0, 1, 0), "Z": (0, 0, 1)}
 
 def _planar_face_extreme(shape, direction, tol):
     """Planar faces with outward normal ``direction`` at the extreme along it."""
-    candidates = []
-    for face in shape.Faces:
-        if type(face.Surface).__name__ != "Plane":
-            continue
-        u0, u1, v0, v1 = face.ParameterRange
-        normal = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
-        if normal.dot(direction) > 1.0 - 1e-6:
-            candidates.append((face.CenterOfMass.dot(direction), face))
+    candidates = _planar_faces(shape, direction)
     if not candidates:
         return []
     best = max(c[0] for c in candidates)
@@ -59,7 +67,9 @@ def _op_add_hole(App, doc, params, ctx):
 
     placement = params["placement"]
     reverse = bool(params.get("reversed"))
-    if placement.get("face"):
+    if placement.get("on"):
+        where = {"on": placement["on"]}
+    elif placement.get("face"):
         top = placement["face"] == "top"
         faces = _planar_face_extreme(
             shape, V(0, 0, 1 if top else -1), ctx["linear_tol"]
@@ -69,8 +79,9 @@ def _op_add_hole(App, doc, params, ctx):
                            % (placement["face"], "+" if top else "-"))  # fmt: skip
         plane, offset = "XY", (shape.BoundBox.ZMax if top else shape.BoundBox.ZMin)
         reverse = reverse != (not top)
+        where = {"plane": plane, "plane_offset": offset}
     else:
-        plane, offset = placement["plane"], placement.get("plane_offset", 0.0)
+        where = {"plane": placement["plane"], "plane_offset": placement.get("plane_offset", 0.0)}  # fmt: skip
 
     radius = params["diameter"] / 2.0
     positions = params["positions"]
@@ -106,7 +117,7 @@ def _op_add_hole(App, doc, params, ctx):
                                 "b": {"geometry": i, "part": "edge"}})  # fmt: skip
     _op_create_sketch(
         App, doc,
-        {"sketch_id": sketch_id, "plane": plane, "plane_offset": offset,
+        {"sketch_id": sketch_id, **where,
          "geometry": geometry, "constraints": constraints},
         ctx,
     )  # fmt: skip
@@ -436,6 +447,7 @@ def _sits_on(body, sk, z, tol):
     support = sk.AttachmentSupport[0][0] if sk.AttachmentSupport else None
     return (
         getattr(support, "Role", None) == "XY_Plane"
+        and _rule_of(sk) is None  # one with a face rule follows that (D-091)
         and sk.MapMode == "FlatFace"
         and sk.AttachmentOffset.Rotation.Angle <= 1e-9
         and abs(sk.AttachmentOffset.Base.z - z) <= tol
@@ -489,7 +501,7 @@ def _op_modify_parameter(App, doc, params, ctx):
             obj.Length = v
 
         positive, read = True, lambda: obj.Length.Value
-    elif obj.TypeId in ("PartDesign::Pad", "PartDesign::Pocket"):
+    elif obj.TypeId in _PROFILE_FEATURES:
         if not obj.Profile or obj.Profile[0] is None:
             raise _Failure(
                 "INVALID_OPERATION", "Feature %r has no profile sketch." % obj.Name
@@ -515,6 +527,13 @@ def _op_modify_parameter(App, doc, params, ctx):
             obj.Size = v
 
         read = lambda: float(getattr(obj.Size, "Value", obj.Size))  # noqa: E731
+    elif obj.TypeId == "PartDesign::Plane" and name == "offset":
+        old, positive = _datum_summary(obj)["offset_mm"], False
+
+        def setter(v):  # noqa: E306
+            _set_datum_offset(App, obj, v)
+
+        read = lambda: _datum_summary(obj)["offset_mm"]  # noqa: E731
     else:
         raise _Failure(
             "NOT_FOUND", "Feature %r has no parameter %r." % (obj.Name, name)
@@ -552,6 +571,7 @@ def _op_modify_parameter(App, doc, params, ctx):
             App.Vector(offset.Base.x, offset.Base.y, base + value), offset.Rotation
         )
     doc.recompute()
+    moved_planes = _follow_rules(App, doc, body, ctx)
     after = _fingerprints(body)
 
     edited = (
@@ -567,7 +587,7 @@ def _op_modify_parameter(App, doc, params, ctx):
             o.TypeId == "Sketcher::SketchObject"
             and o.Name not in downstream
             and o.Name not in follow
-            and abs(o.AttachmentOffset.Base.z) > 1e-9
+            and _fixed_offset(o)
             and any(_differs(before.get(n), after[n]) for n in affected)
         ):
             ctx["warnings"].append(
@@ -588,6 +608,7 @@ def _op_modify_parameter(App, doc, params, ctx):
         height = sk.Placement.Base.z
         checks.append(_check("sketch_on_face_" + name_, "dimension", base + value, height, tol, "mm",
                              abs(height - (base + value)) <= tol))  # fmt: skip
+    checks += _rule_checks(App, body, ctx)
     if sketch is not None:
         solver = _solver_status(sketch, [{} for _ in range(sketch.ConstraintCount)])
         checks.append(
@@ -661,4 +682,6 @@ def _op_modify_parameter(App, doc, params, ctx):
             {"sketch_id": n, "from_mm": base + old, "to_mm": base + value}
             for n in follow
         ]
+    if moved_planes:
+        result["moved_planes"] = moved_planes
     return result

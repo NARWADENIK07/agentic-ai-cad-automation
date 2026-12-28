@@ -80,7 +80,7 @@ def check_definition(defn: WorkflowDefinition) -> None:
             sketch_id = step.params.get("sketch_id")
             if isinstance(sketch_id, str):
                 sketches.add(sketch_id)
-        elif step.operation in ("add_pad", "add_pocket"):
+        elif step.operation in ("add_pad", "add_pocket", "add_revolve", "add_groove"):
             sketch_id = step.params.get("sketch_id")
             if isinstance(sketch_id, str) and sketch_id not in sketches:
                 raise _invalid(

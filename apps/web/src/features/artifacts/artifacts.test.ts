@@ -49,6 +49,13 @@ describe("artifact model helpers", () => {
     expect(rows).toEqual([{ id: "base_pad", type: "pad", state: "valid", message: "", upstream: ["base_sketch"], detail: "length 10.00 mm" }]);
     expect(treeRows(null)).toEqual([]);
   });
+  it("shows a feature type it does not know, and leaves out a length that a face gives", () => {
+    const rows = treeRows({ features: [
+      { id: "body", type: "revolve", state: "valid", upstream: ["profile"], parameters: { axis: "sketch_y", angle_deg: 360 } },
+      { id: "cut", type: "pocket", state: "valid", upstream: ["s", "body"], parameters: { type: "UpToFace", up_to: { normal: "-Z", at: "max" } } },
+    ] });
+    expect(rows.map((r) => [r.id, r.type, r.detail])).toEqual([["body", "revolve", ""], ["cut", "pocket", ""]]);
+  });
 });
 
 describe("artifact store", () => {

@@ -1,0 +1,511 @@
+{
+  "schema_version": "0.3",
+  "document": {
+    "document_type": "part",
+    "name": "shaft_with_keyway",
+    "units": "mm"
+  },
+  "coordinate_systems": [
+    {
+      "id": "cs_shaft",
+      "origin": "center of the thin end",
+      "axes": "Z along the shaft, X and Y across it",
+      "handedness": "right"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "small_radius",
+      "name": "Radius of the thin end",
+      "value": 10,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "small_length",
+      "name": "Length of the thin end",
+      "value": 30,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "large_radius",
+      "name": "Radius of the thick end",
+      "value": 15,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "large_length",
+      "name": "Length of the thick end",
+      "value": 40,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "full_turn",
+      "name": "Turn of the profile",
+      "value": 360,
+      "unit": "deg",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "key_width",
+      "name": "Keyway width",
+      "value": 6,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "key_depth",
+      "name": "Keyway depth",
+      "value": 4,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "key_start",
+      "name": "Height of the keyway's lower center",
+      "value": 40,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "key_centers",
+      "name": "Distance of the keyway's centers",
+      "value": 20,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    }
+  ],
+  "features": [
+    {
+      "id": "shaft_profile",
+      "type": "sketch",
+      "inputs": [],
+      "depends_on": [],
+      "coordinate_system": "cs_shaft",
+      "parameters": {
+        "plane": "XZ",
+        "geometry": [
+          {
+            "type": "polyline",
+            "start": {
+              "x": {
+                "value": 0,
+                "unit": "mm"
+              },
+              "y": {
+                "value": 0,
+                "unit": "mm"
+              }
+            },
+            "segments": [
+              {
+                "type": "line",
+                "end": {
+                  "x": {
+                    "value": 10,
+                    "unit": "mm"
+                  },
+                  "y": {
+                    "value": 0,
+                    "unit": "mm"
+                  }
+                }
+              },
+              {
+                "type": "line",
+                "end": {
+                  "x": {
+                    "value": 10,
+                    "unit": "mm"
+                  },
+                  "y": {
+                    "value": 30,
+                    "unit": "mm"
+                  }
+                }
+              },
+              {
+                "type": "line",
+                "end": {
+                  "x": {
+                    "value": 15,
+                    "unit": "mm"
+                  },
+                  "y": {
+                    "value": 30,
+                    "unit": "mm"
+                  }
+                }
+              },
+              {
+                "type": "line",
+                "end": {
+                  "x": {
+                    "value": 15,
+                    "unit": "mm"
+                  },
+                  "y": {
+                    "value": 70,
+                    "unit": "mm"
+                  }
+                }
+              },
+              {
+                "type": "line",
+                "end": {
+                  "x": {
+                    "value": 0,
+                    "unit": "mm"
+                  },
+                  "y": {
+                    "value": 70,
+                    "unit": "mm"
+                  }
+                }
+              },
+              {
+                "type": "line",
+                "end": {
+                  "x": {
+                    "value": 0,
+                    "unit": "mm"
+                  },
+                  "y": {
+                    "value": 0,
+                    "unit": "mm"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "constraints": [
+          {
+            "type": "fix",
+            "a": {
+              "geometry": 0,
+              "segment": 0,
+              "part": "start"
+            }
+          },
+          {
+            "type": "horizontal",
+            "a": {
+              "geometry": 0,
+              "segment": 0,
+              "part": "edge"
+            }
+          },
+          {
+            "type": "vertical",
+            "a": {
+              "geometry": 0,
+              "segment": 1,
+              "part": "edge"
+            }
+          },
+          {
+            "type": "horizontal",
+            "a": {
+              "geometry": 0,
+              "segment": 2,
+              "part": "edge"
+            }
+          },
+          {
+            "type": "vertical",
+            "a": {
+              "geometry": 0,
+              "segment": 3,
+              "part": "edge"
+            }
+          },
+          {
+            "type": "horizontal",
+            "a": {
+              "geometry": 0,
+              "segment": 4,
+              "part": "edge"
+            }
+          },
+          {
+            "type": "vertical",
+            "a": {
+              "geometry": 0,
+              "segment": 5,
+              "part": "edge"
+            }
+          },
+          {
+            "type": "distance",
+            "value": {
+              "ref": "small_radius"
+            },
+            "a": {
+              "geometry": 0,
+              "segment": 0,
+              "part": "edge"
+            }
+          },
+          {
+            "type": "distance",
+            "value": {
+              "ref": "small_length"
+            },
+            "a": {
+              "geometry": 0,
+              "segment": 1,
+              "part": "edge"
+            }
+          },
+          {
+            "type": "distance",
+            "value": {
+              "ref": "large_length"
+            },
+            "a": {
+              "geometry": 0,
+              "segment": 3,
+              "part": "edge"
+            }
+          },
+          {
+            "type": "distance",
+            "value": {
+              "ref": "large_radius"
+            },
+            "a": {
+              "geometry": 0,
+              "segment": 4,
+              "part": "edge"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "shaft_body",
+      "type": "revolve",
+      "inputs": [
+        "shaft_profile"
+      ],
+      "depends_on": [
+        "shaft_profile"
+      ],
+      "parameters": {
+        "axis": "sketch_y",
+        "angle": {
+          "ref": "full_turn"
+        }
+      }
+    },
+    {
+      "id": "key_plane",
+      "type": "datum_plane",
+      "inputs": [],
+      "depends_on": [],
+      "parameters": {
+        "plane": "XZ",
+        "offset": {
+          "ref": "large_radius"
+        }
+      }
+    },
+    {
+      "id": "key_sketch",
+      "type": "sketch",
+      "inputs": [
+        "key_plane"
+      ],
+      "depends_on": [
+        "key_plane"
+      ],
+      "coordinate_system": "cs_shaft",
+      "parameters": {
+        "plane": "key_plane",
+        "geometry": [
+          {
+            "type": "slot",
+            "start": {
+              "x": {
+                "value": 0,
+                "unit": "mm"
+              },
+              "y": {
+                "ref": "key_start"
+              }
+            },
+            "end": {
+              "x": {
+                "value": 0,
+                "unit": "mm"
+              },
+              "y": {
+                "value": 60,
+                "unit": "mm"
+              }
+            },
+            "width": {
+              "ref": "key_width"
+            }
+          },
+          {
+            "type": "line",
+            "start": {
+              "x": {
+                "value": 0,
+                "unit": "mm"
+              },
+              "y": {
+                "value": 0,
+                "unit": "mm"
+              }
+            },
+            "end": {
+              "x": {
+                "value": 0,
+                "unit": "mm"
+              },
+              "y": {
+                "value": 10,
+                "unit": "mm"
+              }
+            },
+            "construction": true
+          }
+        ],
+        "constraints": [
+          {
+            "type": "vertical",
+            "a": {
+              "geometry": 0,
+              "part": "start"
+            },
+            "b": {
+              "geometry": 1,
+              "part": "start"
+            }
+          },
+          {
+            "type": "vertical",
+            "a": {
+              "geometry": 0,
+              "part": "start"
+            },
+            "b": {
+              "geometry": 0,
+              "part": "end"
+            }
+          },
+          {
+            "type": "distance",
+            "value": {
+              "ref": "key_start"
+            },
+            "a": {
+              "geometry": 0,
+              "part": "start"
+            },
+            "axis": "y"
+          },
+          {
+            "type": "distance",
+            "value": {
+              "ref": "key_centers"
+            },
+            "a": {
+              "geometry": 0,
+              "part": "start"
+            },
+            "b": {
+              "geometry": 0,
+              "part": "end"
+            }
+          },
+          {
+            "type": "diameter",
+            "value": {
+              "ref": "key_width"
+            },
+            "a": {
+              "geometry": 0,
+              "part": "arc"
+            }
+          },
+          {
+            "type": "fix",
+            "a": {
+              "geometry": 1,
+              "part": "start"
+            }
+          },
+          {
+            "type": "fix",
+            "a": {
+              "geometry": 1,
+              "part": "end"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "keyway",
+      "type": "pocket",
+      "inputs": [
+        "key_sketch"
+      ],
+      "depends_on": [
+        "key_sketch",
+        "shaft_body"
+      ],
+      "parameters": {
+        "length": {
+          "ref": "key_depth"
+        }
+      }
+    }
+  ],
+  "constraints": [],
+  "validation_expectations": [
+    {
+      "id": "exp_height",
+      "type": "bbox_z",
+      "expected": 70,
+      "unit": "mm"
+    }
+  ],
+  "metadata": {
+    "note": "Dimensions chosen for the test, not a standard part."
+  }
+}

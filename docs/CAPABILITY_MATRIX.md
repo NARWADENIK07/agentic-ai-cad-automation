@@ -8,10 +8,12 @@ reports at runtime (CONTRACTS C8). Do not edit by hand. `—` means unsupported.
 | `add_annotation` | native | — |
 | `add_detail_view` | native | — |
 | `add_dimension` | native | — |
+| `add_groove` | native | — |
 | `add_hole` | native | — |
 | `add_joint` | native | — |
 | `add_pad` | native | native |
 | `add_pocket` | native | limited |
+| `add_revolve` | native | — |
 | `add_section_view` | native | — |
 | `add_view` | native | — |
 | `check_interference` | native | — |
@@ -20,6 +22,7 @@ reports at runtime (CONTRACTS C8). Do not edit by hand. `—` means unsupported.
 | `create_chamfer` | native | — |
 | `create_cone` | native | — |
 | `create_cylinder` | native | translated |
+| `create_datum_plane` | native | — |
 | `create_drawing` | native | — |
 | `create_fillet` | native | — |
 | `create_sketch` | native | limited |
@@ -57,9 +60,11 @@ Export formats: STEP. Import formats: none.
 | `add_annotation` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `add_detail_view` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `add_dimension` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
+| `add_groove` | unsupported | A revolve feature is not documented in the public Onshape API pages. |
 | `add_hole` | unsupported | No hole feature request is documented in the public Onshape API pages. |
 | `add_joint` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `add_pocket` | limited | Extrude with operation REMOVE. Feature JSON follows the public docs' pattern but was not verified on a live Onshape account. Same option limits as add_pad. |
+| `add_revolve` | unsupported | A revolve feature is not documented in the public Onshape API pages. |
 | `add_section_view` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `add_view` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `check_interference` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
@@ -68,6 +73,7 @@ Export formats: STEP. Import formats: none.
 | `create_chamfer` | unsupported | No chamfer request is documented in the public Onshape API pages. |
 | `create_cone` | unsupported | A revolve feature is not documented in the public Onshape API pages. |
 | `create_cylinder` | translated | Built as a circle sketch plus extrude (both shapes appear in the public docs). |
+| `create_datum_plane` | unsupported | No plane feature request is documented in the public Onshape API pages. |
 | `create_drawing` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `create_fillet` | unsupported | No fillet request is documented in the public Onshape API pages. |
 | `create_sketch` | limited | Rectangles and circles on the origin planes only, no constraints or offsets. Feature JSON follows the public docs' pattern but was not verified on a live Onshape account. |

@@ -1,0 +1,463 @@
+{
+  "features": [
+    {
+      "feature_id": "shaft_profile",
+      "type": "sketch",
+      "status": "translated",
+      "operations": [
+        "create_sketch"
+      ],
+      "blocked_by": [],
+      "notes": []
+    },
+    {
+      "feature_id": "shaft_body",
+      "type": "revolve",
+      "status": "translated",
+      "operations": [
+        "add_revolve"
+      ],
+      "blocked_by": [],
+      "notes": []
+    },
+    {
+      "feature_id": "key_plane",
+      "type": "datum_plane",
+      "status": "translated",
+      "operations": [
+        "create_datum_plane"
+      ],
+      "blocked_by": [],
+      "notes": []
+    },
+    {
+      "feature_id": "key_sketch",
+      "type": "sketch",
+      "status": "translated",
+      "operations": [
+        "create_sketch"
+      ],
+      "blocked_by": [],
+      "notes": []
+    },
+    {
+      "feature_id": "keyway",
+      "type": "pocket",
+      "status": "translated",
+      "operations": [
+        "add_pocket"
+      ],
+      "blocked_by": [],
+      "notes": []
+    }
+  ],
+  "operations": [
+    {
+      "step": 0,
+      "feature_id": "shaft_profile",
+      "operation": "create_sketch",
+      "params": {
+        "sketch_id": "shaft_profile",
+        "plane": "XZ",
+        "plane_offset": {
+          "value": 0.0,
+          "unit": "mm"
+        },
+        "geometry": [
+          {
+            "type": "polyline",
+            "start": {
+              "x": {
+                "value": 0,
+                "unit": "mm"
+              },
+              "y": {
+                "value": 0,
+                "unit": "mm"
+              }
+            },
+            "segments": [
+              {
+                "type": "line",
+                "end": {
+                  "x": {
+                    "value": 10,
+                    "unit": "mm"
+                  },
+                  "y": {
+                    "value": 0,
+                    "unit": "mm"
+                  }
+                }
+              },
+              {
+                "type": "line",
+                "end": {
+                  "x": {
+                    "value": 10,
+                    "unit": "mm"
+                  },
+                  "y": {
+                    "value": 30,
+                    "unit": "mm"
+                  }
+                }
+              },
+              {
+                "type": "line",
+                "end": {
+                  "x": {
+                    "value": 15,
+                    "unit": "mm"
+                  },
+                  "y": {
+                    "value": 30,
+                    "unit": "mm"
+                  }
+                }
+              },
+              {
+                "type": "line",
+                "end": {
+                  "x": {
+                    "value": 15,
+                    "unit": "mm"
+                  },
+                  "y": {
+                    "value": 70,
+                    "unit": "mm"
+                  }
+                }
+              },
+              {
+                "type": "line",
+                "end": {
+                  "x": {
+                    "value": 0,
+                    "unit": "mm"
+                  },
+                  "y": {
+                    "value": 70,
+                    "unit": "mm"
+                  }
+                }
+              },
+              {
+                "type": "line",
+                "end": {
+                  "x": {
+                    "value": 0,
+                    "unit": "mm"
+                  },
+                  "y": {
+                    "value": 0,
+                    "unit": "mm"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "constraints": [
+          {
+            "type": "fix",
+            "a": {
+              "geometry": 0,
+              "segment": 0,
+              "part": "start"
+            }
+          },
+          {
+            "type": "horizontal",
+            "a": {
+              "geometry": 0,
+              "segment": 0,
+              "part": "edge"
+            }
+          },
+          {
+            "type": "vertical",
+            "a": {
+              "geometry": 0,
+              "segment": 1,
+              "part": "edge"
+            }
+          },
+          {
+            "type": "horizontal",
+            "a": {
+              "geometry": 0,
+              "segment": 2,
+              "part": "edge"
+            }
+          },
+          {
+            "type": "vertical",
+            "a": {
+              "geometry": 0,
+              "segment": 3,
+              "part": "edge"
+            }
+          },
+          {
+            "type": "horizontal",
+            "a": {
+              "geometry": 0,
+              "segment": 4,
+              "part": "edge"
+            }
+          },
+          {
+            "type": "vertical",
+            "a": {
+              "geometry": 0,
+              "segment": 5,
+              "part": "edge"
+            }
+          },
+          {
+            "type": "distance",
+            "value": {
+              "value": 10.0,
+              "unit": "mm"
+            },
+            "a": {
+              "geometry": 0,
+              "segment": 0,
+              "part": "edge"
+            },
+            "name": "small_radius"
+          },
+          {
+            "type": "distance",
+            "value": {
+              "value": 30.0,
+              "unit": "mm"
+            },
+            "a": {
+              "geometry": 0,
+              "segment": 1,
+              "part": "edge"
+            },
+            "name": "small_length"
+          },
+          {
+            "type": "distance",
+            "value": {
+              "value": 40.0,
+              "unit": "mm"
+            },
+            "a": {
+              "geometry": 0,
+              "segment": 3,
+              "part": "edge"
+            },
+            "name": "large_length"
+          },
+          {
+            "type": "distance",
+            "value": {
+              "value": 15.0,
+              "unit": "mm"
+            },
+            "a": {
+              "geometry": 0,
+              "segment": 4,
+              "part": "edge"
+            },
+            "name": "large_radius"
+          }
+        ]
+      }
+    },
+    {
+      "step": 1,
+      "feature_id": "shaft_body",
+      "operation": "add_revolve",
+      "params": {
+        "feature_id": "shaft_body",
+        "axis": "sketch_y",
+        "angle": {
+          "value": 360.0,
+          "unit": "deg"
+        },
+        "sketch_id": "shaft_profile"
+      }
+    },
+    {
+      "step": 2,
+      "feature_id": "key_plane",
+      "operation": "create_datum_plane",
+      "params": {
+        "feature_id": "key_plane",
+        "plane": "XZ",
+        "offset": {
+          "value": 15.0,
+          "unit": "mm"
+        }
+      }
+    },
+    {
+      "step": 3,
+      "feature_id": "key_sketch",
+      "operation": "create_sketch",
+      "params": {
+        "sketch_id": "key_sketch",
+        "plane": "key_plane",
+        "plane_offset": {
+          "value": 0.0,
+          "unit": "mm"
+        },
+        "geometry": [
+          {
+            "type": "slot",
+            "start": {
+              "x": {
+                "value": 0,
+                "unit": "mm"
+              },
+              "y": {
+                "value": 40.0,
+                "unit": "mm"
+              }
+            },
+            "end": {
+              "x": {
+                "value": 0,
+                "unit": "mm"
+              },
+              "y": {
+                "value": 60,
+                "unit": "mm"
+              }
+            },
+            "width": {
+              "value": 6.0,
+              "unit": "mm"
+            }
+          },
+          {
+            "type": "line",
+            "start": {
+              "x": {
+                "value": 0,
+                "unit": "mm"
+              },
+              "y": {
+                "value": 0,
+                "unit": "mm"
+              }
+            },
+            "end": {
+              "x": {
+                "value": 0,
+                "unit": "mm"
+              },
+              "y": {
+                "value": 10,
+                "unit": "mm"
+              }
+            },
+            "construction": true
+          }
+        ],
+        "constraints": [
+          {
+            "type": "vertical",
+            "a": {
+              "geometry": 0,
+              "part": "start"
+            },
+            "b": {
+              "geometry": 1,
+              "part": "start"
+            }
+          },
+          {
+            "type": "vertical",
+            "a": {
+              "geometry": 0,
+              "part": "start"
+            },
+            "b": {
+              "geometry": 0,
+              "part": "end"
+            }
+          },
+          {
+            "type": "distance",
+            "value": {
+              "value": 40.0,
+              "unit": "mm"
+            },
+            "a": {
+              "geometry": 0,
+              "part": "start"
+            },
+            "axis": "y",
+            "name": "key_start"
+          },
+          {
+            "type": "distance",
+            "value": {
+              "value": 20.0,
+              "unit": "mm"
+            },
+            "a": {
+              "geometry": 0,
+              "part": "start"
+            },
+            "b": {
+              "geometry": 0,
+              "part": "end"
+            },
+            "name": "key_centers"
+          },
+          {
+            "type": "diameter",
+            "value": {
+              "value": 6.0,
+              "unit": "mm"
+            },
+            "a": {
+              "geometry": 0,
+              "part": "arc"
+            },
+            "name": "key_width"
+          },
+          {
+            "type": "fix",
+            "a": {
+              "geometry": 1,
+              "part": "start"
+            }
+          },
+          {
+            "type": "fix",
+            "a": {
+              "geometry": 1,
+              "part": "end"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": 4,
+      "feature_id": "keyway",
+      "operation": "add_pocket",
+      "params": {
+        "feature_id": "keyway",
+        "sketch_id": "key_sketch",
+        "length": {
+          "value": 4.0,
+          "unit": "mm"
+        }
+      }
+    }
+  ],
+  "ignored": [
+    "validation_expectation:exp_height"
+  ],
+  "approval_blockers": []
+}

@@ -7,6 +7,7 @@ from typing import Annotated, Any
 from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 
 SCHEMA_VERSION = "0.1"
+PART_SCHEMA_VERSION_03 = "0.3"
 EXTENSION_PREFIX = "x_"
 
 # Lower-case so an id can be used as a CAD handle and a sketch constraint name unchanged.

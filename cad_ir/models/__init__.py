@@ -1,6 +1,6 @@
-"""CAD-IR v0.1 models."""
+"""CAD-IR models: parts (0.1 and 0.3) and assemblies (0.2)."""
 
-from cad_ir.models.base import SCHEMA_VERSION, IRModel
+from cad_ir.models.base import PART_SCHEMA_VERSION_03, SCHEMA_VERSION, IRModel
 from cad_ir.models.assembly import ASSEMBLY_SCHEMA_VERSION, AssemblyIR
 from cad_ir.models.ir import (
     CADIR,
@@ -11,8 +11,11 @@ from cad_ir.models.ir import (
     Parameter,
     ValidationExpectation,
 )
+from cad_ir.models.part import PartIR
 
 __all__ = [
+    "PART_SCHEMA_VERSION_03",
+    "PartIR",
     "ASSEMBLY_SCHEMA_VERSION",
     "AssemblyIR",
     "CADIR",

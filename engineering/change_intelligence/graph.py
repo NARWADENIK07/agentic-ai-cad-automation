@@ -12,6 +12,7 @@ _OWN_PARAMS = {  # feature type -> (parameter name, key inside ``parameters``)
     "pocket": ("length", "length_mm"),
     "fillet": ("radius", "radius_mm"),
     "chamfer": ("size", "size_mm"),
+    "datum_plane": ("offset", "offset_mm"),
 }
 
 
@@ -59,7 +60,7 @@ def owner_of(
     """The feature that really holds ``parameter`` and its current value (mm), as ``modify_parameter`` resolves it.
 
     A sketch holds its dimensional constraints. A pad or pocket holds ``length`` and otherwise
-    delegates to its profile sketch (first upstream). A fillet holds ``radius``, a chamfer ``size``.
+    delegates to its profile sketch (first upstream), as a revolve or groove does. A datum plane holds ``offset``. A fillet holds ``radius``, a chamfer ``size``.
 
     Raises:
         CADError: ``NOT_FOUND`` when the feature or the parameter does not exist. Nothing is guessed.
@@ -74,7 +75,7 @@ def owner_of(
         value = params.get(_OWN_PARAMS[ftype][1])
         return feature_id, None if value is None else float(value)
     sketch = feat
-    if ftype in ("pad", "pocket"):
+    if ftype in ("pad", "pocket", "revolve", "groove"):
         upstream = [
             u
             for u in feat.get("upstream", [])

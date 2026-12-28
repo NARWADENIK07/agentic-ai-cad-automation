@@ -44,6 +44,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 
 from cad_engine.schemas.sketch import (
     MODELING_PARAMS,
+    Direction,
+    FaceSelector,
     Ident,
     Length,
     PlaneName,
@@ -53,6 +55,7 @@ from cad_engine.schemas.sketch import (
 from cad_engine.schemas.sketch import (
     normalize_modeling_params as _normalize_sketch_params,
 )
+from cad_engine.schemas.turned import TURNED_PARAMS
 
 _STRICT = ConfigDict(extra="forbid", allow_inf_nan=False)
 MAX_HOLES = 500
@@ -62,18 +65,19 @@ HoleIdent = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,55}$")]
 
 # ------------------------------------------------------------------ holes
 class HolePlacement(BaseModel):
-    """Where holes start: a ±Z face of the part, or an explicit plane."""
+    """Where holes start: a ±Z face of the part, an explicit plane, or the face a rule chooses (``on``)."""
 
     model_config = _STRICT
     face: Literal["top", "bottom"] | None = None
     plane: PlaneName | None = None
     plane_offset: Length = 0.0
+    on: FaceSelector | None = None
 
     @model_validator(mode="after")
     def _one_target(self) -> HolePlacement:
-        if (self.face is None) == (self.plane is None):
-            raise ValueError("give exactly one of face or plane")
-        if self.face is not None and self.plane_offset != 0.0:
+        if sum(v is not None for v in (self.face, self.plane, self.on)) != 1:
+            raise ValueError("give exactly one of face, plane or on")
+        if self.plane is None and self.plane_offset != 0.0:
             raise ValueError("plane_offset is only valid with plane")
         return self
 
@@ -159,7 +163,6 @@ class AddHoleParams(BaseModel):
 
 # ------------------------------------------------------- edge selection
 Axis = Literal["X", "Y", "Z"]
-Direction = Literal["+X", "-X", "+Y", "-Y", "+Z", "-Z"]
 Extreme = Literal["min", "max"]
 
 
@@ -219,10 +222,12 @@ class ModifyParameterParams(BaseModel):
       (``plate_length``);
     * a pad or pocket (including a hole's pocket): ``length``, or the name of a
       dimensional constraint of its profile sketch (a hole's ``diameter``, ``x0``);
-    * a fillet: ``radius``; a chamfer: ``size``.
+    * a revolve or groove: the name of a dimensional constraint of its profile sketch;
+    * a fillet: ``radius``; a chamfer: ``size``; a datum plane: ``offset``.
 
     ``value`` is a C3 length (mm after validation). Radius, diameter, length and
-    size must be positive; coordinate offsets may be negative.
+    size must be positive; coordinate offsets may be negative. Sketches, datum planes and
+    lengths up to a face that were made with a face rule follow the change (D-091).
     """
 
     model_config = _STRICT
@@ -238,7 +243,11 @@ FEATURE_PARAMS: dict[str, type[BaseModel]] = {
     "modify_parameter": ModifyParameterParams,
 }
 
-ALL_MODELING_PARAMS: dict[str, type[BaseModel]] = {**MODELING_PARAMS, **FEATURE_PARAMS}
+ALL_MODELING_PARAMS: dict[str, type[BaseModel]] = {
+    **MODELING_PARAMS,
+    **FEATURE_PARAMS,
+    **TURNED_PARAMS,
+}
 
 
 def normalize_params(operation: str, params: dict[str, Any]) -> dict[str, Any]:
@@ -249,9 +258,9 @@ def normalize_params(operation: str, params: dict[str, Any]) -> dict[str, Any]:
         CADError: a quantity has no unit or a wrong unit kind.
         pydantic.ValidationError: any other schema violation.
     """
-    if operation in FEATURE_PARAMS:
+    if operation in FEATURE_PARAMS or operation in TURNED_PARAMS:
         return (
-            FEATURE_PARAMS[operation]
+            ALL_MODELING_PARAMS[operation]
             .model_validate(params)
             .model_dump(mode="json", exclude_none=True)
         )

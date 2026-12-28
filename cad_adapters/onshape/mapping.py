@@ -34,6 +34,10 @@ def meters(mm: float) -> float:
 
 def sketch_feature(sketch_id: str, params: dict[str, Any]) -> dict[str, Any]:
     """``BTMSketch-151`` for a normalized ``create_sketch`` payload (rectangles and circles only)."""
+    if params.get("on"):
+        raise _unsupported("A sketch on a chosen face is not supported on Onshape.")
+    if any(item.get("construction") for item in params["geometry"]):
+        raise _unsupported("Construction geometry is not supported on Onshape.")
     if params.get("plane") not in PLANE_NAMES:
         raise _unsupported(
             "Only the XY, XZ and YZ origin planes are supported on Onshape."
@@ -176,7 +180,7 @@ def extrude_feature(
 
 def refuse_unmapped_extrude_options(params: dict[str, Any]) -> None:
     """Reversed, mid-plane and through-all extrudes have no documented JSON: refuse, never approximate."""
-    for key in ("reversed", "midplane", "through_all"):
+    for key in ("reversed", "midplane", "through_all", "up_to"):
         if params.get(key):
             raise _unsupported(
                 f"'{key}' is not supported on Onshape (the public docs show only a blind, one-sided extrude)."

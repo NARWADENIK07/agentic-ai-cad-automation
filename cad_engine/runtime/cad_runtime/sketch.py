@@ -3,6 +3,14 @@
 import math
 
 from .common import BODY_NAME, _Failure
+from .placement import (
+    _axis_vector,
+    _face_name,
+    _one_face,
+    _plane_of_face,
+    _rule_of,
+    _store_rule,
+)
 from .validation import _check, _report
 
 
@@ -44,6 +52,96 @@ def _volume(body):
     return shape.Volume if shape is not None else 0.0
 
 
+def _outline(item):
+    """The pieces of a closed outline and the constraints that make it one shape.
+
+    A piece is ``("line", start, end)`` or ``("arc", start, via, end)`` in sketch mm; every piece starts where the
+    one before it ends.
+    """
+    kind = item["type"]
+    if kind == "polyline":
+        at = (item["start"]["x"], item["start"]["y"])
+        pieces = []
+        for piece in item["segments"]:
+            end = (piece["end"]["x"], piece["end"]["y"])
+            if piece["type"] == "line":
+                pieces.append(("line", at, end))
+            else:
+                pieces.append(("arc", at, (piece["via"]["x"], piece["via"]["y"]), end))
+            at = end
+        return pieces, "Coincident", (), (), ()
+    if kind == "slot":
+        a, b = item["start"], item["end"]
+        r = item["width"] / 2.0
+        length = math.hypot(b["x"] - a["x"], b["y"] - a["y"])
+        ux, uy = (b["x"] - a["x"]) / length, (b["y"] - a["y"]) / length
+
+        def at_end(c, along, side):
+            return (
+                c["x"] + r * (ux * along - uy * side),
+                c["y"] + r * (uy * along + ux * side),
+            )
+
+        p = [at_end(a, 0, -1), at_end(b, 0, -1), at_end(b, 0, 1), at_end(a, 0, 1)]
+        pieces = [
+            ("line", p[0], p[1]),
+            ("arc", p[1], at_end(b, 1, 0), p[2]),
+            ("line", p[2], p[3]),
+            ("arc", p[3], at_end(a, -1, 0), p[0]),
+        ]
+        return pieces, "Tangent", (1, 3), (), ()
+    x, y = item["origin"]["x"], item["origin"]["y"]
+    w, h, r = item["width"], item["height"], item["corner_radius"]
+    d = r * math.sqrt(0.5)
+    left, right, low, high = x + r, x + w - r, y + r, y + h - r
+    pieces = [
+        ("line", (left, y), (right, y)),
+        ("arc", (right, y), (right + d, low - d), (x + w, low)),
+        ("line", (x + w, low), (x + w, high)),
+        ("arc", (x + w, high), (right + d, high + d), (right, y + h)),
+        ("line", (right, y + h), (left, y + h)),
+        ("arc", (left, y + h), (left - d, high + d), (x, high)),
+        ("line", (x, high), (x, low)),
+        ("arc", (x, low), (left - d, low - d), (left, y)),
+    ]
+    return pieces, "Tangent", (1, 3, 5, 7), (0, 4), (2, 6)
+
+
+def _add_outline(sk, item, construction):
+    """Add a polyline, slot or rounded rectangle; return ``(kind, turned round)`` of each piece.
+
+    FreeCAD keeps every arc counter-clockwise: an arc drawn clockwise has its ends exchanged.
+    """
+    import Part
+    import Sketcher
+    import FreeCAD as App
+
+    pieces, joint, equal, level, upright = _outline(item)
+    base = sk.GeometryCount
+    made = []
+    for piece in pieces:
+        points = [App.Vector(p[0], p[1], 0) for p in piece[1:]]
+        turned = False
+        if piece[0] == "line":
+            sk.addGeometry(Part.LineSegment(*points), construction)
+        else:
+            turned = (points[1] - points[0]).cross(points[2] - points[0]).z < 0
+            sk.addGeometry(Part.Arc(*points), construction)
+        made.append((piece[0], turned))
+    C = Sketcher.Constraint
+    for i, (_, turned) in enumerate(made):
+        j = (i + 1) % len(made)
+        end, start = 1 if turned else 2, 2 if made[j][1] else 1
+        sk.addConstraint(C(joint, base + i, end, base + j, start))
+    for i in equal[1:]:
+        sk.addConstraint(C("Equal", base + equal[0], base + i))
+    for i in level:
+        sk.addConstraint(C("Horizontal", base + i))
+    for i in upright:
+        sk.addConstraint(C("Vertical", base + i))
+    return made
+
+
 def _add_geometry(sk, items):
     """Add geometry; return one entry {"kind", "base"} per request item."""
     import Part
@@ -55,15 +153,19 @@ def _add_geometry(sk, items):
     for item in items:
         kind = item["type"]
         base = sk.GeometryCount
+        construction = bool(item.get("construction"))
+        entry = {"kind": kind, "base": base}
         if kind == "line":
             s, e = item["start"], item["end"]
             sk.addGeometry(
-                Part.LineSegment(V(s["x"], s["y"], 0), V(e["x"], e["y"], 0)), False
+                Part.LineSegment(V(s["x"], s["y"], 0), V(e["x"], e["y"], 0)),
+                construction,
             )
         elif kind == "circle":
             c = item["center"]
             sk.addGeometry(
-                Part.Circle(V(c["x"], c["y"], 0), V(0, 0, 1), item["radius"]), False
+                Part.Circle(V(c["x"], c["y"], 0), V(0, 0, 1), item["radius"]),
+                construction,
             )
         elif kind == "arc":
             c = item["center"]
@@ -74,7 +176,7 @@ def _add_geometry(sk, items):
                     math.radians(item["start_angle"]),
                     math.radians(item["end_angle"]),
                 ),
-                False,
+                construction,
             )
         elif kind == "rectangle":
             o, w, h = item["origin"], item["width"], item["height"]
@@ -87,7 +189,8 @@ def _add_geometry(sk, items):
             for i in range(4):
                 a, b = p[i], p[(i + 1) % 4]
                 sk.addGeometry(
-                    Part.LineSegment(V(a[0], a[1], 0), V(b[0], b[1], 0)), False
+                    Part.LineSegment(V(a[0], a[1], 0), V(b[0], b[1], 0)),
+                    construction,
                 )
             for i in range(4):
                 sk.addConstraint(
@@ -99,9 +202,11 @@ def _add_geometry(sk, items):
             sk.addConstraint(Sketcher.Constraint("Horizontal", base + 2))
             sk.addConstraint(Sketcher.Constraint("Vertical", base + 1))
             sk.addConstraint(Sketcher.Constraint("Vertical", base + 3))
+        elif kind in ("polyline", "slot", "rounded_rectangle"):
+            entry["pieces"] = _add_outline(sk, item, construction)
         else:
             raise _Failure("INVALID_PARAMETERS", "Unsupported geometry type.")
-        mapping.append({"kind": kind, "base": base})
+        mapping.append(entry)
     return mapping
 
 
@@ -113,6 +218,12 @@ _REF_TABLE = {
         "bottom": (0, None), "right": (1, None), "top": (2, None), "left": (3, None),
         "sw": (0, 1), "se": (0, 2), "ne": (2, 1), "nw": (3, 1),
     },
+    "slot": {"start": (3, 3), "end": (1, 3), "side": (0, None), "arc": (1, None)},
+    "rounded_rectangle": {
+        "bottom": (0, None), "right": (2, None), "top": (4, None), "left": (6, None),
+        "south": (0, 1), "east": (2, 1), "north": (4, 1), "west": (6, 2),
+        "corner": (1, None),
+    },
 }  # fmt: skip
 
 
@@ -120,7 +231,15 @@ def _ref(mapping, ref):
     """Translate a request reference into (FreeCAD geometry index, point or None)."""
     try:
         entry = mapping[ref["geometry"]]
-        offset, point = _REF_TABLE[entry["kind"]][ref["part"]]
+        if entry["kind"] == "polyline":
+            segment = ref["segment"]
+            kind, turned = entry["pieces"][segment]
+            offset, point = _REF_TABLE[kind][ref["part"]]
+            offset += segment
+            if turned and point in (1, 2):
+                point = 3 - point
+        else:
+            offset, point = _REF_TABLE[entry["kind"]][ref["part"]]
     except (KeyError, IndexError):
         raise _Failure(
             "INVALID_PARAMETERS", "A constraint references a missing geometry part."
@@ -133,7 +252,12 @@ def _add_constraints(sk, mapping, constraints):
     import Sketcher
 
     described = [
-        {"source": "geometry", "type": "rectangle_builtin"}
+        {
+            "source": "geometry",
+            "type": "outline_builtin"
+            if any("pieces" in m for m in mapping)
+            else "rectangle_builtin",
+        }
         for _ in range(sk.ConstraintCount)
     ]
 
@@ -195,6 +319,21 @@ def _add_constraints(sk, mapping, constraints):
                 add(C("Symmetric", g1, p1, g2, p2, g3), source, ctype)
             else:
                 add(C("Symmetric", g1, p1, g2, p2, g3, p3), source, ctype)
+        elif ctype in ("tangent", "perpendicular", "parallel"):
+            (g1, p1), (g2, p2) = _ref(mapping, c["a"]), _ref(mapping, c["b"])
+            word = ctype.capitalize()
+            made = C(word, g1, g2) if p1 is None else C(word, g1, p1, g2, p2)
+            add(made, source, ctype)
+        elif ctype == "angle":
+            g1, turn = _ref(mapping, c["a"])[0], math.radians(c["value"])
+            if c.get("b") is None:
+                made = C("Angle", g1, turn)
+            else:
+                made = C("Angle", g1, _ref(mapping, c["b"])[0], turn)
+            add(made, source, ctype, c["name"])
+        elif ctype == "point_on_object":
+            (g1, p1), (g2, _) = _ref(mapping, c["a"]), _ref(mapping, c["b"])
+            add(C("PointOnObject", g1, p1, g2), source, ctype)
         elif ctype == "fix":
             g, p = _ref(mapping, c["a"])
             if p is None:
@@ -312,7 +451,7 @@ def _sketch_summary(sk, solver):
         plane = {v: k for k, v in _PLANE_ROLES.items()}.get(
             getattr(support, "Role", ""), support.Name
         )
-    return {
+    summary = {
         "plane": plane,
         "plane_offset_mm": sk.AttachmentOffset.Base.z,
         "geometry_count": sk.GeometryCount,
@@ -320,6 +459,17 @@ def _sketch_summary(sk, solver):
         "dimensions": _dimensions(sk),
         "solver": solver,
     }
+    angles = {
+        c.Name: math.degrees(c.Value)
+        for c in sk.Constraints
+        if c.Name and c.Type == "Angle"
+    }
+    if angles:
+        summary["angles_deg"] = angles
+    rule = _rule_of(sk)
+    if rule is not None:
+        summary["on"] = rule["on"]
+    return summary
 
 
 def _op_create_sketch(App, doc, params, ctx):
@@ -329,15 +479,21 @@ def _op_create_sketch(App, doc, params, ctx):
     if doc.getObject(sketch_id) is not None:
         raise _Failure("CONFLICT", "An object named %r already exists." % sketch_id)
     body = _get_body(doc, create=True)
-    plane = _resolve_plane(doc, body, params["plane"])
+    rule = params.get("on")
+    if rule is None:
+        plane, offset = params["plane"], params.get("plane_offset")
+    else:
+        _, at = _one_face(App, _body_solid(body), rule, ctx["linear_tol"], sketch_id)
+        plane, offset = _plane_of_face(rule, at)
+    plane = _resolve_plane(doc, body, plane)
     sk = body.newObject("Sketcher::SketchObject", sketch_id)
     sk.Label = sketch_id
     sk.AttachmentSupport = [(plane, "")]
     sk.MapMode = "FlatFace"
-    if params.get("plane_offset"):
-        sk.AttachmentOffset = App.Placement(
-            App.Vector(0, 0, params["plane_offset"]), App.Rotation()
-        )
+    if offset:
+        sk.AttachmentOffset = App.Placement(App.Vector(0, 0, offset), App.Rotation())
+    if rule is not None:
+        _store_rule(sk, {"on": rule})
     mapping = _add_geometry(sk, params["geometry"])
     described = _add_constraints(sk, mapping, params.get("constraints", []))
     solver = _solver_status(sk, described)
@@ -367,7 +523,8 @@ def _op_create_sketch(App, doc, params, ctx):
     }
 
 
-def _profile_area(sk):
+def _profile_of(sk):
+    """The closed profile of ``sk`` as one face in the coordinates of the part."""
     import Part
 
     wires = [w for w in sk.Shape.Wires]
@@ -375,7 +532,57 @@ def _profile_area(sk):
         raise _Failure("VALIDATION_FAILED", "The sketch has no closed profile.")
     if any(not w.isClosed() for w in wires):
         raise _Failure("VALIDATION_FAILED", "The sketch profile is not closed.")
-    return Part.makeFace(wires, "Part::FaceMakerBullseye").Area
+    return Part.makeFace(wires, "Part::FaceMakerBullseye")
+
+
+def _profile_area(sk):
+    return _profile_of(sk).Area
+
+
+def _looks_away(App, sk):
+    """True when ``sk`` stands on a face by a rule and its normal points into the part.
+
+    The local axes of such a sketch stay along the positive global ones, so a pad has to go the other way.
+    """
+    rule = _rule_of(sk)
+    if rule is None:
+        return False
+    sign = 1.0 if rule["on"]["normal"][0] == "+" else -1.0
+    out = _axis_vector(App, rule["on"]["normal"][1]) * sign
+    return sk.Placement.Rotation.multVec(App.Vector(0, 0, 1)).dot(out) < 0
+
+
+def _aim_at_face(App, sk, coordinate, rule, owner, tol):
+    """Signed distance (mm, along the global axis) from the plane of ``sk`` to a parallel face, and that axis."""
+    axis = _axis_vector(App, rule["normal"][1])
+    if abs(sk.Placement.Rotation.multVec(App.Vector(0, 0, 1)).dot(axis)) < 1.0 - 1e-9:
+        raise _Failure(
+            "INVALID_OPERATION",
+            "The face that %r should reach is not parallel to its sketch." % owner,
+            {"reason": "face_not_parallel", "feature_id": owner},
+        )
+    distance = coordinate - sk.Placement.Base.dot(axis)
+    if abs(distance) <= tol:
+        raise _Failure(
+            "INVALID_OPERATION",
+            "The sketch of %r lies on the face it should reach." % owner,
+            {"reason": "face_on_sketch", "feature_id": owner},
+        )
+    return distance, axis
+
+
+def _reach(App, feature, rule):
+    """Where the material of ``feature`` ends (mm on the axis of ``rule``), measured on its own shape."""
+    box = feature.AddSubShape.BoundBox
+    axis = rule["up_to"]["normal"][1]
+    ends = {"X": (box.XMin, box.XMax), "Y": (box.YMin, box.YMax), "Z": (box.ZMin, box.ZMax)}  # fmt: skip
+    return ends[axis][1 if rule["side"] > 0 else 0]
+
+
+def _exact_change(before, tool, adds):
+    """Volume (mm^3) that adding or cutting ``tool`` has to change, calculated apart from PartDesign."""
+    shared = tool.common(before).Volume if before is not None else 0.0
+    return tool.Volume - shared if adds else shared
 
 
 def _require_solved_sketch(doc, body, sketch_id):
@@ -401,6 +608,7 @@ def _extrude(App, doc, params, ctx, kind):
     sk = _require_solved_sketch(doc, body, params["sketch_id"])
     area = _profile_area(sk)
     before = _volume(body)
+    up_to, exact_volume = params.get("up_to"), None
     if kind == "pocket" and before <= 0:
         raise _Failure(
             "INVALID_OPERATION", "A pocket needs an existing solid; add a pad first."
@@ -412,12 +620,28 @@ def _extrude(App, doc, params, ctx, kind):
     )
     feature.Label = params["feature_id"]
     feature.Profile = sk
-    if params.get("through_all"):
+    reverse = bool(params.get("reversed")) != _looks_away(App, sk)
+    if up_to:
+        base = feature.BaseFeature
+        solid = base.Shape if base is not None else None
+        face, at = _one_face(App, solid, up_to, ctx["linear_tol"], feature.Name)
+        distance, axis = _aim_at_face(
+            App, sk, at, up_to, feature.Name, ctx["linear_tol"]
+        )
+        ahead = sk.Placement.Rotation.multVec(App.Vector(0, 0, 1)).dot(axis) * distance
+        reverse = (ahead < 0) == (kind == "pad")
+        tool = _profile_of(sk).extrude(axis * distance)
+        exact_volume = _exact_change(solid, tool, kind == "pad")
+        feature.Type = "UpToFace"
+        feature.UpToFace = (base, [_face_name(solid, face)])
+        rule = {"up_to": up_to, "side": 1 if distance > 0 else -1}
+        _store_rule(feature, rule)
+    elif params.get("through_all"):
         feature.Type = "ThroughAll"
     else:
         feature.Type = "Length"
         feature.Length = params["length"]
-    feature.Reversed = bool(params.get("reversed"))
+    feature.Reversed = reverse
     feature.Midplane = bool(params.get("midplane"))
     doc.recompute()
 
@@ -471,7 +695,22 @@ def _extrude(App, doc, params, ctx, kind):
             )
         )
         vol_tol = max(abs(area) * params.get("length", 0.0), 1.0) * ctx["volume_rel"]
-        if kind == "pad":
+        if up_to:
+            delta = after - before if kind == "pad" else before - after
+            vol_tol = max(tool.Volume, 1.0) * ctx["volume_rel"]
+            passed = delta > vol_tol and abs(delta - exact_volume) <= vol_tol
+            name = "volume_added" if kind == "pad" else "volume_removed"
+            checks.append(
+                _check(name, "volume", exact_volume, delta, vol_tol, "mm^3", passed)
+            )
+            end = _reach(App, feature, rule)
+            passed = abs(end - at) <= ctx["linear_tol"]
+            checks.append(
+                _check(
+                    "end_on_face", "dimension", at, end, ctx["linear_tol"], "mm", passed
+                )  # fmt: skip
+            )
+        elif kind == "pad":
             delta = after - before
             maximum = area * params["length"]
             exact = before <= 0

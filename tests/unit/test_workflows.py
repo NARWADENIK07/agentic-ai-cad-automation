@@ -35,7 +35,7 @@ def code(exc: pytest.ExceptionInfo[CADError]) -> ErrorCode:
     return exc.value.code
 
 
-def test_the_registry_is_exactly_the_ten_creation_and_modeling_operations() -> None:
+def test_the_registry_is_exactly_the_creation_and_modeling_operations() -> None:
     assert set(WORKFLOW_OPERATIONS) == {
         "create_box",
         "create_cylinder",
@@ -47,6 +47,9 @@ def test_the_registry_is_exactly_the_ten_creation_and_modeling_operations() -> N
         "add_hole",
         "create_fillet",
         "create_chamfer",
+        "create_datum_plane",
+        "add_revolve",
+        "add_groove",
     }
 
 

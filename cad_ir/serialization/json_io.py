@@ -8,23 +8,26 @@ from typing import Any
 from pydantic import ValidationError
 
 from cad_ir.models.assembly import ASSEMBLY_SCHEMA_VERSION, AssemblyIR
+from cad_ir.models.base import PART_SCHEMA_VERSION_03
 from cad_ir.models.ir import CADIR
+from cad_ir.models.part import PartIR
 from common.errors import CADError, ErrorCode
 
 
 def parse_cad_ir(data: Any) -> CADIR | AssemblyIR:
-    """Validate a dict into a ``CADIR`` (schema 0.1, a part) or an ``AssemblyIR`` (0.2, an assembly).
+    """Validate a dict into a ``CADIR`` (schema 0.1, a part), an ``AssemblyIR`` (0.2, an assembly) or a
+    ``PartIR`` (0.3, a part with the wider vocabulary; it is a ``CADIR`` too).
 
     Raises:
         CADError: ``CAD_IR_INVALID`` with ``details.problems`` (path and reason per problem;
             no input values are echoed).
     """
-    model = (
-        AssemblyIR
-        if isinstance(data, dict)
-        and data.get("schema_version") == ASSEMBLY_SCHEMA_VERSION
-        else CADIR
-    )
+    version = data.get("schema_version") if isinstance(data, dict) else None
+    model: type[CADIR] | type[AssemblyIR] = CADIR
+    if version == ASSEMBLY_SCHEMA_VERSION:
+        model = AssemblyIR
+    elif version == PART_SCHEMA_VERSION_03:
+        model = PartIR
     try:
         return model.model_validate(data)
     except ValidationError as exc:

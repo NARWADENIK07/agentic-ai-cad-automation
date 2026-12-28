@@ -43,6 +43,9 @@ What does not work yet or has not been checked, in plain words. The security reg
   The FreeCAD window can very rarely crash while the studio is drawing in it; the studio then reports the step as failed; restart FreeCAD and try again.
 - **Holes behind each other:** a hole drilled through two flanges counts as two holes. A drawing gives the dimensions once and lists the other hole as skipped.
   A drawing made before this was corrected can be refused at export if it groups such a hole with others; make the drawing again.
+- **Sketches on a face that the studio finds by a rule** (for example "the top face"): the rule must fit exactly one face. When a change makes it fit
+  none or two, the change is refused and nothing is saved. A top face cut in two by a slot counts as two. The chat does not make such parts,
+  revolved parts or grooves yet; they come from CAD-IR 0.3 and the operations.
 - **Imported geometry:** recognised holes and extrusions are guesses. Multi-solid STEP is one shape; IGES must close one shell.
 - **Change requests:** several lengths fit in one request ("length 120 mm, width 80 mm, height 40 mm"): one plan, one approval,
   one revision, and nothing is saved when one of them fails. Plain size words work on boxes and plates the studio made; for other

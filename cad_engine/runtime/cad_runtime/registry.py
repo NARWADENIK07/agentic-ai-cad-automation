@@ -22,7 +22,9 @@ from .features import (
     _op_modify_parameter,
 )
 from .inspection import _op_inspect_document, _op_inspect_shape
+from .planes import _op_create_datum_plane
 from .sketch import _op_add_pad, _op_add_pocket, _op_create_sketch
+from .turned import _op_add_groove, _op_add_revolve
 
 
 MODEL_HANDLERS = {
@@ -34,6 +36,9 @@ MODEL_HANDLERS = {
     "create_fillet": _op_create_fillet,
     "create_chamfer": _op_create_chamfer,
     "modify_parameter": _op_modify_parameter,
+    "create_datum_plane": _op_create_datum_plane,
+    "add_revolve": _op_add_revolve,
+    "add_groove": _op_add_groove,
     "create_assembly": _op_create_assembly,
     "insert_component": _op_insert_component,
     "place_component": _op_place_component,
@@ -70,6 +75,9 @@ _BATCH_OPERATIONS = (
     "create_fillet",
     "create_chamfer",
     "modify_parameter",
+    "create_datum_plane",
+    "add_revolve",
+    "add_groove",
     "create_drawing",
     "add_view",
     "add_section_view",

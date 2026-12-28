@@ -91,6 +91,30 @@ def _q(q: Any) -> str:
     return _n(q["value"]) if isinstance(q, dict) else _n(q)
 
 
+_AXIS_WORDS = {
+    "sketch_x": "the sketch's x axis",
+    "sketch_y": "the sketch's y axis",
+    "construction_line": "its construction line",
+}
+
+
+def _face(rule: dict[str, Any]) -> str:
+    at = rule["at"]
+    if at == "max":
+        return f"the outermost {rule['normal']} face"
+    if at == "min":
+        return f"the innermost {rule['normal']} face"
+    return f"the {rule['normal']} face at {_q(at['offset'])} mm"
+
+
+def _where(params: dict[str, Any]) -> str:
+    if params.get("on"):
+        return _face(params["on"])
+    offset = params.get("plane_offset")
+    shift = f" shifted by {_q(offset)} mm" if offset and float(_q(offset)) else ""
+    return f"the {params.get('plane', 'XY')} plane{shift}"
+
+
 def describe(operation: str, params: dict[str, Any]) -> str:
     """One human-readable sentence for a planned operation. Never invents numbers."""
     if operation == "create_box":
@@ -99,12 +123,45 @@ def describe(operation: str, params: dict[str, Any]) -> str:
         return f"Create a cylinder of diameter {_n(2 * float(params['radius']['value']))} mm and height {_q(params['height'])} mm."
     if operation == "create_sketch":
         geometry = params["geometry"][0]
+        if (
+            params.get("on")
+            or len(params["geometry"]) > 1
+            or geometry["type"] not in ("rectangle", "circle")
+        ):
+            shapes = ", ".join(
+                ("construction " if g.get("construction") else "")
+                + g["type"].replace("_", " ")
+                for g in params["geometry"][:8]
+            )
+            more = len(params["geometry"]) - 8
+            return (
+                f"Sketch on {_where(params)}: {shapes}{f' and {more} more' if more > 0 else ''}, "
+                f"with {len(params.get('constraints', []))} constraints."
+            )
         if geometry["type"] == "rectangle":
             return (
                 f"Sketch a {_q(geometry['width'])} × {_q(geometry['height'])} mm rectangle on the {params.get('plane', 'XY')} plane, "
                 f"lower-left corner at ({_q(geometry['origin']['x'])}, {_q(geometry['origin']['y'])}) mm, fixed and fully dimensioned."
             )
         return f"Sketch a circle of radius {_q(geometry['radius'])} mm."
+    if operation == "create_datum_plane":
+        base = (
+            _face(params["on"]) if params.get("on") else f"the {params['plane']} plane"
+        )
+        tilt = params.get("tilt")
+        turn = (
+            f", turned by {_q(tilt['angle'])}° about its {tilt['axis']} axis"
+            if tilt
+            else ""
+        )
+        return f"Place a datum plane {_q(params['offset'])} mm from {base}{turn}."
+    if operation in ("add_revolve", "add_groove"):
+        verb = "Revolve" if operation == "add_revolve" else "Cut a groove from"
+        back = ", in the reverse direction" if params.get("reversed") else ""
+        return f"{verb} sketch '{params['sketch_id']}' by {_q(params['angle'])}° about {_AXIS_WORDS[params['axis']]}{back}."
+    if operation in ("add_pad", "add_pocket") and params.get("up_to"):
+        verb = "Pad" if operation == "add_pad" else "Cut a pocket from"
+        return f"{verb} sketch '{params['sketch_id']}' up to {_face(params['up_to'])}."
     if operation == "add_pad":
         return f"Pad sketch '{params['sketch_id']}' by {_q(params['length'])} mm."
     if operation == "add_pocket":

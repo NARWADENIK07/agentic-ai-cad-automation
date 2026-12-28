@@ -307,7 +307,7 @@ def propose_views(
                 status="needs_input",
                 reason=(
                     f"pocket {pocket.get('name') or pocket.get('id')} ({params.get('type', 'unknown')}, "
-                    f"{params.get('length_mm')} mm) may hide its floor; its position is not in the inspection"
+                    f"{'up to a face' if params.get('up_to') else str(params.get('length_mm')) + ' mm'}) may hide its floor; its position is not in the inspection"
                 ),
                 feature=pocket.get("id"),
                 missing=["pocket_position"],
