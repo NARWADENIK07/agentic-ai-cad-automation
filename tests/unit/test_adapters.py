@@ -91,6 +91,7 @@ def test_capabilities_come_from_the_probe_not_from_constants():
         "drawing": False,
         "preview_mesh": True,
         "feature_recognition": True,
+        "batched_runtime": True,
         # D-048 (C8): this probe has no TechDraw, so no drawing feature is advertised.
         "drawing_hidden_lines": False,
         "drawing_sections": False,
