@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 import threading
 import time
 from pathlib import Path
@@ -12,7 +13,7 @@ import pytest
 from cad_engine.executor import batch
 from cad_engine.executor.batch import BatchCall
 from cad_engine.executor.primitives import PrimitiveExecutor
-from cad_engine.executor.process import LaunchResult
+from cad_engine.executor.process import LaunchResult, SubprocessLauncher
 from common.cancellation import CancelToken, use_call_timeout, use_token
 from common.errors import CADError, ErrorCode
 from common.ids import IdPrefix, new_id
@@ -332,6 +333,34 @@ def test_a_slow_caller_costs_the_next_step_nothing(tmp_path) -> None:
     ex = executor(tmp_path, {}, timeout_seconds=2.0)
     out = ex.execute_batch(chain(3), lambda k, e: time.sleep(2.2 if k == 0 else 0))
     assert [e.ok for e in out] == [True] * 3
+
+
+def test_a_process_that_ended_while_the_caller_was_busy_was_in_time(tmp_path) -> None:
+    """Step 1 still runs when the caller gets result 0; all is done long before the caller is."""
+    ex = executor(tmp_path, {1: "slow"}, timeout_seconds=2.0)
+    out = ex.execute_batch(chain(3), lambda k, e: time.sleep(2.5 if k == 0 else 0))
+    assert [e.ok for e in out] == [True] * 3
+
+
+@pytest.mark.parametrize(("limit", "late"), [(0.4, True), (3.0, False)])
+def test_an_end_that_nobody_saw_is_measured_and_not_forgiven(
+    tmp_path, limit, late
+) -> None:
+    """The process ends 1 s after the last result, while the caller is busy for 1.5 s."""
+    calls: list[float] = []
+
+    def watch() -> float:
+        if not calls:
+            calls.append(time.perf_counter())
+            time.sleep(1.5)
+        return calls[0]
+
+    command = [sys.executable, "-c", "import time; time.sleep(1)"]
+    result = SubprocessLauncher().launch(
+        command, env={}, cwd=tmp_path, timeout_seconds=limit, watch=watch
+    )
+    assert result.timed_out is late
+    assert result.returncode == (None if late else 0)
 
 
 # ---- cancel

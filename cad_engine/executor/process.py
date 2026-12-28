@@ -23,6 +23,7 @@ MAX_CAPTURE_CHARS = 4000
 # F30-02: a CAD process that writes more than this to one stream is stopped; only a short tail is ever kept in memory.
 MAX_STREAM_BYTES = 64 * 1024 * 1024
 _TAIL_BYTES = 64 * 1024
+_POLL_SECONDS = 0.02  # how often a running process is looked at
 _SECRET_RE = re.compile(
     r"(?i)\b(api[_-]?key|token|secret|password|authorization)\b(\s*[=:]\s*)\S+"
 )
@@ -136,6 +137,7 @@ class _BoundedReader(threading.Thread):
         super().__init__(daemon=True)
         self.pipe, self.tail, self.total = pipe, bytearray(), 0
         self.exceeded = threading.Event()
+        self.ended: float | None = None  # when the process closed the pipe
 
     def run(self) -> None:
         try:
@@ -148,6 +150,7 @@ class _BoundedReader(threading.Thread):
                     self.exceeded.set()
         except (OSError, ValueError):  # the pipe was closed under us after a kill
             pass
+        self.ended = time.perf_counter()
 
     def text(self) -> str:
         return bytes(self.tail[-_TAIL_BYTES:]).decode("utf-8", errors="replace")
@@ -247,6 +250,13 @@ class SubprocessLauncher:
                     raise
                 if progress is not None:
                     deadline = progress + timeout_seconds
+                if proc.poll() is not None:
+                    # It ended while ``watch`` was busy: what counts is when it ended, not when this was noticed.
+                    for reader in readers:
+                        reader.join(timeout=5)
+                    ended = max(r.ended or time.perf_counter() for r in readers)
+                    timed_out = ended > deadline + _POLL_SECONDS
+                    break
             reason = token.stop_reason() if token else None
             flooded = any(r.exceeded.is_set() for r in readers)
             if reason is not None or flooded or time.perf_counter() >= deadline:
@@ -256,7 +266,7 @@ class SubprocessLauncher:
                 if not kill_process_tree(proc):
                     logger.error("could not kill FreeCAD process %s", proc.pid)
                 break
-            time.sleep(0.02)
+            time.sleep(_POLL_SECONDS)
         try:
             proc.wait(timeout=10)
         except subprocess.TimeoutExpired:
