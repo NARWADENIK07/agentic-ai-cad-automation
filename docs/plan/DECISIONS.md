@@ -1902,3 +1902,22 @@ Status: Accepted by the owner in chat on 2026-12-28 (points 1 to 4) · Date: 202
 **Consequences.** The person who uses the live view installs the add-on again once. Top-level names must stay unique in the package, because the macro export joins its modules into one file (tested). A new operation goes into the module of its domain and into `registry.py`.
 
 **Contract (1.49).** C13, C23. No new error code, no migration, no change of the API schema.
+
+## D-088 F37: a chain of steps runs in one FreeCAD process (protocol v2)
+Status: **Proposed, approval of the owner pending** (points 1 to 8). Accepted earlier, in chat on 2026-12-28: the document stays open between chained steps (in point 2), and the 2.5× mark for the three-step plate plan · Date: 2026-12-28 · Feature: F37, session 2
+
+**Context.** Every operation starts its own FreeCAD process. The flagship drawing takes 25 calls and 8.5 s, most of it process starts and reopening the document. The trial of 2026-12-28 gave the same answers for every step in one process (`features/F37_runtime-v2.md`, section 1).
+
+**Decision.**
+1. **Protocol v2 (C13).** `request.json` has `protocol_version: 2`, `workspace_root`, `tolerances` and 1 to 200 `steps`, each with the fields of a v1 call. The runtime appends one line per finished step to `results.jsonl`, `{step, response}` with a v1 response, and ends with `{end: true}`. It stops at the first failure. Protocol v1 stays, unchanged, for single calls.
+2. **Documents.** Every step saves its own new document, as today. The document stays open only when the next step reads exactly the file that this step wrote; otherwise it is closed. A line is written only after TechDraw has been waited for again and the document was closed or kept, so a wait that fails there still fails its own step. After a failed wait only the files of that step are removed and the process ends.
+3. **When a step counts.** Each result passes the v1 checks (C14 report, document exists and can be read) when it arrives and then gets its idempotency record. The result of the last step is held back until the process has ended with exit code 0. Without an `end` line, or with another exit code, the first step without an accepted result is `CAD_PROCESS_FAILED` with `details.step`.
+4. **Stopping.** The time limit holds for each step and starts again at each result; the first step includes the start of FreeCAD. A cancel, the time limit or an exception of the caller kills the process tree. Accepted steps stay.
+5. **What is batched.** Only Body operations and drawing operations that write a document. Primitives, assemblies, inspection and export keep a process of their own, so the final check of a plan or drawing always reads the saved file in a new process.
+6. **C7, C8.** Optional protocol `BatchExecutor.execute_batch(operations, on_result=None)`, one envelope for each step that ran. Feature `batched_runtime` is true for `freecad` and false for every other adapter. The bridge passes on the features of the FreeCAD behind it, so it sets this one to false itself. A caller batches only when the adapter has the protocol and reports the feature; otherwise it runs step by step as today.
+7. **Same records.** Attempts, audit rows, stages and errors are those of a run step by step. A step with invalid parameters does not stop the steps before it: they run, then it fails, as today.
+8. **One visible difference.** FreeCAD starts the next step at once, while the app still handles the result before it. `on_stage` in a drawing build can therefore be called shortly after the first step of that stage has begun. If it raises, that step is killed and nothing of it is kept.
+
+**Consequences.** `runtime_sha256` covers every runtime file (D-087), so the live add-on must be installed again after this session too. The bridge, the live window, Onshape and the dry run of a change get no faster.
+
+**Contract (1.50, only after the owner's approval).** C7, C8, C13. No new error code, no migration, no change of the API schema.
