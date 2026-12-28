@@ -38,7 +38,7 @@ reports at runtime (CONTRACTS C8). Do not edit by hand. `—` means unsupported.
 
 ## freecad
 
-Features: assembly=True, assembly_joints=['fixed', 'revolute', 'slider'], drawing=True, drawing_details=True, drawing_dxf=True, drawing_hidden_lines=True, drawing_sections=True, feature_recognition=True, preview_mesh=True, sketch_constraints=True
+Features: assembly=True, assembly_joints=['fixed', 'revolute', 'slider'], batched_runtime=True, drawing=True, drawing_details=True, drawing_dxf=True, drawing_hidden_lines=True, drawing_sections=True, feature_recognition=True, preview_mesh=True, sketch_constraints=True
 Export formats: FCStd, STEP, IGES, STL. Import formats: FCStd, STEP, IGES.
 
 | Operation | Level | Why |
@@ -49,7 +49,7 @@ Export formats: FCStd, STEP, IGES, STL. Import formats: FCStd, STEP, IGES.
 
 ## onshape
 
-Features: assembly=False, bounding_box=False, cloud=True, drawing=False, feature_recognition=False, preview_mesh=False, sketch_constraints=False
+Features: assembly=False, batched_runtime=False, bounding_box=False, cloud=True, drawing=False, feature_recognition=False, preview_mesh=False, sketch_constraints=False
 Export formats: STEP. Import formats: none.
 
 | Operation | Level | Why |

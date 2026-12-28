@@ -163,6 +163,20 @@
 | 133 drawing tests on FreeCAD | `pytest -m freecad` on `tests/adapters/test_drawing*freecad.py`, `tests/adapters/test_techdraw_wait_freecad.py` and `tests/api/test_drawing*freecad.py`, one part at a time |
 | Fixtures `f9b43b63fd60db1b` | first 16 digits of the SHA-256 of the `sha256sum` list of the **40 files that `tests/fixtures` had at `F33-done`**, in `en_US.UTF-8` order: `git ls-tree -r --name-only F33-done tests/fixtures \| sort \| xargs -d '\n' sha256sum \| sha256sum`. F34 and F35 added three files; all 43 give `3915dca9f90182e2` |
 
+### Results of session 2 on real FreeCAD (2026-12-28)
+
+Code as at `38d5980`, Linux, FreeCAD 1.1.4 (Snap), run by the owner from a terminal labelled `unconfined`. **Windows is not verified.**
+
+| What | Result |
+|---|---|
+| FreeCAD suite without window tests, batching off | 323 passed, 1 known skip; of these 133 drawing tests |
+| The same, batching on | 323 passed, 1 known skip; of these 133 drawing tests |
+| Drawing tests as the product runs | 133 passed |
+| Pinned drawing checks | 111 passed |
+| Fixtures, database checksum | `f9b43b63fd60db1b`, `9fad45d19022fc1d` (unchanged) |
+| Cancel, crash of FreeCAD and failed TechDraw wait in the middle of a batch | passed |
+| Capability matrix | only `batched_runtime` is new |
+
 ### Acceptance criteria
 
 - The FreeCAD suite passes in both modes on Linux; no geometry difference; the marks of the non-functional requirements are met in the report.
