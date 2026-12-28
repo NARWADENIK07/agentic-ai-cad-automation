@@ -3,8 +3,8 @@
     python scripts/install_freecad_addon.py                    # asks FreeCAD where its folder is
     python scripts/install_freecad_addon.py --mod-dir <folder> # for another FreeCAD, such as an AppImage
 
-Copies ``freecad_addon/CADStudioLive`` and the app's handler file ``freecad_runtime.py``. Only a folder of this add-on
-is ever replaced. Run it again after every update of the app, then restart FreeCAD.
+Copies ``freecad_addon/CADStudioLive`` and the app's handler files: ``freecad_runtime.py`` and ``cad_runtime/``. Only a
+folder of this add-on is ever replaced. Run it again after every update of the app, then restart FreeCAD.
 """
 
 from __future__ import annotations
@@ -19,10 +19,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from backend.app.core.environment_check import find_freecad_cmd  # noqa: E402
-from cad_engine.executor.primitives import RUNTIME_SCRIPT  # noqa: E402
 from cad_engine.executor.process import (  # noqa: E402
     SubprocessLauncher,
     cad_process_environment,
+)
+from cad_engine.executor.runtime_files import (  # noqa: E402
+    RUNTIME_SCRIPT,
+    runtime_files,
 )
 
 ADDON = ROOT / "freecad_addon" / "CADStudioLive"
@@ -57,7 +60,10 @@ def install(mod_dir: Path) -> Path:
     new = mod_dir / f".{ADDON.name}.{os.getpid()}.new"
     shutil.copytree(ADDON, new, ignore=shutil.ignore_patterns("__pycache__"))
     try:
-        shutil.copyfile(RUNTIME_SCRIPT, new / "cadstudio_live" / "freecad_runtime.py")
+        for file in runtime_files():
+            copy = new / "cadstudio_live" / file.relative_to(RUNTIME_SCRIPT.parent)
+            copy.parent.mkdir(exist_ok=True)
+            shutil.copyfile(file, copy)
         if target.exists():
             shutil.rmtree(target)
         new.replace(target)

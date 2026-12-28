@@ -8,7 +8,6 @@ the models below. Neither the token nor a path is ever logged or put in a messag
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import socket
@@ -20,7 +19,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from cad_engine.executor.primitives import RUNTIME_SCRIPT
+from cad_engine.executor.runtime_files import runtime_digest
 from common.cancellation import current_token
 from common.errors import CADError, ErrorCode
 from common.results import Warning
@@ -122,8 +121,8 @@ def live_home() -> Path:
 
 
 def runtime_sha256() -> str:
-    """SHA-256 of the app's own handler file; the add-on must have the same one."""
-    return hashlib.sha256(RUNTIME_SCRIPT.read_bytes()).hexdigest()
+    """Digest of the app's own handler files; the add-on must have the same ones."""
+    return runtime_digest()
 
 
 def _unavailable(message: str = START_TEXT, **details: Any) -> CADError:

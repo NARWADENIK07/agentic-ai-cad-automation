@@ -21,13 +21,21 @@ def live_home():
 
 
 def load_runtime():
-    """The handlers and the SHA-256 of their file, read before the import."""
-    with open(RUNTIME_FILE, "rb") as handle:
-        digest = hashlib.sha256(handle.read()).hexdigest()
+    """The handlers and the digest of their files, read before the import.
+
+    The same rule as ``runtime_digest`` in the app's ``cad_engine/executor/runtime_files.py``.
+    """
+    package = os.path.join(os.path.dirname(RUNTIME_FILE), "cad_runtime")
+    names = sorted(n for n in os.listdir(package) if n.endswith(".py"))
+    digest = hashlib.sha256()
+    for path in [RUNTIME_FILE] + [os.path.join(package, n) for n in names]:
+        with open(path, "rb") as handle:
+            content = hashlib.sha256(handle.read()).digest()
+        digest.update(os.path.basename(path).encode("utf-8") + b"\0" + content)
     spec = importlib.util.spec_from_file_location("cadstudio_runtime", RUNTIME_FILE)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module, digest
+    return module, digest.hexdigest()
 
 
 def write_session(path, port, token):

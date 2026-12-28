@@ -25,7 +25,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from backend.app.core.environment_check import PROJECT_ROOT, find_freecad_cmd
+from backend.app.core.environment_check import find_freecad_cmd
 from cad_engine.executor.process import (
     LaunchResult,
     ProcessLauncher,
@@ -37,9 +37,11 @@ from cad_engine.executor.protocol import (
     REQUEST_ENV_VAR,
     REQUEST_FILE_NAME,
     RESPONSE_FILE_NAME,
+    RUNTIME_PATH_ENV_VAR,
     RuntimeRequest,
     RuntimeResponse,
 )
+from cad_engine.executor.runtime_files import RUNTIME_SCRIPT
 from cad_engine.schemas.assembly import (
     ASSEMBLY_NEW_DOCUMENT,
     ASSEMBLY_OPERATIONS,
@@ -106,7 +108,6 @@ from common.logging import get_logger, log_context
 from common.results import Diagnostics, ResultEnvelope, Warning
 from common.units import parse_quantity
 
-RUNTIME_SCRIPT = PROJECT_ROOT / "cad_engine" / "runtime" / "freecad_runtime.py"
 PRIMITIVE_OPERATIONS = ("create_box", "create_cylinder", "create_sphere", "create_cone")
 # F03 modeling operations edit a PartDesign Body: they read a source document and
 # write a new one (``create_sketch`` may start from nothing). ``inspect_document``
@@ -990,6 +991,7 @@ class PrimitiveExecutor:
         request_file.write_text(request.model_dump_json(), encoding="utf-8")
         env = cad_process_environment()
         env[REQUEST_ENV_VAR] = str(request_file)
+        env[RUNTIME_PATH_ENV_VAR] = str(RUNTIME_SCRIPT.parent)
         try:
             result = self.launcher.launch(
                 [str(self.freecad_cmd), str(RUNTIME_SCRIPT)],

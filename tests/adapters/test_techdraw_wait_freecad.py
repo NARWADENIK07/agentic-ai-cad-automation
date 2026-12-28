@@ -18,6 +18,7 @@ import pytest
 from backend.app.core.environment_check import OUTPUT_DIR
 from cad_engine.executor import primitives
 from cad_engine.executor.primitives import PrimitiveExecutor
+from cad_engine.executor.runtime_files import RUNTIME_SCRIPT, runtime_files
 from common.errors import ErrorCode
 from tests.adapters.test_drawing_freecad import pos
 from tests.adapters.test_features_freecad import run
@@ -109,13 +110,16 @@ def test_a_refused_step_keeps_its_real_reason(bench, order) -> None:
 
 def _patched_runtime(ex, monkeypatch, *changes: tuple[str, str]) -> None:
     """Run a changed copy of the runtime, so that the product has no switch for tests."""
-    source = primitives.RUNTIME_SCRIPT.read_text(encoding="utf-8")
+    folder = Path(ex.workspace_root) / f"runtime_{uuid.uuid4().hex}"
+    sources = {p: p.read_text(encoding="utf-8") for p in runtime_files()}
     for old, new in changes:
-        assert source.count(old) == 1, old
-        source = source.replace(old, new)
-    path = Path(ex.workspace_root) / f"runtime_{uuid.uuid4().hex}.py"
-    path.write_text(source, encoding="utf-8")
-    monkeypatch.setattr(primitives, "RUNTIME_SCRIPT", path)
+        assert sum(text.count(old) for text in sources.values()) == 1, old
+        sources = {p: text.replace(old, new) for p, text in sources.items()}
+    for path, text in sources.items():
+        copy = folder / path.relative_to(RUNTIME_SCRIPT.parent)
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        copy.write_text(text, encoding="utf-8")
+    monkeypatch.setattr(primitives, "RUNTIME_SCRIPT", folder / RUNTIME_SCRIPT.name)
 
 
 def _files(ex) -> set[Path]:

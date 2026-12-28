@@ -7,7 +7,6 @@ from typing import get_args
 
 import pytest
 
-from cad_engine.executor.primitives import RUNTIME_SCRIPT
 from cad_engine.schemas.drawing import (
     DRAWING_EXPORT_FORMATS,
     ExportDrawingParams,
@@ -15,6 +14,7 @@ from cad_engine.schemas.drawing import (
 )
 from common.errors import ErrorCode
 from engineering.drawing_engine import plan_dimensions
+from tests.unit.runtime_source import runtime_tree
 from tests.unit.test_adapters import connected_freecad, mock
 from tests.unit.test_drawing_adapters import MODULES, call
 from tests.unit.test_drawing_engine import plate
@@ -67,7 +67,7 @@ def test_a_missing_source_is_refused() -> None:
 
 def _called_by(function: str) -> set[str]:
     """Names of the functions that a runtime function calls directly."""
-    tree = ast.parse(RUNTIME_SCRIPT.read_text(encoding="utf-8"))
+    tree = runtime_tree()
     (fn,) = [
         n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == function
     ]

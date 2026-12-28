@@ -31,6 +31,7 @@ CODE_DIRS = [
 # Read by the code but not a setting a person sets in .env: internal protocol, developer hooks, desktop shell, tests.
 NOT_FOR_ENV_FILE = {
     "CADSTUDIO_REQUEST_FILE",  # internal: path handed to the CAD process (C13)
+    "CADSTUDIO_RUNTIME_PATH",  # internal: folder of the runtime package (C13)
     "CADSTUDIO_ALLOW_GROWTH",  # developer: pre-commit growth guard override
     "CADSTUDIO_DESKTOP_HOME",  # desktop shell settings folder, not the server
     "CADSTUDIO_TEST_DB",

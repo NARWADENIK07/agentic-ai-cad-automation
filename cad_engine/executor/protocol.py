@@ -1,6 +1,6 @@
 """Executor <-> FreeCAD runtime protocol models (CONTRACTS C13).
 
-App side only. The runtime script (``cad_engine/runtime/freecad_runtime.py``)
+App side only. The runtime (``cad_engine/runtime/cad_runtime``)
 speaks the same JSON but never imports this module.
 """
 
@@ -14,6 +14,7 @@ PROTOCOL_VERSION = 1
 REQUEST_FILE_NAME = "request.json"
 RESPONSE_FILE_NAME = "response.json"
 REQUEST_ENV_VAR = "CADSTUDIO_REQUEST_FILE"
+RUNTIME_PATH_ENV_VAR = "CADSTUDIO_RUNTIME_PATH"
 
 
 class RuntimeRequest(BaseModel):

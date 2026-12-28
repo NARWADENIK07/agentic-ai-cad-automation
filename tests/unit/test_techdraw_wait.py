@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import ast
 
-from cad_engine.executor.primitives import RUNTIME_SCRIPT
+from tests.unit.runtime_source import runtime_tree
 
 HELPER = {"openDocument": "_open_document", "closeDocument": "_close_document"}
 
 
 def test_every_open_and_close_goes_through_the_waiting_helpers() -> None:
-    tree = ast.parse(RUNTIME_SCRIPT.read_text(encoding="utf-8"))
+    tree = runtime_tree()
     found = []
     for fn in [n for n in tree.body if isinstance(n, ast.FunctionDef)]:
         for node in ast.walk(fn):
@@ -20,7 +20,7 @@ def test_every_open_and_close_goes_through_the_waiting_helpers() -> None:
 
 
 def test_the_wait_is_limited_to_ten_seconds() -> None:
-    tree = ast.parse(RUNTIME_SCRIPT.read_text(encoding="utf-8"))
+    tree = runtime_tree()
     (value,) = [
         n.value.value
         for n in tree.body
