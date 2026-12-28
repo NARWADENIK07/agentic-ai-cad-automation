@@ -3,7 +3,7 @@
 import math
 
 from .common import _Failure
-from .holes import _measure_holes
+from .holes import _bore_inside, _measure_holes
 from .sketch import (
     _body_solid,
     _extrude,
@@ -125,18 +125,22 @@ def _op_add_hole(App, doc, params, ctx):
     tol = ctx["linear_tol"]
     after_holes = _measure_holes(after)
     checks = list(data["validation"]["checks"])
-    checks.append(_check("hole_count", "count", len(before_holes) + len(positions), len(after_holes), 0, "",
-                         len(after_holes) == len(before_holes) + len(positions)))  # fmt: skip
+    # A position can give several bores (two flanges), and a hole across an older one cuts that in two, so
+    # totals say nothing (D-089): bores that were there before, or are a piece of one, are not new.
+    new = [h for h in after_holes if not any(_bore_inside(h, b, tol) for b in before_holes)]  # fmt: skip
+    at_position = [0] * len(positions)
     normal = sk.Placement.Rotation.multVec(V(0, 0, 1))
     placed = []
     for i, p in enumerate(positions):
         want = sk.Placement.multVec(V(p["x"], p["y"], 0))
         best, best_d = None, None
-        for h in after_holes:
+        for h in new:
             if abs(abs(V(*h["axis"]).dot(normal)) - 1.0) > 1e-6:
                 continue
             delta = V(*h["center_mm"]) - want
             delta = delta - normal * delta.dot(normal)
+            if delta.Length <= tol and abs(h["diameter_mm"] - params["diameter"]) <= tol:  # fmt: skip
+                at_position[i] += 1
             if best_d is None or delta.Length < best_d:
                 best, best_d = h, delta.Length
         diameter = best["diameter_mm"] if best else None
@@ -156,6 +160,16 @@ def _op_add_hole(App, doc, params, ctx):
         checks.append(_check("hole_position_%d" % i, "dimension", 0.0, best_d, tol, "mm", ok_p,
                              "distance from the requested centre to the nearest measured hole"))  # fmt: skip
         placed.append({"index": i, "requested_mm": [p["x"], p["y"]], "measured": best})
+    elsewhere = len(new) - sum(at_position)
+    lost = sum(
+        not any(_bore_inside(h, b, tol) or _bore_inside(b, h, tol) for h in after_holes)
+        for b in before_holes
+    )
+    found = sum(n > 0 for n in at_position)
+    ok_n = found == len(positions) and not elsewhere and not lost
+    checks.append(_check("hole_count", "count", len(positions), found, 0, "", ok_n,
+                         "" if ok_n else "positions with a new hole; new holes elsewhere: %d, earlier holes gone: %d"
+                         % (elsewhere, lost)))  # fmt: skip
     if not params.get("through_all"):
         removed = before_volume - after.Volume
         want = len(positions) * math.pi * radius**2 * params["depth"]

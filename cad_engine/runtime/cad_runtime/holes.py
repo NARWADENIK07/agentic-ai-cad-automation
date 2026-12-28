@@ -13,16 +13,21 @@ def _unit_axis(vec):
     return out, False
 
 
+_BORE_GAP_MM = 0.05  # walls on one axis closer than this are one bore, as in the F22 recognizer (D-089)
+
+
 def _measure_holes(shape):
     """Measure holes from geometry: concave, full-circle cylindrical faces.
 
     Returns a list of {"diameter_mm", "center_mm" (axis point at the lower end along
     "axis"), "axis" (unit, first non-zero component positive), "depth_mm"}.
 
-    A cylinder's own parameter starts at its surface center, not at the model origin, so the position
-    along the axis adds that center. Until 2026-12-23 it was left out (F33-HOLE-Z): the center was
-    wrong along the axis only. The list keeps the order it had then, because saved drawings refer to
-    holes by index.
+    Walls with one axis and one diameter are one hole only when they touch along the axis; bores with a gap
+    between them are separate holes (D-089).
+
+    Saved drawings refer to holes by index, so the order is fixed by history: the lowest bore of each axis comes
+    first, sorted by a key that leaves out where its cylinder starts (until 2026-12-23 that was the reported
+    position, F33-HOLE-Z). The other bores follow at the end of the list.
     """
     groups = {}
     for face in shape.Faces:
@@ -42,45 +47,61 @@ def _measure_holes(shape):
         if (point - foot).dot(normal) >= 0:  # convex: an outer rounding, not a hole
             continue
         lo, hi = (-v1, -v0) if flipped else (v0, v1)
-        start = centre.dot(axis) + lo  # model position of the lower end along the axis
+        base = centre.dot(axis)  # the cylinder's own parameter starts at its center
         key = (
             round(axis.x, 6) + 0.0, round(axis.y, 6) + 0.0, round(axis.z, 6) + 0.0,
             round(perp.x, 3) + 0.0, round(perp.y, 3) + 0.0, round(perp.z, 3) + 0.0,
             round(surface.Radius, 4),
         )  # fmt: skip
         entry = groups.setdefault(
-            key,
-            {
-                "axis": axis,
-                "perp": perp,
-                "radius": surface.Radius,
-                "span": 0.0,
-                "lo": lo,
-                "hi": hi,
-                "start": start,
-            },
-        )
-        entry["span"] += u1 - u0
-        entry["lo"], entry["hi"] = min(entry["lo"], lo), max(entry["hi"], hi)
-        entry["start"] = min(entry["start"], start)
-    holes = []
+            key, {"axis": axis, "perp": perp, "radius": surface.Radius, "lo": lo, "walls": []}
+        )  # fmt: skip
+        entry["lo"] = min(entry["lo"], lo)
+        entry["walls"].append((base + lo, base + hi, u1 - u0))
+    first, others = [], []
     for g in groups.values():
-        if g["span"] < 2.0 * math.pi - 1e-6:
-            continue  # a partial cylinder, such as a slot end
-        # centre at the lower end: perpendicular offset plus axial position
-        centre = g["perp"] + g["axis"] * g["start"]
-        old = g["perp"] + g["axis"] * g["lo"]
+        axis, old = g["axis"], g["perp"] + g["axis"] * g["lo"]
         order = [round(old.x, 6), round(old.y, 6), round(old.z, 6)]
-        holes.append(
-            (order, {
+        for k, (start, end) in enumerate(_bores_of(g["walls"])):
+            centre = g["perp"] + axis * start
+            hole = {
                 "diameter_mm": round(2.0 * g["radius"], 6),
                 "center_mm": [round(centre.x, 6), round(centre.y, 6), round(centre.z, 6)],
-                "axis": [round(g["axis"].x, 6) + 0.0, round(g["axis"].y, 6) + 0.0, round(g["axis"].z, 6) + 0.0],
-                "depth_mm": round(g["hi"] - g["lo"], 6),
-            })
-        )  # fmt: skip
-    holes.sort(key=lambda h: (h[1]["axis"], h[0]))
-    return [h for _, h in holes]
+                "axis": [round(axis.x, 6) + 0.0, round(axis.y, 6) + 0.0, round(axis.z, 6) + 0.0],
+                "depth_mm": round(end - start, 6),
+            }  # fmt: skip
+            (others if k else first).append(((hole["axis"], order, start), hole))
+    first.sort(key=lambda h: h[0][:2])
+    others.sort(key=lambda h: h[0])
+    return [h for _, h in first + others]
+
+
+def _bores_of(walls):
+    """``(start, end)`` along the axis of each full bore, lowest first. ``walls``: ``(start, end, angle)``.
+
+    Walls that touch are one bore. It is full when the angles of its walls add up to a circle; less is a partial
+    cylinder, such as a slot end.
+    """
+    bores = []
+    for start, end, angle in sorted(walls):
+        if bores and start <= bores[-1][1] + _BORE_GAP_MM:
+            bores[-1][1] = max(bores[-1][1], end)
+            bores[-1][2] += angle
+        else:
+            bores.append([start, end, angle])
+    return [(s, e) for s, e, angle in bores if angle >= 2.0 * math.pi - 1e-6]
+
+
+def _bore_inside(hole, other, tol):
+    """True when ``hole`` is ``other`` or a piece of it: one axis, one diameter, and not longer at either end."""
+    along = sum(p * q for p, q in zip(hole["axis"], other["axis"]))
+    if abs(along - 1.0) > 1e-6 or abs(hole["diameter_mm"] - other["diameter_mm"]) > tol:
+        return False
+    delta = [p - q for p, q in zip(hole["center_mm"], other["center_mm"])]
+    start = sum(d * a for d, a in zip(delta, other["axis"]))
+    aside = math.sqrt(sum((d - a * start) ** 2 for d, a in zip(delta, other["axis"])))
+    end = start + hole["depth_mm"]
+    return aside <= tol and start >= -tol and end <= other["depth_mm"] + tol
 
 
 _SIDES_MAX_HOLES = (

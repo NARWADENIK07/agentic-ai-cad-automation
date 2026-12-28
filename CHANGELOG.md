@@ -5,7 +5,7 @@ All notable changes to CAD Studio. Format: [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
-Contracts version 1.51.
+Contracts version 1.52.
 
 ### Added
 - The chained steps of a plan or a drawing run in one FreeCAD process. Measured on one Linux computer: a test drawing 5.55 times
@@ -16,8 +16,12 @@ Contracts version 1.51.
 
 ### Changed
 - The live add-on must be installed again after this update (`python scripts/install_freecad_addon.py`); an older one is refused.
+- A hole through two flanges counts as two holes, each with its own depth. In a drawing, holes behind each other on one axis get
+  one callout; the others are listed as skipped.
 
 ### Fixed
+- Two holes of one diameter on one axis with a gap between them were reported as one hole, with a depth that could include the
+  gap, and drilling the second one was refused.
 - A new part gets the name that the request says ("named cover_a"). A name that is taken, not allowed or not clear is asked;
   before, the part was called `box_2` without a word.
 - An assembly whose joint was not solved could pass validation (seen on FreeCAD 1.0.0). Every joint is now also checked

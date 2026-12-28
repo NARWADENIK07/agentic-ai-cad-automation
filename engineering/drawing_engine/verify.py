@@ -29,6 +29,7 @@ from engineering.drawing_engine.models import (
 from engineering.drawing_engine.pdf import pdf_text, read_pdf
 from engineering.drawing_engine.layout import view_point
 from engineering.drawing_engine.plan import (
+    same_circle,
     VIEW_AXES,
     PlannedDimension,
     over_limit_reason,
@@ -1271,6 +1272,21 @@ def _ranges(ids: list[str]) -> list[str]:
     return [first if first == last else f"{first} to {last}" for first, last in runs]
 
 
+def _drawn_by_another(hole: dict[str, Any], holes: list[dict[str, Any]]) -> bool:
+    """True when a separate bore on the same axis, visible from the top, draws this hole's circle (D-089)."""
+
+    def ends(h: dict[str, Any]) -> tuple[float, float]:
+        return h["center_mm"][2], h["center_mm"][2] + h["depth_mm"]
+
+    lo, hi = ends(hole)
+    return any(
+        same_circle(hole, h)
+        and not hidden_from(h, "top")
+        and (ends(h)[0] > hi or ends(h)[1] < lo)
+        for h in holes
+    )
+
+
 def hidden_hole_checks(
     svg: bytes, model: DrawingModel, source_model: dict[str, Any]
 ) -> list[dict[str, Any]]:
@@ -1279,15 +1295,19 @@ def hidden_hole_checks(
     Declared from: rays on the solid (``visible_from``, the runtime). Checked against: the circles in the saved
     SVG, which come from TechDraw's own hidden-line removal. Shared input: the hole's position and diameter.
     A drawn circle with the hole's center and diameter fails the export, so a wrong skip is never accepted.
+    A hole is left out when a visible bore of the same diameter lies on its axis with a gap between them: that one
+    draws the circle (D-089).
     """
+    holes = source_model["body"].get("holes") or []
     tops = [v for v in model.views if v.kind == "orthographic" and v.direction == "top"]
     declared = set(hole_skips(model))
     hidden = [
         (k, hole)
-        for k, hole in enumerate(source_model["body"].get("holes") or [])
+        for k, hole in enumerate(holes)
         if f"hole_{k}" in declared
         and abs(hole["axis"][2]) > 1 - 1e-6
         and hidden_from(hole, "top")
+        and not _drawn_by_another(hole, holes)
     ]
     if not tops or not hidden:
         return []

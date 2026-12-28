@@ -48,7 +48,7 @@ from engineering.drawing_engine import (
     section_checks,
     view_report,
 )
-from engineering.drawing_engine.plan import VIEW_AXES, within_hole_limit
+from engineering.drawing_engine.plan import VIEW_AXES, same_circle, within_hole_limit
 from engineering.drawing_engine.synth import (
     _dimension,
     _principal,
@@ -325,6 +325,10 @@ def _center_marks(
         if _principal(hole["axis"]) != 2 or hidden_from(hole, "top"):
             continue
         c = hole["center_mm"]
+        if any(
+            same_circle(hole, insp["body"]["holes"][m["hole_index"]]) for m in marks
+        ):
+            continue  # another bore on the same axis: one circle, one mark (D-089)
         if any(
             abs(h["diameter_mm"] - hole["diameter_mm"]) <= 0.01
             and max(abs(h["center_mm"][i] - c[i]) for i in (0, 1)) <= 0.01

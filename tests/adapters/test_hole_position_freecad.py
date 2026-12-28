@@ -84,17 +84,54 @@ def test_the_order_of_holes_does_not_change(ex) -> None:  # noqa: F811
     assert holes[1]["center_mm"] == pytest.approx([0, 40, 20], abs=1e-6)
 
 
-def test_the_depth_of_two_bores_on_one_axis_does_not_change(ex) -> None:  # noqa: F811
-    """Two 5 mm flanges bored on one axis are still reported as one hole (F33-HOLE-MERGE), 5 deep, not 25."""
+FLANGES = (
+    "box(60, 40, 5).fuse(box(60, 40, {top}, V(0, 0, 20))).fuse(box(5, 40, 25))"
+    ".cut(cyl(3, 5, V(30, 20, 0))).cut(cyl(3, {top}, V(30, 20, 20)))"
+)
+
+
+@pytest.mark.parametrize("top", [5, 10])
+def test_two_bores_on_one_axis_are_two_holes(ex, top) -> None:  # noqa: F811
+    """Two flanges (D-089): each bore has its own position and depth. Until CH-2 they were one hole."""
+    holes = _solid(ex, "flanges", FLANGES.format(top=top))
+    assert [h["center_mm"][2] for h in holes] == pytest.approx([0, 20], abs=1e-6)
+    assert [h["depth_mm"] for h in holes] == pytest.approx([5, top])
+    assert {h["diameter_mm"] for h in holes} == {6.0}
+    assert all(h["visible_from"] == ["+z", "-z"] for h in holes)
+
+
+def test_a_bore_across_a_gap_is_two_holes(ex) -> None:  # noqa: F811
+    """One cylinder through a block with a gap 5 to 15: both walls share one surface. Was 25 deep, gap included."""
     holes = _solid(
         ex,
-        "flanges",
-        "box(60, 40, 5).fuse(box(60, 40, 5, V(0, 0, 20))).fuse(box(5, 40, 25))"
-        ".cut(cyl(3, 5, V(30, 20, 0))).cut(cyl(3, 5, V(30, 20, 20)))",
+        "gap",
+        "box(60, 40, 25).cut(box(55, 40, 10, V(5, 0, 5))).cut(cyl(3, 25, V(30, 20, 0)))",
     )
-    assert len(holes) == 1
-    assert holes[0]["depth_mm"] == pytest.approx(5)
-    assert holes[0]["center_mm"] == pytest.approx([30, 20, 0], abs=1e-6)
+    assert [(h["center_mm"][2], h["depth_mm"]) for h in holes] == [
+        (pytest.approx(0, abs=1e-6), pytest.approx(5)),
+        (pytest.approx(15), pytest.approx(10)),
+    ]
+
+
+def test_two_bores_that_meet_are_one_hole(ex) -> None:  # noqa: F811
+    """Bored 4 from below and 6 from above in a plate of 10: one hole, 10 deep."""
+    (hole,) = _solid(
+        ex,
+        "meet",
+        "box(60, 40, 10).cut(cyl(3, 4, V(30, 20, 0))).cut(cyl(3, 6, V(30, 20, 4)))",
+    )
+    assert hole["center_mm"] == pytest.approx([30, 20, 0], abs=1e-6)
+    assert hole["depth_mm"] == pytest.approx(10)
+
+
+def test_a_second_bore_does_not_change_the_other_numbers(ex) -> None:  # noqa: F811
+    """Saved drawings store ``hole_index``: the lowest bore keeps its place, the others go to the end."""
+    bores = ".cut(cyl(3, 25, V({x}, 20, 0)))"
+    block = "box(80, 40, 25).cut(box(75, 40, 10, V(5, 0, 5)))"
+    holes = _solid(ex, "many", block + "".join(bores.format(x=x) for x in (60, 20, 40)))
+    assert [tuple(h["center_mm"]) for h in holes] == [
+        pytest.approx((x, 20, z), abs=1e-6) for z in (0, 15) for x in (20, 40, 60)
+    ]
 
 
 # (part, number of holes). The solids of the detail tests and of the section tests (blind and through holes).
@@ -106,10 +143,14 @@ def _test_parts():
         ".fuse(box(30, 10, 25, V(-30, 0, 0))).removeSplitter()"
         ".cut(cyl(4, 6, V(30, 40, 4))).cut(cyl(3, 10, V(90, 40, 0))).cut(cyl(5, 10, V(60, 65, 0)))"
     )
-    return {"detail": (detail.PART, 4), "section": (section, 3)}
+    return {
+        "detail": (detail.PART, 4),
+        "section": (section, 3),
+        "flanges": (FLANGES.format(top=10), 2),
+    }
 
 
-@pytest.mark.parametrize("name", ["detail", "section"])
+@pytest.mark.parametrize("name", ["detail", "section", "flanges"])
 def test_measure_holes_and_the_f22_recognizer_agree(ex, name) -> None:  # noqa: F811
     """Two separate rules in the runtime, run on the same saved solid: same positions, diameters and axes."""
     import json

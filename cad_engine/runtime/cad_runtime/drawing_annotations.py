@@ -55,6 +55,12 @@ def _marks_of_view(source, view_rec, geom):
             for _, cx, cy, cr in geom["circles"]
         ):
             continue
+        if any(
+            math.hypot(m["center"][0] - u, m["center"][1] - v) <= _CIRCLE_MATCH_MM
+            and abs(m["radius_mm"] - r) <= _CIRCLE_MATCH_MM
+            for m in marks
+        ):
+            continue  # another bore on the same axis: one circle, one mark (D-089)
         confirmed = any(
             abs(h["diameter_mm"] - hole["diameter_mm"]) <= 0.01
             and App.Vector(*h["center_mm"]).distanceToLine(center, axis) <= 0.01

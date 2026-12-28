@@ -12,6 +12,7 @@ Views (model X right, Y up in the top view, Z up in the front view; the projecti
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
 from typing import Any
 
@@ -126,6 +127,35 @@ def _hidden_skip(k: int, hole: dict[str, Any], view: str) -> SkippedItem:
     )
 
 
+SAME_CIRCLE = (
+    "on the axis of another hole of the same diameter, which has the dimensions"
+)
+
+
+def same_circle(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """True for two bores of one diameter on one axis: the view along it shows them as one circle (D-089)."""
+    if not all(h.get("axis") and h.get("center_mm") and h.get("diameter_mm") for h in (a, b)):  # fmt: skip
+        return False
+    delta = [float(p) - float(q) for p, q in zip(a["center_mm"], b["center_mm"])]
+    along = sum(d * float(n) for d, n in zip(delta, b["axis"]))
+    aside = math.dist(delta, [along * float(n) for n in b["axis"]])
+    return (
+        all(abs(p - q) <= ZERO_AXIS_TOL for p, q in zip(a["axis"], b["axis"]))
+        and abs(float(a["diameter_mm"]) - float(b["diameter_mm"])) <= SAME_MM
+        and aside <= SAME_MM
+    )
+
+
+def _dimensioned(
+    hole: dict[str, Any], holes: list[dict[str, Any]], dims: list[PlannedDimension]
+) -> bool:
+    """True when ``dims`` already holds the diameter of the circle that ``hole`` is part of."""
+    return any(
+        d.kind == "diameter" and same_circle(hole, holes[int(d.hole_index or 0)])
+        for d in dims
+    )
+
+
 def plan_dimensions(
     inspection: dict[str, Any],
     views: list[str],
@@ -192,6 +222,9 @@ def plan_dimensions(
         return DimensionPlan(dimensions=dims, skipped=skipped)
     for k, hole in enumerate(holes):
         hid = f"hole_{k}"
+        if not hidden_from(hole, "top") and _dimensioned(hole, holes, dims):
+            skipped.append(SkippedItem(id=hid, reason=SAME_CIRCLE))
+            continue
         if k >= limit:
             skipped.append(
                 SkippedItem(
@@ -350,7 +383,10 @@ def _grouped(
     beyond = [h for h in holes[limit:] if h.get("diameter_mm") and h.get("axis")]
     for k, group in enumerate(callouts):
         first = holes[int(group[0].hole_index or 0)]
-        more = sum(_identical(first, h) for h in beyond)
+        # A bore on the axis of a dimensioned hole is no further circle, so it does not change the count.
+        more = sum(
+            _identical(first, h) and not _dimensioned(h, holes, planned) for h in beyond
+        )
         if more:
             skipped.append(
                 SkippedItem(
@@ -448,6 +484,14 @@ def plan_feature_dimensions(
     per_hole: list[PlannedDimension] = []
     for k, hole in enumerate(holes):
         hid = f"hole_{k}"
+        a = axis_index(tuple(hole.get("axis") or ()))
+        if (
+            a is not None
+            and not hidden_from(hole, HOLE_VIEW_BY_AXIS[a])
+            and _dimensioned(hole, holes, per_hole)
+        ):
+            skipped.append(SkippedItem(id=hid, reason=SAME_CIRCLE))
+            continue
         if k >= MAX_HOLES_DIMENSIONED:
             skipped.append(
                 SkippedItem(

@@ -97,13 +97,32 @@ def _holes(inspection: Mapping[str, Any]) -> list[HoleSide]:
 def hole_deltas(
     before: Mapping[str, Any], after: Mapping[str, Any], tol: Tolerances
 ) -> list[HoleDelta]:
-    """Match holes by nearest XY centre (greedy, deterministic); report resize, move, loss, new holes."""
-    pending = _holes(after)
+    """Match holes by nearest XY centre (greedy, deterministic); report resize, move, loss, new holes.
+
+    Of bores on one axis the nearest in height is taken, and one that did not move is kept for itself (D-089).
+    """
+    pending, base = _holes(after), _holes(before)
     out: list[HoleDelta] = []
-    for b in _holes(before):
+
+    def beside(b: HoleSide, a: HoleSide) -> bool:
+        return math.dist(b.center_mm[:2], a.center_mm[:2]) <= tol.linear_mm
+
+    def unmoved(b: HoleSide, a: HoleSide) -> bool:
+        return math.dist(b.center_mm, a.center_mm) <= tol.linear_mm
+
+    for k, b in enumerate(base):
+        same_axis = [o for o in base[k + 1 :] if beside(b, o)]
+        free = [
+            i
+            for i, a in enumerate(pending)
+            if unmoved(b, a) or not any(unmoved(o, a) for o in same_axis)
+        ]
         best = min(
-            range(len(pending)),
-            key=lambda i: math.dist(b.center_mm[:2], pending[i].center_mm[:2]),
+            free,
+            key=lambda i: (
+                round(math.dist(b.center_mm[:2], pending[i].center_mm[:2]), 6),
+                abs(b.center_mm[2] - pending[i].center_mm[2]),
+            ),
             default=None,
         )
         if best is None:

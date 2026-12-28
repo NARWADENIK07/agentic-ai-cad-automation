@@ -158,11 +158,14 @@ def _spacing(
     for i in range(len(holes)):
         for j in range(i + 1, len(holes)):
             (x1, y1, d1), (x2, y2, d2) = holes[i], holes[j]
+            if math.hypot(x1 - x2, y1 - y2) <= b.tol:
+                continue  # bores on one axis (all holes here are along Z): no wall between them in the plane
             gap = math.hypot(x1 - x2, y1 - y2) - (d1 + d2) / 2
             margin = gap - _limit_mm(rule.params.min, max(d1, d2))
             if worst is None or margin < worst[0]:
                 worst = (margin, gap, i + 1, j + 1)
-    assert worst is not None
+    if worst is None:
+        return b.not_applicable("All holes are on one axis.")
     margin, gap, i, j = worst
     limit = gap - margin
     b.add(
