@@ -1,4 +1,4 @@
-"""One request: read it, run the registered operation, write the answer (CONTRACTS C13)."""
+"""One request: read it, run the registered operation or the batch, write the answer (CONTRACTS C13)."""
 
 import json
 import os
@@ -20,77 +20,19 @@ from .conversion import (
     _import_geometry,
 )
 from . import documents
-from .documents import (
-    _close_document,
-    _open_document,
-    _wait_for_techdraw,
-    _written_files,
-)
+from .batch import BATCH_PROTOCOL_VERSION, _run_batch
+from .documents import _close_document
+from .modeling import _apply_modeling, _check_modeling, _start_modeling
 from .primitives import HANDLERS
-from .registry import (
-    MODEL_HANDLERS,
-    _NEW_DOCUMENT_OPERATIONS,
-    _READ_ONLY_MODEL_OPERATIONS,
-)
+from .registry import MODEL_HANDLERS
 from .validation import validate_object
 
 
 def _run_modeling(App, request, response_path):
-    operation = request["operation"]
-    workspace = request["workspace_root"]
-    read_only = operation in _READ_ONLY_MODEL_OPERATIONS
-    source = request.get("source_document_path")
-    document_path = request["document_path"]
-    if read_only:
-        source = source or document_path
-    if source is not None and not (
-        _within(workspace, source) and os.path.isfile(source)
-    ):
-        raise _Failure(
-            "DOCUMENT_NOT_FOUND", "The source document does not exist in the workspace."
-        )
-    if operation not in _NEW_DOCUMENT_OPERATIONS and source is None:
-        raise _Failure(
-            "MISSING_REQUIRED_PARAMETER", "This operation needs a source document."
-        )
-    if not read_only:
-        if not _within(workspace, document_path):
-            raise _Failure(
-                "INVALID_PARAMETERS", "Document path is outside the workspace."
-            )
-        if os.path.exists(document_path):
-            raise _Failure(
-                "CONFLICT", "Document already exists; it is never overwritten."
-            )
-    tol = request.get("tolerances") or {}
-    ctx = {
-        "warnings": [],
-        "workspace": workspace,
-        "linear_tol": float(tol.get("linear_mm", DEFAULT_LINEAR_TOL_MM)),
-        "volume_rel": float(tol.get("volume_relative", DEFAULT_VOLUME_REL_TOL)),
-    }
-    doc = _open_document(App, source) if source else App.newDocument("Part")
+    source, ctx = _check_modeling(request)
+    doc = _start_modeling(App, source)
     try:
-        data = MODEL_HANDLERS[operation](App, doc, request["params"], ctx)
-        _wait_for_techdraw(doc)
-        if not read_only:
-            os.makedirs(os.path.dirname(document_path), exist_ok=True)
-            _written_files.append(document_path)
-            doc.saveAs(document_path)
-            data["file"] = document_path
-            data["object_count"] = len(doc.Objects)
-        data["operation"] = operation
-        _write_response(
-            response_path,
-            {
-                "protocol_version": PROTOCOL_VERSION,
-                "ok": True,
-                "data": data,
-                "error": None,
-                "warnings": ctx["warnings"],
-                "diagnostics": {"freecad_version": ".".join(App.Version()[:3])},
-            },
-        )
+        _write_response(response_path, _apply_modeling(App, doc, request, ctx))
     finally:
         try:
             _close_document(App, doc.Name)
@@ -144,6 +86,9 @@ def run(request_path):
 
         with open(request_path, "r", encoding="utf-8") as handle:
             request = json.load(handle)
+        if request.get("protocol_version") == BATCH_PROTOCOL_VERSION:
+            _run_batch(App, request, os.path.dirname(request_path))
+            return
         if request.get("protocol_version") != PROTOCOL_VERSION:
             _write_response(
                 response_path,

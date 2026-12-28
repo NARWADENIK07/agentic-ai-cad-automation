@@ -60,3 +60,21 @@ _READ_ONLY_MODEL_OPERATIONS = (
 )
 
 _NEW_DOCUMENT_OPERATIONS = ("create_sketch", "create_assembly", "create_drawing")
+
+# What a batch may hold (D-088): operations that edit a Body or a drawing and write a new document.
+_BATCH_OPERATIONS = (
+    "create_sketch",
+    "add_pad",
+    "add_pocket",
+    "add_hole",
+    "create_fillet",
+    "create_chamfer",
+    "modify_parameter",
+    "create_drawing",
+    "add_view",
+    "add_section_view",
+    "add_detail_view",
+    "add_dimension",
+    "add_annotation",
+    "set_title_block",
+)

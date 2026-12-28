@@ -25,5 +25,7 @@ MODULES = (
     "drawing_export",
     "conversion",
     "registry",
+    "modeling",
+    "batch",
     "main",
 )
