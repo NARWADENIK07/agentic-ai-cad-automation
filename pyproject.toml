@@ -23,4 +23,5 @@ markers = [
     "cloudllm: sends test texts to a paid cloud model (F36); runs only with -m cloudllm, never by default",
     "onshape: needs a live Onshape account (ONSHAPE_ACCESS_KEY and ONSHAPE_SECRET_KEY); never run by default",
     "slow: takes more than a few seconds",
+    "needs_v1_single_calls(reason): not applicable with --runtime-protocol 2 only; runs in every other run",
 ]

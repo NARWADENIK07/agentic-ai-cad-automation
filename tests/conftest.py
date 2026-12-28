@@ -43,6 +43,13 @@ def pytest_collection_modifyitems(config, items):
     cloud_wanted = "cloudllm" in (config.option.markexpr or "")
 
     for item in items:
+        not_v2 = item.get_closest_marker("needs_v1_single_calls")
+        if not_v2 and config.getoption("--runtime-protocol") == "2":
+            reason = (
+                f"not applicable with --runtime-protocol 2: {not_v2.kwargs['reason']}"
+            )
+            item.add_marker(pytest.mark.skip(reason=reason))
+
         if item.get_closest_marker("cloudllm"):
             # They cost money and send text to a cloud model, so only an explicit "-m cloudllm" runs them (F36).
             if not cloud_wanted:

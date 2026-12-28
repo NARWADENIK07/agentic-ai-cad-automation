@@ -76,9 +76,19 @@ def one_by_one(ex: PrimitiveExecutor, calls: list[BatchCall]) -> list:
 
 
 # ---- the same answers as step by step
+KEEPS_REFUSED = pytest.mark.needs_v1_single_calls(
+    reason="a v1 call keeps the document whose report was refused, a batch removes it (D-088); with this option the "
+    "single call is a batch too, so there is no v1 call to compare with"
+)
+
+
 @pytest.mark.parametrize(
     "script",
-    [{}, *({at: do} for at in (0, 2, 3) for do in ("fail", "error", "bad_report", "crash", "wait_fails"))],
+    [
+        {},
+        *({at: do} for at in (0, 2, 3) for do in ("fail", "error", "crash", "wait_fails")),
+        *(pytest.param({at: "bad_report"}, marks=KEEPS_REFUSED) for at in (0, 2, 3)),
+    ],
 )  # fmt: skip
 def test_the_envelopes_are_those_of_single_calls(tmp_path, script) -> None:
     calls = chain()
