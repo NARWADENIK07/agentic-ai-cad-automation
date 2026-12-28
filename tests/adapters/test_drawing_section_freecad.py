@@ -244,9 +244,8 @@ def test_cuts_that_make_no_sense_are_refused(ex, part, drawing) -> None:  # noqa
 
 
 def test_two_bores_on_one_axis_never_give_a_false_depth(ex) -> None:  # noqa: F811
-    """Flanges bored 5 deep (z 0..5) and 10 deep (z 10..20) are measured as one hole "10 deep from z = 0"
-    (open issue F33-HOLE-MERGE). Both ends of that length are real corners in the section, with air between
-    them, so the depth must be refused, not drawn."""
+    """Flanges bored 5 deep (z 0..5) and 10 deep (z 10..20). Until CH-2 (D-089) they were measured as one hole
+    "10 deep from z = 0", with air in that length, and its depth was refused. Now each bore shows its own depth."""
     from tests.adapters.test_hole_position_freecad import _solid
 
     holes = _solid(
@@ -255,7 +254,7 @@ def test_two_bores_on_one_axis_never_give_a_false_depth(ex) -> None:  # noqa: F8
         "box(60, 40, 5).fuse(box(60, 40, 10, V(0, 0, 10))).fuse(box(5, 40, 20))"
         ".cut(cyl(3, 5, V(30, 20, 0))).cut(cyl(3, 10, V(30, 20, 10)))",
     )
-    assert len(holes) == 1 and holes[0]["depth_mm"] == pytest.approx(10)
+    assert [h["depth_mm"] for h in holes] == pytest.approx([5, 10])
     sheet = {
         "sheet": "A3",
         "standard": "ISO",
@@ -266,6 +265,7 @@ def test_two_bores_on_one_axis_never_give_a_false_depth(ex) -> None:  # noqa: F8
     top = {"view_id": "top", "direction": "top", "show_hidden": False}
     run(ex, "add_view", {**top, "position": _at(210, 200)}, "f0", "f1")
     run(ex, "add_section_view", _section("sec_a", 0), "f1", "f2")
-    depth = {"dimension_id": "d", "view_id": "sec_a", "kind": "depth", "hole_index": 0}
-    out = ex.execute("add_dimension", depth, source_document="f2", document_name="f3")
-    assert not out.ok and out.error.details["reason"] == "hole_not_visible"
+    for k, value in enumerate((5, 10)):
+        depth = {"dimension_id": f"d{k}", "view_id": "sec_a", "kind": "depth", "hole_index": k}  # fmt: skip
+        out = run(ex, "add_dimension", depth, f"f{k + 2}", f"f{k + 3}")
+        assert out.data["dimension"]["value_mm"] == pytest.approx(value, abs=1e-3)
