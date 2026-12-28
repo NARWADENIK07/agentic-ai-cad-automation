@@ -5,11 +5,17 @@ All notable changes to CAD Studio. Format: [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
-Contracts version 1.43.
+Contracts version 1.51.
 
 ### Added
+- The chained steps of a plan or a drawing run in one FreeCAD process. Measured on one Linux computer: a test drawing 5.55 times
+  faster, a plate in three steps 2.82 times. Exports, inspections and assemblies still start FreeCAD for each call.
+- The app says when FreeCAD could not be ended after a stop or a time limit and may still be running.
 - MCP server (`python -m mcp_server`) and assistant tokens (Settings, Assistants): Claude and other assistants can propose parts,
   answer questions and read results. Their tools and their token cannot approve.
+
+### Changed
+- The live add-on must be installed again after this update (`python scripts/install_freecad_addon.py`); an older one is refused.
 
 ### Fixed
 - A new part gets the name that the request says ("named cover_a"). A name that is taken, not allowed or not clear is asked;

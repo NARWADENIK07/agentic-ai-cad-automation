@@ -192,7 +192,21 @@ Code as at `38d5980`, Linux, FreeCAD 1.1.4 (Snap), run by the owner from a termi
 
 ## 8. Handoff
 
-Record in PROGRESS: evidence per platform (Linux, Windows), measured numbers named in section 6, open issues found, and which later features this unblocks (F38).
+Closed 2026-12-28. Results: PROGRESS, ledger row F37; speed: `docs/plan/reports/F37_runtime.md`; decisions: D-087, D-088; contracts 1.51 (C7, C8, C10, C13, C23).
+
+- **Evidence is for Linux only** (FreeCAD 1.1.4 Snap). Windows is not verified: no machine.
+- **A new operation** goes into the module of `cad_engine/runtime/cad_runtime/` that fits, and into `registry.py`. Top-level names must be unique in the whole package, because the macro export joins the files. A new module goes into `MODULES` in `__init__.py`, after the modules it needs.
+- **To batch it,** add it to `_BATCH_OPERATIONS` (`cad_runtime/registry.py`) and `BATCH_OPERATIONS` (`cad_engine/executor/protocol.py`); both lists must be equal. Only steps that write a document are batched. Primitives, exports, inspections and assemblies are single calls; the bridge, the live window and Onshape run step by step.
+- **Callers** use `batch_executor(adapter)` (`cad_adapters/base`); it gives nothing when the adapter does not batch, and then the caller goes step by step (`PlanRunner`, `build_drawing`).
+- **The document stays open** only when the next step reads exactly the file just written. A step counts only when `_accept` in `cad_engine/executor/batch.py` has taken it; nothing is taken after a cancel or a timeout.
+- **A failure in a batch differs from single calls in two ways:** a document whose own report failed is removed (a single call leaves it), and an abnormal exit fails only the last step.
+- **Every change of a runtime file** changes the digest, so the live add-on must be installed again: close FreeCAD, `python scripts/install_freecad_addon.py`, start FreeCAD. `tests/gui` uses a copy of its own and does not check the installed add-on.
+- **Tests:** `pytest --runtime-protocol 1` turns batching off, `2` sends every batchable call as a batch; without the option the product runs as it is. The mark `needs_v1_single_calls` leaves out three `bad_report` cases with `2` only. `tests/unit/scripted_freecad.py` stands in for FreeCAD; it proves nothing about FreeCAD itself.
+- **Run FreeCAD tests from a normal terminal, not from VS Code** (KILL-APPARMOR): there the kill is refused, and the cancel test fails.
+- **Speed:** `scripts/bench_runtime.py` on a quiet computer. The marks (3×, 2.5×) are for the product, with the document kept open. The plate has little room: 2.52× in the worst pair of runs.
+- **Open issues:** F37-WINDOW-CRASH (1 of 41 test windows crashed; cause unknown, `main` untested), KILL-APPARMOR (the stop file, D-088 point 9b, is deferred), F37-PARITY-BASELINE.
+- **Helpers of the owner's runs** are in the git-ignored `output/f37_work/s2`: `freecad_suite.py`, `window_runs.py`, `gui_runs.py`; not to be deleted before the owner says so.
+- **Unblocks:** F38; chore CH-2 comes first (owner, 2026-12-23).
 
 ## 9. Complexity and risks
 

@@ -1945,6 +1945,8 @@ Reason: on real FreeCAD a kill was refused by AppArmor (issue KILL-APPARMOR). Th
 - *Not covered.* A step that hangs, or a long calculation inside FreeCAD, never reaches the check. Single calls have no next step at which to look.
 - *Cost.* Contract C13 (the request) changes, and the runtime digest changes, so the live add-on must be installed again.
 
+**Closing with an open issue (owner, in chat on 2026-12-28).** One of 41 FreeCAD windows of the window tests crashed; the cause is unknown and `main` was not tested. The owner accepts closing F37 with F37-WINDOW-CRASH as an open issue of medium severity, resting on one crash (PROGRESS, Open issues).
+
 **Consequences.** `runtime_sha256` covers every runtime file (D-087), so the live add-on must be installed again after this session too. The bridge, the live window, Onshape and the dry run of a change get no faster.
 
 **Contract (1.50).** C7, C8, C13. No new error code, no migration, no change of the API schema.

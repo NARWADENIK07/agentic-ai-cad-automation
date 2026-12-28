@@ -229,7 +229,7 @@
     },
     "F37": {
       "name": "Faster FreeCAD engine",
-      "text": "Runs a whole plan in one FreeCAD process instead of many.",
+      "text": "Chained steps of a plan or drawing run in one FreeCAD process: 5.55 times faster for a test drawing, measured on one Linux computer.",
       "size": "L"
     },
     "F38": {
@@ -368,20 +368,20 @@
       }
     ],
     "tests": {
-      "measured": "2026-12-27",
-      "on": "F35",
+      "measured": "2026-12-28",
+      "on": "F37",
       "items": [
         [
-          "3,905",
+          "4,169",
           "Python tests passed without FreeCAD"
         ],
         [
-          "315",
+          "323",
           "tests passed on real FreeCAD 1.1.4"
         ],
         [
-          "407",
-          "web tests passed (251 unit, 156 browser)"
+          "419",
+          "web tests passed (263 unit, 156 browser)"
         ]
       ]
     }
@@ -467,6 +467,14 @@
     ]
   },
   "problems": [
+    {
+      "issue": "F37-WINDOW-CRASH",
+      "text": "The FreeCAD window crashed once in 41 test windows while the studio drew in it. The cause is unknown."
+    },
+    {
+      "issue": "KILL-APPARMOR",
+      "text": "Started from VS Code, the app may not be able to end FreeCAD when you press Stop. Start it from a normal terminal."
+    },
     {
       "issue": "F35-ANSWER-BESIDE",
       "text": "An answer from your documents can be true and still not answer your question. Read the passage shown under it."
