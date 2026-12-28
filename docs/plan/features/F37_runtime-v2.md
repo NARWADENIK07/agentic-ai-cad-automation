@@ -129,7 +129,7 @@
 - C7: optional `BatchExecutor`.
 - C8: feature `batched_runtime` (true for FreeCAD, false for every other adapter).
 - C23: what the digest in `hello` covers.
-- One ADR for all four (next free number: D-087); contracts version 1.49.
+- Two ADRs: **D-087** (session 1: the package, `CADSTUDIO_RUNTIME_PATH`, the digest, the macro header; C13 and C23; contracts 1.49; accepted by the owner on 2026-12-28) and **one of its own for batching in session 2** (protocol v2, C7, C8; the owner accepts it before the contracts change).
 
 ## 6. Tests required
 

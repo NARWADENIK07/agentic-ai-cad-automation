@@ -14,7 +14,8 @@ from pathlib import Path
 import pytest
 
 from automation_engine.macro_export import runtime_extract
-from cad_engine.executor.process import cad_process_environment
+from cad_engine.executor.primitives import PrimitiveExecutor
+from cad_engine.executor.process import LaunchResult, cad_process_environment
 from cad_engine.executor.protocol import RUNTIME_PATH_ENV_VAR
 from cad_engine.executor.runtime_files import (
     RUNTIME_SCRIPT,
@@ -124,6 +125,64 @@ def test_the_entry_script_takes_the_package_from_the_folder_it_is_given(
         check=False,
     )
     assert done.stdout.strip() == str(len(freecad_runtime.MODEL_HANDLERS)), done.stderr
+
+
+@pytest.fixture
+def decoy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A folder with another ``cad_runtime``, named by the environment of this process."""
+    folder = tmp_path / "decoy"
+    (folder / "cad_runtime").mkdir(parents=True)
+    (folder / "cad_runtime" / "__init__.py").write_text("raise SystemExit('DECOY')\n")
+    monkeypatch.setenv(RUNTIME_PATH_ENV_VAR, str(folder))
+    return folder
+
+
+def test_a_folder_in_the_environment_is_ignored_when_the_app_starts_freecad(
+    decoy, tmp_path
+) -> None:
+    """Whatever the server's environment says, FreeCAD gets the app's own folder (D-087)."""
+    seen: list[dict[str, str]] = []
+
+    class Spy:
+        def launch(self, command, *, env, cwd, timeout_seconds):
+            seen.append(dict(env))
+            return LaunchResult(1, "", "", False, 0.0)
+
+    command = tmp_path / "freecadcmd"
+    command.write_text("")
+    PrimitiveExecutor(tmp_path / "ws", command, launcher=Spy()).probe_runtime()
+    assert os.environ[RUNTIME_PATH_ENV_VAR] == str(decoy)
+    assert [e[RUNTIME_PATH_ENV_VAR] for e in seen] == [str(RUNTIME_SCRIPT.parent)]
+    assert not any(str(decoy) in value for value in seen[0].values())
+
+
+def test_a_folder_in_the_environment_is_ignored_by_the_add_on(decoy) -> None:
+    """The live window loads its own copy. Without the add-on's rule the decoy would be loaded (second run)."""
+    source = ROOT / "freecad_addon/CADStudioLive/cadstudio_live/start.py"
+    code = (
+        "import ast, hashlib, importlib.util, os, sys\n"
+        "tree = ast.parse(open(sys.argv[1], encoding='utf-8').read())\n"
+        "load = [n for n in tree.body if getattr(n, 'name', '') == 'load_runtime']\n"
+        "RUNTIME_FILE = sys.argv[2]\n"
+        "if sys.argv[3] == 'keep': load[0].body = [n for n in load[0].body if not isinstance(n, ast.For) "
+        "or 'environ' not in ast.unparse(n)]\n"
+        "exec(compile(ast.Module(load, []), 'start', 'exec'))\n"
+        "module, digest = load_runtime()\n"
+        "print(module._op_add_pad.__code__.co_filename, digest)\n"
+    )
+    out = [
+        subprocess.run(
+            [sys.executable, "-c", code, str(source), str(RUNTIME_SCRIPT), mode],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        for mode in ("drop", "keep")
+    ]
+    sketch = RUNTIME_SCRIPT.parent / "cad_runtime" / "sketch.py"
+    assert out[0].stdout.split() == [str(sketch), runtime_digest()], out[0].stderr
+    assert "DECOY" in out[1].stderr
 
 
 def _addon_digest(folder: Path) -> str:

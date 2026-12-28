@@ -116,7 +116,8 @@ separate FreeCAD process and becomes a revision only when the checks pass, as al
 **Set it up once**
 
 1. Close FreeCAD. Run `python scripts/install_freecad_addon.py`. It copies the add-on `CADStudioLive` into FreeCAD's `Mod` folder
-   and changes nothing else there. Run it again after every update of the app.
+   and changes nothing else there. Run it again after every update of the app: an add-on from
+   another version is refused, and the switch in the chat says that it must be reinstalled.
 2. Set `CADSTUDIO_LIVE_HOME` for the server to the add-on's folder, as a full path: normally `/home/<you>/CADStudioLive`. Then
    restart the server.
 

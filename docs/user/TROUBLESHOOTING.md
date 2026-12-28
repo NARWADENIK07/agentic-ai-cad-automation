@@ -65,6 +65,7 @@ tokens, or your documents unless asked. Logs redact known secret shapes, not eve
 - **Chat says the model is unavailable:** see `LLM_UNAVAILABLE`. Workflows and examples work without a model.
 - **The switch "Draw in my FreeCAD window" is missing:** the live view is off for this server. Set `CADSTUDIO_LIVE_HOME` (see the user guide, which says why it is off) and restart the server.
 - **The switch is off and says "Start FreeCAD with the CAD Studio Live add-on":** start FreeCAD on the computer that runs the server and wait for "Ready" in the panel "CAD Studio Live". No panel: install the add-on. "Ready" but still off: `CADSTUDIO_LIVE_HOME` names another folder than the add-on uses (`~/CADStudioLive`).
-- **The live view says that the versions do not match** (`CAD_VERSION_UNSUPPORTED`): run `python scripts/install_freecad_addon.py` again and restart FreeCAD.
+- **The live view says that the add-on "is from another version of this app and must be reinstalled"** (`CAD_VERSION_UNSUPPORTED`): the app was
+  updated and the add-on was not. Close FreeCAD, run `python scripts/install_freecad_addon.py`, and start FreeCAD again. Your parts are not affected.
 - **"The document was changed during the run"** (`CONFLICT`): the part was edited in FreeCAD while it was being drawn. Nothing was saved as a revision. Send the request again.
 - **A drawing or assembly is refused** (`CAPABILITY_UNSUPPORTED`): drawings need FreeCAD 1.1 or newer, assemblies 1.0.

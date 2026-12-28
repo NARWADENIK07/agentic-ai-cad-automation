@@ -1880,3 +1880,25 @@ Checked by reading the three documents. **Written knowing the misses of runs 1 a
 - **Run 3:** `RUN = 3`, `confirmation_run3.json`, and one line per run in the report that applies the stopping rule.
 
 **Contract (1.48, additive).** C2, C9, C20. No new error code, no migration, no change of the API schema.
+
+## D-087 F37: the FreeCAD runtime is a package; one digest covers all of its files
+Status: Accepted by the owner in chat on 2026-12-28 (points 1 to 4) · Date: 2026-12-28 · Feature: F37, session 1
+
+**Context.** `freecad_runtime.py` had 5,694 lines, because FreeCAD's Python cannot import modules of the app. F38 adds many operations. The macro export and the live add-on read that one file.
+
+**Decision.**
+1. The runtime is the package `cad_engine/runtime/cad_runtime`. `freecad_runtime.py` stays the entry script and gives out the old names.
+2. The app passes the folder of the package in `CADSTUDIO_RUNTIME_PATH` (C13). The value is set by the app for each process and is never inherited from the environment.
+3. The digest that the live add-on compares in `hello` (C23, field `runtime_sha256`) covers every runtime file. An add-on that was installed earlier is refused until it is installed again.
+4. A macro names `cad_runtime` in its header and carries the same digest.
+
+**Not in this decision.** Batching (protocol v2) gets its own ADR in session 2.
+
+**As built.**
+- The text of all 210 functions, classes and constants is unchanged. New are `main()` at the end of `cad_runtime/main.py` (the last lines of the old script) and the loader in the entry script, which has the folder on `sys.path` only while it imports.
+- Point 2 in the live window: the add-on starts no process, so nothing sets the variable there. It drops an inherited `CADSTUDIO_RUNTIME_PATH` and `CADSTUDIO_REQUEST_FILE` and loads its own copy. Tested with a decoy folder on both ways.
+- Point 3: an old add-on can only send the text it was installed with, so the app gives its own: "The CAD Studio Live add-on in FreeCAD is from another version of this app and must be reinstalled. Close FreeCAD. Run the install script again: python scripts/install_freecad_addon.py. Then start FreeCAD." The error code stays `CAD_VERSION_UNSUPPORTED`.
+
+**Consequences.** The person who uses the live view installs the add-on again once. Top-level names must stay unique in the package, because the macro export joins its modules into one file (tested). A new operation goes into the module of its domain and into `registry.py`.
+
+**Contract (1.49).** C13, C23. No new error code, no migration, no change of the API schema.

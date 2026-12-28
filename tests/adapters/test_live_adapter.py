@@ -15,7 +15,11 @@ from live_addon_fake import FakeLauncher, start_fake_addon
 
 from cad_adapters.base.models import AdapterConfig, DocumentRef, OperationRequest
 from cad_adapters.freecad_live import FreeCADLiveAdapter, LiveWindow, client
-from cad_adapters.freecad_live.client import MAX_LINE_BYTES, runtime_sha256
+from cad_adapters.freecad_live.client import (
+    MAX_LINE_BYTES,
+    REINSTALL_TEXT,
+    runtime_sha256,
+)
 from cad_engine.executor.primitives import PrimitiveExecutor
 from common.cancellation import CancelToken, use_token
 from common.errors import CADError, ErrorCode
@@ -143,6 +147,10 @@ def test_an_add_on_with_other_handlers_is_refused(tmp_path, home, start):
     result = make(tmp_path, home).connect(AdapterConfig(workspace_root=str(tmp_path)))
     assert result.error.code == ErrorCode.CAD_VERSION_UNSUPPORTED
     assert "Run the install script again" in result.error.message
+    # In plain words, and from the app: the text of an old add-on cannot be changed (D-087).
+    assert result.error.message == REINSTALL_TEXT
+    assert "must be reinstalled" in REINSTALL_TEXT and len(REINSTALL_TEXT) <= 300
+    assert LiveWindow(home).status() == (False, REINSTALL_TEXT)
 
 
 def test_capabilities_fail_once_the_window_is_gone(tmp_path, home, start):

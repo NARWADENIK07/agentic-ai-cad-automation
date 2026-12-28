@@ -34,6 +34,10 @@ START_TEXT = "Start FreeCAD with the CAD Studio Live add-on."
 OFF_TEXT = (
     f"The live view is not switched on for this server. Set {HOME_ENV} to switch it on."
 )
+REINSTALL_TEXT = (
+    "The CAD Studio Live add-on in FreeCAD is from another version of this app and must be reinstalled. "
+    "Close FreeCAD. Run the install script again: python scripts/install_freecad_addon.py. Then start FreeCAD."
+)
 PATH_TEXT = f"{HOME_ENV} must be a full path, such as /home/you/CADStudioLive."
 
 
@@ -267,6 +271,9 @@ class LiveWindow:
                     raise _unavailable(
                         "FreeCAD is open but does not answer. It may be busy or show a dialog."
                     ) from exc
+                if exc.code == ErrorCode.CAD_VERSION_UNSUPPORTED:
+                    # The app says it itself: an old add-on can only send the text it was installed with (D-087).
+                    raise CADError(exc.code, REINSTALL_TEXT) from exc
                 raise
             yield link
 

@@ -24,7 +24,11 @@ def load_runtime():
     """The handlers and the digest of their files, read before the import.
 
     The same rule as ``runtime_digest`` in the app's ``cad_engine/executor/runtime_files.py``.
+    Only this copy is loaded: the two variables belong to FreeCAD processes that the app starts (C13), so a value that
+    this window inherited is dropped.
     """
+    for name in ("CADSTUDIO_RUNTIME_PATH", "CADSTUDIO_REQUEST_FILE"):
+        os.environ.pop(name, None)
     package = os.path.join(os.path.dirname(RUNTIME_FILE), "cad_runtime")
     names = sorted(n for n in os.listdir(package) if n.endswith(".py"))
     digest = hashlib.sha256()
