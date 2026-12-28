@@ -34,7 +34,7 @@ from cad_adapters.base import (
     DocumentRef,
     OperationRequest,
 )
-from common.cancellation import CancelToken, use_token
+from common.cancellation import PROCESS_LEFT_AFTER_TIMEOUT, CancelToken, use_token
 from common.errors import CADError, ErrorCode
 from common.ids import IdPrefix, new_id
 from engineering.drawing_engine.build import DETAIL_RATIOS, check_spec
@@ -218,6 +218,12 @@ class DrawingSheetService:
             # The killed process is reported in several ways (the connect probe too): say what happened.
             if token.stop_reason() != "timeout":
                 raise
+            if token.process_left is not None:
+                raise CADError(
+                    ErrorCode.EXECUTION_TIMEOUT,
+                    PROCESS_LEFT_AFTER_TIMEOUT,
+                    details={"reason": "process_left", "timeout_seconds": limit},
+                ) from exc
             raise CADError(
                 ErrorCode.EXECUTION_TIMEOUT,
                 f"Measuring the part took longer than {limit:g} seconds and was stopped. Try again.",

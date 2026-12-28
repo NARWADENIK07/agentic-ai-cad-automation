@@ -2,6 +2,7 @@
 import type { DrawingOptions, DrawingRequest, Projection, Proposal, Standard, ViewRequest } from "../../services/drawing-create-api";
 import type { ApiError } from "../../services/api";
 import type { JobEvent } from "../../services/chat-api";
+import { PROCESS_LEFT_AFTER_TIMEOUT, processLeftText } from "../../services/process-left";
 import { PROJECTION_LABEL, fieldLabel } from "./model";
 
 export const STEPS = ["Part revision", "Standard and projection", "Sheet and scale", "Views", "Title block and notes", "Summary"] as const;
@@ -144,7 +145,7 @@ export function summaryRows(form: Form, o: DrawingOptions): [string, string][] {
 }
 
 /** 429 and 504 of a request that measures the part have a text of their own. */
-export const measuringText = (e: ApiError): string | null => (e.status === 429 ? "Other parts are being measured right now." : e.status === 504 ? "Measuring the part took too long and was stopped." : null);
+export const measuringText = (e: ApiError): string | null => (e.status === 429 ? "Other parts are being measured right now." : e.message === PROCESS_LEFT_AFTER_TIMEOUT ? e.message : e.status === 504 ? "Measuring the part took too long and was stopped." : null);
 
 const STAGE_LABEL: Record<string, string> = {
   source: "Reading the part", layout: "Planning the sheet", sheet: "Making the sheet", views: "Drawing the views", sections: "Cutting the sections", details: "Drawing the details",
@@ -160,7 +161,7 @@ export function onEvent(now: Progress, e: Pick<JobEvent, "type" | "payload">): P
     return { state: "running", text: STAGE_LABEL[node] ?? fieldLabel(node), step: e.payload.step, steps: Number(e.payload.steps) };
   }
   if (e.type === "completed") return { ...now, state: "completed", text: "The drawing is saved." };
-  if (e.type === "cancelled") return { ...now, state: "cancelled", text: "Cancelled. No drawing was saved." };
+  if (e.type === "cancelled") return { ...now, state: "cancelled", text: processLeftText(e.payload) ?? "Cancelled. No drawing was saved." };
   if (e.type === "failed") return { ...now, state: "failed", text: String((e.payload.error as { message?: string } | undefined)?.message ?? "The drawing could not be made.") };
   return now;
 }

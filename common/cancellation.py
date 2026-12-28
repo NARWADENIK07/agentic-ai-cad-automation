@@ -15,6 +15,16 @@ from typing import Literal
 
 StopReason = Literal["cancelled", "timeout"]
 
+# D-088, point 9a: what a person reads when the CAD process could not be ended. The texts are the owner's.
+PROCESS_LEFT_AFTER_CANCEL = (
+    "Stopped, but FreeCAD could not be closed and may still be running in the background. "
+    "Nothing it still does will be used."
+)
+PROCESS_LEFT_AFTER_TIMEOUT = (
+    "FreeCAD did not finish in time and could not be closed. It may still be running in the background. "
+    "Nothing it still does will be used."
+)
+
 
 class CancelToken:
     """Set by ``cancel()`` or by passing its deadline (monotonic clock, seconds)."""
@@ -24,6 +34,9 @@ class CancelToken:
             None if timeout_seconds is None else time.monotonic() + timeout_seconds
         )
         self._cancelled = False
+        # The CAD process that was stopped but is still alive (D-088, 9a). Here, because a job drops the result of a
+        # step that was cancelled.
+        self.process_left: int | None = None
 
     def cancel(self) -> None:
         self._cancelled = True

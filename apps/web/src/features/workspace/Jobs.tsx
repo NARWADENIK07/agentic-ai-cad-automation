@@ -8,6 +8,7 @@ import { ApiError } from "../../services/api";
 import { adminApi, type JobRow } from "../../services/admin-api";
 import type { JobEvent } from "../../services/chat-api";
 import { followJob } from "../../services/job-stream";
+import { processLeftText } from "../../services/process-left";
 import { JOB_LABEL, JOB_TONE, can, formatDuration, formatWhen, isActive } from "./model";
 import { ProjectNav, useProject } from "./Projects";
 import { Async, Empty, Page, useLoad } from "./ui";
@@ -90,8 +91,9 @@ export function JobsPage() {
 
 export const eventLine = (e: JobEvent): string => {
   const p = e.payload;
-  const detail = e.type === "progress" ? String(p.node ?? p.phase ?? "") : e.type === "failed" ? String((p.error as { message?: string } | undefined)?.message ?? "") : e.type === "cancelled" ? String(p.reason ?? "") : "";
-  return `${String(e.sequence).padStart(3, "0")} ${e.timestamp} ${e.type}${detail ? ` ${detail}` : ""}`;
+  const detail = e.type === "progress" ? String(p.node ?? p.phase ?? "") : e.type === "failed" ? String((p.error as { message?: string } | undefined)?.message ?? "") : e.type === "cancelled" ? (processLeftText(p) ?? String(p.reason ?? "")) : "";
+  const left = p.process_left === true ? ` (process ${String(p.process_id)})` : "";
+  return `${String(e.sequence).padStart(3, "0")} ${e.timestamp} ${e.type}${detail ? ` ${detail}` : ""}${left}`;
 };
 
 export function JobPage() {
@@ -130,6 +132,7 @@ export function JobPage() {
     await navigator.clipboard?.writeText(events.map(eventLine).join("\n"));
     toast.show("Copied log");
   };
+  const left = events.map((e) => (e.type === "cancelled" ? processLeftText(e.payload) : null)).find(Boolean);
   return (
     <Page title="Job" back={{ to: `/projects/${projectId}/jobs`, label: "Jobs" }}>
       <Async state={job}>
@@ -140,6 +143,7 @@ export function JobPage() {
               <li>Created {formatWhen(j.created_at)}</li>
               <li>Duration {formatDuration(j.started_at, j.finished_at)}</li>
               {j.error && <li role="alert">{j.error.message}</li>}
+              {left && <li role="alert">{left}</li>}
               {isActive(j.status) && <li>{live === "reconnecting" ? "Reconnecting to the live stream." : "Following live events."}</li>}
             </ul>
             <div className="toolbar">

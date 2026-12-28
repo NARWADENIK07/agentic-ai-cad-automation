@@ -8,6 +8,7 @@ import { create } from "zustand";
 import { ApiError } from "../services/api";
 import { chatApi, LIVE_ADAPTER, type Diagnostics, type JobEvent, type LiveView, type PublicError, type RequestView } from "../services/chat-api";
 import { followJob, type JobStream } from "../services/job-stream";
+import { processLeftText } from "../services/process-left";
 import type { Decision } from "../services/intake-api";
 import { hasResult, useArtifacts } from "./artifacts";
 import { useAttachment } from "./attachment";
@@ -217,12 +218,14 @@ const known = get().items.find((i) => i.kind === "user" && i.drawing?.id === v.d
         fail(error, lastUserText());
         break;
       }
-      case "cancelled":
+      case "cancelled": {
+        const text = processLeftText(p) ?? COPY.stopped;
         closeSteps(e.timestamp);
-        push({ id: uid("msg"), kind: "assistant", text: COPY.stopped, animate: true });
+        push({ id: uid("msg"), kind: "assistant", text, animate: true });
         set({ run: "idle" });
-        say(COPY.stopped);
+        say(text);
         break;
+      }
     }
   };
 

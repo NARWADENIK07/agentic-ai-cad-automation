@@ -9,7 +9,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Protocol
@@ -23,6 +23,8 @@ MAX_CAPTURE_CHARS = 4000
 # F30-02: a CAD process that writes more than this to one stream is stopped; only a short tail is ever kept in memory.
 MAX_STREAM_BYTES = 64 * 1024 * 1024
 _TAIL_BYTES = 64 * 1024
+_WAIT_SECONDS = 10  # for the end of a process that was stopped
+_READER_SECONDS = 5  # for each of its two streams after that
 _POLL_SECONDS = 0.02  # how often a running process is looked at
 _SECRET_RE = re.compile(
     r"(?i)\b(api[_-]?key|token|secret|password|authorization)\b(\s*[=:]\s*)\S+"
@@ -102,6 +104,14 @@ class LaunchResult:
     output_exceeded: bool = False
     # When the launcher decided to stop it (``time.perf_counter``). A kill can be refused, so it may have run on.
     stopped_at: float | None = None
+    # Its number when it was stopped and was still alive after the last wait (D-088, 9a).
+    process_left: int | None = None
+
+
+class StopLaunch(Exception):
+    """Raised by ``watch`` to end the process. The launcher fills in ``process_left`` before it goes to the caller."""
+
+    process_left: int | None = None
 
 
 class ProcessLauncher(Protocol):
@@ -190,6 +200,22 @@ def kill_process_tree(proc: subprocess.Popen[str], attempts: int = 50) -> bool:
     return False
 
 
+def _process_left(
+    proc: subprocess.Popen[str], readers: Iterable[_BoundedReader]
+) -> int | None:
+    """The number of a stopped process that is still alive, or None. Also told to the job, on its cancel token.
+
+    A stream that is still open belongs to a child of a process that has ended.
+    """
+    if proc.poll() is not None and not any(r.is_alive() for r in readers):
+        return None
+    logger.error("FreeCAD process %s was stopped but is still running", proc.pid)
+    token = current_token()
+    if token is not None:
+        token.process_left = proc.pid
+    return proc.pid
+
+
 class SubprocessLauncher:
     """Real launcher: no shell, own process group, captured and sanitized output."""
 
@@ -245,11 +271,14 @@ class SubprocessLauncher:
             if watch is not None:
                 try:
                     progress = watch()
-                except BaseException:
+                except BaseException as exc:
                     if not kill_process_tree(proc):
                         logger.error("could not kill FreeCAD process %s", proc.pid)
                     for reader in readers:
-                        reader.join(timeout=5)
+                        reader.join(timeout=_READER_SECONDS)
+                    left = _process_left(proc, readers)
+                    if isinstance(exc, StopLaunch):
+                        exc.process_left = left
                     raise
                 if progress is not None:
                     deadline = progress + timeout_seconds
@@ -272,11 +301,11 @@ class SubprocessLauncher:
                 break
             time.sleep(_POLL_SECONDS)
         try:
-            proc.wait(timeout=10)
+            proc.wait(timeout=_WAIT_SECONDS)
         except subprocess.TimeoutExpired:
             pass
         for reader in readers:
-            reader.join(timeout=5)
+            reader.join(timeout=_READER_SECONDS)
         flooded = flooded or any(r.exceeded.is_set() for r in readers)
         stopped = timed_out or cancelled or flooded
         return LaunchResult(
@@ -288,4 +317,5 @@ class SubprocessLauncher:
             cancelled=cancelled,
             output_exceeded=flooded,
             stopped_at=stopped_at,
+            process_left=_process_left(proc, readers) if stopped else None,
         )

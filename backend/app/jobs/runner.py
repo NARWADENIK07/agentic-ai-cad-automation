@@ -32,7 +32,13 @@ from backend.app.repositories.base import Scope
 from backend.app.repositories.runs import MessageRepository
 from backend.app.services.agent_graph import build_request_graph, public_error, scrub
 from backend.app.services.drawing_files import load_interpretation
-from common.cancellation import CancelToken, StopReason, use_token
+from common.cancellation import (
+    PROCESS_LEFT_AFTER_CANCEL,
+    PROCESS_LEFT_AFTER_TIMEOUT,
+    CancelToken,
+    StopReason,
+    use_token,
+)
 from common.errors import CADError, ErrorCode, is_retryable_by_default
 
 log = logging.getLogger("backend.jobs")
@@ -53,6 +59,13 @@ def _error(code: ErrorCode, message: str, **details: Any) -> dict[str, Any]:
     }
 
 
+def _left(token: CancelToken) -> dict[str, Any]:
+    """D-088, 9a: for the payload of the last event, when a CAD process was stopped but is still alive."""
+    if token.process_left is None:
+        return {}
+    return {"process_left": True, "process_id": token.process_left}
+
+
 class JobRunner:
     def __init__(self, runtime: ApiRuntime, store: JobStore, worker_id: str) -> None:
         self.runtime, self.store, self.worker_id = runtime, store, worker_id
@@ -71,10 +84,12 @@ class JobRunner:
                     return
                 result = self._drive(job, command, token)
         except _Stopped as stop:
-            self._stopped(job_id, stop.reason, job.timeout_seconds)
+            self._stopped(job_id, stop.reason, job.timeout_seconds, token)
             return
         except CADError as exc:
-            self._fail(job_id, _error(exc.code, exc.message, **(exc.details or {})))
+            self._fail(
+                job_id, _error(exc.code, exc.message, **(exc.details or {})), token
+            )
             return
         except Exception as exc:  # noqa: BLE001 - a worker must never leave the job in `started`
             log.exception("job %s crashed", job_id)
@@ -90,7 +105,7 @@ class JobRunner:
             return
         if getattr(result, "answer", None) is not None:
             self._store_answer(job, result)
-        self._settle(job_id, command, result)
+        self._settle(job_id, command, result, token)
 
     def _simple(self, job: Any, command: dict[str, Any], token: CancelToken) -> None:
         def progress(payload: dict[str, Any]) -> None:
@@ -222,7 +237,11 @@ class JobRunner:
 
     # ---- outcomes -------------------------------------------------------------------
     def _settle(
-        self, job_id: str, command: dict[str, Any], result: AgentResult
+        self,
+        job_id: str,
+        command: dict[str, Any],
+        result: AgentResult,
+        token: CancelToken,
     ) -> None:
         store = self.store
         if command.get("action") == "cancel":
@@ -337,32 +356,49 @@ class JobRunner:
                 reason="unexpected_status",
                 status=result.status,
             )
-            self._fail(job_id, error, result={"request_status": result.status})
+            self._fail(job_id, error, token, result={"request_status": result.status})
 
-    def _stopped(self, job_id: str, reason: StopReason, timeout: float | None) -> None:
+    def _stopped(
+        self,
+        job_id: str,
+        reason: StopReason,
+        timeout: float | None,
+        token: CancelToken,
+    ) -> None:
+        left = _left(token)
         if reason == "cancelled":
+            said = {"message": PROCESS_LEFT_AFTER_CANCEL} if left else {}
             self.store.transition(
                 job_id,
                 JobStatus.CANCELLED,
                 EventType.CANCELLED,
-                {"reason": "cancelled_by_user"},
+                {"reason": "cancelled_by_user", **said, **left},
             )
         else:
             self._fail(
                 job_id,
                 _error(
                     ErrorCode.EXECUTION_TIMEOUT,
-                    "The job exceeded its time limit and was stopped.",
+                    PROCESS_LEFT_AFTER_TIMEOUT
+                    if left
+                    else "The job exceeded its time limit and was stopped.",
                     timeout_seconds=timeout,
                 ),
+                token,
             )
 
-    def _fail(self, job_id: str, error: dict[str, Any], **fields: Any) -> None:
+    def _fail(
+        self,
+        job_id: str,
+        error: dict[str, Any],
+        token: CancelToken | None = None,
+        **fields: Any,
+    ) -> None:
         self.store.transition(
             job_id,
             JobStatus.FAILED,
             EventType.FAILED,
-            {"error": error},
+            {"error": error, **(_left(token) if token else {})},
             error=error,
             **fields,
         )

@@ -101,7 +101,11 @@ from cad_engine.schemas.drawing import (
 )
 from cad_engine.schemas.features import ALL_MODELING_PARAMS, normalize_params
 from cad_engine.validators.operation_validator import validate_operation
-from common.cancellation import call_timeout_cap
+from common.cancellation import (
+    PROCESS_LEFT_AFTER_CANCEL,
+    PROCESS_LEFT_AFTER_TIMEOUT,
+    call_timeout_cap,
+)
 from common.config import Tolerances
 from common.errors import CADError, ErrorCode
 from common.ids import IdPrefix, new_id, parse_id
@@ -1077,7 +1081,10 @@ class PrimitiveExecutor:
         self, result: LaunchResult, diagnostics: Diagnostics
     ) -> ResultEnvelope[dict[str, Any]] | None:
         """The failure of a process that was stopped; None when it ended by itself."""
-        tail = _tail(result)
+        tail: dict[str, Any] = _tail(result)
+        left = result.process_left
+        if left is not None:  # D-088, 9a
+            tail |= {"process_left": True, "process_id": left}
         if result.output_exceeded:  # F30-02
             return ResultEnvelope.fail(
                 ErrorCode.CAD_PROCESS_FAILED,
@@ -1088,14 +1095,18 @@ class PrimitiveExecutor:
         if result.cancelled:
             return ResultEnvelope.fail(
                 ErrorCode.EXECUTION_FAILED,
-                "The operation was cancelled and FreeCAD was stopped.",
+                "The operation was cancelled and FreeCAD was stopped."
+                if left is None
+                else PROCESS_LEFT_AFTER_CANCEL,
                 details={**tail, "reason": "cancelled"},
                 diagnostics=diagnostics,
             )
         if result.timed_out:
             return ResultEnvelope.fail(
                 ErrorCode.EXECUTION_TIMEOUT,
-                f"FreeCAD did not finish within {self._effective_timeout():g} s and was stopped.",
+                f"FreeCAD did not finish within {self._effective_timeout():g} s and was stopped."
+                if left is None
+                else PROCESS_LEFT_AFTER_TIMEOUT,
                 details=tail,
                 diagnostics=diagnostics,
             )

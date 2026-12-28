@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from cad_engine.executor.process import LaunchResult
+from cad_engine.executor.process import LaunchResult, StopLaunch
 from cad_engine.executor.protocol import (
     BATCH_OPERATIONS,
     MAX_BATCH_STEPS,
@@ -76,15 +76,15 @@ class _Ready:
     before: frozenset[Path] = field(default_factory=frozenset)
 
 
-class _Stop(Exception):
+class _Stop(StopLaunch):
     """Ends the process early: the caller raised, a result was refused or a line was not valid."""
 
 
-class _TokenStop(Exception):
+class _TokenStop(StopLaunch):
     """The work was cancelled or its time is over: no result is accepted any more, whether the kill worked or not."""
 
 
-class _Overdue(Exception):
+class _Overdue(StopLaunch):
     """A step ended after its time limit; the launcher was not looking at that moment."""
 
 
@@ -127,11 +127,19 @@ def _siblings(target: Path) -> frozenset[Path]:
     return frozenset(target.parent.glob(f"{target.name}*"))
 
 
-def _token_result() -> LaunchResult:
+def _token_result(process_left: int | None) -> LaunchResult:
     """What the launcher reports for a process that the token stopped."""
     token = current_token()
     cancelled = token is not None and token.stop_reason() == "cancelled"
-    return LaunchResult(None, "", "", not cancelled, 0.0, cancelled=cancelled)
+    return LaunchResult(
+        None,
+        "",
+        "",
+        not cancelled,
+        0.0,
+        cancelled=cancelled,
+        process_left=process_left,
+    )
 
 
 class _Group:
@@ -254,7 +262,6 @@ class _Group:
             step.before = _siblings(step.target)
         results = _Results(run_dir / RESULTS_FILE_NAME)
         result: LaunchResult | None = None
-        overdue = False
         try:
             request_file = run_dir / REQUEST_FILE_NAME
             request_file.write_text(request, encoding="utf-8")
@@ -270,10 +277,12 @@ class _Group:
                 )
                 results.finish()
                 self.take(results, result.stopped_at)
-            except _Overdue:
-                overdue = True
-            except _TokenStop:
-                result = _token_result()
+            except _Overdue as stop:
+                left = result.process_left if result else stop.process_left
+                result = LaunchResult(None, "", "", True, 0.0, process_left=left)
+            except _TokenStop as stop:
+                left = result.process_left if result else stop.process_left
+                result = _token_result(left)
             except _Stop:
                 pass
             except OSError:
@@ -283,7 +292,7 @@ class _Group:
                     diagnostics=self._diagnostics(),
                 )
             if self.raised is None:
-                self._end(result, overdue)
+                self._end(result)
         finally:
             if results.is_alive():
                 results.finish()
@@ -296,12 +305,10 @@ class _Group:
         if self.failed is not None:  # its files are gone when the caller hears of it
             self.emit(self.steps[self.accepted].index, self.failed)
 
-    def _end(self, result: LaunchResult | None, overdue: bool) -> None:
+    def _end(self, result: LaunchResult | None) -> None:
         """Decide on the step without an accepted result, if there is one, once the process has ended."""
         if self.failed is not None or self.accepted == len(self.steps):
             return
-        if overdue:
-            result = LaunchResult(None, "", "", True, 0.0)
         result = result or LaunchResult(None, "", "", False, 0.0)
         step, diagnostics = self.steps[self.accepted], self._diagnostics()
         envelope = self.executor._stopped(result, diagnostics)
@@ -320,7 +327,9 @@ class _Group:
             except _Stop:
                 return
             except _TokenStop:
-                stopped = self.executor._stopped(_token_result(), diagnostics)
+                stopped = self.executor._stopped(
+                    _token_result(result.process_left), diagnostics
+                )
                 assert stopped is not None
                 envelope = stopped
         assert envelope.error is not None

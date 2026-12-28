@@ -32,7 +32,7 @@ from starlette.concurrency import run_in_threadpool
 
 from backend.app.bridge.service import BridgeService
 from common import bridge_protocol as proto
-from common.cancellation import current_token
+from common.cancellation import CancelToken, current_token
 from common.errors import CADError, ErrorCode
 from common.logging import get_logger
 from common.results import ResultEnvelope
@@ -112,6 +112,16 @@ def _failure(code: ErrorCode, message: str, **details: Any) -> dict[str, Any]:
         .fail(code, message, details=details)
         .model_dump(mode="json")
     )
+
+
+def _note_process_left(answer: dict[str, Any], token: CancelToken | None) -> None:
+    """D-088, 9a: a bridge that says that FreeCAD is still running there. Only the fact and a number are taken."""
+    details = (answer.get("error") or {}).get("details") or {}
+    number = details.get("process_id")
+    if token is None or details.get("process_left") is not True:
+        return
+    if type(number) is int and 0 < number < 2**32:
+        token.process_left = number
 
 
 class BridgeHub:
@@ -686,7 +696,9 @@ class BridgeHub:
         stop: str | None = None
         while True:
             try:
-                return pending.future.result(timeout=0.1)
+                answer = pending.future.result(timeout=0.1)
+                _note_process_left(answer, token)
+                return answer
             except concurrent.futures.TimeoutError:
                 pass
             if stop is None:
