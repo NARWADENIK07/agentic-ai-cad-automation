@@ -1950,3 +1950,24 @@ Reason: on real FreeCAD a kill was refused by AppArmor (issue KILL-APPARMOR). Th
 **Consequences.** `runtime_sha256` covers every runtime file (D-087), so the live add-on must be installed again after this session too. The bridge, the live window, Onshape and the dry run of a change get no faster.
 
 **Contract (1.50).** C7, C8, C13. No new error code, no migration, no change of the API schema.
+
+## D-089 CH-2: separate bores on one axis are separate holes (F33-HOLE-MERGE)
+Status: **Proposed, waits for the owner** · Date: 2026-12-28 · Chore: CH-2
+
+**Context.** `_measure_holes` puts all walls with the same axis and diameter into one hole, also when there is a gap between them. Measured on real FreeCAD 1.1.4 (Linux), a block with flanges of 5 and 10 mm and a gap of 10 mm; the volumes agree with the hand values:
+
+| Case | Today | Right |
+|---|---|---|
+| One 6 mm hole drilled through both flanges | accepted; one hole, 25 mm deep, gap included | two bores, 5 and 10 mm deep |
+| A second bore drilled on the axis of the first | refused: `hole_count` expected 2, measured 1 | accepted |
+| Drawing of the part, top view | passes: one callout, one center mark | the same |
+
+**Proposed.**
+1. **Split.** Walls with the same axis and diameter are one hole only when they touch along the axis (0.05 mm, as in the F22 recognizer). Each bore has its own position and depth. The rule for a full circle (the angles of the walls add up to 360 degrees) stays, now for each bore.
+2. **Numbers stay.** Saved drawings store `hole_index`. The lowest bore keeps the place that the merged hole has today; the other bores go to the end of the list. The list is not sorted again.
+3. **`add_hole`.** One position can give several bores. `hole_count` no longer compares totals: every requested position must have at least one bore that was not there before, and no bore may appear anywhere else.
+4. **Drawings.** Bores on one axis with one diameter are one circle in the view. The first one gets the dimensions and the center mark; the others are declared skips with a reason. Without this, a group of both would be refused (`same_circle`).
+5. **Rule packs.** `min_hole_spacing` leaves out pairs on one axis; their distance would be negative. `hole_count_max` counts every bore.
+6. **Change reports.** Of bores at the same place, the one nearest in height is matched, so that none is reported as moved by mistake.
+
+**Consequences.** Contracts 1.52 (C14, C15). No migration. Hole counts go up for such parts; plates with one thickness do not change. A saved drawing that groups such a hole with another one can be refused at export, because the corrected depths differ; it must be made again. The runtime digest changes, so the live add-on must be installed again.
