@@ -154,6 +154,7 @@ def build_capabilities() -> CapabilityReport:
         features={
             "cloud": True,
             "sketch_constraints": False,
+            "batched_runtime": False,
             "assembly": False,
             "drawing": False,
             "preview_mesh": False,

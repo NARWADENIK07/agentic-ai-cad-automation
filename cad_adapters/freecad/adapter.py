@@ -12,7 +12,7 @@ import re
 import shutil
 import time
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -24,11 +24,13 @@ from cad_adapters.base.models import (
     OperationRequest,
     Support,
 )
+from cad_engine.executor.batch import BatchCall
 from cad_engine.executor.primitives import (
     MODELING_OPERATIONS,
     PRIMITIVE_OPERATIONS,
     PrimitiveExecutor,
 )
+from cad_engine.executor.protocol import BATCH_OPERATIONS
 from cad_engine.schemas.assembly import ASSEMBLY_OPERATIONS, JOINT_TYPES
 from cad_engine.schemas.drawing import DRAWING_EXPORT_FORMATS, DRAWING_OPERATIONS
 from engineering.assembly_engine import assess_interference, compute_dof
@@ -147,6 +149,7 @@ def build_capabilities(probe_data: dict[str, Any]) -> CapabilityReport:
             "feature_recognition": bool(
                 part
             ),  # F22: recognized (not original) holes and extrusions on imported geometry
+            "batched_runtime": True,  # F37, D-088: the app's own runtime runs a chain of steps in one process
         },
         formats={
             "export": ["FCStd", "STEP", "IGES", "STL"] if part else ["FCStd"],
@@ -155,6 +158,17 @@ def build_capabilities(probe_data: dict[str, Any]) -> CapabilityReport:
         },
         reasons=reasons,
     )
+
+
+def _step_counted_from(
+    first: int, envelope: ResultEnvelope[dict[str, Any]]
+) -> ResultEnvelope[dict[str, Any]]:
+    """``details.step`` of a crashed batch as an index of the caller's list, not of its part from ``first`` on."""
+    error = envelope.error
+    if error is not None and error.code == ErrorCode.CAD_PROCESS_FAILED:
+        if "step" in error.details:
+            error.details["step"] += first
+    return envelope
 
 
 class FreeCADAdapter:
@@ -345,6 +359,53 @@ class FreeCADAdapter:
                 }
             )
         return self._finish_assembly(operation, result)
+
+    def execute_batch(
+        self,
+        operations: Sequence[OperationRequest],
+        on_result: Callable[[int, ResultEnvelope[dict[str, Any]]], None] | None = None,
+    ) -> list[ResultEnvelope[dict[str, Any]]]:
+        """C7 ``BatchExecutor``: neighbours that can share a process do; the others run as ``execute_operation``."""
+        out: list[ResultEnvelope[dict[str, Any]]] = []
+
+        def emit(index: int, envelope: ResultEnvelope[dict[str, Any]]) -> None:
+            out.append(envelope)
+            if on_result is not None:
+                on_result(index, envelope)
+
+        while len(out) < len(operations) and (not out or out[-1].ok):
+            first = last = len(out)
+            while last < len(operations) and self._can_batch(operations[last]):
+                last += 1
+            if last - first < 2:
+                emit(first, self.execute_operation(operations[first]))
+                continue
+            assert self._executor is not None
+            self._executor.execute_batch(
+                [
+                    BatchCall(
+                        operation=o.operation,
+                        params=o.params,
+                        operation_id=o.operation_id,
+                        document_name=o.target_name,
+                        source_document=o.source.name if o.source else None,
+                    )
+                    for o in operations[first:last]
+                ],
+                lambda k, envelope, first=first: emit(
+                    first + k, _step_counted_from(first, envelope)
+                ),
+            )
+        return out
+
+    def _can_batch(self, operation: OperationRequest) -> bool:
+        """False for what ``execute_operation`` refuses, or does more for than one run of the runtime."""
+        return (
+            self._capabilities is not None
+            and self._capabilities.supports(operation.operation)
+            and operation.operation in BATCH_OPERATIONS
+            and operation.params.get("scale") != "auto"
+        )
 
     def _resolve_auto_scale(
         self, params: dict[str, Any], start: float

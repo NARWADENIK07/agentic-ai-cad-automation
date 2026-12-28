@@ -1,6 +1,12 @@
 """Adapter contract: protocol, models, registry, routing (CONTRACTS C7, C8)."""
 
-from cad_adapters.base.adapter import CADAdapter, DocumentImporter, GeometryImporter
+from cad_adapters.base.adapter import (
+    BatchExecutor,
+    CADAdapter,
+    DocumentImporter,
+    GeometryImporter,
+    batch_executor,
+)
 from cad_adapters.base.models import (
     AdapterConfig,
     CapabilityReport,
@@ -15,6 +21,7 @@ from cad_adapters.base.routing import RoutingDecision, RoutingRequest, select_ad
 __all__ = [
     "AdapterConfig",
     "AdapterRegistry",
+    "BatchExecutor",
     "CADAdapter",
     "CapabilityReport",
     "DocumentImporter",
@@ -25,5 +32,6 @@ __all__ = [
     "RoutingDecision",
     "RoutingRequest",
     "Support",
+    "batch_executor",
     "select_adapter",
 ]

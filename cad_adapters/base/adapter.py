@@ -5,6 +5,7 @@ Adapters hold no agent logic. Agent code talks to this protocol only.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
@@ -76,3 +77,29 @@ class GeometryImporter(Protocol):
     def import_geometry(
         self, name: str, file: Path, source_format: str
     ) -> ResultEnvelope[dict[str, Any]]: ...
+
+
+@runtime_checkable
+class BatchExecutor(Protocol):
+    """Optional capability (F37, ADR D-088): run operations in order, chains of them in one CAD process.
+
+    Returns one envelope for each operation that ran, the same as ``execute_operation`` gives, and stops at the first
+    failure. ``on_result(index, envelope)`` is called when a result is accepted or has failed; if it raises, the CAD
+    process is killed, accepted steps stay, the others leave no files, and the exception goes to the caller.
+    """
+
+    def execute_batch(
+        self,
+        operations: Sequence[OperationRequest],
+        on_result: Callable[[int, ResultEnvelope[dict[str, Any]]], None] | None = None,
+    ) -> list[ResultEnvelope[dict[str, Any]]]: ...
+
+
+def batch_executor(adapter: CADAdapter) -> BatchExecutor | None:
+    """``adapter`` when it has the protocol and reports ``batched_runtime``; otherwise None: run step by step."""
+    if not isinstance(adapter, BatchExecutor):
+        return None
+    report = adapter.get_capabilities()
+    if not report.ok or report.data is None:
+        return None
+    return adapter if report.data.features.get("batched_runtime") is True else None

@@ -231,6 +231,7 @@ class MockAdapter:
             features={
                 "simulated": True,
                 "assembly": True,
+                "batched_runtime": False,
                 "assembly_joints": list(JOINT_TYPES),
                 "drawing": True,
                 # D-048 (C8): same keys and values as the FreeCAD adapter (see test_drawing_adapters).

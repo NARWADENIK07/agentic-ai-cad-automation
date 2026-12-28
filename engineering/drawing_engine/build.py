@@ -21,11 +21,13 @@ from pathlib import Path
 from typing import Any
 
 from cad_adapters.base import (
+    BatchExecutor,
     CADAdapter,
     DocumentImporter,
     DocumentRef,
     ExportRequest,
     OperationRequest,
+    batch_executor,
 )
 from common.errors import CADError, ErrorCode
 from engineering.drawing_engine.layout import VIEW_AXES, LayoutError, view_point
@@ -343,14 +345,62 @@ def plan_sheet(spec: DrawingSpec, shape: Mapping[str, Any]) -> _Plan:
 
 
 class _Runner:
-    """Runs operations one after another, each on the document the one before wrote."""
+    """Runs operations one after another, each on the document the one before wrote.
 
-    def __init__(self, adapter: CADAdapter, prefix: str) -> None:
-        self.adapter, self.prefix = adapter, prefix
+    With an adapter that can batch (F37), ``step`` and ``enter`` between ``collect`` and ``flush`` are only noted;
+    ``flush`` runs the steps together and enters each stage when the step before it is done.
+    """
+
+    def __init__(
+        self, adapter: CADAdapter, prefix: str, on_stage: Callable[[str], None] | None
+    ) -> None:
+        self.adapter, self.prefix, self.on_stage = adapter, prefix, on_stage
         self.document: str | None = None
         self.count = 0
         self.stage = STAGES[0]
         self.operation_ids: list[str] = []
+        self.batch: BatchExecutor | None = None
+        self.waiting: list[str | OperationRequest] = []  # stages and steps, in order
+
+    def enter(self, stage: str) -> None:
+        if self.batch is not None:
+            self.waiting.append(stage)
+            return
+        self.stage = stage
+        if self.on_stage is not None:
+            self.on_stage(stage)
+
+    def collect(self) -> None:
+        self.batch = batch_executor(self.adapter)
+
+    def flush(self) -> None:
+        """Run what was noted. A failed step or a stage callback that raises ends the batch."""
+        batch, waiting, self.batch, self.waiting = self.batch, self.waiting, None, []
+        if batch is None:
+            return
+        steps = [w for w in waiting if isinstance(w, OperationRequest)]
+
+        def enter_next() -> None:
+            """The stages up to the next step."""
+            while waiting:
+                item = waiting.pop(0)
+                if isinstance(item, OperationRequest):
+                    return
+                self.enter(item)
+
+        def on_result(index: int, envelope: Any) -> None:
+            self.check(envelope, steps[index].operation)
+            self.document = steps[index].target_name
+            enter_next()
+
+        enter_next()
+        done = batch.execute_batch(steps, on_result)
+        if len(done) != len(steps):
+            raise CADError(
+                ErrorCode.EXECUTION_FAILED,
+                "The CAD adapter did not run every step of the drawing.",
+                details={"stage": self.stage},
+            )
 
     def check(self, envelope: Any, operation: str) -> dict[str, Any]:
         """The data of a successful envelope; a failed one becomes a ``CADError`` with its own code."""
@@ -379,19 +429,19 @@ class _Runner:
         )
 
     def step(self, operation: str, params: dict[str, Any]) -> None:
+        before = f"{self.prefix}_{self.count:03d}" if self.count else None
         self.count += 1
         target = f"{self.prefix}_{self.count:03d}"
-        self.check(
-            self.adapter.execute_operation(
-                OperationRequest(
-                    operation=operation,
-                    params=params,
-                    source=DocumentRef(name=self.document) if self.document else None,
-                    target_name=target,
-                )
-            ),
-            operation,
+        request = OperationRequest(
+            operation=operation,
+            params=params,
+            source=DocumentRef(name=before) if before else None,
+            target_name=target,
         )
+        if self.batch is not None:
+            self.waiting.append(request)
+            return
+        self.check(self.adapter.execute_operation(request), operation)
         self.document = target
 
 
@@ -412,14 +462,11 @@ def build_drawing(
     ``source_file`` is a copy of the source revision. The part is placed in the adapter's workspace under its own
     name (``spec.source_document``, shown in the title block), so **each build needs a workspace of its own**; a
     name that is already there is ``CONFLICT``. ``prefix`` names the drawing's documents. ``on_stage`` is
-    called with each name of ``STAGES`` before it starts, and may raise to stop the build.
+    called with each name of ``STAGES`` before it starts, and may raise to stop the build. With an adapter that
+    batches (F37, D-088) the first step of a stage may have begun already; if ``on_stage`` raises, it is killed.
     """
-    run = _Runner(adapter, prefix)
-
-    def stage(name: str) -> None:
-        run.stage = name
-        if on_stage is not None:
-            on_stage(name)
+    run = _Runner(adapter, prefix, on_stage)
+    stage = run.enter
 
     stage("source")
     check_spec(spec)
@@ -448,6 +495,7 @@ def build_drawing(
     plan = plan_sheet(spec, shape)
     centers = plan.layout.centers
 
+    run.collect()
     stage("sheet")
     run.step(
         "create_drawing",
@@ -525,6 +573,7 @@ def build_drawing(
         run.step("add_annotation", {"kind": "note", "text": note})
     stage("title_block")
     run.step("set_title_block", {"fields": fields})
+    run.flush()
 
     stage("export")
     document = str(run.document)

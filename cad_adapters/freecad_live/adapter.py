@@ -101,6 +101,7 @@ def build_live_capabilities(headless: CapabilityReport) -> CapabilityReport:
             "drawing": False,
             "preview_mesh": headless.features.get("preview_mesh", False),
             "live_window": True,
+            "batched_runtime": False,
         },
         formats={"export": list(headless.formats["export"]), "import": []},
         reasons=reasons,

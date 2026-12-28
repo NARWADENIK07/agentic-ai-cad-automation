@@ -89,7 +89,12 @@ class RemoteBridgeAdapter:
                 result.model_dump(mode="json")
             )
         report = CapabilityReport.model_validate(result.data)
-        report.features = {**report.features, "via_bridge": True}
+        # One command for each operation: the FreeCAD behind the bridge can batch, the bridge cannot (D-088).
+        report.features = {
+            **report.features,
+            "via_bridge": True,
+            "batched_runtime": False,
+        }
         return ResultEnvelope[CapabilityReport].ok_result(
             report, warnings=result.warnings, diagnostics=result.diagnostics
         )
