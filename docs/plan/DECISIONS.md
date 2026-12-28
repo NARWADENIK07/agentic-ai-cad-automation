@@ -1977,3 +1977,15 @@ Status: Accepted by the owner in chat on 2026-12-28 (points 1 to 6) · Date: 202
 - Bores from both sides that do not meet: the visible one gets the dimensions. The check `hole_<k>_hidden` leaves out the other one, but only when there is a gap between the two.
 
 **Consequences.** Contracts 1.52 (C14, C15, C20). No migration. Hole counts go up for such parts; plates with one thickness do not change. A saved drawing that groups such a hole with another one can be refused at export, because the corrected depths differ; it must be made again. The runtime digest changes, so the live add-on must be installed again.
+
+## D-090 F38: conditions of the owner for the modeling vocabulary
+Status: Accepted by the owner in chat on 2026-12-28 (points 1 to 3, with the conditions written here) · Date: 2026-12-28 · Feature: F38
+
+**Context.** The detailed spec of F38 (`features/F38_modeling-vocabulary-v2.md`) was accepted with conditions on three points. The rest of the spec was accepted as written.
+
+**Decision.**
+1. **Planes that follow the part.** A sketch or datum plane placed on a face stores the rule that chose the face (for example "top face"), never a face name. After each change the rule is applied again. **When it then matches no face or more than one face, the studio refuses with a clear message and picks nothing.** Both cases have tests. Older documents, which have no stored rule, behave as today (D-073).
+2. **Thread sizes.** M2 to M24 coarse, 12 sizes, are data plus a tapping-drill bore. **Before they are released, all 12 tapping-drill values are compared with an independent source and the comparison is shown to the owner.** Until that is done the user documents say that the bore is a tapping-drill hole and not a modeled thread, and that the values are not checked against the standard. So far they were compared with FreeCAD's own table only.
+3. **Sessions.** Three sessions on the one branch `feature/F38-modeling-vocabulary-v2`. After every session the owner is asked before the branch is pushed; then only this branch is pushed and CI is checked on all three jobs (`python`, `dependency-audit`, `clean-install`). No merge to `main` without the owner's approval.
+
+**Consequences.** Two faces at the same height with the same direction (a top face cut in two by a slot) are more than one face, so a sketch cannot be placed on them by this rule; a datum plane or a plane with a fixed offset is the way then. The contract text comes with the ADR of each session.
