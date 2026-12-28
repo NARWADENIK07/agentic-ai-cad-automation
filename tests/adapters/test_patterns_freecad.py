@@ -385,3 +385,217 @@ def test_a_disc_too_small_for_its_bolt_circle_is_refused(flange) -> None:
     error = part.refused(change("disc_sketch", "disc_radius", 47), name, FAILED)
     assert error.details["reason"] == "hole_runs_off"
     assert part.volume(name) == near(flange_volume())  # untouched
+
+
+# ------------------------------------- features that would be partly cut off
+# The block is x 0 to 60, y 0 to 40, z 0 to 20. "Rim" is the widest circle of a hole at its opening: the counterbore,
+# the countersink or, for a thread without either, its outer diameter (M8: radius 4, bore radius 3.4).
+SEATED = {"diameter": mm(6), "counterbore": cut(11, 5)}  # rim radius 5.5
+SUNK = {"diameter": mm(6), "countersink": sink(12, 90)}  # rim radius 6
+M8 = {"thread": {"size": "M8"}}
+OFF = "hole_runs_off"
+
+
+def failed_checks(error):
+    return {c["id"] for c in error.details["validation"]["checks"] if c["status"] == "fail"}  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "form, step",
+    [
+        # x = 56: bore 53 to 59 is whole, counterbore 50.5 to 61.5 is not
+        pytest.param(SEATED, change("h", "x0", 56), id="counterbore-moved"),
+        # block 20 long, x = 15: bore 12 to 18, counterbore 9.5 to 20.5
+        pytest.param(SEATED, change("base", "base_w", 20), id="counterbore-part-smaller"),
+        # x = 15, radius 15.5: from -0.5
+        pytest.param(SEATED, change("h", "counterbore_diameter", 31), id="counterbore-wider"),
+        # x = 56: bore 53 to 59, countersink 50 to 62
+        pytest.param(SUNK, change("h", "x0", 56), id="countersink-moved"),
+        # block 20 long, x = 15: bore 12 to 18, countersink 9 to 21
+        pytest.param(SUNK, change("base", "base_w", 20), id="countersink-part-smaller"),
+        pytest.param(SUNK, change("h", "countersink_diameter", 31), id="countersink-wider"),
+        # x = 56.2: bore 52.8 to 59.6, outer diameter of the thread 52.2 to 60.2
+        pytest.param(M8, change("h", "x0", 56.2), id="thread-moved"),
+        # block 18.7 long, x = 15: bore to 18.4, thread to 19
+        pytest.param(M8, change("base", "base_w", 18.7), id="thread-part-smaller"),
+        # x = 54: countersink 48 to 60 touches the edge at 60
+        pytest.param(SUNK, change("h", "x0", 54), id="countersink-touches"),
+        # x = 54.5: counterbore 49 to 60 touches the edge at 60
+        pytest.param(SEATED, change("h", "x0", 54.5), id="counterbore-touches"),
+    ],
+)  # fmt: skip
+def test_a_change_that_cuts_off_the_rim_of_a_hole_is_refused(part, form, step) -> None:  # noqa: F811
+    name, _ = part.build(*BLOCK, hole("h", (15, 20), **form))
+    error = part.refused(step, name, FAILED)
+    assert error.details["reason"] == OFF
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        pytest.param(hole("h", (54, 20), **SUNK), id="countersink-touches"),  # 48 to 60
+        pytest.param(hole("h", (54.5, 20), **SEATED), id="counterbore-touches"),  # 49 to 60
+        pytest.param(hole("h", (56.2, 20), **M8), id="thread-over-edge"),  # 52.2 to 60.2
+        # a slot from x = 55; the countersink at x = 50 is 44 to 56, its bore 47 to 53
+        pytest.param(hole("h", (50, 20), on={"normal": "+Z", "at": {"offset": mm(20)}}, **SUNK), id="countersink-in-slot"),
+    ],
+)  # fmt: skip
+def test_a_hole_whose_rim_is_not_whole_is_not_made(part, step) -> None:  # noqa: F811
+    slot = (rect("s", 55, 0, 5, 40, on=TOP), pocket("slot", "s", 3)) if step[1]["positions"][0]["x"]["value"] == 50 else ()  # fmt: skip
+    name, _ = part.build(*BLOCK, *slot)
+    assert "rim_whole_0" in failed_checks(part.refused(step, name, FAILED))
+
+
+def test_a_rim_with_a_thin_wall_is_accepted(part) -> None:  # noqa: F811
+    """x = 53.98: the countersink ends at 59.98. A wall of 0.02 mm is more than the tolerance of 0.01 mm."""
+    name, _ = part.build(*BLOCK, hole("h", (53.98, 20), **SUNK))
+    assert part.volume(name) == near(48000 - CONE)
+
+
+def test_a_thread_deeper_than_the_part_is_refused(part) -> None:  # noqa: F811
+    deep = {"thread": {"size": "M8", "depth": mm(30)}}  # the block is 20 thick
+    name, _ = part.build(*BLOCK)
+    error = part.refused(hole("h", (15, 20), **deep), name, FAILED)
+    assert "thread_depth_0" in failed_checks(error)
+    name, _ = part.build(*BLOCK, hole("h", (15, 20), thread={"size": "M8", "depth": mm(10)}))  # fmt: skip
+    error = part.refused(change("block", "length", 8), name, FAILED)  # 8 thick, 10 deep
+    assert "thread_depth_h" in failed_checks(error)
+
+
+@pytest.mark.parametrize(
+    "setup, step",
+    [
+        # two counterbores of 15 whose centres are 13 apart
+        (hole("f", (20, 20), (33, 20), **SEATED), change("f", "counterbore_diameter", 15)),
+        # two bosses of 16 whose centres are 13 apart
+        (boss("f", (20, 20), (33, 20)), change("f", "diameter", 16)),
+    ],
+)  # fmt: skip
+def test_places_that_grow_into_each_other_are_refused(part, setup, step) -> None:  # noqa: F811
+    name, _ = part.build(*BLOCK, setup)
+    assert "places_apart_f" in failed_checks(part.refused(step, name, FAILED))
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        change("base", "base_w", 54),  # the boss is x 44 to 56
+        change("b", "x0", 58),  # 52 to 64
+        change("b", "diameter", 22),  # 39 to 61
+    ],
+)
+def test_a_change_that_leaves_a_boss_over_the_edge_is_refused(part, step) -> None:  # noqa: F811
+    name, _ = part.build(*BLOCK, boss("b", (50, 20)))
+    error = part.refused(step, name, FAILED)
+    assert error.details["reason"] == "boss_runs_off"
+
+
+def test_a_boss_that_is_swallowed_by_a_step_is_refused(part) -> None:  # noqa: F811
+    """The boss is x 34 to 46 on z = 20. A step on the block, 10 high, grows from x = 20 to x = 40."""
+    step = rect("t", 0, 0, 20, 40, plane_offset=mm(20)), pad("step", "t", 10)
+    face = {"normal": "+Z", "at": "min"}
+    name, _ = part.build(*BLOCK, *step, boss("b", (40, 20), on=face))
+    error = part.refused(change("t", "t_w", 40), name, FAILED)
+    assert error.details["reason"] == "boss_runs_off"
+
+
+SMALL_LUG = (rect("s", 5, 5, 8, 8, on=TOP), pad("lug", "s", 5))
+
+
+@pytest.mark.parametrize(
+    "steps",
+    [
+        # boss at x = 10, copy at 58: 52 to 64
+        pytest.param((boss("b", (10, 20)), linear(["b"], way("X", 48, 2))), id="linear-boss"),
+        # mirrored at x = 34: centre 58
+        pytest.param((boss("b", (10, 20)), datum("mid", 34, plane="YZ"), mirror(["b"], "mid")), id="mirror-boss"),
+        # boss at (10, 34) turned by -90 degrees: (34, -10), so one of 30 degrees steps is over y = 0 or x = 0:
+        # one step of -72 degrees: x = 10 cos 72 + 34 sin 72 = 35.4, y = 34 cos 72 - 10 sin 72 = 1.0, radius 6
+        pytest.param((boss("b", (10, 34)), polar(["b"], 2, 72, axis="Z", reversed=True)), id="polar-boss"),
+        # the lug is x 5 to 13, its copy 55 to 63
+        pytest.param((*SMALL_LUG, linear(["lug"], way("X", 50, 2))), id="linear-pad"),
+    ],
+)  # fmt: skip
+def test_a_copy_that_overhangs_is_refused(part, steps) -> None:  # noqa: F811
+    name, _ = part.build(*BLOCK, *steps[:-1])
+    error = part.refused(steps[-1], name, FAILED)
+    assert (error.details["reason"], error.details["copies"]) == ("copy_overhangs", [1])
+
+
+def test_a_copy_that_ends_flush_with_the_edge_is_accepted(part) -> None:  # noqa: F811
+    name, _ = part.build(
+        *BLOCK, *SMALL_LUG, linear(["lug"], way("X", 47, 2))
+    )  # 52 to 60
+    assert part.volume(name) == near(48000 + 2 * 8 * 8 * 5)
+    name, _ = part.build(*BLOCK, boss("b", (54, 20)))  # 48 to 60
+    assert part.volume(name) == near(48000 + PI * 36 * 5)
+
+
+@pytest.mark.parametrize(
+    "form, spacing",
+    [
+        (SUNK, 44),  # x = 10 + 44 = 54: 48 to 60, touches
+        (M8, 46.2),  # x = 56.2: bore to 59.6, thread to 60.2
+    ],
+)
+def test_a_copy_whose_rim_is_not_whole_is_refused(part, form, spacing) -> None:  # noqa: F811
+    name, _ = part.build(*BLOCK, hole("h", (10, 20), **form))
+    error = part.refused(linear(["h"], way("X", spacing, 2)), name, FAILED)
+    assert (error.details["reason"], error.details["copies"]) == ("copy_rim_not_whole", [1])  # fmt: skip
+
+
+def test_threads_of_copies_that_overlap_are_refused(part) -> None:  # noqa: F811
+    """7.5 apart: the bores of 6.8 do not meet, the threads of 8 do. ``add_hole`` refuses it in one feature too."""
+    name, _ = part.build(*BLOCK, hole("h", (10, 20), **M8))
+    error = part.refused(linear(["h"], way("X", 7.5, 2)), name, FAILED)
+    assert (error.details["reason"], error.details["copies"]) == ("copy_overlaps", [1])
+
+
+ALIKE = way("X", 20, 2)  # original and copy run off in the same way
+
+
+@pytest.mark.parametrize(
+    "steps, height, reason",
+    [
+        # y 25 to 33, the block ends at 30
+        pytest.param((rect("s", 5, 25, 8, 8, on=TOP), pocket("f", "s", 5)), 30, "cut_runs_off", id="square-pocket"),
+        pytest.param((rect("s", 5, 25, 8, 8, on=TOP), pad("f", "s", 5)), 30, "pad_runs_off", id="pad"),
+        # y = 28, radius 6: to 34
+        pytest.param((boss("f", (10, 28)),), 30, "boss_runs_off", id="boss"),
+        # y = 30, bore to 33, countersink to 36
+        pytest.param((hole("f", (10, 30), **SUNK),), 34.5, OFF, id="countersink"),
+    ],
+)  # fmt: skip
+def test_original_and_copies_that_run_off_alike_are_refused(
+    part,  # noqa: F811
+    steps,
+    height,
+    reason,
+) -> None:
+    name, _ = part.build(*BLOCK, *steps, linear(["f"], ALIKE))
+    error = part.refused(change("base", "base_h", height), name, FAILED)
+    assert error.details["reason"] == reason
+
+
+def test_grooves_that_run_off_alike_are_refused(part) -> None:  # noqa: F811
+    """Three pieces of a groove, z 30 to 36, in a shaft of 40 that is cut to 33."""
+    shaft = rect("ring", 0, 0, 30, 40, plane="XZ"), turn("add_revolve", "ring")
+    piece = rect("g", 27, 30, 3, 6, plane="XZ"), ("add_groove", {"feature_id": "nick", "sketch_id": "g", "axis": "sketch_y", "angle": deg(20)})  # fmt: skip
+    name, _ = part.build(*shaft, *piece, polar(["nick"], 3))
+    error = part.refused(change("ring", "ring_h", 33), name, FAILED)
+    assert error.details["reason"] == "cut_runs_off"
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        # the bolt circle has radius 45: bores 41.6 to 48.4, threads 41 to 49
+        change("disc_sketch", "disc_radius", 48.7),
+        change("hub", "diameter", 82.6),  # radius 41.3: the hub stands on the threads
+        change("hub", "diameter", 90),  # radius 45: it covers half of each hole
+    ],
+)
+def test_a_flange_whose_threads_are_not_free_is_refused(flange, step) -> None:
+    part, name = flange  # noqa: F811
+    error = part.refused(step, name, FAILED)
+    assert error.details["reason"] == OFF

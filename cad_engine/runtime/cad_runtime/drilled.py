@@ -169,10 +169,91 @@ def _hole_volumes(App, obj, spec):
     return tool.Volume, tool.common(before).Volume, before.Volume - obj.Shape.Volume
 
 
+def _rim_radius(spec):
+    """Radius (mm) of the widest circle of a hole at its opening; for a thread at least its outer diameter."""
+    wide = spec.get("counterbore_diameter_mm", spec.get("countersink_diameter_mm"))
+    if wide is None and "thread" in spec:
+        wide = float(spec["thread"]["size"][1:])
+    return (wide or spec.get("diameter_mm", spec.get("drill_mm"))) / 2.0
+
+
+def _rim_circle(point, normal, radius):
+    import Part
+
+    return Part.makeCircle(radius, point, normal)
+
+
+def _rim_wall(shape, circle, tol):
+    """Distance (mm) from ``circle`` to the nearest edge of the flat face of ``shape`` it lies on.
+
+    0.0 when it crosses or touches an edge, or lies on no face. The rule of D-092 point 10: a rim is whole when
+    this wall is larger than ``tol``.
+    """
+    curve = circle.Curve
+    on_rim = circle.valueAt(circle.FirstParameter)
+    for face in shape.Faces:
+        surface = face.Surface
+        if type(surface).__name__ != "Plane":
+            continue
+        if abs(abs(surface.Axis.dot(curve.Axis)) - 1.0) > 1e-6:
+            continue
+        if abs((curve.Center - surface.Position).dot(surface.Axis)) > tol:
+            continue
+        wall = min(circle.distToShape(edge)[0] for edge in face.Edges)
+        # a circle that meets no edge is wholly on the face or wholly beside it
+        if wall > tol and face.isInside(on_rim, tol, True):
+            return wall
+    return 0.0
+
+
+def _rim_walls(App, obj, spec, tol):
+    """The wall at the rim of each position of a hole feature, on the solid before it."""
+    sk, radius = obj.Profile[0], _rim_radius(spec)
+    normal = sk.Placement.Rotation.multVec(App.Vector(0, 0, 1))
+    shape = obj.BaseFeature.Shape
+    return [_rim_wall(shape, _rim_circle(p, normal, radius), tol) for p in _centers(sk)]
+
+
+def _bore_end(holes, point, into, bore, tol):
+    """How far (mm) from the opening the bore at ``point`` runs without a gap, or None."""
+    ends = []
+    for h in holes:
+        start, axis = into * 0, into * 0
+        start.x, start.y, start.z = h["center_mm"]
+        axis.x, axis.y, axis.z = h["axis"]
+        if abs(abs(axis.dot(into)) - 1.0) > 1e-6 or abs(h["diameter_mm"] - bore) > tol:
+            continue
+        if _axis_offset(point, start, into) > tol:
+            continue
+        pair = [(p - point).dot(into) for p in (start, start + axis * h["depth_mm"])]
+        ends.append((min(pair), max(pair)))
+    return min(ends)[1] if ends else None
+
+
+def _closest(points):
+    """Smallest distance (mm) between two of ``points``, or None."""
+    gaps = [(a - b).Length for i, a in enumerate(points) for b in points[:i]]
+    return min(gaps) if gaps else None
+
+
+def _places_check(name, points, width):
+    gap = _closest(points)
+    if gap is None:
+        return []
+    apart = gap >= width - 1e-6
+    return [_check("places_apart_" + name, "dimension", width, gap, 1e-6, "mm", apart,
+                   "" if apart else "two places of the feature overlap")]  # fmt: skip
+
+
 def _hole_checks_after_change(App, body, ctx):
     """The holes of the studio's own forms still take what their sizes say (after a parameter change)."""
-    checks = []
+    checks, tol = [], ctx["linear_tol"]
     for obj in body.Group:
+        if _is_boss(obj) and "Invalid" not in obj.State and obj.Profile:
+            radii = [g.Radius for g in obj.Profile[0].Geometry if type(g).__name__ == "Circle"]  # fmt: skip
+            if radii:
+                checks += _places_check(obj.Name, _centers(obj.Profile[0]), 2.0 * max(radii))  # fmt: skip
+            continue
         if obj.TypeId != _HOLE or "Invalid" in obj.State or obj.BaseFeature is None:
             continue
         spec = _hole_summary(obj)
@@ -182,11 +263,27 @@ def _hole_checks_after_change(App, body, ctx):
         checks.append(_check("hole_sizes_" + obj.Name, "state", True, not problem, None, "", not problem, problem))  # fmt: skip
         if problem:
             continue
+        points = _centers(obj.Profile[0])
+        checks += _places_check(obj.Name, points, 2.0 * _rim_radius(spec))
+        thread_depth = spec.get("thread", {}).get("depth_mm")
+        if thread_depth is not None:
+            normal = obj.Profile[0].Placement.Rotation.multVec(App.Vector(0, 0, 1))
+            into = normal * (1.0 if spec["reversed"] else -1.0)
+            holes = _measure_holes(obj.Shape)
+            ends = [_bore_end(holes, p, into, spec["drill_mm"], tol) for p in points]
+            end = None if None in ends else min(ends)
+            checks.append(_thread_check(obj.Name, thread_depth, end, tol))
         full, share, gone = _hole_volumes(App, obj, spec)
-        tol = max(full, 1.0) * ctx["volume_rel"]
-        checks.append(_check("hole_volume_" + obj.Name, "volume", share, gone, tol, "mm^3",
-                             abs(gone - share) <= tol))  # fmt: skip
+        vol_tol = max(full, 1.0) * ctx["volume_rel"]
+        checks.append(_check("hole_volume_" + obj.Name, "volume", share, gone, vol_tol, "mm^3",
+                             abs(gone - share) <= vol_tol))  # fmt: skip
     return checks
+
+
+def _thread_check(name, depth, end, tol):
+    fits = end is not None and depth <= end + tol
+    return _check("thread_depth_%s" % name, "dimension", depth, end, tol, "mm", fits,
+                  "" if fits else "the thread is deeper than its bore in the part")  # fmt: skip
 
 
 def _thread_name(feature, thread):
@@ -201,8 +298,8 @@ def _thread_name(feature, thread):
 
 
 def _measured_cones(App, shape, point, normal, tol):
-    """``[(largest diameter, included angle in degrees)]`` of the cones about the line through ``point``."""
-    found = []
+    """``[(diameter of the rim, included angle in degrees)]`` of the cones about ``point`` with a full round rim."""
+    found = {}
     for face in shape.Faces:
         surface = face.Surface
         if type(surface).__name__ != "Cone":
@@ -211,10 +308,23 @@ def _measured_cones(App, shape, point, normal, tol):
             continue
         if _axis_offset(point, surface.Apex, normal) > tol:
             continue
-        radii = [e.Curve.Radius for e in face.Edges if type(e.Curve).__name__ == "Circle"]  # fmt: skip
-        if radii:
-            found.append((2.0 * max(radii), 2.0 * abs(math.degrees(surface.SemiAngle))))
-    return found
+        key = (
+            round(2.0 * abs(math.degrees(surface.SemiAngle)), 6),
+            round((surface.Apex - point).dot(normal), 4),
+        )
+        arcs = found.setdefault(key, {})
+        for edge in face.Edges:
+            if type(edge.Curve).__name__ == "Circle":
+                radius = round(edge.Curve.Radius, 6)
+                turn = edge.LastParameter - edge.FirstParameter
+                arcs[radius] = arcs.get(radius, 0.0) + turn
+    out = []
+    for (angle, _), arcs in found.items():
+        # only full circles count: a rim that is cut off by an edge of the part has the radius, but not the turn
+        whole = [r for r, turn in arcs.items() if turn >= 2.0 * math.pi - 1e-6]
+        if whole and max(whole) == max(arcs):
+            out.append((2.0 * max(whole), angle))
+    return out
 
 
 def _nearest(values, want):
@@ -285,6 +395,7 @@ def _shaped_hole(App, doc, params, ctx, where, reverse):
             spec.update(form="counterbore", counterbore_diameter_mm=cut["diameter"], counterbore_depth_mm=cut["depth"])  # fmt: skip
         if sink:
             spec.update(form="countersink", countersink_diameter_mm=sink["diameter"], countersink_angle_deg=sink["angle"])  # fmt: skip
+        rim = _rim_radius({**spec, "thread": thread} if thread else spec)
         full, share, gone = _hole_volumes(App, feature, spec)
         # a blind hole has to lie in the material with its whole volume, as in the plain form
         want = share if depth is None else full
@@ -328,6 +439,13 @@ def _shaped_hole(App, doc, params, ctx, where, reverse):
                 dimension("countersink_diameter", sink["diameter"], best[0])
                 ok_angle = best[1] is not None and abs(best[1] - sink["angle"]) <= 0.01
                 checks.append(_check("countersink_angle_%d" % i, "dimension", sink["angle"], best[1], 0.01, "deg", ok_angle))  # fmt: skip
+            wall = _rim_wall(before, _rim_circle(point, normal, rim), tol)
+            checks.append(_check("rim_whole_%d" % i, "dimension", tol, wall, None, "mm", wall > tol,
+                                 "wall between the rim and the nearest edge; it must be larger than expected"))  # fmt: skip
+            if thread and thread.get("depth") is not None:
+                into = normal * (1.0 if spec["reversed"] else -1.0)
+                end = _bore_end(here, point, into, bore, tol)
+                checks.append(_thread_check(i, thread["depth"], end, tol))
             measured = [h for h in here if abs(h["diameter_mm"] - bore) <= tol]
             placed.append({"index": i, "requested_mm": [p["x"], p["y"]], "measured": measured[0] if measured else None})  # fmt: skip
         elsewhere = len(new) - len(used)

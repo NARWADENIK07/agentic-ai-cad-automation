@@ -4,10 +4,23 @@ FreeCAD calls a pattern good also when copies miss the part, overlap or hang loo
 here: the material that the original added or removed, moved to its place, and compared with the solid.
 """
 
+import math
+
 from .common import _Failure
-from .drilled import _HOLE, _axis_offset, _centers
+from .drilled import (
+    _HOLE,
+    _axis_offset,
+    _centers,
+    _closest,
+    _hole_summary,
+    _is_boss,
+    _rim_circle,
+    _rim_radius,
+    _rim_wall,
+    _rim_walls,
+)
 from .holes import _measure_holes
-from .sketch import _PLANE_ROLES, _get_body, _resolve_plane
+from .sketch import _PLANE_ROLES, _get_body, _profile_of, _resolve_plane
 from .turned import _turn_axis, _turn_summary
 from .validation import _check, _report
 
@@ -23,6 +36,16 @@ _TURNED_TYPES = ("PartDesign::Revolution", "PartDesign::Groove")
 _ADDING_TYPES = ("PartDesign::Pad", "PartDesign::Revolution")
 
 _REPEATABLE = (*_ADDING_TYPES, "PartDesign::Pocket", "PartDesign::Groove", _HOLE)
+
+
+_AREA_REL = 1e-4  # relative tolerance of areas and volumes that must be complete, as C3
+
+_WHOLE_IDS = {
+    "hole_runs_off": "bores_whole_",
+    "cut_runs_off": "cut_whole_",
+    "boss_runs_off": "boss_whole_",
+    "pad_runs_off": "pad_whole_",
+}
 
 
 def _origin_axis(body, name):
@@ -147,6 +170,34 @@ def _shared_volume(a, b):
     return a.common(b).Volume if a.BoundBox.intersect(b.BoundBox) else 0.0
 
 
+def _contact_area(shape, solid):
+    """Area (mm^2) in which two shapes that share no volume touch."""
+    if not shape.BoundBox.intersect(solid.BoundBox):
+        return 0.0
+    return (shape.Area + solid.Area - shape.fuse(solid).Area) / 2.0
+
+
+def _rims_of(App, obj, tol):
+    """The rim circles of a hole of our own form whose rims are whole; else an empty list."""
+    if obj.TypeId != _HOLE or obj.BaseFeature is None:
+        return []
+    spec = _hole_summary(obj)
+    if spec["form"] == "other" or min(_rim_walls(App, obj, spec, tol), default=0.0) <= tol:  # fmt: skip
+        return []
+    sk = obj.Profile[0]
+    normal = sk.Placement.Rotation.multVec(App.Vector(0, 0, 1))
+    return [_rim_circle(p, normal, _rim_radius(spec)) for p in _centers(sk)]
+
+
+def _rims_overlap(a, b):
+    """Two rims in one plane whose circles share area; touching is allowed, as between positions of one hole."""
+    gap = a.Curve.Center - b.Curve.Center
+    aside = gap - a.Curve.Axis * gap.dot(a.Curve.Axis)
+    same_plane = abs(gap.dot(a.Curve.Axis)) <= 1e-6
+    parallel = abs(abs(a.Curve.Axis.dot(b.Curve.Axis)) - 1.0) <= 1e-6
+    return same_plane and parallel and aside.Length < a.Curve.Radius + b.Curve.Radius - 1e-6  # fmt: skip
+
+
 def _list_of(copies):
     return ("copy %d" if len(copies) == 1 else "copies %s") % (
         copies[0] if len(copies) == 1 else ", ".join(str(c) for c in copies[:10])
@@ -173,17 +224,25 @@ def _copy_checks(App, doc, body, obj, spec, ctx, suffix=""):
     start = solid = obj.BaseFeature.Shape
     moves = _copy_moves(App, doc, body, spec)
     misses, overlaps, loose, moved, added = set(), set(), set(), 0.0, []
+    overhangs, rimless = set(), set()
     touching = set()  # copies of which at least a part cuts material
     for name in spec["features"]:
         adds, material = _material_of(doc.getObject(name))
         volume = material.Volume
         tol = max(volume, 1.0) * ctx["volume_rel"]
         copies = [move(material) for move in moves]
+        source = doc.getObject(name)
+        rims = _rims_of(App, source, ctx["linear_tol"])
+        foot = _contact_area(material, source.BaseFeature.Shape) if adds and source.BaseFeature else 0.0  # fmt: skip
+        flat = solid.removeSplitter() if rims else solid
+        placed = [rims]
         moved += volume * len(copies)
         for k, copy in enumerate(copies, 1):
             if adds:
                 if _shared_volume(copy, solid) > tol:
                     overlaps.add(k)
+                elif _contact_area(copy, solid) < foot * (1.0 - _AREA_REL):
+                    overhangs.add(k)
             else:
                 shared = _shared_volume(copy, solid)
                 if shared > tol:
@@ -191,6 +250,13 @@ def _copy_checks(App, doc, body, obj, spec, ctx, suffix=""):
                 if shared < volume - tol:
                     on_original = _shared_volume(copy, material) > tol
                     (overlaps if on_original else misses).add(k)
+            if rims:
+                moved_rims = [moves[k - 1](rim) for rim in rims]
+                if any(_rims_overlap(a, b) for a in moved_rims for old in placed for b in old):  # fmt: skip
+                    overlaps.add(k)
+                elif any(_rim_wall(flat, rim, ctx["linear_tol"]) <= ctx["linear_tol"] for rim in moved_rims):  # fmt: skip
+                    rimless.add(k)
+                placed.append(moved_rims)
             for other in copies[: k - 1]:
                 if _shared_volume(copy, other) > tol:
                     overlaps.add(k)
@@ -215,6 +281,10 @@ def _copy_checks(App, doc, body, obj, spec, ctx, suffix=""):
                "copies that overlap the part or another copy"),
         _check("copies_attached" + suffix, "state", [], sorted(loose), None, "", not loose,
                "copies that hang loose"),
+        _check("copies_on_face" + suffix, "state", [], sorted(overhangs), None, "", not overhangs,
+               "copies that touch the part with less area than their original"),
+        _check("copies_rim_whole" + suffix, "state", [], sorted(rimless), None, "", not rimless,
+               "copies whose rim touches or crosses an edge"),
         _check("pattern_volume" + suffix, "volume", want, got, vol_tol, "mm^3", abs(got - want) <= vol_tol),
         _check("copies_like_original" + suffix, "volume", 0.0, aside, vol_tol, "mm^3", aside <= vol_tol,
                "difference between FreeCAD's result and the copies calculated apart from it"),
@@ -243,6 +313,18 @@ def _copy_checks(App, doc, body, obj, spec, ctx, suffix=""):
             "overlap the part or another copy",
         ),
         (loose, "copy_loose", "hangs loose", "hang loose"),
+        (
+            overhangs,
+            "copy_overhangs",
+            "does not stand on the part with the whole foot of its original",
+            "do not stand on the part with the whole foot of their original",
+        ),
+        (
+            rimless,
+            "copy_rim_not_whole",
+            "touches or crosses an edge of the part with its rim",
+            "touch or cross an edge of the part with their rims",
+        ),
     ):
         if found:
             details.update(reason=reason, copies=sorted(found))
@@ -257,60 +339,121 @@ def _copy_checks(App, doc, body, obj, spec, ctx, suffix=""):
     raise _Failure("GEOMETRY_VALIDATION_FAILED", message, details)
 
 
-def _whole_bores(App, body, tol):
-    """``{feature: [diameter of the whole round bore at each circle, or None]}``.
+def _bores_and_rims(App, obj, tol):
+    """For each circle of a hole or round pocket: its diameter when the bore (and the rim) is whole, else None."""
+    sk = obj.Profile[0]
+    normal = sk.Placement.Rotation.multVec(App.Vector(0, 0, 1))
+    holes = [
+        h
+        for h in _measure_holes(obj.Shape)
+        if abs(abs(App.Vector(*h["axis"]).dot(normal)) - 1.0) <= 1e-6
+    ]
+    circles = [g for i, g in enumerate(sk.Geometry)
+               if type(g).__name__ == "Circle" and not sk.getConstruction(i)]  # fmt: skip
+    walls = [math.inf] * len(circles)
+    if obj.TypeId == _HOLE and obj.BaseFeature is not None:
+        spec = _hole_summary(obj)
+        if spec["form"] != "other":
+            walls = _rim_walls(App, obj, spec, tol)
+    found = []
+    for point, circle, wall in zip(_centers(sk), circles, walls):
+        want = obj.Diameter.Value if obj.TypeId == _HOLE else 2.0 * circle.Radius
+        whole = wall > tol and any(
+            abs(h["diameter_mm"] - want) <= tol
+            and _axis_offset(point, App.Vector(*h["center_mm"]), normal) <= tol
+            for h in holes
+        )
+        found.append(want if whole else None)
+    return found
 
-    For holes of our own forms, and for round cuts that a pattern repeats: copies that all run over the edge just as
-    their original does look right when they are only compared with it.
+
+def _full_sections(App, obj, rel):
+    """For each closed profile of a pocket: its area when the removed material has it at half depth, else None."""
+    sk, removed = obj.Profile[0], _material_of(obj)[1]
+    normal = sk.Placement.Rotation.multVec(App.Vector(0, 0, 1))
+    reach = removed.BoundBox.DiagonalLength + (sk.Placement.Base - removed.BoundBox.Center).Length + 1.0  # fmt: skip
+    found = []
+    for face in _profile_of(sk).Faces:
+        long = reach + face.BoundBox.DiagonalLength
+        tube = face.translated(normal * -long).extrude(normal * (2.0 * long))
+        full, pieces = True, tube.common(removed).Solids
+        for piece in pieces:
+            heights = [(v.Point - face.CenterOfMass).dot(normal) for v in piece.Vertexes]  # fmt: skip
+            level = face.translated(normal * ((min(heights) + max(heights)) / 2.0))
+            full = full and level.common(piece).Area >= face.Area * (1.0 - rel)
+        found.append(face.Area if full and pieces else None)
+    return found
+
+
+def _full_feet(obj, rel):
+    """For each closed profile of a boss or pad: its area when all of it stands on the solid before, else None."""
+    return [
+        f.Area if f.common(obj.BaseFeature.Shape).Area >= f.Area * (1.0 - rel) else None
+        for f in _profile_of(obj.Profile[0]).Faces
+    ]
+
+
+def _whole_bores(App, body, tol):
+    """``{feature: (reason when lost, [size of each part of the feature that is whole, or None])}``.
+
+    For holes of our own forms and bosses, and for the cuts and pads that a pattern repeats: copies that all run
+    over the edge just as their original does look right when they are only compared with it.
     """
     repeated = {
-        o.Name
-        for p in body.Group
-        if p.TypeId in _PATTERN_TYPES
-        for o in p.Originals
-        if o.TypeId == "PartDesign::Pocket"
+        o.Name for p in body.Group if p.TypeId in _PATTERN_TYPES for o in p.Originals
     }
     out = {}
     for obj in body.Group:
-        if obj.TypeId != _HOLE and obj.Name not in repeated:
+        boss = _is_boss(obj)
+        if obj.TypeId != _HOLE and not boss and obj.Name not in repeated:
             continue
-        sk = obj.Profile[0] if obj.Profile else None
-        if sk is None or "Invalid" in obj.State or not obj.Shape.Solids:
+        if not getattr(obj, "Profile", None) or obj.Profile[0] is None:
             continue
-        normal = sk.Placement.Rotation.multVec(App.Vector(0, 0, 1))
-        holes = [
-            h
-            for h in _measure_holes(obj.Shape)
-            if abs(abs(App.Vector(*h["axis"]).dot(normal)) - 1.0) <= 1e-6
-        ]
-        circles = [g for i, g in enumerate(sk.Geometry)
-                   if type(g).__name__ == "Circle" and not sk.getConstruction(i)]  # fmt: skip
-        found = []
-        for point, circle in zip(_centers(sk), circles):
-            want = obj.Diameter.Value if obj.TypeId == _HOLE else 2.0 * circle.Radius
-            whole = any(
-                abs(h["diameter_mm"] - want) <= tol
-                and _axis_offset(point, App.Vector(*h["center_mm"]), normal) <= tol
-                for h in holes
-            )
-            found.append(want if whole else None)
-        out[obj.Name] = found
+        if "Invalid" in obj.State or not obj.Shape.Solids:
+            continue
+        if obj.TypeId == _HOLE:
+            out[obj.Name] = ("hole_runs_off", _bores_and_rims(App, obj, tol))
+        elif obj.BaseFeature is None:
+            continue
+        elif obj.TypeId == "PartDesign::Pocket":
+            out[obj.Name] = ("hole_runs_off", _bores_and_rims(App, obj, tol))
+            out[obj.Name + " "] = ("cut_runs_off", _full_sections(App, obj, _AREA_REL))
+        elif obj.TypeId == "PartDesign::Pad":
+            feet = _full_feet(obj, _AREA_REL)
+            out[obj.Name] = ("boss_runs_off" if boss else "pad_runs_off", feet)
+            gap = _closest(_centers(obj.Profile[0])) if boss else None
+            width = 2.0 * max([g.Radius for g in obj.Profile[0].Geometry if type(g).__name__ == "Circle"], default=0.0)  # fmt: skip
+            # bosses that overlap add less for that reason; places_apart_<id> reports it
+            if boss and (gap is None or gap >= width - 1e-6):
+                want = sum(f.Area for f in _profile_of(obj.Profile[0]).Faces) * obj.Length.Value  # fmt: skip
+                full = _material_of(obj)[1].Volume >= want * (1.0 - _AREA_REL)
+                out[obj.Name + " "] = ("boss_runs_off", [want if full else None])
+        elif obj.TypeId == "PartDesign::Groove":
+            want = obj.AddSubShape.Volume
+            full = _material_of(obj)[1].Volume >= want * (1.0 - _AREA_REL)
+            out[obj.Name] = ("cut_runs_off", [want if full else None])
     return out
 
 
 def _bore_checks(before, after):
-    """A bore that was whole before a change is whole after it. Raises when one now runs over an edge."""
+    """What was whole before a change is whole after it. Raises when a part of a feature is now cut off."""
     checks = []
-    for name, bores in after.items():
-        was = before.get(name, [])
-        lost = [i for i, (a, b) in enumerate(zip(was, bores)) if a is not None and b is None]  # fmt: skip
-        checks.append(_check("bores_whole_" + name, "state", [], lost, None, "", not lost))  # fmt: skip
+    for key, (reason, sizes) in after.items():
+        name, was = key.strip(), before.get(key, (reason, []))[1]
+        lost = [i for i, (a, b) in enumerate(zip(was, sizes)) if a is not None and b is None]  # fmt: skip
+        checks.append(_check(_WHOLE_IDS[reason] + name, "state", [], lost, None, "", not lost))  # fmt: skip
         if lost:
+            if reason == "hole_runs_off":
+                text = "%r would no longer lie wholly in the part, with a wall at its rim" % name  # fmt: skip
+            elif reason == "cut_runs_off":
+                text = "%r would no longer lie wholly in the part" % name
+            else:
+                text = "%r would no longer stand wholly on its face" % name
             raise _Failure(
                 "GEOMETRY_VALIDATION_FAILED",
-                "The change is refused: %r would no longer lie wholly in the part." % name,
-                {"validation": _report(checks), "reason": "hole_runs_off", "feature_id": name},
-            )  # fmt: skip
+                "The change is refused: %s." % text,
+                {"validation": _report(checks), "reason": reason, "feature_id": name},
+            )
     return checks
 
 
