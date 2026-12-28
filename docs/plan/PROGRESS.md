@@ -86,8 +86,9 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 - Evidence on Linux, FreeCAD 1.1.4, one file at a time: the 133 drawing tests passed before (`cf71501`) and after (`3ef355e`); the other FreeCAD tests without a window on `3ef355e`: 182 passed, 1 skipped (`test_unsupported_operation_fails_loudly`: FreeCAD supports every operation). Together 315 passed, 1 skipped, as at F34 and F35. 111 pinned checks and fixtures `f9b43b63fd60db1b` (40 files, formula in the spec) unchanged. All 210 functions, classes and constants have the same text.
 - An exported macro (plate 150 x 90 x 12 mm, four 8 mm holes) of the old and the new runtime, run in FreeCAD without a window: 244 measured values, none different.
 - After the FreeCAD runs, with D-087: the app's own message for an old add-on, and the add-on drops an inherited `CADSTUDIO_RUNTIME_PATH`. The runtime package, the entry script and the launcher did not change, so no FreeCAD test was repeated.
-- **Not run:** `tests/gui` (real window) with the new add-on, Windows, Playwright and Vitest (nothing under `apps/web` changed), PostgreSQL.
-- **Waits for the owner:** installing the add-on again (the installed one of 2026-12-26 is refused by this branch) and the window tests.
+- Real window, with the owner's approval, on `66345ee`: the add-on was installed again (its digest equals the app's) and `tests/gui` passed, 11 of 11, in 83 s. These tests use a copy of the add-on of their own, made by the same install script with the same files; the installed copy itself has not been opened yet.
+- **Not run:** Windows, Playwright and Vitest (nothing under `apps/web` changed), PostgreSQL.
+- The installed add-on now belongs to this branch: a server started from `main` refuses it until F37 is in `main`. The old one is kept in `output/f37_work/addon_before`.
 - Session 2: batching, first its own ADR. The marks and the two tests that the owner added are in the spec, section 6.
 - Scripts and logs of session 1: git-ignored `output/f37_work`; not to be deleted before the owner says so.
 
