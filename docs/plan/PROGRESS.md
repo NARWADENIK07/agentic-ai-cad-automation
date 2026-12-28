@@ -98,7 +98,8 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 - The command of step 5 is `.venv/bin/python output/f37_work/s2/freecad_suite.py`, from a normal terminal; it goes on after a power cut and writes `~/cadstudio_freecad_suite_<commit>/results.txt`.
 - `--runtime-protocol 2` without FreeCAD: the three `bad_report` cases of `test_the_envelopes_are_those_of_single_calls` are marked as not applicable with that option only (`828ac9d`, approved by the owner), because there the single call is a batch too and removes the refused document. Default runs execute all 16 cases.
 - **Step 6, the benchmark, is done (2026-12-28, Linux only):** the product is 5.55 times faster for the flagship drawing (mark 3×) and 2.82 times for the three-step plate plan (mark 2.5×), both met; `reports/F37_runtime.md`, D-088.
-- **Next:** known limitations and user documents, then `/finish-feature`, when the owner says so.
+- Known limitations and user documents are written (`docs/user`, 2026-12-28).
+- **Next, each only when the owner says so:** the owner installs the live add-on again; rebuild the web files, so that the new messages appear; the browser tests (not run since point 9a); the live window tests after the add-on; then `/finish-feature`.
 - **Not run in session 2:** window tests, Windows, Playwright, PostgreSQL. Vitest passed (263) with point 9a.
 - The installed add-on does not match this branch any more (the digest covers every runtime file): it is refused until the owner installs it again. The old one is kept in `output/f37_work/addon_before`.
 - Commands: tests without FreeCAD `output/f37_work/s2/shards2.sh` (its temporary folder is that of one session, change the path); one FreeCAD file `CADSTUDIO_DATABASE_URL=sqlite:///<scratch file> .venv/bin/python -m pytest -q -p no:cacheprovider -m freecad <file>`.

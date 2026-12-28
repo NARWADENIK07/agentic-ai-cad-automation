@@ -55,6 +55,9 @@ export CADSTUDIO_WEB_DIST=apps/web/dist FREECAD_CMD=/path/to/freecadcmd
 python -m uvicorn backend.app.api:app --ws-max-size 1048576
 ```
 
+Use a normal terminal for this, not the one inside VS Code. With the Snap build of FreeCAD, our test that ran from VS Code was not
+allowed to end FreeCAD, and the studio may not be either ([known limitations](KNOWN_LIMITATIONS.md#stopping-freecad-and-speed)).
+
 Then check the environment and run an example:
 
 <!-- run: freecad -->

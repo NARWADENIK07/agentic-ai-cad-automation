@@ -64,6 +64,33 @@ What does not work yet or has not been checked, in plain words. The security reg
 - **Knowledge search, drawing OCR:** need optional packages that the container image does not include; knowledge search
   against the Compose Ollama service is not wired (the embedder address is fixed to localhost).
 
+## Stopping FreeCAD, and speed
+
+- **Stopping may not end FreeCAD.** When you choose **Stop**, or a step takes too long, the app tries to end the FreeCAD process it started.
+  On Linux with the Snap build of FreeCAD 1.1.4 this depends on where the studio was started. From a normal terminal it worked in the
+  one measurement we made. When our test ran from VS Code, AppArmor (a security part of Linux) refused it. So **start the studio, and the tests of a
+  release, from a normal terminal, not from VS Code.** One measurement does not show that it always works. Ending FreeCAD after a
+  time limit was not measured this way, and nothing was tested on Windows.
+- **What you see when FreeCAD could not be ended** is one of these two messages:
+
+  > Stopped, but FreeCAD could not be closed and may still be running in the background. Nothing it still does will be used.
+
+  > FreeCAD did not finish in time and could not be closed. It may still be running in the background. Nothing it still does will be used.
+
+  Check whether FreeCAD is still running before you start again ([how](TROUBLESHOOTING.md#freecad-may-still-be-running)). The message only
+  tells you; it does not end FreeCAD.
+- **The message does not appear every time.** When a step takes too long and then succeeds on the second try, you are not told, even if the first
+  FreeCAD process is still running. With FreeCAD behind the CAD bridge you will rarely see it: after a stop the server waits 5 seconds for the
+  bridge, and a refused attempt to end FreeCAD takes about that long.
+- **Only some steps share one FreeCAD process.** These are steps in a row that build a part (sketch, pad, pocket, hole, fillet, chamfer, change of a size)
+  or a drawing, and write a document. Exports, inspections, primitives (a box or a cylinder made in one step, for example) and assemblies still
+  start FreeCAD for each call. Onshape and the CAD bridge do not share a process at all, so they are not faster.
+- **How much faster, measured on one Linux computer only,** against one FreeCAD start for each step: our test drawing 5.55 times, and a plate in three steps
+  2.82 times. Other parts and computers will differ; Windows was not measured. The app keeps the document open between
+  steps. That matters: when a changed copy of the program opened the document again for each step, the same drawing was only 2.64 times
+  faster. The app does not work that way. Numbers and method: [`F37_runtime.md`](../plan/reports/F37_runtime.md).
+- **Not built:** a second way to stop FreeCAD, through a file that it looks for between steps. It is deferred.
+
 ## Missing screens and flows
 
 No web screen for CAD bridge pairing. No password reset, invitations, MFA or SSO. No

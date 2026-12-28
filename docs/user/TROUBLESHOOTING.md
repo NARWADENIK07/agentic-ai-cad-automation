@@ -43,7 +43,7 @@ tokens, or your documents unless asked. Logs redact known secret shapes, not eve
 | `CAD_VERSION_UNSUPPORTED` (503) | Install a supported FreeCAD. |
 | `SESSION_UNAVAILABLE` (503) | The CAD session could not start; check `doctor` and the logs. |
 | `CAD_PROCESS_FAILED` (500) | FreeCAD stopped or printed too much. Retry; if it repeats send the correlation id. |
-| `EXECUTION_TIMEOUT` (504) | The step took too long and was stopped. Try a simpler model or a smaller change. |
+| `EXECUTION_TIMEOUT` (504) | The step took too long and its result is not used. Try a simpler model or a smaller change. If the message says that FreeCAD may still be running, see [below](#freecad-may-still-be-running) first. |
 | `GEOMETRY_VALIDATION_FAILED` / `VALIDATION_FAILED` (422) | The result did not match the plan. The report lists each check; nothing was saved as a revision. Common cause: a hole too close to an edge. |
 | `DOCUMENT_NOT_FOUND` / `NOT_FOUND` (404) | Wrong id or no access. |
 | `DOCUMENT_LOCKED` (423) | Another run is using it. Wait or cancel the job. |
@@ -54,6 +54,25 @@ tokens, or your documents unless asked. Logs redact known secret shapes, not eve
 | `LLM_OUTPUT_INVALID` (502) | The model answered in an unusable form after a repair attempt. Retry or use a larger model. |
 | `INVALID_PARAMETERS` (422) | A value is missing, of the wrong type, or too large (uploads are limited to 50 MiB). |
 | `INTERNAL_ERROR` (500) | A bug. Send the correlation id. |
+
+## FreeCAD may still be running
+
+After a stop or a step that took too long, you may see one of these messages:
+
+> Stopped, but FreeCAD could not be closed and may still be running in the background. Nothing it still does will be used.
+
+> FreeCAD did not finish in time and could not be closed. It may still be running in the background. Nothing it still does will be used.
+
+The app tried to end FreeCAD and could not. What to do:
+
+1. **Check whether FreeCAD is still running before you start again.** On Linux, `pgrep -af freecad_runtime.py` lists the FreeCAD processes
+   that the app started; no output means that none is left. A FreeCAD window that you opened yourself is not in this list.
+2. If one is listed, wait until it is gone.
+3. **Start the studio from a normal terminal, not from VS Code.** With the Snap build of FreeCAD on Linux, AppArmor refused to let our test
+   end FreeCAD when it ran from VS Code. From a normal terminal it worked in the one measurement we made; Windows is not tested.
+
+The messages do not appear in every case, so make the same check when a step took very long
+([known limitations](KNOWN_LIMITATIONS.md#stopping-freecad-and-speed)).
 
 ## Common problems
 

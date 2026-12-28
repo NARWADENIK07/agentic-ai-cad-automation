@@ -24,8 +24,11 @@ Anything else (an L-shaped bracket, a tube, a sphere, a box with a slot or round
 `-`. If the name is taken, not allowed, not clear or said in another way, the chat asks. Without a name the part is called `box`, `box_2` and so on.
 
 Needs a model server (Ollama by default). Say what you want; answer the questions it asks; read the plan card; **Approve**,
-**Edit** or **Reject**. **Stop** cancels a running job and kills the CAD process. Values the assistant assumed are marked
-and must be ticked before you can approve.
+**Edit** or **Reject**. **Stop** cancels a running job and tries to end the FreeCAD process. Nothing that FreeCAD still
+does after that is used. Values the assistant assumed are marked and must be ticked before you can approve.
+
+If FreeCAD could not be ended, the app may tell you so, but not in every case. Check that before you start again: see
+[FreeCAD may still be running](TROUBLESHOOTING.md#freecad-may-still-be-running).
 
 ## Start from a drawing
 
