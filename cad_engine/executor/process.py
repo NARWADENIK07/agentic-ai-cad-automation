@@ -9,6 +9,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Protocol
@@ -194,7 +195,13 @@ class SubprocessLauncher:
         env: dict[str, str],
         cwd: Path,
         timeout_seconds: float,
+        watch: Callable[[], float | None] | None = None,
     ) -> LaunchResult:
+        """Run ``command``. ``watch`` (batches, F37) is called while it runs.
+
+        It returns when the last step ended (``time.perf_counter``), or None; ``timeout_seconds`` then counts from
+        there. If it raises, the process tree is killed and the exception goes to the caller.
+        """
         token = current_token()
         if (
             token is not None and (early := token.stop_reason()) is not None
@@ -229,6 +236,17 @@ class SubprocessLauncher:
         timed_out = cancelled = flooded = False
         deadline = start + timeout_seconds
         while proc.poll() is None:
+            if watch is not None:
+                try:
+                    progress = watch()
+                except BaseException:
+                    if not kill_process_tree(proc):
+                        logger.error("could not kill FreeCAD process %s", proc.pid)
+                    for reader in readers:
+                        reader.join(timeout=5)
+                    raise
+                if progress is not None:
+                    deadline = progress + timeout_seconds
             reason = token.stop_reason() if token else None
             flooded = any(r.exceeded.is_set() for r in readers)
             if reason is not None or flooded or time.perf_counter() >= deadline:

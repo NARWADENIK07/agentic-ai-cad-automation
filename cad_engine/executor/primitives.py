@@ -19,13 +19,14 @@ import shutil
 import struct
 import time
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
 
 from backend.app.core.environment_check import find_freecad_cmd
+from cad_engine.executor.batch import BatchCall, OnResult, run_batch
 from cad_engine.executor.process import (
     LaunchResult,
     ProcessLauncher,
@@ -178,6 +179,10 @@ def _fingerprint(
         sort_keys=True,
     )
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
+def _tail(result: LaunchResult) -> dict[str, Any]:
+    return {"stderr_tail": result.stderr[-1000:], "exit_code": result.returncode}
 
 
 def _warnings(response: RuntimeResponse) -> list[Warning]:
@@ -348,7 +353,7 @@ class PrimitiveExecutor:
                 return envelope
 
             fingerprint = _fingerprint(operation, clean, document_path, source_path)
-            record = self.workspace_root / "idempotency" / f"{op_id}.json"
+            record = self._record(op_id)
             try:
                 replay = self._replay(record, fingerprint, document_path)
             except CADError as exc:
@@ -362,12 +367,30 @@ class PrimitiveExecutor:
                 op_id, operation, clean, document_path, diag, source_path
             )
             if envelope.ok and envelope.data is not None:
-                record.parent.mkdir(parents=True, exist_ok=True)
-                record.write_text(
-                    json.dumps({"fingerprint": fingerprint, "data": envelope.data}),
-                    encoding="utf-8",
-                )
+                self._store(record, fingerprint, envelope.data)
             return envelope
+
+    def _record(self, op_id: str) -> Path:
+        """The idempotency record of an operation id."""
+        return self.workspace_root / "idempotency" / f"{op_id}.json"
+
+    @staticmethod
+    def _store(record: Path, fingerprint: str, data: dict[str, Any]) -> None:
+        record.parent.mkdir(parents=True, exist_ok=True)
+        record.write_text(
+            json.dumps({"fingerprint": fingerprint, "data": data}), encoding="utf-8"
+        )
+
+    def execute_batch(
+        self, calls: Sequence[BatchCall], on_result: OnResult | None = None
+    ) -> list[ResultEnvelope[dict[str, Any]]]:
+        """Run ``calls`` in order, chains of them in one FreeCAD process (F37, D-088); stop at the first failure.
+
+        Returns one envelope for each call that ran, the same as :meth:`execute` gives. ``on_result(index, envelope)``
+        is called when a result is accepted or has failed. If it raises, the process is killed, the accepted steps
+        stay, the others leave no files, and the exception goes to the caller.
+        """
+        return run_batch(self, calls, on_result)
 
     @staticmethod
     def _take_staged_dxf(staged: str | None, diag) -> bytes | ResultEnvelope:
@@ -989,9 +1012,7 @@ class PrimitiveExecutor:
         )
         request_file = run_dir / REQUEST_FILE_NAME
         request_file.write_text(request.model_dump_json(), encoding="utf-8")
-        env = cad_process_environment()
-        env[REQUEST_ENV_VAR] = str(request_file)
-        env[RUNTIME_PATH_ENV_VAR] = str(RUNTIME_SCRIPT.parent)
+        env = self._environment(request_file)
         try:
             result = self.launcher.launch(
                 [str(self.freecad_cmd), str(RUNTIME_SCRIPT)],
@@ -1017,6 +1038,13 @@ class PrimitiveExecutor:
         finally:
             shutil.rmtree(run_dir, ignore_errors=True)
 
+    @staticmethod
+    def _environment(request_file: Path) -> dict[str, str]:
+        env = cad_process_environment()
+        env[REQUEST_ENV_VAR] = str(request_file)
+        env[RUNTIME_PATH_ENV_VAR] = str(RUNTIME_SCRIPT.parent)
+        return env
+
     def _effective_timeout(self) -> float:
         """The executor's limit, lowered by ``use_call_timeout`` when a caller asked for a tighter one (F21)."""
         cap = call_timeout_cap()
@@ -1030,7 +1058,26 @@ class PrimitiveExecutor:
         diagnostics: Diagnostics,
         writes_document: bool = True,
     ) -> ResultEnvelope[dict[str, Any]]:
-        tail = {"stderr_tail": result.stderr[-1000:], "exit_code": result.returncode}
+        stopped = self._stopped(result, diagnostics)
+        if stopped is not None:
+            return stopped
+        try:
+            response = RuntimeResponse.model_validate_json(
+                response_file.read_text(encoding="utf-8")
+            )
+            if response.protocol_version != PROTOCOL_VERSION:
+                raise ValueError("protocol version")
+        except (OSError, ValueError):  # missing, unparsable or schema-invalid
+            return self._no_response(result, diagnostics)
+        return self._check_response(
+            response, result, document_path, diagnostics, writes_document
+        )
+
+    def _stopped(
+        self, result: LaunchResult, diagnostics: Diagnostics
+    ) -> ResultEnvelope[dict[str, Any]] | None:
+        """The failure of a process that was stopped; None when it ended by itself."""
+        tail = _tail(result)
         if result.output_exceeded:  # F30-02
             return ResultEnvelope.fail(
                 ErrorCode.CAD_PROCESS_FAILED,
@@ -1052,22 +1099,31 @@ class PrimitiveExecutor:
                 details=tail,
                 diagnostics=diagnostics,
             )
-        try:
-            response = RuntimeResponse.model_validate_json(
-                response_file.read_text(encoding="utf-8")
-            )
-            if response.protocol_version != PROTOCOL_VERSION:
-                raise ValueError("protocol version")
-        except (OSError, ValueError):  # missing, unparsable or schema-invalid
-            logger.error(
-                "runtime produced no valid response file; exit=%s", result.returncode
-            )
-            return ResultEnvelope.fail(
-                ErrorCode.CAD_PROCESS_FAILED,
-                "FreeCAD did not return a valid response.",
-                details=tail,
-                diagnostics=diagnostics,
-            )
+        return None
+
+    @staticmethod
+    def _no_response(
+        result: LaunchResult, diagnostics: Diagnostics
+    ) -> ResultEnvelope[dict[str, Any]]:
+        logger.error(
+            "runtime produced no valid response file; exit=%s", result.returncode
+        )
+        return ResultEnvelope.fail(
+            ErrorCode.CAD_PROCESS_FAILED,
+            "FreeCAD did not return a valid response.",
+            details=_tail(result),
+            diagnostics=diagnostics,
+        )
+
+    @staticmethod
+    def _check_response(
+        response: RuntimeResponse,
+        result: LaunchResult,
+        document_path: Path,
+        diagnostics: Diagnostics,
+        writes_document: bool = True,
+    ) -> ResultEnvelope[dict[str, Any]]:
+        """Accept a well-formed response only with a passing C14 report and a readable document."""
         if not response.ok:
             code = response.error.code if response.error else ""
             known = code in {c.value for c in ErrorCode}
@@ -1087,7 +1143,7 @@ class PrimitiveExecutor:
             return ResultEnvelope.fail(
                 ErrorCode.CAD_PROCESS_FAILED,
                 "FreeCAD reported success but exited abnormally.",
-                details=tail,
+                details=_tail(result),
                 diagnostics=diagnostics,
             )
         if not writes_document:  # inspection reports state; it does not require a pass
