@@ -3,7 +3,8 @@ only keeps a list of the operations of a document. A real process, so a crash, a
 
 ``scripted(folder, {2: "crash"})`` writes the command; the numbers count the operations of one process from 0::
 
-    fail | error | bad_report | crash | hang | hang_in_save | wait_fails | late_wait_fails | exit_3 | slow
+    fail | error | bad_report | crash | hang | hang_in_save | wait_fails | late_wait_fails | exit_3 | slow |
+    very_slow
 
 Every start, open, save and close is a line in ``<folder>/events.txt``.
 """
@@ -20,6 +21,7 @@ import zipfile
 from pathlib import Path
 
 SLOW_SECONDS = 0.4
+VERY_SLOW_SECONDS = 3.0
 
 
 def scripted(folder: Path, script: dict[int, str] | None = None) -> Path:
@@ -117,6 +119,8 @@ def _main(folder: Path, entry: str) -> None:
                 time.sleep(60)
             if do == "slow":
                 time.sleep(SLOW_SECONDS)
+            if do == "very_slow":
+                time.sleep(VERY_SLOW_SECONDS)
             if do in ("wait_fails", "late_wait_fails"):
                 # Before the document is saved, or only after it was saved.
                 state["waits_left"] = 0 if do == "wait_fails" else 1

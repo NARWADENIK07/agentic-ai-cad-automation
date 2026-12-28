@@ -6,11 +6,12 @@ import json
 import sys
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from cad_engine.executor import batch
+from cad_engine.executor import batch, process
 from cad_engine.executor.batch import BatchCall
 from cad_engine.executor.primitives import PrimitiveExecutor
 from cad_engine.executor.process import LaunchResult, SubprocessLauncher
@@ -387,6 +388,95 @@ def test_a_cancel_before_the_start_starts_nothing(tmp_path) -> None:
         out = executor(tmp_path).execute_batch(chain())
     assert [e.error.details["reason"] for e in out] == ["cancelled"]
     assert starts(tmp_path) == 0
+
+
+@pytest.fixture
+def unkillable(monkeypatch) -> list[int]:
+    """Every kill is refused, as AppArmor refuses it for the Snap FreeCAD; the process runs on to its own end."""
+    refused: list[int] = []
+
+    def refuse(group: int, _signal: int) -> None:
+        refused.append(group)
+        raise PermissionError("refused")
+
+    monkeypatch.setattr(process.os, "killpg", refuse)
+    kill = process.kill_process_tree
+    monkeypatch.setattr(process, "kill_process_tree", lambda p: kill(p, attempts=10))
+    return refused
+
+
+def only_the_first_two(tmp_path: Path, calls: list[BatchCall]) -> None:
+    """Documents and records of steps 0 and 1, nothing of the others, although the process did them all."""
+    assert f"save s{len(calls) - 1}" in events(tmp_path / "cad")
+    assert documents(tmp_path) == names(0, 1)
+    stored = sorted(p.stem for p in (tmp_path / "ws" / "idempotency").iterdir())
+    assert stored == sorted(c.operation_id for c in calls[:2])
+    assert list((tmp_path / "ws" / "runs").iterdir()) == []
+
+
+@pytest.mark.parametrize("busy", [0, 1.5])
+def test_nothing_is_accepted_after_a_cancel_when_the_kill_is_refused(
+    tmp_path, unkillable, busy
+) -> None:
+    """Found on real FreeCAD. ``busy``: all results have already arrived when the caller cancels."""
+    calls, token = chain(6), CancelToken()
+    seen: list[int] = []
+
+    def on_result(index: int, envelope) -> None:
+        seen.append(index)
+        if index == 1:
+            time.sleep(busy)
+            token.cancel()
+
+    with use_token(token):
+        out = executor(tmp_path, {} if busy else {2: "slow"}).execute_batch(calls, on_result)  # fmt: skip
+    assert [e.ok for e in out] == [True, True, False] and seen == [0, 1, 2]
+    assert out[2].error.code == ErrorCode.EXECUTION_FAILED
+    assert out[2].error.details["reason"] == "cancelled"
+    assert unkillable or busy  # busy: it had ended, so there was nothing to kill
+    only_the_first_two(tmp_path, calls)
+
+
+def test_nothing_is_accepted_after_the_time_of_the_job_when_the_kill_is_refused(
+    tmp_path, unkillable
+) -> None:
+    calls, token = chain(6), CancelToken()
+
+    def on_result(index: int, envelope) -> None:
+        if index == 1:  # the time of the job ends while step 2 runs
+            token._deadline = time.monotonic() + 0.1
+
+    with use_token(token):
+        out = executor(tmp_path, {2: "slow"}).execute_batch(calls, on_result)
+    assert [e.ok for e in out] == [True, True, False] and unkillable
+    assert out[2].error.code == ErrorCode.EXECUTION_TIMEOUT
+    only_the_first_two(tmp_path, calls)
+
+
+def test_nothing_is_accepted_after_the_time_limit_when_the_kill_is_refused(
+    tmp_path, unkillable
+) -> None:
+    """Step 2 takes 3 s, its limit is 2 s; it and the steps after it still end while the kill is refused."""
+    calls = chain(6)
+    out = executor(tmp_path, {2: "very_slow"}, timeout_seconds=2.0).execute_batch(calls)
+    assert [e.ok for e in out] == [True, True, False] and unkillable
+    assert out[2].error.code == ErrorCode.EXECUTION_TIMEOUT
+    only_the_first_two(tmp_path, calls)
+
+
+def test_a_result_that_came_after_the_decision_to_stop_does_not_count(tmp_path) -> None:
+    """In time for its own limit, but the launcher had already decided to stop the process."""
+
+    class Decided(SubprocessLauncher):
+        def launch(self, *args, watch=None, **kwargs) -> LaunchResult:
+            decided = time.perf_counter()
+            done = super().launch(*args, **kwargs)
+            return replace(done, returncode=None, timed_out=True, stopped_at=decided)
+
+    out = executor(tmp_path, launcher=Decided()).execute_batch(chain(3))
+    assert [e.ok for e in out] == [False]
+    assert out[0].error.code == ErrorCode.EXECUTION_TIMEOUT
+    assert events(tmp_path / "cad").count("close") and documents(tmp_path) == []
 
 
 # ---- the caller raises

@@ -100,6 +100,8 @@ class LaunchResult:
     duration_seconds: float
     cancelled: bool = False
     output_exceeded: bool = False
+    # When the launcher decided to stop it (``time.perf_counter``). A kill can be refused, so it may have run on.
+    stopped_at: float | None = None
 
 
 class ProcessLauncher(Protocol):
@@ -237,6 +239,7 @@ class SubprocessLauncher:
         for reader in readers:
             reader.start()
         timed_out = cancelled = flooded = False
+        stopped_at: float | None = None
         deadline = start + timeout_seconds
         while proc.poll() is None:
             if watch is not None:
@@ -263,6 +266,7 @@ class SubprocessLauncher:
                 # a job timeout counts as a timeout; an explicit cancel is reported separately
                 cancelled = reason == "cancelled" and not flooded
                 timed_out = not cancelled and not flooded
+                stopped_at = time.perf_counter()
                 if not kill_process_tree(proc):
                     logger.error("could not kill FreeCAD process %s", proc.pid)
                 break
@@ -283,4 +287,5 @@ class SubprocessLauncher:
             duration_seconds=round(time.perf_counter() - start, 3),
             cancelled=cancelled,
             output_exceeded=flooded,
+            stopped_at=stopped_at,
         )

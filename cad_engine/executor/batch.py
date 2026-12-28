@@ -31,6 +31,7 @@ from cad_engine.executor.protocol import (
     RuntimeResponse,
 )
 from cad_engine.executor.runtime_files import RUNTIME_SCRIPT
+from common.cancellation import current_token
 from common.errors import CADError, ErrorCode
 from common.ids import IdPrefix, new_id, parse_id
 from common.logging import log_context
@@ -79,6 +80,10 @@ class _Stop(Exception):
     """Ends the process early: the caller raised, a result was refused or a line was not valid."""
 
 
+class _TokenStop(Exception):
+    """The work was cancelled or its time is over: no result is accepted any more, whether the kill worked or not."""
+
+
 class _Overdue(Exception):
     """A step ended after its time limit; the launcher was not looking at that moment."""
 
@@ -122,6 +127,13 @@ def _siblings(target: Path) -> frozenset[Path]:
     return frozenset(target.parent.glob(f"{target.name}*"))
 
 
+def _token_result() -> LaunchResult:
+    """What the launcher reports for a process that the token stopped."""
+    token = current_token()
+    cancelled = token is not None and token.stop_reason() == "cancelled"
+    return LaunchResult(None, "", "", not cancelled, 0.0, cancelled=cancelled)
+
+
 class _Group:
     """Calls that run in one process."""
 
@@ -151,6 +163,9 @@ class _Group:
         )
 
     def _accept(self, envelope: Envelope) -> None:
+        token = current_token()
+        if token is not None and token.stop_reason() is not None:
+            raise _TokenStop
         step = self.steps[self.accepted]
         assert envelope.data is not None
         self.executor._store(
@@ -163,10 +178,15 @@ class _Group:
             self.raised = exc
             raise _Stop from exc
 
-    def take(self, results: _Results) -> float | None:
-        """Handle what has arrived. Returns when the last accepted step ended, for the time limit of the next."""
+    def take(self, results: _Results, until: float | None = None) -> float | None:
+        """Handle what has arrived. Returns when the last accepted step ended, for the time limit of the next.
+
+        ``until``: when the process was to be stopped; what arrived later does not count.
+        """
         while results.chunks:
             arrived, chunk = results.chunks.pop(0)
+            if until is not None and arrived > until:
+                return self.last
             # Line by line: a bad line never takes back the good ones that arrived together with it.
             for piece in _PIECES.findall(chunk):
                 try:
@@ -249,9 +269,11 @@ class _Group:
                     watch=lambda: self.take(results),
                 )
                 results.finish()
-                self.take(results)
+                self.take(results, result.stopped_at)
             except _Overdue:
                 overdue = True
+            except _TokenStop:
+                result = _token_result()
             except _Stop:
                 pass
             except OSError:
@@ -294,9 +316,13 @@ class _Group:
         if envelope.ok:
             try:
                 self._accept(envelope)
+                return
             except _Stop:
-                pass
-            return
+                return
+            except _TokenStop:
+                stopped = self.executor._stopped(_token_result(), diagnostics)
+                assert stopped is not None
+                envelope = stopped
         assert envelope.error is not None
         if envelope.error.code == ErrorCode.CAD_PROCESS_FAILED:
             envelope.error.details["step"] = step.index
