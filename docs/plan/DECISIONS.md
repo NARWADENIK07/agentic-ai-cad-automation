@@ -1904,7 +1904,7 @@ Status: Accepted by the owner in chat on 2026-12-28 (points 1 to 4) · Date: 202
 **Contract (1.49).** C13, C23. No new error code, no migration, no change of the API schema.
 
 ## D-088 F37: a chain of steps runs in one FreeCAD process (protocol v2)
-Status: **Proposed, approval of the owner pending** (points 1 to 8). Accepted earlier, in chat on 2026-12-28: the document stays open between chained steps (in point 2), and the 2.5× mark for the three-step plate plan · Date: 2026-12-28 · Feature: F37, session 2
+Status: **Points 1 to 5 accepted by the owner in chat on 2026-12-28, with the conditions below. Points 6 to 8 are proposed, approval pending.** Accepted earlier, in chat on 2026-12-28: the document stays open between chained steps (in point 2), and the 2.5× mark for the three-step plate plan · Date: 2026-12-28 · Feature: F37, session 2
 
 **Context.** Every operation starts its own FreeCAD process. The flagship drawing takes 25 calls and 8.5 s, most of it process starts and reopening the document. The trial of 2026-12-28 gave the same answers for every step in one process (`features/F37_runtime-v2.md`, section 1).
 
@@ -1917,6 +1917,12 @@ Status: **Proposed, approval of the owner pending** (points 1 to 8). Accepted ea
 6. **C7, C8.** Optional protocol `BatchExecutor.execute_batch(operations, on_result=None)`, one envelope for each step that ran. Feature `batched_runtime` is true for `freecad` and false for every other adapter. The bridge passes on the features of the FreeCAD behind it, so it sets this one to false itself. A caller batches only when the adapter has the protocol and reports the feature; otherwise it runs step by step as today.
 7. **Same records.** Attempts, audit rows, stages and errors are those of a run step by step. A step with invalid parameters does not stop the steps before it: they run, then it fails, as today.
 8. **One visible difference.** FreeCAD starts the next step at once, while the app still handles the result before it. `on_stage` in a drawing build can therefore be called shortly after the first step of that stage has begun. If it raises, that step is killed and nothing of it is kept.
+
+**Conditions of the owner (in chat, 2026-12-28).**
+- The time limits per step stay exactly as they are today; no limit is loosened.
+- The v2 request and result models stay closed and validated. A test proves that a batch cannot carry arbitrary code, and that the batch of one job cannot reach the workspace of another job.
+- The benchmark is reported as measured, against 3× for the flagship drawing and 2.5× for the plate plan. If a mark is missed, that is said and the owner is asked; the mark is not changed.
+- No contract change and no batching code before the owner has accepted all eight points.
 
 **Consequences.** `runtime_sha256` covers every runtime file (D-087), so the live add-on must be installed again after this session too. The bridge, the live window, Onshape and the dry run of a change get no faster.
 
