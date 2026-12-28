@@ -18,6 +18,8 @@ from .drilled import (
     _rim_radius,
     _rim_wall,
     _rim_walls,
+    _same_thread,
+    _thread_settings,
 )
 from .holes import _measure_holes
 from .sketch import _PLANE_ROLES, _get_body, _profile_of, _resolve_plane
@@ -41,6 +43,7 @@ _REPEATABLE = (*_ADDING_TYPES, "PartDesign::Pocket", "PartDesign::Groove", _HOLE
 _AREA_REL = 1e-4  # relative tolerance of areas and volumes that must be complete, as C3
 
 _WHOLE_IDS = {
+    "thread_altered": "thread_kept_",
     "hole_runs_off": "bores_whole_",
     "cut_runs_off": "cut_whole_",
     "boss_runs_off": "boss_whole_",
@@ -177,6 +180,14 @@ def _contact_area(shape, solid):
     return (shape.Area + solid.Area - shape.fuse(solid).Area) / 2.0
 
 
+def _box_of(circles, margin):
+    box = circles[0].BoundBox
+    for circle in circles[1:]:
+        box.add(circle.BoundBox)
+    box.enlarge(margin + 1e-3)
+    return box
+
+
 def _rims_of(App, obj, tol):
     """The rim circles of a hole of our own form whose rims are whole; else an empty list."""
     if obj.TypeId != _HOLE or obj.BaseFeature is None:
@@ -189,13 +200,27 @@ def _rims_of(App, obj, tol):
     return [_rim_circle(p, normal, _rim_radius(spec)) for p in _centers(sk)]
 
 
-def _rims_overlap(a, b):
-    """Two rims in one plane whose circles share area; touching is allowed, as between positions of one hole."""
+def _rim_gap(a, b):
+    """Wall (mm) between two rims in one plane, negative when they overlap; infinite in different planes."""
     gap = a.Curve.Center - b.Curve.Center
     aside = gap - a.Curve.Axis * gap.dot(a.Curve.Axis)
     same_plane = abs(gap.dot(a.Curve.Axis)) <= 1e-6
     parallel = abs(abs(a.Curve.Axis.dot(b.Curve.Axis)) - 1.0) <= 1e-6
-    return same_plane and parallel and aside.Length < a.Curve.Radius + b.Curve.Radius - 1e-6  # fmt: skip
+    if not (same_plane and parallel):
+        return math.inf
+    return aside.Length - a.Curve.Radius - b.Curve.Radius
+
+
+def _circles_of(App, obj):
+    """The circles of a cut whose profile has nothing but circles (a plain hole); else an empty list."""
+    if obj.TypeId != "PartDesign::Pocket" or not obj.Profile:
+        return []
+    sk = obj.Profile[0]
+    shapes = [g for i, g in enumerate(sk.Geometry) if not sk.getConstruction(i)]
+    if any(type(g).__name__ != "Circle" for g in shapes):
+        return []
+    normal = sk.Placement.Rotation.multVec(App.Vector(0, 0, 1))
+    return [_rim_circle(p, normal, g.Radius) for p, g in zip(_centers(sk), shapes)]
 
 
 def _list_of(copies):
@@ -235,7 +260,8 @@ def _copy_checks(App, doc, body, obj, spec, ctx, suffix=""):
         rims = _rims_of(App, source, ctx["linear_tol"])
         foot = _contact_area(material, source.BaseFeature.Shape) if adds and source.BaseFeature else 0.0  # fmt: skip
         flat = solid.removeSplitter() if rims else solid
-        placed = [rims]
+        circles = rims or _circles_of(App, source)
+        placed = [(circles, _box_of(circles, ctx["linear_tol"]))] if circles else []
         moved += volume * len(copies)
         for k, copy in enumerate(copies, 1):
             if adds:
@@ -250,13 +276,19 @@ def _copy_checks(App, doc, body, obj, spec, ctx, suffix=""):
                 if shared < volume - tol:
                     on_original = _shared_volume(copy, material) > tol
                     (overlaps if on_original else misses).add(k)
-            if rims:
-                moved_rims = [moves[k - 1](rim) for rim in rims]
-                if any(_rims_overlap(a, b) for a in moved_rims for old in placed for b in old):  # fmt: skip
+            if circles:
+                margin = ctx["linear_tol"]
+                moved_rims = [moves[k - 1](rim) for rim in circles]
+                box = _box_of(moved_rims, margin)
+                near = [old for old, around in placed if box.intersect(around)]
+                gap = min((_rim_gap(a, b) for a in moved_rims for old in near for b in old), default=math.inf)  # fmt: skip
+                if gap < -1e-6:
                     overlaps.add(k)
-                elif any(_rim_wall(flat, rim, ctx["linear_tol"]) <= ctx["linear_tol"] for rim in moved_rims):  # fmt: skip
+                elif gap <= margin:
                     rimless.add(k)
-                placed.append(moved_rims)
+                elif rims and any(_rim_wall(flat, rim, margin) <= margin for rim in moved_rims):  # fmt: skip
+                    rimless.add(k)
+                placed.append((moved_rims, box))
             for other in copies[: k - 1]:
                 if _shared_volume(copy, other) > tol:
                     overlaps.add(k)
@@ -322,8 +354,8 @@ def _copy_checks(App, doc, body, obj, spec, ctx, suffix=""):
         (
             rimless,
             "copy_rim_not_whole",
-            "touches or crosses an edge of the part with its rim",
-            "touch or cross an edge of the part with their rims",
+            "touches or crosses an edge of the part or another copy with its rim",
+            "touch or cross an edge of the part or another copy with their rims",
         ),
     ):
         if found:
@@ -413,6 +445,8 @@ def _whole_bores(App, body, tol):
             continue
         if obj.TypeId == _HOLE:
             out[obj.Name] = ("hole_runs_off", _bores_and_rims(App, obj, tol))
+            if _thread_settings(obj) is not None:
+                out[obj.Name + " "] = ("thread_altered", [_thread_settings(obj)])
         elif obj.BaseFeature is None:
             continue
         elif obj.TypeId == "PartDesign::Pocket":
@@ -440,11 +474,19 @@ def _bore_checks(before, after):
     checks = []
     for key, (reason, sizes) in after.items():
         name, was = key.strip(), before.get(key, (reason, []))[1]
-        lost = [i for i, (a, b) in enumerate(zip(was, sizes)) if a is not None and b is None]  # fmt: skip
+        if reason == "thread_altered":  # no change of a size may touch a thread
+            lost = [i for i, (a, b) in enumerate(zip(was, sizes)) if not _same_thread(a, b)]  # fmt: skip
+        else:
+            lost = [i for i, (a, b) in enumerate(zip(was, sizes)) if a is not None and b is None]  # fmt: skip
         checks.append(_check(_WHOLE_IDS[reason] + name, "state", [], lost, None, "", not lost))  # fmt: skip
         if lost:
             if reason == "hole_runs_off":
                 text = "%r would no longer lie wholly in the part, with a wall at its rim" % name  # fmt: skip
+            elif reason == "thread_altered":
+                old, new = was[0], sizes[0]
+                text = "FreeCAD would alter the thread of %r from %s to %s mm" % (
+                    name, *("%g" % t[1] if t and t[1] is not None else "full depth" for t in (old, new)),
+                )  # fmt: skip
             elif reason == "cut_runs_off":
                 text = "%r would no longer lie wholly in the part" % name
             else:

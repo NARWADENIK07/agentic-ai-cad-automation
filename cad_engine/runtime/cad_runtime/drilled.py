@@ -236,13 +236,14 @@ def _closest(points):
     return min(gaps) if gaps else None
 
 
-def _places_check(name, points, width):
+def _places_check(name, points, width, more):
+    """Places of one feature lie at least ``width`` apart; for holes by more than ``more`` (D-092, rules 1 and 4)."""
     gap = _closest(points)
     if gap is None:
         return []
-    apart = gap >= width - 1e-6
+    apart = gap > width + more if more else gap >= width - 1e-6
     return [_check("places_apart_" + name, "dimension", width, gap, 1e-6, "mm", apart,
-                   "" if apart else "two places of the feature overlap")]  # fmt: skip
+                   "" if apart else "two places of the feature overlap or have no wall between them")]  # fmt: skip
 
 
 def _hole_checks_after_change(App, body, ctx):
@@ -252,7 +253,7 @@ def _hole_checks_after_change(App, body, ctx):
         if _is_boss(obj) and "Invalid" not in obj.State and obj.Profile:
             radii = [g.Radius for g in obj.Profile[0].Geometry if type(g).__name__ == "Circle"]  # fmt: skip
             if radii:
-                checks += _places_check(obj.Name, _centers(obj.Profile[0]), 2.0 * max(radii))  # fmt: skip
+                checks += _places_check(obj.Name, _centers(obj.Profile[0]), 2.0 * max(radii), 0.0)  # fmt: skip
             continue
         if obj.TypeId != _HOLE or "Invalid" in obj.State or obj.BaseFeature is None:
             continue
@@ -264,7 +265,7 @@ def _hole_checks_after_change(App, body, ctx):
         if problem:
             continue
         points = _centers(obj.Profile[0])
-        checks += _places_check(obj.Name, points, 2.0 * _rim_radius(spec))
+        checks += _places_check(obj.Name, points, 2.0 * _rim_radius(spec), tol)
         thread_depth = spec.get("thread", {}).get("depth_mm")
         if thread_depth is not None:
             normal = obj.Profile[0].Placement.Rotation.multVec(App.Vector(0, 0, 1))
@@ -278,6 +279,21 @@ def _hole_checks_after_change(App, body, ctx):
         checks.append(_check("hole_volume_" + obj.Name, "volume", share, gone, vol_tol, "mm^3",
                              abs(gone - share) <= vol_tol))  # fmt: skip
     return checks
+
+
+def _thread_settings(obj):
+    """``[size, depth in mm or None]`` as FreeCAD holds it now, or None without a thread."""
+    thread = _hole_summary(obj).get("thread")
+    return None if thread is None else [thread["size"], thread.get("depth_mm")]
+
+
+def _same_thread(a, b):
+    """FreeCAD shortens a thread by itself when the bore gets shorter, so both parts are compared."""
+    if a is None or b is None:
+        return a is b
+    if a[0] != b[0] or (a[1] is None) != (b[1] is None):
+        return False
+    return a[1] is None or abs(a[1] - b[1]) <= 1e-6
 
 
 def _thread_check(name, depth, end, tol):
@@ -407,6 +423,12 @@ def _shaped_hole(App, doc, params, ctx, where, reverse):
             _check("volume_removed", "volume", want, gone, vol_tol, "mm^3",
                    gone > vol_tol and abs(gone - want) <= vol_tol),
         ]  # fmt: skip
+        checks += _places_check(fid, _centers(sk), 2.0 * rim, tol)
+        if thread:
+            asked, made = [thread["size"], thread.get("depth")], _thread_settings(feature)  # fmt: skip
+            same = _same_thread(asked, made)
+            checks.append(_check("thread_as_requested", "state", asked, made, None, "", same,
+                                 "" if same else "FreeCAD changed the thread"))  # fmt: skip
         holes, old = _measure_holes(after), _measure_holes(before)
         new = [h for h in holes if not any(_bore_inside(h, b, tol) for b in old)]
         normal = sk.Placement.Rotation.multVec(V(0, 0, 1))

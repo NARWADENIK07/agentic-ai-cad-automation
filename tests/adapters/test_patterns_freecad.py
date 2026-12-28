@@ -599,3 +599,42 @@ def test_a_flange_whose_threads_are_not_free_is_refused(flange, step) -> None:
     part, name = flange  # noqa: F811
     error = part.refused(step, name, FAILED)
     assert error.details["reason"] == OFF
+
+
+@pytest.mark.parametrize("entry", [{}, {"counterbore": cut(15, 4)}], ids=["plain", "counterbore"])  # fmt: skip
+def test_a_thread_that_freecad_would_shorten_is_refused(part, entry) -> None:  # noqa: F811
+    """A bore of 14 with a thread of 10 becomes 9 deep. FreeCAD then sets the thread to 9 without a word."""
+    thread = {"size": "M8", "depth": mm(10)}
+    name, _ = part.build(*BLOCK, hole("h", (15, 20), depth=14, thread=thread, **entry))
+    error = part.refused(change("h", "depth", 9), name, FAILED)
+    assert error.details["reason"] == "thread_altered"
+    assert "from 10 to 9 mm" in error.message
+    assert part.look(name)["features"][-1]["parameters"]["thread"]["depth_mm"] == 10
+    fits, _ = part.build(change("h", "depth", 11), source=name)  # deep enough
+    assert part.look(fits)["features"][-1]["parameters"]["thread"]["depth_mm"] == 10
+
+
+def test_neighbouring_rims_need_a_gap(part) -> None:  # noqa: F811
+    """The rule of the edge also between holes: more than 0.01 mm. The countersinks are 12 wide."""
+    name, _ = part.build(*BLOCK)
+    error = part.refused(hole("h", (15, 20), (27, 20), **SUNK), name, FAILED)  # touch
+    assert "places_apart_h" in failed_checks(error)
+    name, _ = part.build(hole("h", (15, 20), (27.02, 20), **SUNK), source=name)
+    error = part.refused(change("h", "countersink_diameter", 12.02), name, FAILED)
+    assert "places_apart_h" in failed_checks(error)
+
+
+@pytest.mark.parametrize(
+    "form, spacing",
+    [
+        (SUNK, 12),  # radius 6 and 6
+        (M8, 8),  # the threads touch, the bores do not
+        ({"diameter": mm(6)}, 6),  # plain holes, copied
+    ],
+)
+def test_copies_whose_rims_touch_each_other_are_refused(part, form, spacing) -> None:  # noqa: F811
+    name, _ = part.build(*BLOCK, hole("h", (10, 20), **form))
+    error = part.refused(linear(["h"], way("X", spacing, 2)), name, FAILED)
+    assert (error.details["reason"], error.details["copies"]) == ("copy_rim_not_whole", [1])  # fmt: skip
+    done, _ = part.build(linear(["h"], way("X", spacing + 0.02, 2)), source=name)
+    assert part.look(done)["features"][-1]["type"] == "linear_pattern"
