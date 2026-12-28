@@ -167,7 +167,7 @@ export interface Report {
   error: { code: string; message: string } | null;
   disclaimer: string;
   inspection?: Inspection | null;
-  change?: { change_id: string; status: string; document: string | null; change: ParameterChange | null; changes?: ParameterChange[]; affected_features: string[]; volume_delta_mm3: number | null; warnings: string[]; not_analyzed: string[] } | null;
+  change?: { change_id: string; status: string; document: string | null; change: ParameterChange | null; changes?: ParameterChange[]; affected_features: string[]; volume_delta_mm3: number | null; warnings: string[]; /** The same warnings in words (D-091). Absent in reports made before F38. */ warning_lines?: string[]; not_analyzed: string[] } | null;
 }
 
 export interface PublicError {

@@ -1991,7 +1991,7 @@ Status: Accepted by the owner in chat on 2026-12-28 (points 1 to 3, with the con
 **Consequences.** Two faces at the same height with the same direction (a top face cut in two by a slot) are more than one face, so a sketch cannot be placed on them by this rule; a datum plane or a plane with a fixed offset is the way then. The contract text comes with the ADR of each session.
 
 ## D-091 F38 session 1: sketches v2, faces by rule, datum planes, revolve and groove, CAD-IR 0.3
-Status: Built from the spec that the owner accepted in chat on 2026-12-28 (D-090); the last sentence of point 2 and points 3, 5 and 6 are choices made while building, **owner approval pending** · Date: 2026-12-28 · Feature: F38
+Status: **accepted by the owner in chat, 2026-12-28**, with a condition on point 6 (below) · Date: 2026-12-28 · Feature: F38
 
 **Context.** The spec is accepted. This entry fixes the details that the contracts need. Measured on FreeCAD 1.1.4, Linux.
 
@@ -2001,7 +2001,7 @@ Status: Built from the spec that the owner accepted in chat on 2026-12-28 (D-090
 3. **Frame.** A sketch on a face has the frame of the parallel origin plane, on both sides of the part: local x and y run along the positive global axes. A pad on it goes out of the part and a pocket into it; `reversed` turns that round. FreeCAD's own frame would mirror the coordinates on three of the six sides.
 4. **Stored rule.** The rule is kept as JSON in the property `CADStudioRule` of the sketch, the datum plane or the feature that goes up to a face. `modify_parameter` applies the rules again in the order of the body, each on the solid before its feature. A document can come from anywhere, so the text is checked; anything unexpected is refused (`rule_unreadable`). Objects without the property behave as before (D-073).
 5. **Up to a face.** The face must be parallel to the sketch. FreeCAD chooses the direction by itself, so the runtime sets it from the measured distance and refuses `reversed` and `midplane`. When a change moves the face to the other side of the sketch, the change is refused (`face_behind_sketch`).
-6. **Warning.** `SKETCH_PLANE_NOT_FOLLOWING` is now also given for a sketch on a datum plane with a fixed offset. Found on the test shaft: with a larger radius the keyway stayed at the old radius and became a closed cavity, and every check passed. A sketch with a stored rule never gets the warning.
+6. **Warning.** `SKETCH_PLANE_NOT_FOLLOWING` is now also given for a sketch on a datum plane with a fixed offset. **Condition of the owner:** it stays a warning, and it is shown where the result of the change is shown, not only in a log, with a test; the known limitations name it. Built: `change.warning_lines` in the final report, shown on the result card of the chat under the saved revision. Found on the test shaft: with a larger radius the keyway stayed at the old radius and became a closed cavity, and every check passed. A sketch with a stored rule never gets the warning.
 7. **Proof.** The volume that a revolve, a groove or a length up to a face must add or remove is calculated from a tool of our own, less what it shares with the part, and compared exactly. The turned volume is also compared with Pappus (area x way of the centroid).
 8. **CAD-IR 0.3** is the model `PartIR`, a kind of `CADIR`. A null at any depth blocks its feature. A sketch or datum plane on a face must depend on the solid feature before it. A dimension without a name gets the id of its parameter.
 

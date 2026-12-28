@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import { Card } from "../../components/ui/Card";
 import { CheckIcon, CrossIcon, DashIcon, WarnIcon } from "../../components/ui/icons";
 import { changesOf } from "../changes/model";
+import "../changes/changes.css";
 import { checkLabel, formatCheckValue, type ChatItem } from "./model";
 
 type Item = Extract<ChatItem, { kind: "validation" }>;
@@ -16,6 +17,8 @@ export function ValidationCard({ item }: { item: Item }) {
   const { report } = item;
   const checks = report.validated.flatMap((v) => v.checks);
   const count = (s: string) => checks.filter((c) => c.status === s).length;
+  const warnings = report.change?.status === "applied" ? (report.change.warning_lines ?? []) : [];
+  const limits = report.limitations.filter((l) => !warnings.includes(l));
   const summary = [`${count("pass")} of ${checks.length} checks passed`, count("fail") ? `${count("fail")} failed` : "", count("unmeasured") ? `${count("unmeasured")} not measured` : ""]
     .filter(Boolean)
     .join(" · ");
@@ -33,6 +36,11 @@ export function ValidationCard({ item }: { item: Item }) {
           ))}
           {report.revision ? <>, saved as revision <span className="mono">r{String(report.revision.number).padStart(4, "0")}</span></> : null}.
         </p>
+      )}
+      {warnings.length > 0 && (
+        <ul className="impact__warnings" aria-label="Warnings about this change">
+          {warnings.map((w) => <li key={w}><WarnIcon /> <span><strong>Warning:</strong> {w}</span></li>)}
+        </ul>
       )}
       <p className="muted" data-testid="validation-summary">{summary}</p>
       <div className="table-wrap" tabIndex={0} role="region" aria-label="Check results">
@@ -59,8 +67,8 @@ export function ValidationCard({ item }: { item: Item }) {
           </tbody>
         </table>
       </div>
-      {report.limitations.length > 0 && (
-        <ul className="limits">{report.limitations.map((l) => <li key={l}>{l}</li>)}</ul>
+      {limits.length > 0 && (
+        <ul className="limits">{limits.map((l) => <li key={l}>{l}</li>)}</ul>
       )}
       <p className="card__foot muted">Geometric checks only. This does not certify the design.</p>
     </Card>

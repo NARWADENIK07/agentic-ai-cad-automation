@@ -57,13 +57,13 @@ def _mm(value: Any) -> str:
     return f"{float(value):g}"
 
 
-def _warning(warning: dict[str, Any]) -> str:
+def warning_line(warning: dict[str, Any]) -> str:
     """A warning of the report in words the user can act on."""
     message = str(warning.get("message") or warning.get("code") or "Warning")
     if warning.get("code") == "SKETCH_PLANE_NOT_FOLLOWING":
         return (
-            "Holes and cuts stay where they were and may no longer go through the part. "
-            + message
+            "Holes and cuts stay where they were. They may no longer go through the part, "
+            "or may end up inside it as a closed cavity: check the result. " + message
         )
     return message
 
@@ -139,7 +139,7 @@ def build_change_plan(request_id: str, view: dict[str, Any]) -> dict[str, Any]:
         expected_outputs=outputs,
         assumptions=[],
         limitations=[
-            *(_warning(w) for w in report.get("warnings", [])),
+            *(warning_line(w) for w in report.get("warnings", [])),
             *([f"Not analyzed: {', '.join(skipped)}."] if skipped else []),
         ],
     ).model_dump(mode="json")
@@ -151,4 +151,4 @@ def build_change_plan(request_id: str, view: dict[str, Any]) -> dict[str, Any]:
     return plan
 
 
-__all__ = ["ChangeGateway", "build_change_plan", "plan_hash"]
+__all__ = ["ChangeGateway", "build_change_plan", "plan_hash", "warning_line"]

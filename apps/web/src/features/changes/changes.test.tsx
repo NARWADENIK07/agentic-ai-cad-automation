@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "../../components/ui/Toast";
 import type { Approval, ImpactReportData, Plan } from "../../services/chat-api";
 import { PlanCard } from "../chat/PlanCard";
+import { ValidationCard } from "../chat/ValidationCard";
 import { ImpactReportView } from "./ImpactReport";
 import { changeLine, downstreamRows, featureRows, geometryRows, holeRows, outcomeLine, warningLines } from "./model";
 import { STATUS_LABEL } from "./model";
@@ -171,5 +172,31 @@ describe("plan card for a change", () => {
     await userEvent.type(input, "70 mm");
     await userEvent.click(screen.getByRole("button", { name: "Measure again" }));
     expect(onEdit).toHaveBeenCalledWith({ new_value_2: "70 mm" });
+  });
+});
+
+describe("result card of an applied change", () => {
+  const LINE = "Holes and cuts stay where they were. They may no longer go through the part, or may end up inside it as a closed cavity: check the result. Sketch key_sketch sits on a fixed plane offset and does not follow this change.";
+  const card = (warning_lines?: string[]) => render(<ValidationCard item={{ id: "v", kind: "validation", tolerances: {}, report: {
+    outcome: "Change applied as a new revision and validated.", status: "completed", requested: "", plan: { plan_id: "p", summary: "", steps: [] }, executed: [], attempts: 1,
+    validated: [{ source: "change", status: "pass", checks: [{ id: "shape_valid", expected: true, measured: true, status: "pass" }] }],
+    change: { change_id: "chg_1", status: "applied", document: "shaft", change: { feature_id: "shaft_profile", parameter: "large_radius", old_mm: 15, new_mm: 18 }, affected_features: [], volume_delta_mm3: 1, warnings: ["SKETCH_PLANE_NOT_FOLLOWING"], warning_lines, not_analyzed: [] },
+    revision: { revision_id: "rev_2", number: 2 }, limitations: [LINE, "Not analyzed: drawings."], error: null, disclaimer: "",
+  } } as Parameters<typeof ValidationCard>[0]["item"]} />);
+
+  it("shows the closed-cavity warning beside the saved revision, once, although every check passed (D-091)", () => {
+    card([LINE]);
+    expect(screen.getByTestId("change-applied")).toHaveTextContent("r0002");
+    expect(within(screen.getByRole("list", { name: "Warnings about this change" })).getByRole("listitem")).toHaveTextContent(`Warning: ${LINE}`);
+    expect(screen.getAllByText(/closed cavity/)).toHaveLength(1);
+    expect(screen.getByText("Not analyzed: drawings.")).toBeInTheDocument();
+  });
+  it("keeps the line among the limits for a report made before the new field", () => {
+    card();
+    expect(screen.queryByRole("list", { name: "Warnings about this change" })).not.toBeInTheDocument();
+    expect(screen.getByText(LINE)).toBeInTheDocument();
+  });
+  it("shows the same words in the impact report", () => {
+    expect(warningLines(report({ warnings: [{ code: "SKETCH_PLANE_NOT_FOLLOWING", message: "Sketch key_sketch sits on a fixed plane offset and does not follow this change." }] }))).toEqual([LINE]);
   });
 });

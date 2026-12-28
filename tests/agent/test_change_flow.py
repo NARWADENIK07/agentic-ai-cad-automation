@@ -10,6 +10,7 @@ import pytest
 from exec_support import IDS, Env, _field
 from langgraph.checkpoint.memory import InMemorySaver
 
+from agent_core.execution.report import render_report
 from agent_core.graph import build_graph, resume_approval, resume_request, start_request
 from agent_core.graph.nodes.changes import make_apply_change
 from common.errors import CADError, ErrorCode
@@ -60,6 +61,7 @@ class FakeGateway:
         ]
         self.available = [LABEL, "base_sketch.plate_length"]
         self.fail = False
+        self.warnings: list[dict[str, Any]] = []
         self.resolve_error: CADError | None = None
         self.apply_error: CADError | None = None
         self.n = 0
@@ -93,6 +95,7 @@ class FakeGateway:
             after=None if self.fail else plate(new_value_mm),
             validation={"status": "pass", "checks": []},
             error=error if self.fail else None,
+            warnings=self.warnings,
         )
         self.reports[f"chg_{self.n}"] = report.model_dump(mode="json")
         return {
@@ -204,6 +207,25 @@ def test_approve_applies_once_with_the_reviewed_hash_and_reports_the_revision(tm
     assert {"approval_requested", "approval_decided", "change_applied"} <= set(
         env.kinds(done.request_id)
     )
+
+
+def test_the_result_of_a_change_says_that_a_cut_can_become_a_cavity(tmp_path):
+    """D-091, the owner's condition: the warning is in the plan and in the result, not only in a log."""
+    env, gw = env_with(tmp_path, FakeGateway())
+    said = "Sketch key_sketch sits on a fixed plane offset and does not follow this change."
+    gw.warnings = [{"code": "SKETCH_PLANE_NOT_FOLLOWING", "message": said}]
+    line = (
+        "Holes and cuts stay where they were. They may no longer go through the part, "
+        "or may end up inside it as a closed cavity: check the result. " + said
+    )
+    pending = to_approval(env)
+    assert line in pending.plan["limitations"]
+    report = resume_approval(env.graph, pending.request_id, "approve").report
+    assert report["change"]["status"] == "applied"
+    assert report["change"]["warnings"] == ["SKETCH_PLANE_NOT_FOLLOWING"]
+    assert report["change"]["warning_lines"] == [line]
+    assert line in report["limitations"]  # what the assistants (MCP) and the CLI show
+    assert line in render_report(report)
 
 
 def test_reject_retires_the_change_and_applies_nothing(tmp_path):

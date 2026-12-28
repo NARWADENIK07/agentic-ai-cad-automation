@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from agent_core.changes import warning_line
 from engineering.conversion import limitation_lines
 
 DISCLAIMER = (
@@ -38,6 +39,7 @@ def _change_summary(change: dict[str, Any] | None) -> dict[str, Any] | None:
         "affected_features": [f["id"] for f in report.get("affected_features", [])],
         "volume_delta_mm3": volume.get("delta"),
         "warnings": [w.get("code") for w in report.get("warnings", [])],
+        "warning_lines": [warning_line(w) for w in report.get("warnings", [])],
         "not_analyzed": [
             d["kind"]
             for d in report.get("downstream", [])

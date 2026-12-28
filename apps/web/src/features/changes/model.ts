@@ -70,11 +70,16 @@ export function featureRows(report: ImpactReportData): FeatureRow[] {
 
 const WARNING: Record<string, string> = {
   HOLE_LOST: "A hole of the current revision is no longer in the result.",
-  SKETCH_PLANE_NOT_FOLLOWING: "Holes and cuts stay where they were and do not follow this change. They may no longer go through the part: check the result before you approve.",
+  SKETCH_PLANE_NOT_FOLLOWING: "Holes and cuts stay where they were. They may no longer go through the part, or may end up inside it as a closed cavity: check the result.",
 };
 
 export function warningLines(report: ImpactReportData): string[] {
-  return report.warnings.map((w) => (w.code && WARNING[w.code]) || w.message || w.code || "Warning");
+  return report.warnings.map((w) => {
+    const text = w.code && WARNING[w.code];
+    // This one names the sketch that stays behind.
+    if (text && w.code === "SKETCH_PLANE_NOT_FOLLOWING" && w.message) return `${text} ${w.message}`;
+    return text || w.message || w.code || "Warning";
+  });
 }
 
 const KIND: Record<string, string> = {
