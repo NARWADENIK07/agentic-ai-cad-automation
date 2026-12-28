@@ -24,7 +24,8 @@ hole_pattern       add_hole        translated (explicit positions only)
 CAD-IR 0.3 (F38, D-091) adds ``sketch`` (create_sketch), ``datum_plane`` (create_datum_plane),
 ``revolve`` and ``groove`` (add_revolve, add_groove), and sketches on a face (``on``). Its first
 solid feature may be a revolve. A sketch or datum plane on a face must depend on the solid
-feature before it, because the face is chosen on that solid.
+feature before it, because the face is chosen on that solid. Also ``linear_pattern``, ``polar_pattern``,
+``mirror``, ``boss`` and ``hole`` (counterbore, countersink, thread; D-092). A pattern names its features by id.
 
 Anything else, or a supported type used in a way the operations cannot express
 (see ``_context_problems``), is ``unsupported`` and fails loudly. Nothing is
@@ -72,6 +73,28 @@ _OPERATION_03 = {
     "datum_plane": "create_datum_plane",
     "revolve": "add_revolve",
     "groove": "add_groove",
+    "linear_pattern": "add_linear_pattern",
+    "polar_pattern": "add_polar_pattern",
+    "mirror": "add_mirror",
+    "boss": "add_boss",
+    "hole": "add_hole",
+}
+_PLAIN_KEYS: dict[str, tuple[str, ...]] = {
+    "linear_pattern": ("features", "directions"),
+    "polar_pattern": ("features", "axis", "axis_of", "angle", "count", "reversed"),
+    "mirror": ("features", "plane"),
+    "boss": ("on", "diameter", "height", "positions"),
+    "hole": (
+        "placement",
+        "diameter",
+        "counterbore",
+        "countersink",
+        "thread",
+        "positions",
+        "depth",
+        "through_all",
+        "reversed",
+    ),
 }
 _ZERO_MM = {"value": 0.0, "unit": "mm"}
 
@@ -322,6 +345,8 @@ def _build(f: Feature, p: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     if f.type in ("revolve", "groove"):
         params = _plain(f, p, ("axis", "angle", "reversed"))
         return {**params, "sketch_id": f.inputs[0]}, []
+    if f.type in _PLAIN_KEYS:
+        return _plain(f, p, _PLAIN_KEYS[f.type]), []
     if f.type == "hole_pattern":
         return _plain(
             f,

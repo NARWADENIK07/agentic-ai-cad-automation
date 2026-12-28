@@ -16,6 +16,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from cad_engine.schemas.threads import COARSE_THREADS
 from cad_ir import CADIR
 from cad_ir.translators.to_operations import TranslationReport
 from common.ids import IdPrefix, new_id
@@ -115,6 +116,58 @@ def _where(params: dict[str, Any]) -> str:
     return f"the {params.get('plane', 'XY')} plane{shift}"
 
 
+def _points(params: dict[str, Any]) -> str:
+    return ", ".join(f"({_q(p['x'])}, {_q(p['y'])})" for p in params["positions"])
+
+
+def _describe_repeat(operation: str, params: dict[str, Any]) -> str:
+    names = ", ".join(f"'{n}'" for n in params["features"])
+    if operation == "add_mirror":
+        return f"Mirror {names} at the {params['plane']} plane."
+    if operation == "add_linear_pattern":
+        ways = " and ".join(
+            f"{_n(d['count'])} times along {'-' if d.get('reversed') else ''}{d['axis']}, {_q(d['spacing'])} mm apart"
+            for d in params["directions"]
+        )
+        return f"Repeat {names} {ways} (the counts include the original)."
+    about = (
+        f"the {params['axis']} axis"
+        if params.get("axis")
+        else f"the axis of '{params['axis_of']}'"
+    )
+    back = ", in the reverse direction" if params.get("reversed") else ""
+    return (
+        f"Repeat {names} {_n(params['count'])} times over {_q(params['angle'])}° about {about}{back} "
+        "(the count includes the original)."
+    )
+
+
+def _describe_shaped_hole(params: dict[str, Any]) -> str:
+    n, thread = len(params["positions"]), params.get("thread")
+    through = params.get("through_all")
+    deep = "through all" if through else f"{_q(params['depth'])} mm deep"
+    many = "s" if n > 1 else ""
+    if thread:
+        size = thread["size"]
+        text = f"Drill {n} tapping-drill hole{many} for {size}, bore {_n(COARSE_THREADS[size][1])} mm, {deep}"
+        if thread.get("depth"):
+            text += f", thread {_q(thread['depth'])} mm deep"
+    else:
+        text = f"Drill {n} hole{many} of diameter {_q(params['diameter'])} mm, {deep}"
+    if params.get("counterbore"):
+        c = params["counterbore"]
+        text += f", with a counterbore of diameter {_q(c['diameter'])} mm, {_q(c['depth'])} mm deep"
+    if params.get("countersink"):
+        c = params["countersink"]
+        text += f", with a countersink of diameter {_q(c['diameter'])} mm and {_q(c['angle'])}°"
+    note = (
+        " The thread is a note, not modeled; the drill size is not checked against the standard."
+        if thread
+        else ""
+    )
+    return f"{text}, at {_points(params)} mm.{note}"
+
+
 def describe(operation: str, params: dict[str, Any]) -> str:
     """One human-readable sentence for a planned operation. Never invents numbers."""
     if operation == "create_box":
@@ -166,6 +219,18 @@ def describe(operation: str, params: dict[str, Any]) -> str:
         return f"Pad sketch '{params['sketch_id']}' by {_q(params['length'])} mm."
     if operation == "add_pocket":
         return f"Cut a pocket from sketch '{params['sketch_id']}'."
+    if operation in ("add_linear_pattern", "add_polar_pattern", "add_mirror"):
+        return _describe_repeat(operation, params)
+    if operation == "add_boss":
+        n = len(params["positions"])
+        return (
+            f"Add {n} round boss{'es' if n > 1 else ''} of diameter {_q(params['diameter'])} mm and height "
+            f"{_q(params['height'])} mm on {_face(params['on'])}, at {_points(params)} mm."
+        )
+    if operation == "add_hole" and any(
+        params.get(k) for k in ("counterbore", "countersink", "thread")
+    ):
+        return _describe_shaped_hole(params)
     if operation == "add_hole":
         pts = ", ".join(f"({_q(p['x'])}, {_q(p['y'])})" for p in params["positions"])
         depth = (

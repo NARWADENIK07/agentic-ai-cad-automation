@@ -3,8 +3,17 @@
 import math
 
 from .common import _Failure
+from .drilled import (
+    _HOLE,
+    _hole_checks_after_change,
+    _hole_summary,
+    _is_boss,
+    _round_sketch,
+    _shaped_hole,
+)
 from .holes import _bore_inside, _measure_holes
-from .placement import _planar_faces, _rule_of
+from .patterns import _bore_checks, _pattern_checks, _whole_bores
+from .placement import _planar_face_extreme, _rule_of
 from .planes import (
     _datum_summary,
     _fixed_offset,
@@ -16,7 +25,6 @@ from .sketch import (
     _body_solid,
     _extrude,
     _get_body,
-    _op_create_sketch,
     _solver_status,
     _volume,
 )
@@ -35,20 +43,25 @@ _PROFILE_FEATURES = (
     "PartDesign::Pocket",
     "PartDesign::Revolution",
     "PartDesign::Groove",
+    _HOLE,
 )
+
+_CUTS = ("PartDesign::Pocket", _HOLE)
+
+# length of a feature -> FreeCAD property
+_HOLE_LENGTHS = {
+    "diameter": "Diameter",
+    "depth": "Depth",
+    "counterbore_diameter": "HoleCutDiameter",
+    "counterbore_depth": "HoleCutDepth",
+    "countersink_diameter": "HoleCutDiameter",
+}
+
+_SPACINGS = {"spacing": "Offset", "spacing_2": "Offset2"}
 
 _POSITIVE_ONLY = ("Distance", "Radius", "Diameter")
 
 _AXES = {"X": (1, 0, 0), "Y": (0, 1, 0), "Z": (0, 0, 1)}
-
-
-def _planar_face_extreme(shape, direction, tol):
-    """Planar faces with outward normal ``direction`` at the extreme along it."""
-    candidates = _planar_faces(shape, direction)
-    if not candidates:
-        return []
-    best = max(c[0] for c in candidates)
-    return [f for pos, f in candidates if best - pos <= tol]
 
 
 def _op_add_hole(App, doc, params, ctx):
@@ -83,45 +96,13 @@ def _op_add_hole(App, doc, params, ctx):
     else:
         where = {"plane": placement["plane"], "plane_offset": placement.get("plane_offset", 0.0)}  # fmt: skip
 
+    if any(params.get(k) for k in ("counterbore", "countersink", "thread")):
+        return _shaped_hole(App, doc, params, ctx, where, reverse)
     radius = params["diameter"] / 2.0
     positions = params["positions"]
-    geometry, constraints = [], []
-    for i, p in enumerate(positions):
-        geometry.append(
-            {"type": "circle", "center": {"x": p["x"], "y": p["y"]}, "radius": radius}
-        )
-        c = {"geometry": i, "part": "center"}
-        constraints.append(
-            {
-                "type": "distance",
-                "name": "x%d" % i,
-                "value": p["x"],
-                "a": c,
-                "axis": "x",
-            }
-        )
-        constraints.append(
-            {
-                "type": "distance",
-                "name": "y%d" % i,
-                "value": p["y"],
-                "a": c,
-                "axis": "y",
-            }
-        )
-        if i == 0:
-            constraints.append({"type": "diameter", "name": "diameter", "value": params["diameter"],
-                                "a": {"geometry": 0, "part": "edge"}})  # fmt: skip
-        else:
-            constraints.append({"type": "equal", "a": {"geometry": 0, "part": "edge"},
-                                "b": {"geometry": i, "part": "edge"}})  # fmt: skip
-    _op_create_sketch(
-        App, doc,
-        {"sketch_id": sketch_id, **where,
-         "geometry": geometry, "constraints": constraints},
-        ctx,
-    )  # fmt: skip
-    sk = doc.getObject(sketch_id)
+    sk = _round_sketch(
+        App, doc, sketch_id, where, params["diameter"], positions, "diameter", ctx
+    )
 
     before_holes = _measure_holes(shape)
     before_volume = shape.Volume
@@ -423,7 +404,7 @@ def _cuts_over_pad(App, body, pad, base):
     cuts = []
     for cut in body.Group:
         if (
-            cut.TypeId != "PartDesign::Pocket"
+            cut.TypeId not in _CUTS
             or not cut.Profile
             or pad not in cut.OutListRecursive
         ):
@@ -452,7 +433,7 @@ def _sits_on(body, sk, z, tol):
         and sk.AttachmentOffset.Rotation.Angle <= 1e-9
         and abs(sk.AttachmentOffset.Base.z - z) <= tol
         and not any("AttachmentOffset" in path for path, _ in sk.ExpressionEngine)
-        and all(o.TypeId == "PartDesign::Pocket" for o in sk.InList if o is not body)
+        and all(o.TypeId in _CUTS for o in sk.InList if o is not body)
     )
 
 
@@ -489,7 +470,9 @@ def _op_modify_parameter(App, doc, params, ctx):
     setter = None
     if obj.TypeId == "Sketcher::SketchObject":
         sketch = obj
-    elif obj.TypeId in ("PartDesign::Pad", "PartDesign::Pocket") and name == "length":
+    elif obj.TypeId in ("PartDesign::Pad", "PartDesign::Pocket") and name == (
+        "height" if _is_boss(obj) else "length"
+    ):
         if obj.Type != "Length":
             raise _Failure(
                 "INVALID_OPERATION",
@@ -501,6 +484,39 @@ def _op_modify_parameter(App, doc, params, ctx):
             obj.Length = v
 
         positive, read = True, lambda: obj.Length.Value
+    elif obj.TypeId == _HOLE and name in _HOLE_LENGTHS:
+        have = _hole_summary(obj)
+        if name == "diameter" and "thread" in have:
+            raise _Failure(
+                "INVALID_OPERATION",
+                "The bore of %r is given by its thread size." % obj.Name,
+                {"reason": "set_by_thread", "feature_id": obj.Name},
+            )
+        if name + "_mm" not in have:
+            raise _Failure(
+                "NOT_FOUND", "Feature %r has no parameter %r." % (obj.Name, name)
+            )
+        old, positive = have[name + "_mm"], True
+
+        def setter(v):  # noqa: E306
+            setattr(obj, _HOLE_LENGTHS[name], v)
+            if name == "diameter":  # the circles of the sketch only mark the places
+                for i, c in enumerate(obj.Profile[0].Constraints):
+                    if c.Type == "Diameter":
+                        obj.Profile[0].setDatum(i, App.Units.Quantity(v, "mm"))
+
+        read = lambda: getattr(obj, _HOLE_LENGTHS[name]).Value  # noqa: E731
+    elif (
+        obj.TypeId == "PartDesign::LinearPattern"
+        and name in _SPACINGS
+        and (name == "spacing" or obj.Occurrences2 > 1)
+    ):
+        old, positive = getattr(obj, _SPACINGS[name]).Value, True
+
+        def setter(v):  # noqa: E306
+            setattr(obj, _SPACINGS[name], v)
+
+        read = lambda: getattr(obj, _SPACINGS[name]).Value  # noqa: E731
     elif obj.TypeId in _PROFILE_FEATURES:
         if not obj.Profile or obj.Profile[0] is None:
             raise _Failure(
@@ -551,6 +567,7 @@ def _op_modify_parameter(App, doc, params, ctx):
         raise _Failure("INVALID_PARAMETERS", "Parameter %r must be positive." % name)
 
     before = _fingerprints(body)
+    bores = _whole_bores(App, body, ctx["linear_tol"])
     before_volume = _volume(body)
     tol = ctx["linear_tol"]
     # D-073: cuts that start on the top face of a pad follow it when the pad gets thicker or thinner
@@ -609,6 +626,9 @@ def _op_modify_parameter(App, doc, params, ctx):
         checks.append(_check("sketch_on_face_" + name_, "dimension", base + value, height, tol, "mm",
                              abs(height - (base + value)) <= tol))  # fmt: skip
     checks += _rule_checks(App, body, ctx)
+    checks += _hole_checks_after_change(App, body, ctx)
+    checks += _bore_checks(bores, _whole_bores(App, body, tol))
+    checks += _pattern_checks(App, doc, body, ctx)
     if sketch is not None:
         solver = _solver_status(sketch, [{} for _ in range(sketch.ConstraintCount)])
         checks.append(

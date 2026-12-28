@@ -24,6 +24,15 @@ def _planar_faces(shape, direction):
     return found
 
 
+def _planar_face_extreme(shape, direction, tol):
+    """Planar faces with outward normal ``direction`` at the extreme along it."""
+    candidates = _planar_faces(shape, direction)
+    if not candidates:
+        return []
+    best = max(c[0] for c in candidates)
+    return [f for pos, f in candidates if best - pos <= tol]
+
+
 def _axis_vector(App, name):
     return App.Vector(*[1.0 if name == n else 0.0 for n in "XYZ"])
 

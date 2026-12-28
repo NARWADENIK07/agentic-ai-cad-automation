@@ -1,0 +1,256 @@
+{
+  "features": [
+    {
+      "feature_id": "disc_sketch",
+      "type": "circle_sketch",
+      "status": "translated",
+      "operations": [
+        "create_sketch"
+      ],
+      "blocked_by": [],
+      "notes": []
+    },
+    {
+      "feature_id": "disc",
+      "type": "extrude",
+      "status": "translated",
+      "operations": [
+        "add_pad"
+      ],
+      "blocked_by": [],
+      "notes": []
+    },
+    {
+      "feature_id": "hub",
+      "type": "boss",
+      "status": "translated",
+      "operations": [
+        "add_boss"
+      ],
+      "blocked_by": [],
+      "notes": []
+    },
+    {
+      "feature_id": "bore",
+      "type": "hole",
+      "status": "translated",
+      "operations": [
+        "add_hole"
+      ],
+      "blocked_by": [],
+      "notes": []
+    },
+    {
+      "feature_id": "bolt_hole",
+      "type": "hole",
+      "status": "translated",
+      "operations": [
+        "add_hole"
+      ],
+      "blocked_by": [],
+      "notes": []
+    },
+    {
+      "feature_id": "bolt_circle",
+      "type": "polar_pattern",
+      "status": "translated",
+      "operations": [
+        "add_polar_pattern"
+      ],
+      "blocked_by": [],
+      "notes": []
+    }
+  ],
+  "operations": [
+    {
+      "step": 0,
+      "feature_id": "disc_sketch",
+      "operation": "create_sketch",
+      "params": {
+        "sketch_id": "disc_sketch",
+        "plane": "XY",
+        "plane_offset": {
+          "value": 0.0,
+          "unit": "mm"
+        },
+        "geometry": [
+          {
+            "type": "circle",
+            "center": {
+              "x": {
+                "value": 0,
+                "unit": "mm"
+              },
+              "y": {
+                "value": 0,
+                "unit": "mm"
+              }
+            },
+            "radius": {
+              "value": 60.0,
+              "unit": "mm"
+            }
+          }
+        ],
+        "constraints": [
+          {
+            "type": "fix",
+            "a": {
+              "geometry": 0,
+              "part": "center"
+            }
+          },
+          {
+            "type": "radius",
+            "name": "disc_radius",
+            "value": {
+              "value": 60.0,
+              "unit": "mm"
+            },
+            "a": {
+              "geometry": 0,
+              "part": "edge"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": 1,
+      "feature_id": "disc",
+      "operation": "add_pad",
+      "params": {
+        "feature_id": "disc",
+        "sketch_id": "disc_sketch",
+        "length": {
+          "value": 16.0,
+          "unit": "mm"
+        }
+      }
+    },
+    {
+      "step": 2,
+      "feature_id": "hub",
+      "operation": "add_boss",
+      "params": {
+        "feature_id": "hub",
+        "on": {
+          "normal": "+Z",
+          "at": "max"
+        },
+        "diameter": {
+          "value": 50.0,
+          "unit": "mm"
+        },
+        "height": {
+          "value": 20.0,
+          "unit": "mm"
+        },
+        "positions": [
+          {
+            "x": {
+              "value": 0,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 0,
+              "unit": "mm"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": 3,
+      "feature_id": "bore",
+      "operation": "add_hole",
+      "params": {
+        "feature_id": "bore",
+        "placement": {
+          "on": {
+            "normal": "+Z",
+            "at": "max"
+          }
+        },
+        "diameter": {
+          "value": 30.0,
+          "unit": "mm"
+        },
+        "counterbore": {
+          "diameter": {
+            "value": 36.0,
+            "unit": "mm"
+          },
+          "depth": {
+            "value": 5.0,
+            "unit": "mm"
+          }
+        },
+        "positions": [
+          {
+            "x": {
+              "value": 0,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 0,
+              "unit": "mm"
+            }
+          }
+        ],
+        "through_all": true
+      }
+    },
+    {
+      "step": 4,
+      "feature_id": "bolt_hole",
+      "operation": "add_hole",
+      "params": {
+        "feature_id": "bolt_hole",
+        "placement": {
+          "on": {
+            "normal": "+Z",
+            "at": "min"
+          }
+        },
+        "thread": {
+          "size": "M8"
+        },
+        "positions": [
+          {
+            "x": {
+              "value": 45.0,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 0,
+              "unit": "mm"
+            }
+          }
+        ],
+        "through_all": true
+      }
+    },
+    {
+      "step": 5,
+      "feature_id": "bolt_circle",
+      "operation": "add_polar_pattern",
+      "params": {
+        "feature_id": "bolt_circle",
+        "features": [
+          "bolt_hole"
+        ],
+        "axis": "Z",
+        "angle": {
+          "value": 360.0,
+          "unit": "deg"
+        },
+        "count": 6.0
+      }
+    }
+  ],
+  "ignored": [
+    "validation_expectation:exp_height"
+  ],
+  "approval_blockers": []
+}

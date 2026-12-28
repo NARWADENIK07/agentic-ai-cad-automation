@@ -7,13 +7,24 @@ from typing import Any
 
 from common.errors import CADError, ErrorCode
 
-_OWN_PARAMS = {  # feature type -> (parameter name, key inside ``parameters``)
-    "pad": ("length", "length_mm"),
-    "pocket": ("length", "length_mm"),
-    "fillet": ("radius", "radius_mm"),
-    "chamfer": ("size", "size_mm"),
-    "datum_plane": ("offset", "offset_mm"),
+# feature type -> its own lengths; the value of ``name`` is ``parameters["<name>_mm"]``
+_OWN_PARAMS: dict[str, tuple[str, ...]] = {
+    "pad": ("length",),
+    "pocket": ("length",),
+    "fillet": ("radius",),
+    "chamfer": ("size",),
+    "datum_plane": ("offset",),
+    "boss": ("height",),
+    "hole": (
+        "diameter",
+        "depth",
+        "counterbore_diameter",
+        "counterbore_depth",
+        "countersink_diameter",
+    ),
+    "linear_pattern": ("spacing", "spacing_2"),
 }
+_WITH_SKETCH = ("pad", "pocket", "revolve", "groove", "boss", "hole")
 
 
 def feature_map(inspection: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
@@ -61,6 +72,7 @@ def owner_of(
 
     A sketch holds its dimensional constraints. A pad or pocket holds ``length`` and otherwise
     delegates to its profile sketch (first upstream), as a revolve or groove does. A datum plane holds ``offset``. A fillet holds ``radius``, a chamfer ``size``.
+    A boss, a hole with a wider entry or a thread, and a linear pattern hold the lengths in ``_OWN_PARAMS``.
 
     Raises:
         CADError: ``NOT_FOUND`` when the feature or the parameter does not exist. Nothing is guessed.
@@ -71,11 +83,17 @@ def owner_of(
         raise CADError(ErrorCode.NOT_FOUND, f"Feature {feature_id!r} does not exist.")
     ftype = feat.get("type")
     params = feat.get("parameters") or {}
-    if ftype in _OWN_PARAMS and _OWN_PARAMS[ftype][0] == parameter:
-        value = params.get(_OWN_PARAMS[ftype][1])
-        return feature_id, None if value is None else float(value)
+    if parameter in _OWN_PARAMS.get(str(ftype), ()):
+        value = params.get(f"{parameter}_mm")
+        # a feature type with several lengths has only some of them; one that is absent is no parameter
+        if value is not None or len(_OWN_PARAMS[str(ftype)]) == 1:
+            return feature_id, None if value is None else float(value)
+        raise CADError(
+            ErrorCode.NOT_FOUND,
+            f"Feature {feature_id!r} has no parameter {parameter!r}.",
+        )
     sketch = feat
-    if ftype in ("pad", "pocket", "revolve", "groove"):
+    if ftype in _WITH_SKETCH:
         upstream = [
             u
             for u in feat.get("upstream", [])
@@ -101,8 +119,13 @@ def parameter_names(inspection: Mapping[str, Any]) -> dict[str, Sequence[str]]:
     out: dict[str, list[str]] = {}
     for fid, feat in feature_map(inspection).items():
         names: list[str] = []
-        if feat.get("type") in _OWN_PARAMS:
-            names.append(_OWN_PARAMS[feat["type"]][0])
+        own, params = (
+            _OWN_PARAMS.get(str(feat.get("type")), ()),
+            feat.get("parameters") or {},
+        )
+        names.extend(
+            n for n in own if len(own) == 1 or params.get(f"{n}_mm") is not None
+        )
         if feat.get("type") == "sketch":
             names.extend((feat.get("parameters") or {}).get("dimensions") or {})
         out[fid] = names
@@ -129,8 +152,8 @@ def addressable_parameters(inspection: Mapping[str, Any]) -> list[dict[str, Any]
     found: list[dict[str, Any]] = []
     for fid, feat in feats.items():
         params = feat.get("parameters") or {}
-        if feat.get("type") in _OWN_PARAMS:
-            name, key = _OWN_PARAMS[feat["type"]]
+        for name in _OWN_PARAMS.get(str(feat.get("type")), ()):
+            key = f"{name}_mm"
             if params.get(key) is not None:
                 found.append(
                     {

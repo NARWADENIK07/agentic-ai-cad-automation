@@ -1,11 +1,14 @@
 """Read-only: what a document or a shape contains."""
 
 from .common import BODY_NAME, _Failure
+from .drilled import _HOLE, _hole_summary, _is_boss
 from .holes import _holes_info, _holes_with_sides
+from .patterns import _PATTERN_TYPES, _pattern_summary
 from .placement import _rule_of
 from .planes import _datum_summary
 from .recognition import _recognize_features
 from .sketch import (
+    _PLANE_ROLES,
     _body_solid,
     _get_body,
     _sketch_summary,
@@ -22,6 +25,8 @@ _TYPE_NAMES = {
     "PartDesign::Plane": "datum_plane",
     "PartDesign::Revolution": "revolve",
     "PartDesign::Groove": "groove",
+    **_PATTERN_TYPES,
+    _HOLE: "hole",
     "PartDesign::Fillet": "fillet",
     "PartDesign::Chamfer": "chamfer",
 }
@@ -58,9 +63,28 @@ def _inspect_feature(obj):
         ):  # the length is what the face gives, not a number of the feature
             del parameters["length_mm"]
             parameters["up_to"] = rule["up_to"]
+        if _is_boss(obj):
+            kind = "boss"
+            parameters["height_mm"] = parameters.pop("length_mm")
         if obj.Profile and obj.Profile[0] is not None:
             upstream.append(obj.Profile[0].Name)
         if obj.BaseFeature is not None:
+            upstream.append(obj.BaseFeature.Name)
+    elif obj.TypeId == _HOLE:
+        parameters = _hole_summary(obj)
+        if obj.Profile and obj.Profile[0] is not None:
+            upstream.append(obj.Profile[0].Name)
+        if obj.BaseFeature is not None:
+            upstream.append(obj.BaseFeature.Name)
+    elif obj.TypeId in _PATTERN_TYPES:
+        body = obj.getParentGeoFeatureGroup()
+        summary = _pattern_summary(body, obj)
+        parameters = summary or {"form": "other"}
+        upstream += [o.Name for o in obj.Originals]
+        for name in ((summary or {}).get("axis_of"), (summary or {}).get("plane")):
+            if name and name not in _PLANE_ROLES and name not in upstream:
+                upstream.append(name)
+        if obj.BaseFeature is not None and obj.BaseFeature.Name not in upstream:
             upstream.append(obj.BaseFeature.Name)
     elif obj.TypeId in ("PartDesign::Revolution", "PartDesign::Groove"):
         parameters = _turn_summary(obj)

@@ -89,6 +89,17 @@ _OPERATIONS: dict[str, tuple[Support, str]] = {
         "unsupported",
         "A revolve feature is not documented in the public Onshape API pages.",
     ),
+    **{
+        name: (
+            "unsupported",
+            "No pattern or mirror feature request is documented in the public Onshape API pages.",
+        )
+        for name in ("add_linear_pattern", "add_polar_pattern", "add_mirror")
+    },
+    "add_boss": (
+        "unsupported",
+        "A sketch on a chosen face, which a boss needs, is not supported on Onshape.",
+    ),
     "create_datum_plane": (
         "unsupported",
         "No plane feature request is documented in the public Onshape API pages.",

@@ -1,0 +1,295 @@
+{
+  "schema_version": "0.3",
+  "document": {
+    "document_type": "part",
+    "name": "flange",
+    "units": "mm"
+  },
+  "coordinate_systems": [
+    {
+      "id": "cs_flange",
+      "origin": "center of the underside of the disc",
+      "axes": "Z out of the disc towards the hub, X and Y in the disc",
+      "handedness": "right"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "disc_radius",
+      "name": "Radius of the disc",
+      "value": 60,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "disc_thickness",
+      "name": "Thickness of the disc",
+      "value": 16,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "hub_diameter",
+      "name": "Diameter of the hub",
+      "value": 50,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "hub_height",
+      "name": "Height of the hub above the disc",
+      "value": 20,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "bore_diameter",
+      "name": "Diameter of the bore",
+      "value": 30,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "seat_diameter",
+      "name": "Diameter of the counterbore",
+      "value": 36,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "seat_depth",
+      "name": "Depth of the counterbore",
+      "value": 5,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "bolt_circle_radius",
+      "name": "Radius of the bolt circle",
+      "value": 45,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "bolt_count",
+      "name": "Number of tapped holes",
+      "value": 6,
+      "unit": "count",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "full_turn",
+      "name": "Angle of the bolt circle",
+      "value": 360,
+      "unit": "deg",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    }
+  ],
+  "features": [
+    {
+      "id": "disc_sketch",
+      "type": "circle_sketch",
+      "inputs": [],
+      "depends_on": [],
+      "coordinate_system": "cs_flange",
+      "parameters": {
+        "center": {
+          "x": {
+            "value": 0,
+            "unit": "mm"
+          },
+          "y": {
+            "value": 0,
+            "unit": "mm"
+          }
+        },
+        "radius": {
+          "ref": "disc_radius"
+        }
+      }
+    },
+    {
+      "id": "disc",
+      "type": "extrude",
+      "inputs": [
+        "disc_sketch"
+      ],
+      "depends_on": [
+        "disc_sketch"
+      ],
+      "parameters": {
+        "length": {
+          "ref": "disc_thickness"
+        }
+      }
+    },
+    {
+      "id": "hub",
+      "type": "boss",
+      "inputs": [],
+      "depends_on": [
+        "disc"
+      ],
+      "coordinate_system": "cs_flange",
+      "parameters": {
+        "on": {
+          "normal": "+Z",
+          "at": "max"
+        },
+        "diameter": {
+          "ref": "hub_diameter"
+        },
+        "height": {
+          "ref": "hub_height"
+        },
+        "positions": [
+          {
+            "x": {
+              "value": 0,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 0,
+              "unit": "mm"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "bore",
+      "type": "hole",
+      "inputs": [],
+      "depends_on": [
+        "hub"
+      ],
+      "coordinate_system": "cs_flange",
+      "parameters": {
+        "placement": {
+          "on": {
+            "normal": "+Z",
+            "at": "max"
+          }
+        },
+        "positions": [
+          {
+            "x": {
+              "value": 0,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 0,
+              "unit": "mm"
+            }
+          }
+        ],
+        "diameter": {
+          "ref": "bore_diameter"
+        },
+        "counterbore": {
+          "diameter": {
+            "ref": "seat_diameter"
+          },
+          "depth": {
+            "ref": "seat_depth"
+          }
+        },
+        "through_all": true
+      }
+    },
+    {
+      "id": "bolt_hole",
+      "type": "hole",
+      "inputs": [],
+      "depends_on": [
+        "bore"
+      ],
+      "coordinate_system": "cs_flange",
+      "parameters": {
+        "placement": {
+          "on": {
+            "normal": "+Z",
+            "at": "min"
+          }
+        },
+        "positions": [
+          {
+            "x": {
+              "ref": "bolt_circle_radius"
+            },
+            "y": {
+              "value": 0,
+              "unit": "mm"
+            }
+          }
+        ],
+        "thread": {
+          "size": "M8"
+        },
+        "through_all": true
+      }
+    },
+    {
+      "id": "bolt_circle",
+      "type": "polar_pattern",
+      "inputs": [],
+      "depends_on": [
+        "bolt_hole"
+      ],
+      "parameters": {
+        "features": [
+          "bolt_hole"
+        ],
+        "axis": "Z",
+        "angle": {
+          "ref": "full_turn"
+        },
+        "count": {
+          "ref": "bolt_count"
+        }
+      }
+    }
+  ],
+  "constraints": [],
+  "validation_expectations": [
+    {
+      "id": "exp_height",
+      "type": "bbox_z",
+      "expected": 36,
+      "unit": "mm"
+    }
+  ],
+  "metadata": {
+    "note": "Dimensions chosen for the test, not a standard part. The M8 bore is a tapping-drill hole; the thread is not modeled."
+  }
+}

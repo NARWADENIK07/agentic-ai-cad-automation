@@ -46,6 +46,14 @@ def schema_error(exc: ValidationError) -> CADError:
     )
 
 
+def _named_features(operation: str, params: dict[str, Any]) -> list[str]:
+    """The ids of the features that a pattern or a mirror repeats."""
+    if operation not in ("add_linear_pattern", "add_polar_pattern", "add_mirror"):
+        return []
+    names = params.get("features")
+    return [n for n in names if isinstance(n, str)] if isinstance(names, list) else []
+
+
 def check_definition(defn: WorkflowDefinition) -> None:
     """Raise ``CADError`` when ``defn`` breaks a rule of C21. Nothing is changed."""
     if not defn.steps:
@@ -68,6 +76,7 @@ def check_definition(defn: WorkflowDefinition) -> None:
         raise _invalid("Expectation ids must be unique.", "/expectations")
 
     sketches: set[str] = set()
+    made: set[str] = set()
     for i, step in enumerate(defn.steps):
         path = f"/steps/{i}"
         if step.operation not in WORKFLOW_OPERATIONS:
@@ -86,6 +95,14 @@ def check_definition(defn: WorkflowDefinition) -> None:
                 raise _invalid(
                     "A step refers to a sketch that no earlier step makes.",
                     f"{path}/params/sketch_id",
+                )
+
+        made.add(str(step.params.get("feature_id")))
+        for name in _named_features(step.operation, step.params):
+            if name not in made:
+                raise _invalid(
+                    "A step repeats a feature that no earlier step makes.",
+                    f"{path}/params/features",
                 )
 
     used: set[str] = set()

@@ -40,8 +40,20 @@ from __future__ import annotations
 import math
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationInfo,
+    computed_field,
+    field_validator,
+    model_validator,
+)
+from pydantic_core import PydanticCustomError
 
+from cad_engine.schemas.patterns import PATTERN_PARAMS
 from cad_engine.schemas.sketch import (
     MODELING_PARAMS,
     Direction,
@@ -51,10 +63,12 @@ from cad_engine.schemas.sketch import (
     PlaneName,
     Point2D,
     PositiveLength,
+    _angle_deg,
 )
 from cad_engine.schemas.sketch import (
     normalize_modeling_params as _normalize_sketch_params,
 )
+from cad_engine.schemas.threads import COARSE_THREADS, ThreadSize, nominal_diameter
 from cad_engine.schemas.turned import TURNED_PARAMS
 
 _STRICT = ConfigDict(extra="forbid", allow_inf_nan=False)
@@ -119,8 +133,51 @@ def expand_rectangular_pattern(pattern: RectangularHolePattern) -> list[dict[str
     ]
 
 
+SinkAngle = Annotated[float, BeforeValidator(_angle_deg), Field(gt=0, lt=180)]
+
+
+class Counterbore(BaseModel):
+    """A wider, flat-bottomed entry: ``diameter`` and ``depth`` from the face (mm)."""
+
+    model_config = _STRICT
+    diameter: PositiveLength
+    depth: PositiveLength
+
+
+class Countersink(BaseModel):
+    """A conical entry: ``diameter`` at the face (mm) and the full (included) ``angle`` (degrees)."""
+
+    model_config = _STRICT
+    diameter: PositiveLength
+    angle: SinkAngle
+
+
+class Thread(BaseModel):
+    """An ISO metric coarse thread as data. ``depth`` is how far it goes; without it, as deep as the hole.
+
+    The bore gets the tapping drill of ``threads.py``. No thread is modeled.
+    """
+
+    model_config = _STRICT
+    size: ThreadSize
+    depth: PositiveLength | None = None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def pitch(self) -> float:
+        return COARSE_THREADS[self.size][0]
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def tapping_drill(self) -> float:
+        return COARSE_THREADS[self.size][1]
+
+
 class AddHoleParams(BaseModel):
     """``add_hole``: circular holes of one diameter at explicit positions.
+
+    Optional (F38, D-092): one of ``counterbore`` and ``countersink``, and ``thread``, which replaces ``diameter``.
+    ``depth`` is measured from the face to the flat bottom of the bore, with or without a wider entry.
 
     ``positions`` is required. ``pattern`` is accepted instead as sugar and is
     expanded here, so everything downstream only ever sees explicit positions.
@@ -129,7 +186,10 @@ class AddHoleParams(BaseModel):
     model_config = _STRICT
     feature_id: HoleIdent
     placement: HolePlacement
-    diameter: PositiveLength
+    thread: Thread | None = None
+    diameter: PositiveLength | None = Field(default=None, validate_default=True)
+    counterbore: Counterbore | None = None
+    countersink: Countersink | None = None
     positions: list[Point2D] = Field(min_length=1, max_length=MAX_HOLES)
     depth: PositiveLength | None = None
     through_all: bool = False
@@ -146,11 +206,24 @@ class AddHoleParams(BaseModel):
             data["positions"] = expand_rectangular_pattern(pattern)
         return data
 
+    @field_validator("diameter")
+    @classmethod
+    def _diameter_given(cls, value: float | None, info: ValidationInfo) -> float | None:
+        if value is None and info.data.get("thread", cls) is None:
+            raise PydanticCustomError("missing", "diameter or thread is required")
+        return value
+
     @model_validator(mode="after")
     def _check(self) -> AddHoleParams:
         if self.through_all == (self.depth is not None):
             raise ValueError("give exactly one of depth or through_all")
-        minimum = self.diameter
+        if (self.diameter is None) == (self.thread is None):
+            raise ValueError("give exactly one of diameter or thread")
+        if self.counterbore is not None and self.countersink is not None:
+            raise ValueError("give at most one of counterbore or countersink")
+        bore = self.thread.tapping_drill if self.thread else self.diameter
+        assert bore is not None
+        minimum = self._widest(bore)
         pts = self.positions
         for i in range(len(pts)):
             for j in range(i + 1, len(pts)):
@@ -159,6 +232,25 @@ class AddHoleParams(BaseModel):
                         f"holes {i} and {j} overlap (centres closer than one diameter)"
                     )
         return self
+
+    def _widest(self, bore: float) -> float:
+        """Check the sizes against each other; return the largest diameter of the hole (mm)."""
+        widest, entry = bore, 0.0
+        if self.counterbore is not None:
+            widest, entry = self.counterbore.diameter, self.counterbore.depth
+        elif self.countersink is not None:
+            widest = self.countersink.diameter
+            half = math.radians(self.countersink.angle / 2.0)
+            entry = (widest - bore) / 2.0 / math.tan(half)
+        wide = nominal_diameter(self.thread.size) if self.thread else bore
+        if entry and widest <= wide:
+            raise ValueError("the wider entry must be wider than the hole")
+        if self.depth is not None and entry >= self.depth:
+            raise ValueError("the wider entry is as deep as the hole")
+        if self.thread is not None and self.thread.depth is not None:
+            if self.depth is not None and self.thread.depth > self.depth:
+                raise ValueError("the thread is deeper than the hole")
+        return max(widest, wide)
 
 
 # ------------------------------------------------------- edge selection
@@ -222,12 +314,17 @@ class ModifyParameterParams(BaseModel):
       (``plate_length``);
     * a pad or pocket (including a hole's pocket): ``length``, or the name of a
       dimensional constraint of its profile sketch (a hole's ``diameter``, ``x0``);
+    * a boss: ``height``, or a dimension of its sketch (``diameter``, ``x0``);
+    * a hole with a counterbore, countersink or thread: ``diameter`` (not with a thread), ``depth``,
+      ``counterbore_diameter``, ``counterbore_depth``, ``countersink_diameter``, or ``x0``, ``y0`` and so on;
+    * a linear pattern: ``spacing``, and ``spacing_2`` for the second direction;
     * a revolve or groove: the name of a dimensional constraint of its profile sketch;
     * a fillet: ``radius``; a chamfer: ``size``; a datum plane: ``offset``.
 
     ``value`` is a C3 length (mm after validation). Radius, diameter, length and
     size must be positive; coordinate offsets may be negative. Sketches, datum planes and
-    lengths up to a face that were made with a face rule follow the change (D-091).
+    lengths up to a face that were made with a face rule follow the change (D-091). Every copy of a
+    pattern is checked again (D-092).
     """
 
     model_config = _STRICT
@@ -247,6 +344,7 @@ ALL_MODELING_PARAMS: dict[str, type[BaseModel]] = {
     **MODELING_PARAMS,
     **FEATURE_PARAMS,
     **TURNED_PARAMS,
+    **PATTERN_PARAMS,
 }
 
 
@@ -258,7 +356,7 @@ def normalize_params(operation: str, params: dict[str, Any]) -> dict[str, Any]:
         CADError: a quantity has no unit or a wrong unit kind.
         pydantic.ValidationError: any other schema violation.
     """
-    if operation in FEATURE_PARAMS or operation in TURNED_PARAMS:
+    if operation not in MODELING_PARAMS:
         return (
             ALL_MODELING_PARAMS[operation]
             .model_validate(params)

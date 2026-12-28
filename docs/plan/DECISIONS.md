@@ -2008,3 +2008,25 @@ Status: **accepted by the owner in chat, 2026-12-28**, with a condition on point
 **Rejected.** FreeCAD's own attachment to a face: it stores a face number, and numbers change (measured: `?Edge17`). Taking the nearest face when a rule matches two: it would pick for the user.
 
 **Consequences.** Contracts 1.53. A rule cannot be used on a top face that is cut in two. Angles and counts cannot be changed with `modify_parameter` (F40). A CAD-IR parameter used in a sketch and in a plane offset is two values in the CAD file: both must be changed. The digest of the runtime changes, so the live add-on must be installed again after the feature.
+
+## D-092 F38 session 2: patterns, mirror, bosses, holes with an entry or a thread
+Status: **proposed, owner approval pending** · Date: 2026-12-28 · Feature: F38
+
+**Context.** The owner ordered session 2 in chat on 2026-12-28. The spec leaves the details below open. Measured on FreeCAD 1.1.4, Linux.
+
+**Decision (each point waits for the owner).**
+1. **Places.** `count` includes the original. Two directions need two different axes; 200 places at most. A polar angle of 360 gives even steps of angle / count; a smaller angle ends on the last copy.
+2. **What can be repeated:** pads, pockets, holes, bosses, revolves, grooves. Not fillets, chamfers or another pattern (`feature_not_repeatable`).
+3. **Each copy is calculated by our own code** and compared with the solid. A copy must change the part exactly as its original does. So a through hole that is repeated where the part is thicker is refused (`copy_differs`), also when a person might accept it. The other reasons are `copy_misses_part`, `copy_overlaps`, `copy_loose`. All patterns are checked again after every change.
+4. **Bores that were whole stay whole** (`hole_runs_off`). Comparing copies with their original shows nothing when all run over the edge alike. Found with the flange: a disc that was too small for its bolt circle passed every other check. It applies to holes with an entry or thread and to round pockets that a pattern repeats. A plain hole outside a pattern behaves as before.
+5. **Boss.** Its foot must lie wholly on the face. Its length is named `height`. Only `on`, no fixed offset.
+6. **Holes.** A counterbore or countersink together with a thread is allowed. `diameter` together with `thread` is refused, and the bore of a thread cannot be changed. A blind hole has a flat bottom and its depth runs from the face to it. A countersink has no usual angle: a missing one is an error.
+7. **Threads.** One table with 12 coarse sizes, from FreeCAD's own table. All 12 pitches and drills were compared with a drill manufacturer's poster (Hartner 2025, which names DIN 336) and with AMESweb: no difference. The texts of ISO 261 and ISO 2306 were not read. **The sizes are not released** until the owner has seen the comparison (D-090 point 2); the user documents, the plan text and this contract say so.
+8. **Changes.** Lengths only (list in C5). Counts and angles stay for F40.
+9. **CAD-IR 0.3.** An optional field that is present with null now blocks its feature. D-091 point 8 already said so, but the code of session 1 read such a null as "not given". Corrected here, with tests.
+
+**Measured.** FreeCAD does not make a pattern the end of the body; the runtime does. With two directions FreeCAD made 3 of 7 copies and reported success, because the single distances of the second direction were left at 0; found by our own check, the runtime now sets them.
+
+**Rejected.** Trusting the state that FreeCAD reports. Accepting copies that differ with a warning: a warning does not say which hole is wrong in the part. A default countersink angle of 90 degrees: an invented value.
+
+**Consequences.** Contracts 1.54, additive; no migration. A pattern written by hand in FreeCAD with single distances is shown as other and is not checked. The digest of the runtime changes again, so the live add-on must be installed again after the feature. Windows is not verified.

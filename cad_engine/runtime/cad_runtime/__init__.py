@@ -15,6 +15,8 @@ MODULES = (
     "planes",
     "turned",
     "holes",
+    "drilled",
+    "patterns",
     "recognition",
     "features",
     "inspection",

@@ -21,6 +21,10 @@ def shaft() -> dict:
     return json.loads((FIX / "shaft_with_keyway.json").read_text())
 
 
+def flange() -> dict:
+    return json.loads((FIX / "flange.json").read_text())
+
+
 def feature(data: dict, fid: str) -> dict:
     return next(f for f in data["features"] if f["id"] == fid)
 
@@ -55,6 +59,60 @@ def test_the_shaft_gives_the_golden_operations() -> None:
         "create_sketch",
         "add_pocket",
     ]
+
+
+def test_the_flange_gives_the_golden_operations() -> None:
+    report = translate_to_operations(parse_cad_ir(flange()))
+    golden = json.loads((FIX / "flange.operations.json").read_text())
+    assert report.model_dump(mode="json") == golden
+    assert [o.operation for o in report.operations][2:] == [
+        "add_boss",
+        "add_hole",
+        "add_hole",
+        "add_polar_pattern",
+    ]
+
+
+@pytest.mark.parametrize(
+    "fid, change",
+    [
+        ("hub", {"height": None}),
+        ("bore", {"counterbore": None}),  # given but unknown is not the same as absent
+        ("bore", {"counterbore": {"diameter": None, "depth": {"value": 5, "unit": "mm"}}}),
+        ("bolt_hole", {"thread": None}),
+        ("bolt_hole", {"thread": {"size": None}}),
+        ("bolt_hole", {"thread": {"size": "M8", "depth": None}}),
+        ("bolt_circle", {"count": None}),
+        ("bolt_circle", {"axis": None}),
+        ("bolt_circle", {"features": None}),
+    ],
+)  # fmt: skip
+def test_an_unknown_value_of_the_flange_stays_unknown(fid, change) -> None:
+    data = flange()
+    feature(data, fid)["parameters"].update(change)
+    error = code_of(translate_to_operations, parse_cad_ir(data))
+    assert error.code is ErrorCode.CLARIFICATION_REQUIRED
+    assert fid in error.details["missing"]
+
+
+def test_a_count_without_a_value_asks_for_it() -> None:
+    data = flange()
+    count = next(p for p in data["parameters"] if p["id"] == "bolt_count")
+    count.update(value=None, confirmed=False)
+    error = code_of(translate_to_operations, parse_cad_ir(data))
+    assert error.details["missing"]["bolt_circle"] == ["param:bolt_count"]
+
+
+def test_a_pattern_depends_on_what_it_repeats() -> None:
+    data = flange()
+    feature(data, "bolt_circle")["parameters"]["features"] = ["bolt_hole", "hub"]
+    error = code_of(parse_cad_ir, data)
+    assert error.code is ErrorCode.CAD_IR_INVALID
+    data = flange()
+    circle = feature(data, "bolt_circle")["parameters"]
+    del circle["axis"]
+    circle["axis_of"] = "disc"
+    assert code_of(parse_cad_ir, data).code is ErrorCode.CAD_IR_INVALID
 
 
 def test_a_dimension_is_named_by_its_parameter() -> None:

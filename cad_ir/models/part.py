@@ -11,7 +11,11 @@ from typing import ClassVar, Literal
 from pydantic import model_validator
 
 from cad_ir.models.base import PART_SCHEMA_VERSION_03
-from cad_ir.models.feature_types import FEATURE_SPECS_03, FeatureSpec
+from cad_ir.models.feature_types import (
+    FEATURE_SPECS_03,
+    PATTERN_TYPES,
+    FeatureSpec,
+)
 from cad_ir.models.ir import CADIR
 from cad_ir.models.values import contains_null
 
@@ -22,7 +26,9 @@ class PartIR(CADIR):
     """A part in CAD-IR 0.3. A null at any depth blocks its feature, also in an optional field."""
 
     feature_specs: ClassVar[dict[str, FeatureSpec]] = FEATURE_SPECS_03
-    positional_types: ClassVar[frozenset[str]] = frozenset({"hole_pattern", "sketch"})
+    positional_types: ClassVar[frozenset[str]] = frozenset(
+        {"hole_pattern", "sketch", "hole", "boss"}
+    )
     version: ClassVar[str] = PART_SCHEMA_VERSION_03
 
     schema_version: Literal["0.3"]  # type: ignore[assignment]
@@ -41,10 +47,20 @@ class PartIR(CADIR):
                     )
             if f.type not in self.feature_specs:
                 continue
+            named = f.parameters.get("features") if f.type in PATTERN_TYPES else None
+            for other in [
+                *(named if isinstance(named, list) else []),
+                f.parameters.get("axis_of"),
+            ]:
+                if isinstance(other, str) and other not in f.depends_on:
+                    raise ValueError(
+                        f"feature {f.id!r}: {other!r} must also be in depends_on"
+                    )
+            optional = self.feature_specs[f.type].optional
             for key, value in sorted(f.parameters.items()):
                 name = f"field:{key}"
                 if (
-                    value is not None
+                    (value is not None or key in optional)
                     and contains_null(value)
                     and name not in f.blocked_by
                 ):

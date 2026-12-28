@@ -58,9 +58,19 @@ FEATURE_SPECS_03: dict[str, FeatureSpec] = {
     "pocket": _spec("", "reversed midplane", (("length", "through_all", "up_to"),)),
     "revolve": _spec("axis angle", "reversed"),
     "groove": _spec("axis angle", "reversed"),
+    "linear_pattern": _spec("features directions"),
+    "polar_pattern": _spec("features angle count", "reversed", (("axis", "axis_of"),)),
+    "mirror": _spec("features plane"),
+    "boss": _spec("on diameter height positions"),
+    "hole": _spec(
+        "placement positions",
+        "counterbore countersink reversed",
+        (("diameter", "thread"), ("depth", "through_all")),
+    ),
 }
 SKETCH_TYPES_03 = SKETCH_TYPES | {"sketch"}
-SOLID_TYPES_03 = SOLID_TYPES | {"revolve", "groove"}
+PATTERN_TYPES = frozenset({"linear_pattern", "polar_pattern", "mirror"})
+SOLID_TYPES_03 = SOLID_TYPES | PATTERN_TYPES | {"revolve", "groove", "boss", "hole"}
 # These use one sketch as their profile; the first two can start a part.
 FIRST_SOLID_TYPES = frozenset({"extrude", "revolve"})
 PROFILE_TYPES = frozenset({"extrude", "revolve", "pocket", "groove"})

@@ -46,6 +46,13 @@ What does not work yet or has not been checked, in plain words. The security reg
 - **Sketches on a face that the studio finds by a rule** (for example "the top face"): the rule must fit exactly one face. When a change makes it fit
   none or two, the change is refused and nothing is saved. A top face cut in two by a slot counts as two faces, so a rule for that face is refused. The chat does not make such parts,
   revolved parts or grooves yet; they come from CAD-IR 0.3 and the operations.
+- **Threaded holes are tapping-drill holes.** A hole for a thread (M2 to M24, coarse) is a plain bore with the diameter of the tapping drill.
+  The thread is only noted in the model; it is not modeled and has no helix. **The drill diameters are not checked against the standard**
+  (ISO 261, ISO 2306). Check the drill size yourself before you make the part.
+- **Patterns and mirrored features** are strict: every copy must change the part exactly as the original does. A copy that misses the part, overlaps,
+  hangs loose or would go through a thicker place is refused, and nothing is saved. Fillets, chamfers and patterns cannot be repeated. The number of
+  copies and the angle cannot be changed afterwards. The chat does not make patterns, bosses, counterbores, countersinks or threads yet; they
+  come from CAD-IR 0.3 and the operations. Drawings show no thread and no dimensions for counterbores and countersinks.
 - **A cut can become a closed cavity.** A sketch at a fixed distance, or on a datum plane at a fixed distance, does not follow when the part
   grows. Example: a shaft gets a larger radius, the keyway stays at the old one and ends up inside the shaft, with no opening. Every
   geometric check still passes, so the change is not refused. You get a warning in the plan and again on the result card. Look at the

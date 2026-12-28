@@ -59,7 +59,8 @@ def test_one_to_two_hundred_steps(tmp_path) -> None:
 def test_only_operations_that_write_a_body_or_a_drawing() -> None:
     assert set(BATCH_OPERATIONS) == {
         "create_sketch", "add_pad", "add_pocket", "add_hole", "create_fillet", "create_chamfer",
-        "modify_parameter", "create_datum_plane", "add_revolve", "add_groove", "create_drawing", "add_view", "add_section_view", "add_detail_view",
+        "modify_parameter", "create_datum_plane", "add_revolve", "add_groove",
+        "add_linear_pattern", "add_polar_pattern", "add_mirror", "add_boss", "create_drawing", "add_view", "add_section_view", "add_detail_view",
         "add_dimension", "add_annotation", "set_title_block",
     }  # fmt: skip
 

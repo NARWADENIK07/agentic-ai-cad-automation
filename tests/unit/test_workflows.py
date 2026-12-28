@@ -50,6 +50,10 @@ def test_the_registry_is_exactly_the_creation_and_modeling_operations() -> None:
         "create_datum_plane",
         "add_revolve",
         "add_groove",
+        "add_linear_pattern",
+        "add_polar_pattern",
+        "add_mirror",
+        "add_boss",
     }
 
 
@@ -170,6 +174,43 @@ def test_a_result_the_executor_would_refuse_is_refused_before_any_run() -> None:
     )
     with pytest.raises(CADError):
         instantiate(box, {"size": -5}, request_id=RID, document_name="b")
+
+
+def test_a_pattern_step_repeats_only_what_an_earlier_step_makes() -> None:
+    from automation_engine.workflows import WorkflowDefinition, WorkflowStep
+
+    def mm(v: float) -> dict:
+        return {"value": v, "unit": "mm"}
+
+    hole = WorkflowStep(
+        id="hole",
+        operation="add_hole",
+        params={
+            "feature_id": "h",
+            "placement": {"on": {"normal": "+Z", "at": "max"}},
+            "positions": [{"x": mm(5), "y": mm(5)}],
+            "through_all": True,
+            "thread": {"size": "M8"},
+        },
+    )
+    row = WorkflowStep(
+        id="row",
+        operation="add_linear_pattern",
+        params={
+            "feature_id": "p",
+            "features": ["h"],
+            "directions": [{"axis": "X", "spacing": mm(20), "count": 3}],
+        },
+    )
+
+    def check(*steps: WorkflowStep) -> None:
+        wf = WorkflowDefinition(name="row", parameters=[], steps=list(steps))
+        parse_workflow(wf.model_dump(mode="json"))
+
+    check(hole, row)
+    with pytest.raises(CADError) as exc:
+        check(row, hole)
+    assert exc.value.details["path"] == "/steps/0/params/features"
 
 
 def test_a_workflow_that_would_not_reproduce_the_plan_is_not_saved() -> None:

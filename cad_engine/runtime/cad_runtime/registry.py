@@ -15,6 +15,7 @@ from .drawing_export import _op_export_drawing
 from .drawing_sections import _op_add_section_view
 from .drawing_sheet import _op_create_drawing
 from .drawing_views import _op_add_view
+from .drilled import _op_add_boss
 from .features import (
     _op_add_hole,
     _op_create_chamfer,
@@ -22,6 +23,11 @@ from .features import (
     _op_modify_parameter,
 )
 from .inspection import _op_inspect_document, _op_inspect_shape
+from .patterns import (
+    _op_add_linear_pattern,
+    _op_add_mirror,
+    _op_add_polar_pattern,
+)
 from .planes import _op_create_datum_plane
 from .sketch import _op_add_pad, _op_add_pocket, _op_create_sketch
 from .turned import _op_add_groove, _op_add_revolve
@@ -39,6 +45,10 @@ MODEL_HANDLERS = {
     "create_datum_plane": _op_create_datum_plane,
     "add_revolve": _op_add_revolve,
     "add_groove": _op_add_groove,
+    "add_linear_pattern": _op_add_linear_pattern,
+    "add_polar_pattern": _op_add_polar_pattern,
+    "add_mirror": _op_add_mirror,
+    "add_boss": _op_add_boss,
     "create_assembly": _op_create_assembly,
     "insert_component": _op_insert_component,
     "place_component": _op_place_component,
@@ -78,6 +88,10 @@ _BATCH_OPERATIONS = (
     "create_datum_plane",
     "add_revolve",
     "add_groove",
+    "add_linear_pattern",
+    "add_polar_pattern",
+    "add_mirror",
+    "add_boss",
     "create_drawing",
     "add_view",
     "add_section_view",
