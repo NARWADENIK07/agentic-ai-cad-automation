@@ -153,6 +153,18 @@ def _list_of(copies):
     )
 
 
+def _misses_text(past_edge, outside):
+    """Say which copies are partly in the material and which are not in it at all."""
+    parts = []
+    if past_edge:
+        verb = "runs" if len(past_edge) == 1 else "run"
+        parts.append("%s %s past the edge of the part's material" % (_list_of(past_edge), verb))  # fmt: skip
+    if outside:
+        verb = "is" if len(outside) == 1 else "are"
+        parts.append("%s %s completely outside the part's material" % (_list_of(outside), verb))  # fmt: skip
+    return "; ".join(parts)
+
+
 def _copy_checks(App, doc, body, obj, spec, ctx, suffix=""):
     """The C14 checks of all copies. Raises when a copy misses the part, overlaps, hangs loose or differs.
 
@@ -161,6 +173,7 @@ def _copy_checks(App, doc, body, obj, spec, ctx, suffix=""):
     start = solid = obj.BaseFeature.Shape
     moves = _copy_moves(App, doc, body, spec)
     misses, overlaps, loose, moved, added = set(), set(), set(), 0.0, []
+    touching = set()  # copies of which at least a part cuts material
     for name in spec["features"]:
         adds, material = _material_of(doc.getObject(name))
         volume = material.Volume
@@ -171,9 +184,13 @@ def _copy_checks(App, doc, body, obj, spec, ctx, suffix=""):
             if adds:
                 if _shared_volume(copy, solid) > tol:
                     overlaps.add(k)
-            elif _shared_volume(copy, solid) < volume - tol:
-                on_original = _shared_volume(copy, material) > tol
-                (overlaps if on_original else misses).add(k)
+            else:
+                shared = _shared_volume(copy, solid)
+                if shared > tol:
+                    touching.add(k)
+                if shared < volume - tol:
+                    on_original = _shared_volume(copy, material) > tol
+                    (overlaps if on_original else misses).add(k)
             for other in copies[: k - 1]:
                 if _shared_volume(copy, other) > tol:
                     overlaps.add(k)
@@ -208,13 +225,17 @@ def _copy_checks(App, doc, body, obj, spec, ctx, suffix=""):
     if report["status"] == "pass":
         return checks
     details = {"validation": report, "feature_id": obj.Name}
+    if misses:
+        past_edge, outside = sorted(misses & touching), sorted(misses - touching)
+        details.update(
+            reason="copy_misses_part",
+            copies=sorted(misses),
+            copies_past_edge=past_edge,
+            copies_outside=outside,
+        )
+        message = "%r is refused: %s." % (obj.Name, _misses_text(past_edge, outside))
+        raise _Failure("GEOMETRY_VALIDATION_FAILED", message, details)
     for found, reason, one, many in (
-        (
-            misses,
-            "copy_misses_part",
-            "does not lie wholly in the part",
-            "do not lie wholly in the part",
-        ),
         (
             overlaps,
             "copy_overlaps",

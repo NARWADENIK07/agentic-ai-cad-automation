@@ -105,8 +105,14 @@ def test_a_grid_of_holes_and_its_changes(part) -> None:  # noqa: F811
     # copy 1: 8 + 25 = 33, 30 to 36, in the block      copy 2: 8 + 50 = 58, 55 to 61, 1 mm past the edge
     # copy 3: 8 + 75 = 83, 80 to 86, outside           copies 5, 6, 7: the same x in the second row (4 is x = 8)
     assert error.details["copies"] == [2, 3, 6, 7]
+    assert error.details["copies_past_edge"] == [2, 6]
+    assert error.details["copies_outside"] == [3, 7]
+    assert "copies 2, 6 run past the edge" in error.message
+    assert "copies 3, 7 are completely outside" in error.message
+    # By hand: rows 4 apart, holes 6 wide, so each hole of the second row overlaps the one of the first.
     error = part.refused(change("row", "spacing_2", 4), name, FAILED)
     assert error.details["reason"] == "copy_overlaps"
+    # By hand: spacing 14 puts copies 3 and 7 at x = 8 + 42 = 50, 47 to 53, outside a block that is 45 long.
     error = part.refused(change("base", "base_w", 45), name, FAILED)
     assert error.details["reason"] == "copy_misses_part"
 
@@ -116,15 +122,21 @@ def test_a_grid_of_holes_and_its_changes(part) -> None:  # noqa: F811
     [
         # By hand: the block is 60 long, the first hole is at x = 8 with radius 3, spacing 25.
         # copy 1: 33, 30 to 36, in the block; copy 2: 58, 55 to 61, 1 mm past the edge; copy 3: 83, 80 to 86, outside
-        ((*DRILLED, linear(["h"], way("X", 25, 4))), "copy_misses_part", [2, 3], "copies 2, 3 do not lie wholly"),
-        # the third hole runs over the edge: only a part of it is in the block
-        ((*DRILLED, linear(["h"], way("X", 25, 3))), "copy_misses_part", [2], "copy 2 does not lie wholly"),
-        ((*DRILLED, linear(["h"], way("X", 14, 2, reversed=True))), "copy_misses_part", [1], "copy 1"),
+        ((*DRILLED, linear(["h"], way("X", 25, 4))), "copy_misses_part", [2, 3], "copy 2 runs past the edge of the part's material; copy 3 is completely outside"),
+        # copy 2: 58, 55 to 61, 1 mm past the edge at 60: only a part of it is in the block
+        ((*DRILLED, linear(["h"], way("X", 25, 3))), "copy_misses_part", [2], "copy 2 runs past the edge"),
+        # copy 1: 8 - 14 = -6, -9 to -3, outside
+        ((*DRILLED, linear(["h"], way("X", 14, 2, reversed=True))), "copy_misses_part", [1], "copy 1 is completely outside"),
+        # 4 apart and 6 wide: each copy overlaps the hole before it
         ((*DRILLED, linear(["h"], way("X", 4, 3))), "copy_overlaps", [1, 2], "copies 1, 2 overlap"),
+        # the lug is x 45 to 55; its copy is 49 to 59 and shares 6 mm with it
         ((*LUG, linear(["lug"], way("X", 4, 2))), "copy_overlaps", [1], "copy 1 overlaps"),
+        # copy 1: x 65 to 75, beyond the block that ends at 60
         ((*LUG, linear(["lug"], way("X", 20, 2))), "copy_loose", [1], "copy 1 hangs loose"),
+        # copy 1: x -55 to -45, before the block that begins at 0
         ((*LUG, mirror(["lug"], "YZ")), "copy_loose", [1], "copy 1 hangs loose"),
-        ((*DRILLED, polar(["h"], 4)), "copy_misses_part", [1, 2, 3], "copies 1, 2, 3 do not lie"),
+        # (8, 10) turned by 90, 180, 270: (-10, 8), (-8, -10), (10, -8), radius 3: all beyond x = 0 or y = 0
+        ((*DRILLED, polar(["h"], 4)), "copy_misses_part", [1, 2, 3], "copies 1, 2, 3 are completely outside"),
     ],
 )  # fmt: skip
 def test_a_copy_that_is_wrong_is_refused(part, steps, reason, copies, words) -> None:  # noqa: F811
