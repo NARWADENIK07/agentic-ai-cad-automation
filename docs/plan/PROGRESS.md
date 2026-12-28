@@ -80,7 +80,7 @@ Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `SKIPPED
 
 Written by `/checkpoint`, cleared by `/finish-feature`.
 
-**F37, session 2 (2026-12-28): batching is built and passed the full FreeCAD suite with batching off and on; the benchmark (step 6) is next.** Branch `feature/F37-runtime-v2`, tested on `38d5980`; draft pull request 17, not to be merged.
+**F37, session 2 (2026-12-28): batching is built and passed the full FreeCAD suite with batching off and on; the benchmark meets both marks.** Branch `feature/F37-runtime-v2`, tested on `38d5980`; draft pull request 17, not to be merged.
 
 - Session 1 (the split into `cad_runtime`, D-087, contracts 1.49) is complete at `1cc1818`: 315 FreeCAD tests passed, 1 skipped; 11 window tests passed.
 - Session 2, steps 1 to 4 (D-088, accepted by the owner with three conditions; contracts 1.50): protocol v2 models and `ResultLines` (`8538afd`), the batch loop in the runtime (`2b6e12e`), `PrimitiveExecutor.execute_batch` (`f61934b`), the FreeCAD adapter, `PlanRunner` and `build_drawing` (`9e64bd3`), and the fix of a false timeout that CI found: a batch that ended while the caller was busy (`5ea5472`).
@@ -97,7 +97,8 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 - Fixed since: a batch accepts no result after a cancel or a timeout (`89f0911`). The owner repeated the failed test from a normal terminal: passed in 3.18 s, the kill worked, refused 0 times. D-088 point 9a (the message about a process that is left, contracts 1.51) is built and tested without FreeCAD; point 9b (the stop file) is deferred and not built.
 - The command of step 5 is `.venv/bin/python output/f37_work/s2/freecad_suite.py`, from a normal terminal; it goes on after a power cut and writes `~/cadstudio_freecad_suite_<commit>/results.txt`.
 - `--runtime-protocol 2` without FreeCAD: the three `bad_report` cases of `test_the_envelopes_are_those_of_single_calls` are marked as not applicable with that option only (`828ac9d`, approved by the owner), because there the single call is a batch too and removes the refused document. Default runs execute all 16 cases.
-- **Next:** step 6 (`scripts/bench_runtime.py`, `reports/F37_runtime.md`, marks 3× and 2.5×: a missed mark goes to the owner and is not changed), known limitations, `/finish-feature`.
+- **Step 6, the benchmark, is done (2026-12-28, Linux only):** the product is 5.55 times faster for the flagship drawing (mark 3×) and 2.82 times for the three-step plate plan (mark 2.5×), both met; `reports/F37_runtime.md`, D-088.
+- **Next:** known limitations and user documents, then `/finish-feature`, when the owner says so.
 - **Not run in session 2:** window tests, Windows, Playwright, PostgreSQL. Vitest passed (263) with point 9a.
 - The installed add-on does not match this branch any more (the digest covers every runtime file): it is refused until the owner installs it again. The old one is kept in `output/f37_work/addon_before`.
 - Commands: tests without FreeCAD `output/f37_work/s2/shards2.sh` (its temporary folder is that of one session, change the path); one FreeCAD file `CADSTUDIO_DATABASE_URL=sqlite:///<scratch file> .venv/bin/python -m pytest -q -p no:cacheprovider -m freecad <file>`.

@@ -1923,6 +1923,8 @@ Status: Accepted by the owner in chat on 2026-12-28 (points 1 to 8, with the thr
 - The v2 request and result models stay closed and validated. A test proves that a batch cannot carry arbitrary code, and that the batch of one job cannot reach the workspace of another job.
 - The benchmark is reported as measured, against 3× for the flagship drawing and 2.5× for the plate plan. If a mark is missed, that is said and the owner is asked; the mark is not changed.
 
+**Reading of the marks (approved by the owner in chat on 2026-12-28).** The marks of 3× and 2.5× apply to the product as built, with the document kept open between chained steps. The case with the document reopened for each step is reported as a comparison only; for the flagship drawing it reaches 2.64×. The marks themselves are not changed. Measured: 5.55× and 2.82×, both met (`reports/F37_runtime.md`; Linux only, Windows not measured).
+
 **Point 9a, a visible message (accepted by the owner in chat on 2026-12-28; built).**
 Reason: on real FreeCAD a kill was refused by AppArmor (issue KILL-APPARMOR). The app told the user "Stopped. Nothing further was run." although FreeCAD ran on.
 - If the process is still alive after the last wait, the user sees one of these in the chat, in the drawing wizard and on the job page, for single calls (protocol v1) and batches. If FreeCAD did close, the messages stay as they were.
