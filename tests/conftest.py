@@ -14,6 +14,28 @@ from backend.app.core.environment_check import find_freecad_cmd
 EXTERNAL_MARKERS = ("integration", "ollama")
 
 
+def pytest_addoption(parser):
+    parser.addoption(
+        "--runtime-protocol",
+        choices=("1", "2"),
+        help="F37: 1 = no batching, 2 = every call that can be a batch is one (see tests/runtime_protocol.py)",
+    )
+
+
+def pytest_configure(config):
+    if config.getoption("--runtime-protocol"):
+        from tests import runtime_protocol
+
+        runtime_protocol.use(config.getoption("--runtime-protocol"))
+
+
+def pytest_terminal_summary(terminalreporter, config):
+    if config.getoption("--runtime-protocol"):
+        from tests.runtime_protocol import counted
+
+        terminalreporter.write_line(f"runtime protocol: {counted}")
+
+
 def pytest_collection_modifyitems(config, items):
     freecad_missing = find_freecad_cmd() is None
     gui_wanted = "freecad_gui" in (config.option.markexpr or "")
