@@ -1904,7 +1904,7 @@ Status: Accepted by the owner in chat on 2026-12-28 (points 1 to 4) · Date: 202
 **Contract (1.49).** C13, C23. No new error code, no migration, no change of the API schema.
 
 ## D-088 F37: a chain of steps runs in one FreeCAD process (protocol v2)
-Status: **Points 1 to 5 accepted by the owner in chat on 2026-12-28, with the conditions below. Points 6 to 8 are proposed, approval pending.** Accepted earlier, in chat on 2026-12-28: the document stays open between chained steps (in point 2), and the 2.5× mark for the three-step plate plan · Date: 2026-12-28 · Feature: F37, session 2
+Status: Accepted by the owner in chat on 2026-12-28 (points 1 to 8, with the three conditions below) · Date: 2026-12-28 · Feature: F37, session 2
 
 **Context.** Every operation starts its own FreeCAD process. The flagship drawing takes 25 calls and 8.5 s, most of it process starts and reopening the document. The trial of 2026-12-28 gave the same answers for every step in one process (`features/F37_runtime-v2.md`, section 1).
 
@@ -1922,8 +1922,7 @@ Status: **Points 1 to 5 accepted by the owner in chat on 2026-12-28, with the co
 - The time limits per step stay exactly as they are today; no limit is loosened.
 - The v2 request and result models stay closed and validated. A test proves that a batch cannot carry arbitrary code, and that the batch of one job cannot reach the workspace of another job.
 - The benchmark is reported as measured, against 3× for the flagship drawing and 2.5× for the plate plan. If a mark is missed, that is said and the owner is asked; the mark is not changed.
-- No contract change and no batching code before the owner has accepted all eight points.
 
 **Consequences.** `runtime_sha256` covers every runtime file (D-087), so the live add-on must be installed again after this session too. The bridge, the live window, Onshape and the dry run of a change get no faster.
 
-**Contract (1.50, only after the owner's approval).** C7, C8, C13. No new error code, no migration, no change of the API schema.
+**Contract (1.50).** C7, C8, C13. No new error code, no migration, no change of the API schema.
