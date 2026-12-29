@@ -152,6 +152,21 @@ def _edge_rule_ok(rule):
     return False
 
 
+def _shell_rule_ok(rule):
+    """Openings, and the thickness (mm) and direction that the studio gave the shell last."""
+    if not isinstance(rule, dict) or set(rule) != {"open", "thickness", "direction"}:
+        return False
+    faces, thickness = rule["open"], rule["thickness"]
+    return (
+        isinstance(faces, list)
+        and 1 <= len(faces) <= 6
+        and all(map(_face_rule_ok, faces))
+        and _is_number(thickness)
+        and thickness > 0
+        and rule["direction"] in ("inward", "outward")
+    )
+
+
 def _rule_of(obj):
     """The stored rule of ``obj`` or None. A document may come from anywhere, so its content is checked."""
     text = getattr(obj, _RULE_PROPERTY, "")
@@ -163,8 +178,7 @@ def _rule_of(obj):
         rule = None
     dressed = getattr(obj, "TypeId", "") in ("PartDesign::Fillet", "PartDesign::Chamfer")  # fmt: skip
     if getattr(obj, "TypeId", "") == "PartDesign::Thickness":
-        faces = rule.get("open") if isinstance(rule, dict) and len(rule) == 1 else None
-        if isinstance(faces, list) and 1 <= len(faces) <= 6 and all(map(_face_rule_ok, faces)):  # fmt: skip
+        if _shell_rule_ok(rule):
             return rule
     elif isinstance(rule, dict) and dressed:
         if set(rule) == {"edges", "count"} and _edge_rule_ok(rule["edges"]):

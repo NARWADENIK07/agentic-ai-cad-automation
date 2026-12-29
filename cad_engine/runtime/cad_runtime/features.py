@@ -28,7 +28,12 @@ from .planes import (
     _rule_checks,
     _set_datum_offset,
 )
-from .shelled import _SHELL, _check_shell_rules_apply, _shells_after_change
+from .shelled import (
+    _SHELL,
+    _check_shell_rules_apply,
+    _set_shell_thickness,
+    _shells_after_change,
+)
 from .sketch import (
     _body_solid,
     _extrude,
@@ -508,7 +513,7 @@ def _op_modify_parameter(App, doc, params, ctx):
         old, positive = obj.Value.Value, True
 
         def setter(v):  # noqa: E306
-            obj.Value = v
+            _set_shell_thickness(obj, v)
 
         read = lambda: obj.Value.Value  # noqa: E731
     elif obj.TypeId == "PartDesign::Plane" and name == "offset":

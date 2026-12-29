@@ -483,7 +483,8 @@ def _op_add_shell(App, doc, params, ctx):
     shell.Value = thickness
     shell.Mode, shell.Join, shell.Intersection = "Skin", "Intersection", False
     shell.Reversed = inward  # always set: FreeCAD's own default is never used
-    _store_rule(shell, {"open": params["open_faces"]})
+    _store_rule(shell, {"open": params["open_faces"], "thickness": thickness,
+                        "direction": params["direction"]})  # fmt: skip
     doc.recompute()
     ok_state = "Invalid" not in shell.State and not shell.Shape.isNull()
     checks = [_check("recompute_ok", "state", True, ok_state, None, "", ok_state,
@@ -526,12 +527,32 @@ def _shell_summary(shell):
     return out
 
 
+def _set_shell_thickness(shell, value):
+    """New thickness (mm), also recorded as the one that the studio gave."""
+    rule = _rule_of(shell)
+    shell.Value = value
+    if rule is not None:
+        _store_rule(shell, {**rule, "thickness": value})
+
+
 def _check_shell_rules_apply(App, body, tol):
-    """Before a change: the stored rules must still give the faces that a shell opens (see ``edges``)."""
+    """Before a change: thickness, direction and openings are what the studio recorded last (see ``edges``)."""
     for obj in body.Group:
         rule = _rule_of(obj) if obj.TypeId == _SHELL else None
         if rule is None:
             continue
+        direction = "inward" if obj.Reversed else "outward"
+        for name, same in (
+            ("thickness", abs(obj.Value.Value - rule["thickness"]) <= 1e-6),
+            ("direction", direction == rule["direction"]),
+        ):
+            if not same:
+                raise _Failure(
+                    "INVALID_OPERATION",
+                    "The %s of %r was changed outside the studio. %s"
+                    % (name, obj.Name, _SHELL_WAY_OUT),
+                    {"reason": "shell_changed_outside", "feature_id": obj.Name, "parameter": name},
+                )  # fmt: skip
         before = _solid_before(body, obj)
         try:
             found = _opening_faces(App, before.Shape, rule["open"], tol, obj.Name)

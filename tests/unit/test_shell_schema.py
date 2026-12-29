@@ -78,14 +78,22 @@ def stored(rule) -> SimpleNamespace:
 
 def test_the_stored_rule_is_checked() -> None:
     far = {"normal": "-X", "at": {"offset": -99999.123456}}
-    rule = {"open": [far] * 6}  # the longest one fits
+    rule = {
+        "open": [far] * 6,
+        "thickness": 99999.123456789,
+        "direction": "outward",
+    }  # the longest one fits
     assert rt._rule_of(stored(rule)) == rule
     for strange in (
-        {"open": []},
-        {"open": [TOP] * 7},
-        {"open": TOP},
-        {"open": ["Face6"]},
-        {"open": [TOP], "count": 1},
+        {**rule, "open": []},
+        {**rule, "open": [TOP] * 7},
+        {**rule, "open": TOP},
+        {**rule, "open": ["Face6"]},
+        {**rule, "count": 1},
+        {**rule, "thickness": 0},
+        {**rule, "thickness": "2"},
+        {**rule, "direction": "both"},
+        {"open": [TOP]},
         {"on": TOP},
         [TOP],
     ):

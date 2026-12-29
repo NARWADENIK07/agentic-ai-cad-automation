@@ -80,13 +80,15 @@ What does not work yet or has not been checked, in plain words. The security reg
   finished part, and refuses such a shell. Nothing is saved. If you make a shell directly in FreeCAD, check it yourself.
 - **Shells** always need a direction. Inward keeps the outer size; outward makes the part bigger by the wall. Walls that would meet or overlap
   anywhere are refused, also when a hole is closer to a side than two walls. Room of more than about 0.01 mm passes; that is a tolerance check,
-  **not a manufacturing check**. Inner and outer corners are sharp.
+  **not a manufacturing check**. **Inner and outer corners stay sharp**;
+  add roundings afterwards.
 - **Not every shape can get a shell.** The studio can check flat faces, cylinders, cones without a tip and balls that are cut flat at both ends.
-  It refuses other shapes, for example a part whose top edges are already rounded. Add roundings after the shell. The chat does not make
+  **A ball with a round closed end cannot be shelled**, FreeCAD fails on it too. The studio refuses other shapes, for example a part whose top edges are already rounded. Add roundings after the shell. The chat does not make
   shells yet; they come from CAD-IR 0.3 and the operations.
 - **A shell after a change:** the openings are found again by their rule. If the rule fits no face, more than one, or another face than before, the
   change is refused. Go back to the revision before the shell, change the size there, and add the shell again. The direction cannot be
-  changed afterwards.
+  changed afterwards. If you changed the wall or the direction yourself in FreeCAD, the studio refuses further changes of sizes, because it would
+  build on a part that it did not make.
 - **Very small roundings and chamfers are refused.** One that removes less than 0.01 % of the volume of the part is refused with "removed no
   material". Example: 1 mm on the upright edges of a small pad on a large disc.
 - **The inside corners of a pocket cannot be rounded.** That adds material, and the studio expects a rounding to remove some, so it is refused with

@@ -429,6 +429,29 @@ def test_an_opening_changed_by_hand_is_refused(part) -> None:  # noqa: F811
     assert error.message.endswith(" " + WAY_OUT)
 
 
+@pytest.mark.parametrize(
+    "name, line", [("thickness", "o.Value = 3"), ("direction", "o.Reversed = False")]
+)
+@pytest.mark.parametrize(
+    "step", [change("block", "length", 25), change("case", "thickness", 4)]
+)
+def test_a_wall_or_direction_changed_by_hand_is_refused(part, name, line, step) -> None:  # noqa: F811
+    source, _ = part.build(*BLOCK, shell())
+    by_hand(part, source, line)
+    code = ErrorCode.INVALID_OPERATION
+    error = refused(part, step, "hand", "shell_changed_outside", code)
+    assert error.details["parameter"] == name
+    assert error.message.endswith(" " + WAY_OUT)
+
+
+def test_a_thickness_changed_by_the_studio_is_the_recorded_one(part) -> None:  # noqa: F811
+    """54 x 34 x 27 inside 60 x 40 x 30, after two changes in a row."""
+    source, _ = part.build(*BLOCK, shell())
+    steps = change("case", "thickness", 3), change("block", "length", 30)
+    _, data = part.build(*steps, source=source)
+    assert data["geometry"]["volume_mm3"] == exactly(72000 - 54 * 34 * 27)
+
+
 def test_a_wall_that_differs_from_the_request_is_refused(part) -> None:  # noqa: F811
     """Someone rounds the inner corner in FreeCAD: 1 - pi/4 of 2 x 2 x 18 mm is 15.5 mm3 that nobody asked for."""
     source, _ = part.build(outline("l", *L), pad("ell", "l", 20), shell())
