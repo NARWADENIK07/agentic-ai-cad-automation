@@ -5,17 +5,26 @@ FreeCAD's plain box is 0.494 mm too large on each side where a rounding runs alo
 
 from __future__ import annotations
 
+import json
 import math
+import shutil
+import subprocess
+import uuid
 
 import pytest
 
+from backend.app.core.environment_check import OUTPUT_DIR, find_freecad_cmd
+from cad_engine.executor import primitives
+from common.errors import ErrorCode
 from tests.adapters.test_edge_rules_freecad import exactly
+from tests.adapters.test_shell_freecad import run_script
 from tests.adapters.test_vocabulary_freecad import (
     BLOCK,
     change,
     mm,
     pad,
     part,  # noqa: F401  (the fixture)
+    pocket,
     pt,
     rect,
     turn,
@@ -147,3 +156,113 @@ def test_a_blind_hole_starts_at_the_top_face_and_not_above_it(part) -> None:  # 
     blind[1]["positions"] = [pt(30, low + 20)]
     done, _ = part.build(blind, source=name)
     assert before - part.volume(done) == exactly(math.pi * 2.5**2 * 5)
+
+
+# ------------------------------------------------ shapes without a single point
+# FreeCAD's exact box raises "Bnd_Box is void" for each of these; its plain box is only marked as not valid.
+EMPTY = {
+    "null shape": "Part.Shape()",
+    "compound of nothing": "Part.makeCompound([])",
+    "compound of an empty compound": "Part.makeCompound([Part.makeCompound([])])",
+    "nothing left after a cut": "Part.makeBox(1, 1, 1).cut(Part.makeBox(9, 9, 9, App.Vector(-4, -4, -4)))",
+    "nothing in common": "Part.makeBox(1, 1, 1).common(Part.makeBox(1, 1, 1, App.Vector(9, 0, 0)))",
+    "solid of nothing": "Part.Solid()",
+    "compound solid of nothing": "Part.CompSolid()",
+    "shell of nothing": "Part.Shell()",
+    "wire of nothing": "Part.Wire()",
+}
+# these have points and so an exact box: expression, size
+POINTS = {
+    "one vertex": ("Part.Vertex(1, 2, 3)", [0, 0, 0]),
+    "only vertices": ("Part.makeCompound([Part.Vertex(0, 0, 0), Part.Vertex(3, 4, 5)])", [3, 4, 5]),
+    "only an edge": ("Part.makeLine(App.Vector(0, 0, 0), App.Vector(3, 4, 0))", [3, 4, 0]),
+    "only a wire": ("Part.Wire(Part.makeCircle(5))", [10, 10, 0]),
+    # the plain box of a ring is 49.79 mm wide
+    "a ring": ("Part.makeTorus(20, 3)", [46, 46, 6]),
+}  # fmt: skip
+
+
+@pytest.fixture(scope="module")
+def boxes():
+    """``_exact_box`` of every shape above, asked once inside FreeCAD: size, or the error it raised."""
+    folder = OUTPUT_DIR / "test_workspaces" / uuid.uuid4().hex
+    folder.mkdir(parents=True)
+    script, answer = folder / "boxes.py", folder / "boxes.json"
+    shapes = {**EMPTY, **{name: text for name, (text, _) in POINTS.items()}}
+    table = "".join(f"    {name!r}: lambda: {text},\n" for name, text in shapes.items())
+    script.write_text(
+        "import json, sys\nimport FreeCAD as App, Part\n"
+        f"sys.path.insert(0, {str(primitives.RUNTIME_SCRIPT.parent)!r})\n"
+        "from cad_runtime.validation import _exact_box\nout = {}\n"
+        f"shapes = {{\n{table}}}\n"
+        "for name, make in shapes.items():\n"
+        "    try:\n"
+        "        b = _exact_box(make())\n"
+        "        out[name] = [b.XLength, b.YLength, b.ZLength] if b.isValid() else 'empty'\n"
+        "    except Exception as error:\n"
+        "        out[name] = 'raised: %s' % error\n"
+        f"json.dump(out, open({str(answer)!r}, 'w'))\n",
+        encoding="utf-8",
+    )
+    subprocess.run(
+        [str(find_freecad_cmd()), str(script)],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        timeout=120,
+        check=False,  # the answer file is the evidence
+    )
+    yield json.loads(answer.read_text(encoding="utf-8"))
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+@pytest.mark.parametrize("name", EMPTY)
+def test_a_shape_without_points_has_an_empty_box(boxes, name) -> None:
+    assert boxes[name] == "empty"
+
+
+@pytest.mark.parametrize("name", POINTS)
+def test_a_shape_with_points_has_its_exact_box(boxes, name) -> None:
+    assert boxes[name] == [exactly(v) for v in POINTS[name][1]]
+
+
+OVER_ALL = rect("wide", -10, -10, 100, 100, on=TOP)
+HALF = rect("strip", 0, 0, 30, 40, on=TOP)
+# what is cut from the block, and the change after which nothing of it is left
+NOTHING_LEFT = {
+    "hole diameter": ((hole("h", 30, 20),), change("h", "diameter", 200)),
+    "pocket depth": ((OVER_ALL, pocket("p", "wide", 5)), change("p", "length", 25)),
+    "pocket width": (
+        (HALF, pocket("p", "strip", through_all=True)),
+        change("strip", "strip_w", 60),
+    ),
+}
+
+
+@pytest.mark.parametrize("case", NOTHING_LEFT)
+def test_a_change_that_leaves_nothing_is_refused_by_the_geometry_check(
+    part,  # noqa: F811
+    case,
+) -> None:
+    steps, last = NOTHING_LEFT[case]
+    source, _ = part.build(*BLOCK, *steps)
+    before = part.volume(source)
+    error = part.refused(last, source, ErrorCode.GEOMETRY_VALIDATION_FAILED)
+    checks = error.details["validation"]["checks"]
+    assert [c["id"] for c in checks if c["status"] == "fail"] == ["shape_present"]
+    assert part.volume(source) == exactly(before)  # untouched
+
+
+def test_a_part_emptied_outside_the_studio_can_be_changed_back(part) -> None:  # noqa: F811
+    """The pocket was made deeper than the block by hand; a smaller depth brings the block back."""
+    source, _ = part.build(*BLOCK, OVER_ALL, pocket("p", "wide", 5))
+    folder = part.folder / "documents"
+    run_script(
+        part,
+        "hand.py",
+        f"doc = App.openDocument({str(folder / (source + '.FCStd'))!r})\n"
+        "doc.getObject('p').Length = 25\ndoc.recompute()\n"
+        f"doc.saveAs({str(folder / 'hand.FCStd')!r})\n",
+    )
+    assert part.look("hand")["body"]["solid_count"] == 0
+    done, _ = part.build(change("p", "length", 6), source="hand")
+    assert part.volume(done) == exactly(60 * 40 * 14)

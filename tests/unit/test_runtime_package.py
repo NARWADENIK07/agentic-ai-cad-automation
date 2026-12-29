@@ -222,3 +222,16 @@ def test_a_macro_is_one_file_without_the_package() -> None:
         for n in _names(node)
     }
     assert (used & package) <= defined
+
+
+def test_only_one_place_asks_freecad_for_the_exact_box() -> None:
+    """FreeCAD raises for a shape without points; ``_exact_box`` guards against it, so nothing may go around it."""
+    root = Path(__file__).resolve().parents[2]
+    folders = ("cad_engine", "cad_adapters", "backend", "engineering", "agent_core")
+    found = [
+        path.name
+        for folder in folders
+        for path in sorted((root / folder).rglob("*.py"))
+        for _ in range(path.read_text(encoding="utf-8").count("optimalBoundingBox("))
+    ]
+    assert found == ["validation.py"]

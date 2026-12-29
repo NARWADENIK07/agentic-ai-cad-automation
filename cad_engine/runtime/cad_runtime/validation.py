@@ -10,6 +10,9 @@ def _exact_box(shape):
     FreeCAD's plain ``BoundBox`` can be off by many mm on ring and free-form surfaces, mostly too large. Where a length
     only has to be long enough, the plain one stays: this one takes some milliseconds for each such face.
     """
+    plain = shape.BoundBox
+    if not plain.isValid():  # no points at all: FreeCAD raises for the exact box
+        return plain
     return shape.optimalBoundingBox(False, False)
 
 

@@ -47,7 +47,7 @@ def _distances_from_axis(App, sk, face, point, direction):
     frame = App.Placement(point, App.Rotation(direction, aside, normal, "XYZ"))
     copy = face.copy()
     copy.Placement = frame.inverse().multiply(copy.Placement)
-    box = copy.optimalBoundingBox(False)
+    box = _exact_box(copy)
     return box.YMin, box.YMax, (face.CenterOfMass - point).dot(aside)
 
 
