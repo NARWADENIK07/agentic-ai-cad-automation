@@ -154,17 +154,18 @@ def ring(*points):
     return outline("r", *points, plane="XZ"), turn("add_revolve", "r")
 
 
-def zone(radius, high):
-    """A ball cut flat at ``high`` above and below its middle, as a turned section."""
-    wide, up = math.sqrt(radius**2 - high**2), math.degrees(math.asin(high / radius))
+def zone(radius, low, high):
+    """A ball cut flat at the heights ``low`` and ``high`` from its middle, as a turned section."""
+    ends = [(math.sqrt(radius**2 - z**2), z) for z in (low, high)]
+    start, end = (math.degrees(math.asin(z / radius)) for z in (low, high))
     arc = {
         "type": "arc",
         "center": pt(0, 0),
         "radius": mm(radius),
-        "start_angle": deg(-up),
-        "end_angle": deg(up),
+        "start_angle": deg(start),
+        "end_angle": deg(end),
     }
-    corners = ((wide, high), (0, high), (0, -high), (wide, -high))
+    corners = (ends[1], (0, high), (0, low), ends[0])
     lines = [
         {"type": "line", "start": pt(*a), "end": pt(*b)}
         for a, b in zip(corners, corners[1:])
@@ -181,27 +182,48 @@ def ball_part(radius, low, high):
     return PI * (radius**2 * (high - low) - (high**3 - low**3) / 3)
 
 
-# The cone has radius 20 at the bottom and 10 at the top, 30 high: radius 20 - z / 3. A wall of 2 square to the
-# side is 2 * sqrt(1000) / 30 = 2.1082 wide at one height. Inside z runs from 2 to 30, outside from -2 to 30.
+# A cone goes from radius 20 to 10 over 30 mm: one mm in for 3 mm up. A wall of 2 square to that side is
+# 2 * sqrt(1000) / 30 = 2.1082 wide at one height.
 SIDE = 2 * math.sqrt(1000) / 30
 CONE = frustum(20, 10, 30)
-# The ball has radius 20 and is cut flat at -12 and 12. Inside it has radius 18 from -10, outside 22 from -14.
-BALL = ball_part(20, -12, 12)
+# The foot is straight, radius 20, from 0 to 10; the cone stands on it up to 40 and the foot is open. The moved foot
+# has radius 18 or 22, and it meets the moved cone 3 * (SIDE - 2) = 0.3246 below or above the height 10.
+BEND = 3 * (SIDE - 2)
+FOOT = 400 * PI * 10 + CONE
+FOOT_IN = 324 * PI * (10 - BEND) + frustum(
+    18, 20 - 28 / 3 - SIDE, 28 + BEND
+)  # up to 38
+FOOT_OUT = 484 * PI * (10 + BEND) + frustum(
+    22, 20 - 32 / 3 + SIDE, 32 - BEND
+)  # up to 42
+# The balls have radius 20; inside it is 18 and outside 22.
 CURVED = {
-    # outer size: width, height
-    "cone, inward": ("cone", "inward", CONE - frustum(20 - 2 / 3 - SIDE, 10 - SIDE, 28), 40, 30),
-    "cone, outward": ("cone", "outward", frustum(20 + 2 / 3 + SIDE, 10 + SIDE, 32) - CONE, 2 * (20 + 2 / 3 + SIDE), 32),
-    "ball, inward": ("ball", "inward", BALL - ball_part(18, -10, 12), 40, 24),
-    "ball, outward": ("ball", "outward", ball_part(22, -14, 12) - BALL, 44, 26),
+    # part, opening, direction, volume, outer width and height
+    "cone, inward": (ring((0, 0), (20, 0), (10, 30), (0, 30)), TOP, "inward",
+                     CONE - frustum(20 - 2 / 3 - SIDE, 10 - SIDE, 28), 40, 30),
+    "cone, outward": (ring((0, 0), (20, 0), (10, 30), (0, 30)), TOP, "outward",
+                      frustum(20 + 2 / 3 + SIDE, 10 + SIDE, 32) - CONE, 2 * (20 + 2 / 3 + SIDE), 32),
+    "cone on a foot, inward": (ring((0, 0), (20, 0), (20, 10), (10, 40), (0, 40)), BOTTOM, "inward",
+                               FOOT - FOOT_IN, 40, 40),
+    "cone on a foot, outward": (ring((0, 0), (20, 0), (20, 10), (10, 40), (0, 40)), BOTTOM, "outward",
+                                FOOT_OUT - FOOT, 44, 42),
+    "ball, inward": (zone(20, -12, 12), TOP, "inward", ball_part(20, -12, 12) - ball_part(18, -10, 12), 40, 24),
+    "ball, outward": (zone(20, -12, 12), TOP, "outward", ball_part(22, -14, 12) - ball_part(20, -12, 12), 44, 26),
+    "ball open at its middle, inward": (zone(20, -12, 0), TOP, "inward",
+                                        ball_part(20, -12, 0) - ball_part(18, -10, 0), 40, 12),
+    "ball open at its middle, outward": (zone(20, -12, 0), TOP, "outward",
+                                         ball_part(22, -14, 0) - ball_part(20, -12, 0), 44, 14),
 }  # fmt: skip
 
 
 @pytest.mark.parametrize("case", CURVED)
 def test_a_cone_and_a_ball_have_the_size_worked_out_by_hand(part, case) -> None:  # noqa: F811
-    """The outer size is read with FreeCAD's exact box; its plain box can be many mm too large."""
-    shape, direction, volume, wide, high = CURVED[case]
-    turned = zone(20, 12) if shape == "ball" else ring((0, 0), (20, 0), (10, 30), (0, 30))  # fmt: skip
-    _, data = part.build(*turned, shell(2, direction))
+    """With FreeCAD's plain box "cone on a foot, outward" and "ball open at its middle, outward" are refused:
+
+    it makes the studio's own solid about 15 mm too wide. Inward nothing is added outside, so both boxes agree.
+    """
+    turned, opening, direction, volume, wide, high = CURVED[case]
+    _, data = part.build(*turned, shell(2, direction, opening))
     values = measured(data)
     assert data["geometry"]["volume_mm3"] == pytest.approx(volume, rel=1e-6)
     assert values["wall_min"] == exactly(2)
@@ -254,6 +276,25 @@ def test_a_face_that_the_studio_cannot_check_is_refused(part) -> None:  # noqa: 
     source, _ = part.build(*BLOCK, fillet)
     code = ErrorCode.CAPABILITY_UNSUPPORTED
     refused(part, shell(2, "inward", BOTTOM), source, "shell_not_checkable", code)
+
+
+ODD = {
+    "a face that is only a piece of a ball": (
+        (zone(20, -12, 12)[0], turn("add_revolve", "r", 180)), shell()),
+    "a cone with a tip": (ring((0, 0), (20, 0), (0, 30)), shell(2, "inward", BOTTOM)),
+    # the sides lean over the open face at y = 40
+    "a flat wall that leans over an opening": (
+        (outline("t", (0, 0), (60, 0), (40, 40), (20, 40)), pad("wedge", "t", 20)),
+        shell(2, "outward", {"normal": "+Y", "at": "max"})),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("what", ODD)
+def test_shapes_that_the_studio_cannot_check_are_named(part, what) -> None:  # noqa: F811
+    before, step = ODD[what]
+    source, _ = part.build(*before)
+    code = ErrorCode.CAPABILITY_UNSUPPORTED
+    assert what in refused(part, step, source, "shell_not_checkable", code).message
 
 
 # ------------------------------------------------------- opening faces
