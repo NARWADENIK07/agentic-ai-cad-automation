@@ -68,10 +68,10 @@ Export formats: STEP. Import formats: none.
 | `add_groove` | unsupported | A revolve feature is not documented in the public Onshape API pages. |
 | `add_hole` | unsupported | No hole feature request is documented in the public Onshape API pages. |
 | `add_joint` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
-| `add_linear_pattern` | unsupported | No pattern or mirror feature request is documented in the public Onshape API pages. |
-| `add_mirror` | unsupported | No pattern or mirror feature request is documented in the public Onshape API pages. |
+| `add_linear_pattern` | unsupported | not implemented for Onshape in this studio |
+| `add_mirror` | unsupported | not implemented for Onshape in this studio |
 | `add_pocket` | limited | Extrude with operation REMOVE. Feature JSON follows the public docs' pattern but was not verified on a live Onshape account. Same option limits as add_pad. |
-| `add_polar_pattern` | unsupported | No pattern or mirror feature request is documented in the public Onshape API pages. |
+| `add_polar_pattern` | unsupported | not implemented for Onshape in this studio |
 | `add_revolve` | unsupported | A revolve feature is not documented in the public Onshape API pages. |
 | `add_section_view` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `add_view` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |

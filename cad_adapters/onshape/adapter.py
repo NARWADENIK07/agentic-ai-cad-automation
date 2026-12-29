@@ -92,7 +92,7 @@ _OPERATIONS: dict[str, tuple[Support, str]] = {
     **{
         name: (
             "unsupported",
-            "No pattern or mirror feature request is documented in the public Onshape API pages.",
+            "not implemented for Onshape in this studio",
         )
         for name in ("add_linear_pattern", "add_polar_pattern", "add_mirror")
     },

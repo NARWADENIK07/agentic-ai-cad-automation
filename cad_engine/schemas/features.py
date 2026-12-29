@@ -68,7 +68,12 @@ from cad_engine.schemas.sketch import (
 from cad_engine.schemas.sketch import (
     normalize_modeling_params as _normalize_sketch_params,
 )
-from cad_engine.schemas.threads import COARSE_THREADS, ThreadSize, nominal_diameter
+from cad_engine.schemas.threads import (
+    COARSE_THREADS,
+    DRILL_NOTE,
+    ThreadSize,
+    nominal_diameter,
+)
 from cad_engine.schemas.turned import TURNED_PARAMS
 
 _STRICT = ConfigDict(extra="forbid", allow_inf_nan=False)
@@ -159,7 +164,9 @@ class Thread(BaseModel):
     """
 
     model_config = _STRICT
-    size: ThreadSize
+    size: ThreadSize = Field(
+        description=f"The bore gets the tapping drill of this size; no thread is modeled. {DRILL_NOTE}"
+    )
     depth: PositiveLength | None = None
 
     @computed_field  # type: ignore[prop-decorator]

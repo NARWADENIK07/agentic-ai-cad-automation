@@ -16,7 +16,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from cad_engine.schemas.threads import COARSE_THREADS
+from cad_engine.schemas.threads import COARSE_THREADS, DRILL_NOTE
 from cad_ir import CADIR
 from cad_ir.translators.to_operations import TranslationReport
 from common.ids import IdPrefix, new_id
@@ -160,11 +160,7 @@ def _describe_shaped_hole(params: dict[str, Any]) -> str:
     if params.get("countersink"):
         c = params["countersink"]
         text += f", with a countersink of diameter {_q(c['diameter'])} mm and {_q(c['angle'])}°"
-    note = (
-        " The thread is a note, not modeled; the drill size is not checked against the standard."
-        if thread
-        else ""
-    )
+    note = f" The thread is a note, not modeled. {DRILL_NOTE}" if thread else ""
     return f"{text}, at {_points(params)} mm.{note}"
 
 

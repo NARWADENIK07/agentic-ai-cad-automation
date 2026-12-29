@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
 from agent_core.planning.plan import describe
 from cad_engine.executor.primitives import validate_params
-from cad_engine.schemas.features import normalize_params
-from cad_engine.schemas.threads import COARSE_THREADS, nominal_diameter
+from cad_engine.schemas.features import Thread, normalize_params
+from cad_engine.schemas.threads import COARSE_THREADS, DRILL_NOTE, nominal_diameter
 from common.errors import CADError, ErrorCode
 
+DOCS = Path(__file__).resolve().parents[2] / "docs/user"
 TOP = {"normal": "+Z", "at": "max"}
 
 
@@ -208,4 +211,15 @@ def test_the_plan_says_what_is_built() -> None:
 def test_a_threaded_hole_is_never_called_a_modeled_or_checked_thread() -> None:
     text = describe("add_hole", {**HOLE, "thread": {"size": "M8"}, "counterbore": CUT})
     assert "tapping-drill hole for M8, bore 6.8 mm" in text
-    assert "not modeled" in text and "not checked against the standard" in text
+    assert "not modeled" in text and DRILL_NOTE in text
+    size = Thread.model_json_schema()["properties"]["size"]["description"]
+    assert "no thread is modeled" in size and DRILL_NOTE in size
+    for note in (
+        "FreeCAD's table",
+        "DIN 336",
+        "AMESweb",
+        "not been checked against the ISO or DIN text",
+    ):
+        assert note in DRILL_NOTE
+        for doc in ("KNOWN_LIMITATIONS.md", "USER_GUIDE.md"):
+            assert note in " ".join((DOCS / doc).read_text(encoding="utf-8").split())
