@@ -282,6 +282,11 @@ ODD = {
     "a face that is only a piece of a ball": (
         (zone(20, -12, 12)[0], turn("add_revolve", "r", 180)), shell()),
     "a cone with a tip": (ring((0, 0), (20, 0), (0, 30)), shell(2, "inward", BOTTOM)),
+    # the rounded rim of a disc is a piece of a ring
+    "a face that is not flat, a cylinder, a cone or a ball": (
+        (*ring((0, 0), (20, 0), (20, 30), (0, 30)),
+         ("create_fillet", {"feature_id": "soft", "radius": mm(5), "selector": {"kind": "face", "on": TOP}})),
+        shell(2, "inward", BOTTOM)),
     # the sides lean over the open face at y = 40
     "a flat wall that leans over an opening": (
         (outline("t", (0, 0), (60, 0), (40, 40), (20, 40)), pad("wedge", "t", 20)),

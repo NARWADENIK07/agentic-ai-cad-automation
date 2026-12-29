@@ -19,6 +19,7 @@ reports at runtime (CONTRACTS C8). Do not edit by hand. `—` means unsupported.
 | `add_polar_pattern` | native | — |
 | `add_revolve` | native | — |
 | `add_section_view` | native | — |
+| `add_shell` | native | — |
 | `add_view` | native | — |
 | `check_interference` | native | — |
 | `create_assembly` | native | — |
@@ -74,6 +75,7 @@ Export formats: STEP. Import formats: none.
 | `add_polar_pattern` | unsupported | not implemented for Onshape in this studio |
 | `add_revolve` | unsupported | A revolve feature is not documented in the public Onshape API pages. |
 | `add_section_view` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
+| `add_shell` | unsupported | not implemented for Onshape in this studio |
 | `add_view` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `check_interference` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `create_assembly` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
