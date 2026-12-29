@@ -37,20 +37,18 @@ What does not work yet or has not been checked, in plain words. The security reg
   **ASME drawings** use the sheets A4 to A0; the US sheets A to D are not offered. All dimensions are in millimetres, not inches.
   ASME was tested on real FreeCAD on A4 and A3 only.
   Drawings are **not verified on Windows**; they were tested on Linux with FreeCAD 1.1.4 only.
-- **Some rounded parts cannot be drawn** (being corrected). This concerns parts with a rounded edge that runs around a curve: a block with rounded upright
-  edges whose top or bottom edge is rounded too, or a round disc with a rounded rim. The studio reads their outer size too large there: about 1 mm on
-  a block with corners of 6 mm, and a disc of 60 mm with a rounded rim is read as 64.94 mm. Chamfers, and roundings on straight edges only, are not
-  affected by this; for round outlines see the next point.
-  - **Drawings** of such a part are refused. No wrong drawing is made.
-  - **Export:** IGES is refused. STEP works and the file is right, but the size in the report is too large. STL is right.
-  - **3D preview:** the picture is right, but the outer size sent with it is too large.
-  - **Assemblies** show the size too large and the place of the part's outer box slightly off. The part itself stands where you put it, and the
-    check for collisions is right.
 - **Round outlines cannot be drawn from above.** A round disc, or a plate with round ends, is refused as soon as a view shows the round outline, also with
   sharp edges: the studio reads the overall width too small there (30 mm for a disc of 60 mm, 40 mm for a plate of 70 mm). No wrong drawing is
   made. A drawing with only the front view works for these parts.
 - **STL export:** the check of the outer size cannot find a wrong size, because it compares the mesh with itself; the volume is checked. A mesh is a
   little smaller than a round part: 59.981 mm for a disc of 60 mm, 299.907 mm for one of 300 mm.
+- **Drawings of parts with many rounded edges take longer:** measured on one Linux computer, a plate with 16 holes took 13.8 s with rounded outer
+  edges and 6.0 s with sharp ones (section, detail and three files).
+- **Collisions in assemblies are reported by shared volume.** An overlap counts when the parts share more than one ten-thousandth of the smaller
+  part's volume, and more than 1 mm³. Two parts that overlap by only 0.01 mm can therefore be reported or not. Blocks of 60 x 40 x 20 mm share
+  8 mm³ side by side or 24 mm³ one on the other; that is above their limit of 4.8 mm³ and is reported. A block of 10 x 10 x 10 mm on one of
+  20 x 20 x 10 mm shares about 1 mm³ and is not reported. Before this version such small overlaps were never calculated, so an assembly can
+  show a collision that it did not show before. Parts that only touch are not a collision.
 - **Live view in the FreeCAD window:** parts made by the studio and changes of their sizes only, on the computer that runs the server, not from the container. Checked on Linux with
   the Snap build of FreeCAD 1.1.4 only; not on Windows. Off until the server has `CADSTUDIO_LIVE_HOME` set, because everyone
   who may create requests can then draw in that window. One plan at a time; others wait up to 30 s.

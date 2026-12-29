@@ -28,8 +28,10 @@ Contracts version 1.57.
   one callout; the others are listed as skipped.
 
 ### Fixed
-- The size of a part with rounded edges that run around a curve was reported too large. Drawings, assemblies and file conversion
-  still have this fault: such a part cannot be drawn or exported to IGES.
+- The size of a part with rounded edges that run around a curve was reported too large. Such a part could not be drawn or exported
+  to IGES, and STEP exports, the 3D preview and assemblies showed a wrong size.
+- The collision check of assemblies skipped parts whose outer boxes overlap by up to 0.01 mm. It now skips a pair only when the boxes
+  are more than 0.01 mm apart, so a small overlap can be reported that was not reported before. The limit is still the shared volume.
 - A pad could not change after its upright edges were rounded or chamfered.
 - Two holes of one diameter on one axis with a gap between them were reported as one hole, with a depth that could include the
   gap, and drilling the second one was refused.

@@ -469,7 +469,7 @@
   "problems": [
     {
       "issue": "F38-PLAIN-BOX",
-      "text": "Some parts with rounded edges around a curve cannot be drawn or exported to IGES. In assemblies and STEP exports their size is reported too large."
+      "text": "Some parts with rounded edges around a curve cannot be drawn or exported to IGES. In assemblies and STEP exports their size is reported too large. The correction is built and waits for the full test run."
     },
     {
       "issue": "F24-ROUND-OUTLINE",
