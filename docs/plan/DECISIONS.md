@@ -2107,3 +2107,17 @@ Status: **accepted by the owner in chat, 2026-12-29**: corners (point 3), overla
 **Rejected.** Trusting FreeCAD's state or its validity check alone: a wall of 19.9 mm around almost nothing is valid, and a wrong direction is valid too. Letting FreeCAD round the outer corners. Accepting shapes that our own calculation does not know.
 
 **Consequences.** Contracts 1.57, additive; no migration. CAD-IR 0.3 gets the type `shell`. The digest of the runtime changes, so the live add-on must be installed again after the feature. Not implemented for Onshape in this studio. Windows is not verified.
+
+## D-096 F38 session 3, fourth step: the enclosure and the reference parts as workflows
+Status: **waiting for the owner's approval** · Date: 2026-12-29 · Feature: F38 · Work stopped at the first failed real FreeCAD test
+
+**Context.** The spec asks for an enclosure with bosses and fillets as the third reference part, and for each reference part as a workflow through the API with real FreeCAD. Dimensions are chosen for the test, not a standard part: 100 x 70 x 40 mm, wall 2.5 mm, upright edges 6 mm, bottom edge 1.5 mm, four bosses 8 x 25 mm with holes of 3.4 mm.
+
+**Found.** The enclosure has the volume of the hand calculation (51465.38 mm³), but the inspection reports 100.989 x 70.989 x 40 mm. FreeCAD's plain box (`BoundBox`) is 0.494 mm too large on each side as soon as a rounding runs along the rounded corners (a ring surface); its exact box (`optimalBoundingBox`) gives 100 x 70 x 40. Measured on FreeCAD 1.1.4, Linux. This is not caused by the shell: the box is right after it and wrong after the rounding of the bottom edge. The same cause was found in our own check of the shell (D-095, point 8).
+
+**Proposed, not built.**
+1. **The exact box wherever a size is reported, compared or used to place something**: inspection, validation, results of the operations, the comparison before and after a change, the corner selector (`bbox_corner`), the top or bottom face of a hole, and `up_to`. Where the box only gives a length that is certainly long enough, the plain one stays. Drawings, assemblies and file conversion also use the plain box; they are listed as an open issue, not changed here.
+2. **The change report shows no type for any feature**, only its name, role and state. The spec wants an unknown type shown as text and also names no frontend task. Proposed: no new column; two web tests show that a feature of the new type `shell` appears in the change report and, with its type as text, in the feature tree.
+3. **Workflow parameters of the reference parts** are named place by place in the test helper. The outer sizes are expectations with 0.01 mm, because the fixtures of the flange and the shaft state their height without a tolerance.
+
+**Not yet known.** Whether the ten changes, the four refusals and the three workflows pass: they have not been run. How much slower the exact box is has not been measured.

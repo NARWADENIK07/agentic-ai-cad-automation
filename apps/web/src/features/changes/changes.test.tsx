@@ -95,6 +95,14 @@ describe("impact report view", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("The change cannot be applied: Geometry validation failed.");
     expect(screen.getByRole("row", { name: /holes/ })).toHaveTextContent("Failed");
   });
+  it("shows a feature of a type it does not know like any other (F38)", () => {
+    render(<ImpactReportView report={report({
+      affected_features: [{ id: "case", type: "shell", relation: "downstream", state_before: "valid", state_after: "valid", changed: true, flags: [] }] })} />);
+    const row = within(screen.getByRole("table", { name: "Features affected" })).getByRole("row", { name: /case/ });
+    expect(row).toHaveTextContent("Depends on it");
+    expect(row).toHaveTextContent("Valid → Valid");
+    expect(row).toHaveTextContent("Values changed");
+  });
   it("shows an unchanged request as a finished answer, not as a failure (D-074)", () => {
     const message = "Nothing to change: base_pad.length of plate is already 12 mm. No new revision was saved.";
     const unchanged = report({ outcome: "unchanged", warnings: [{ code: "NOTHING_TO_CHANGE", message }] });

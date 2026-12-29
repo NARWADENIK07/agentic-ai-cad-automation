@@ -1,0 +1,346 @@
+{
+  "features": [
+    {
+      "feature_id": "outline",
+      "type": "rectangle_sketch",
+      "status": "translated",
+      "operations": [
+        "create_sketch"
+      ],
+      "blocked_by": [],
+      "notes": []
+    },
+    {
+      "feature_id": "block",
+      "type": "extrude",
+      "status": "translated",
+      "operations": [
+        "add_pad"
+      ],
+      "blocked_by": [],
+      "notes": []
+    },
+    {
+      "feature_id": "corners",
+      "type": "fillet",
+      "status": "native",
+      "operations": [
+        "create_fillet"
+      ],
+      "blocked_by": [],
+      "notes": []
+    },
+    {
+      "feature_id": "case",
+      "type": "shell",
+      "status": "translated",
+      "operations": [
+        "add_shell"
+      ],
+      "blocked_by": [],
+      "notes": []
+    },
+    {
+      "feature_id": "foot",
+      "type": "fillet",
+      "status": "native",
+      "operations": [
+        "create_fillet"
+      ],
+      "blocked_by": [],
+      "notes": []
+    },
+    {
+      "feature_id": "bosses",
+      "type": "boss",
+      "status": "translated",
+      "operations": [
+        "add_boss"
+      ],
+      "blocked_by": [],
+      "notes": []
+    },
+    {
+      "feature_id": "screws",
+      "type": "hole_pattern",
+      "status": "translated",
+      "operations": [
+        "add_hole"
+      ],
+      "blocked_by": [],
+      "notes": []
+    }
+  ],
+  "operations": [
+    {
+      "step": 0,
+      "feature_id": "outline",
+      "operation": "create_sketch",
+      "params": {
+        "sketch_id": "outline",
+        "plane": "XY",
+        "plane_offset": {
+          "value": 0.0,
+          "unit": "mm"
+        },
+        "geometry": [
+          {
+            "type": "rectangle",
+            "origin": {
+              "x": {
+                "value": 0,
+                "unit": "mm"
+              },
+              "y": {
+                "value": 0,
+                "unit": "mm"
+              }
+            },
+            "width": {
+              "value": 100.0,
+              "unit": "mm"
+            },
+            "height": {
+              "value": 70.0,
+              "unit": "mm"
+            }
+          }
+        ],
+        "constraints": [
+          {
+            "type": "fix",
+            "a": {
+              "geometry": 0,
+              "part": "sw"
+            }
+          },
+          {
+            "type": "distance",
+            "name": "length",
+            "value": {
+              "value": 100.0,
+              "unit": "mm"
+            },
+            "a": {
+              "geometry": 0,
+              "part": "bottom"
+            }
+          },
+          {
+            "type": "distance",
+            "name": "width",
+            "value": {
+              "value": 70.0,
+              "unit": "mm"
+            },
+            "a": {
+              "geometry": 0,
+              "part": "left"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": 1,
+      "feature_id": "block",
+      "operation": "add_pad",
+      "params": {
+        "feature_id": "block",
+        "sketch_id": "outline",
+        "length": {
+          "value": 40.0,
+          "unit": "mm"
+        }
+      }
+    },
+    {
+      "step": 2,
+      "feature_id": "corners",
+      "operation": "create_fillet",
+      "params": {
+        "feature_id": "corners",
+        "selector": {
+          "kind": "parallel_to_axis",
+          "axis": "Z",
+          "expected_count": 4
+        },
+        "radius": {
+          "value": 6.0,
+          "unit": "mm"
+        }
+      }
+    },
+    {
+      "step": 3,
+      "feature_id": "case",
+      "operation": "add_shell",
+      "params": {
+        "feature_id": "case",
+        "open_faces": [
+          {
+            "normal": "+Z",
+            "at": "max"
+          }
+        ],
+        "thickness": {
+          "value": 2.5,
+          "unit": "mm"
+        },
+        "direction": "inward"
+      }
+    },
+    {
+      "step": 4,
+      "feature_id": "foot",
+      "operation": "create_fillet",
+      "params": {
+        "feature_id": "foot",
+        "selector": {
+          "kind": "loop",
+          "on": {
+            "normal": "-Z",
+            "at": "max"
+          },
+          "loop": "outer"
+        },
+        "radius": {
+          "value": 1.5,
+          "unit": "mm"
+        }
+      }
+    },
+    {
+      "step": 5,
+      "feature_id": "bosses",
+      "operation": "add_boss",
+      "params": {
+        "feature_id": "bosses",
+        "on": {
+          "normal": "+Z",
+          "at": "min"
+        },
+        "diameter": {
+          "value": 8.0,
+          "unit": "mm"
+        },
+        "height": {
+          "value": 25.0,
+          "unit": "mm"
+        },
+        "positions": [
+          {
+            "x": {
+              "value": 12,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 12,
+              "unit": "mm"
+            }
+          },
+          {
+            "x": {
+              "value": 88,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 12,
+              "unit": "mm"
+            }
+          },
+          {
+            "x": {
+              "value": 12,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 58,
+              "unit": "mm"
+            }
+          },
+          {
+            "x": {
+              "value": 88,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 58,
+              "unit": "mm"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": 6,
+      "feature_id": "screws",
+      "operation": "add_hole",
+      "params": {
+        "feature_id": "screws",
+        "placement": {
+          "on": {
+            "normal": "-Z",
+            "at": "max"
+          }
+        },
+        "diameter": {
+          "value": 3.4,
+          "unit": "mm"
+        },
+        "positions": [
+          {
+            "x": {
+              "value": 12,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 12,
+              "unit": "mm"
+            }
+          },
+          {
+            "x": {
+              "value": 88,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 12,
+              "unit": "mm"
+            }
+          },
+          {
+            "x": {
+              "value": 12,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 58,
+              "unit": "mm"
+            }
+          },
+          {
+            "x": {
+              "value": 88,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 58,
+              "unit": "mm"
+            }
+          }
+        ],
+        "through_all": true
+      }
+    }
+  ],
+  "ignored": [
+    "validation_expectation:exp_length",
+    "validation_expectation:exp_width",
+    "validation_expectation:exp_height",
+    "validation_expectation:exp_solid",
+    "validation_expectation:exp_holes",
+    "validation_expectation:exp_hole_size"
+  ],
+  "approval_blockers": []
+}

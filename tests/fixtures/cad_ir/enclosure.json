@@ -1,0 +1,383 @@
+{
+  "schema_version": "0.3",
+  "document": {
+    "document_type": "part",
+    "name": "enclosure",
+    "units": "mm"
+  },
+  "coordinate_systems": [
+    {
+      "id": "cs_enclosure",
+      "origin": "corner of the enclosure at the underside",
+      "axes": "X along the length, Y along the width, Z up to the open side",
+      "handedness": "right"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "length",
+      "name": "Length of the enclosure",
+      "value": 100,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "width",
+      "name": "Width of the enclosure",
+      "value": 70,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "height",
+      "name": "Height of the enclosure",
+      "value": 40,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "corner_radius",
+      "name": "Radius of the upright edges",
+      "value": 6,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "wall",
+      "name": "Wall thickness",
+      "value": 2.5,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "foot_radius",
+      "name": "Radius of the bottom edge",
+      "value": 1.5,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "boss_diameter",
+      "name": "Diameter of the bosses",
+      "value": 8,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "boss_height",
+      "name": "Height of the bosses above the floor",
+      "value": 25,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    },
+    {
+      "id": "screw_hole",
+      "name": "Diameter of the screw holes",
+      "value": 3.4,
+      "unit": "mm",
+      "tolerance": null,
+      "source": "user",
+      "confirmed": true,
+      "critical": true
+    }
+  ],
+  "features": [
+    {
+      "id": "outline",
+      "type": "rectangle_sketch",
+      "inputs": [],
+      "depends_on": [],
+      "coordinate_system": "cs_enclosure",
+      "parameters": {
+        "origin": {
+          "x": {
+            "value": 0,
+            "unit": "mm"
+          },
+          "y": {
+            "value": 0,
+            "unit": "mm"
+          }
+        },
+        "width": {
+          "ref": "length"
+        },
+        "height": {
+          "ref": "width"
+        }
+      }
+    },
+    {
+      "id": "block",
+      "type": "extrude",
+      "inputs": [
+        "outline"
+      ],
+      "depends_on": [
+        "outline"
+      ],
+      "parameters": {
+        "length": {
+          "ref": "height"
+        }
+      }
+    },
+    {
+      "id": "corners",
+      "type": "fillet",
+      "inputs": [],
+      "depends_on": [
+        "block"
+      ],
+      "parameters": {
+        "selector": {
+          "kind": "parallel_to_axis",
+          "axis": "Z",
+          "expected_count": 4
+        },
+        "radius": {
+          "ref": "corner_radius"
+        }
+      }
+    },
+    {
+      "id": "case",
+      "type": "shell",
+      "inputs": [],
+      "depends_on": [
+        "corners"
+      ],
+      "parameters": {
+        "open_faces": [
+          {
+            "normal": "+Z",
+            "at": "max"
+          }
+        ],
+        "thickness": {
+          "ref": "wall"
+        },
+        "direction": "inward"
+      }
+    },
+    {
+      "id": "foot",
+      "type": "fillet",
+      "inputs": [],
+      "depends_on": [
+        "case"
+      ],
+      "parameters": {
+        "selector": {
+          "kind": "loop",
+          "on": {
+            "normal": "-Z",
+            "at": "max"
+          },
+          "loop": "outer"
+        },
+        "radius": {
+          "ref": "foot_radius"
+        }
+      }
+    },
+    {
+      "id": "bosses",
+      "type": "boss",
+      "inputs": [],
+      "depends_on": [
+        "foot"
+      ],
+      "coordinate_system": "cs_enclosure",
+      "parameters": {
+        "on": {
+          "normal": "+Z",
+          "at": "min"
+        },
+        "diameter": {
+          "ref": "boss_diameter"
+        },
+        "height": {
+          "ref": "boss_height"
+        },
+        "positions": [
+          {
+            "x": {
+              "value": 12,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 12,
+              "unit": "mm"
+            }
+          },
+          {
+            "x": {
+              "value": 88,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 12,
+              "unit": "mm"
+            }
+          },
+          {
+            "x": {
+              "value": 12,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 58,
+              "unit": "mm"
+            }
+          },
+          {
+            "x": {
+              "value": 88,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 58,
+              "unit": "mm"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "screws",
+      "type": "hole_pattern",
+      "inputs": [],
+      "depends_on": [
+        "bosses"
+      ],
+      "coordinate_system": "cs_enclosure",
+      "parameters": {
+        "placement": {
+          "on": {
+            "normal": "-Z",
+            "at": "max"
+          }
+        },
+        "diameter": {
+          "ref": "screw_hole"
+        },
+        "through_all": true,
+        "positions": [
+          {
+            "x": {
+              "value": 12,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 12,
+              "unit": "mm"
+            }
+          },
+          {
+            "x": {
+              "value": 88,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 12,
+              "unit": "mm"
+            }
+          },
+          {
+            "x": {
+              "value": 12,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 58,
+              "unit": "mm"
+            }
+          },
+          {
+            "x": {
+              "value": 88,
+              "unit": "mm"
+            },
+            "y": {
+              "value": 58,
+              "unit": "mm"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "constraints": [],
+  "validation_expectations": [
+    {
+      "id": "exp_length",
+      "type": "bbox_x",
+      "expected": 100,
+      "unit": "mm",
+      "tolerance": 0.01
+    },
+    {
+      "id": "exp_width",
+      "type": "bbox_y",
+      "expected": 70,
+      "unit": "mm",
+      "tolerance": 0.01
+    },
+    {
+      "id": "exp_height",
+      "type": "bbox_z",
+      "expected": 40,
+      "unit": "mm",
+      "tolerance": 0.01
+    },
+    {
+      "id": "exp_solid",
+      "type": "solid_count",
+      "expected": 1,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "id": "exp_holes",
+      "type": "hole_count",
+      "expected": 4,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "id": "exp_hole_size",
+      "type": "hole_diameter",
+      "expected": 3.4,
+      "unit": "mm",
+      "tolerance": 0.01
+    }
+  ],
+  "metadata": {
+    "note": "Dimensions chosen for the test, not a standard part."
+  }
+}
