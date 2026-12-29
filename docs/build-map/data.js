@@ -89,6 +89,8 @@ window.BUILD_MAP = {
   {"id": "CH-10", "text": "A map in docs/build-map shows what is built, in progress and planned, and follows this file."},
 ],
 "problems": [
+  {"text": "Some parts with rounded edges around a curve cannot be drawn or exported to IGES. In assemblies and STEP exports their size is reported too large.", "severity": "high", "plan": "In work on `fix/F38-PLAIN-BOX`: D-097 accepted by the owner, option B (the exact box in all six places, read once for each drawing step); not built yet"},
+  {"text": "A drawing of a round disc or a plate with round ends is refused when a view shows the round outline.", "severity": "medium", "plan": "Its own later step (owner, 2026-12-29)"},
   {"text": "An answer from your documents can be true and still not answer your question. Read the passage shown under it.", "severity": "medium", "plan": "open; a stronger local judge was option 2C of D-086, not chosen"},
   {"text": "A program that uses the API can take a radius from a drawing as a hole diameter. The web app does not offer it.", "severity": "medium", "plan": "open"},
   {"text": "No real cloud AI model was called yet. Only local models are measured.", "severity": "medium", "plan": "F36-REAL-CALL"},

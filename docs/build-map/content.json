@@ -472,6 +472,10 @@
       "text": "Some parts with rounded edges around a curve cannot be drawn or exported to IGES. In assemblies and STEP exports their size is reported too large."
     },
     {
+      "issue": "F24-ROUND-OUTLINE",
+      "text": "A drawing of a round disc or a plate with round ends is refused when a view shows the round outline."
+    },
+    {
       "issue": "F37-WINDOW-CRASH",
       "text": "The FreeCAD window crashed once in 56 test windows while the studio drew in it. The cause is unknown."
     },

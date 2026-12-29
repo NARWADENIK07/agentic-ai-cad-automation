@@ -2137,3 +2137,40 @@ Status: **accepted by the owner in chat, 2026-12-29**, all three points · Date:
 **Result of the full run (2026-12-29, on `a246040`, Linux).** The exact box, the enclosure and the three workflows passed on real FreeCAD (31, 15 and 4 tests), the first two also with batching off and on; drawing tests 133 of 133 and pinned checks 111, unchanged.
 
 **Follow-up, not built.** The exact box could be read once for each step: a change now reads it for every feature before and after, and again for the result, so a feature that did not change is measured twice. That could save a part of the extra 0.3 s of the enclosure and 2.0 s of the plate with 100 rounded rims; how much has not been measured.
+
+## D-097 F38-PLAIN-BOX: the exact box in drawings, assemblies and file conversion
+Status: **accepted by the owner in chat, 2026-12-29: option B, and points 2 and 3. Not built yet**; the implementation plan waits for the owner's review · Date: 2026-12-29 · Feature: F38 (follow-up step, branch `fix/F38-PLAIN-BOX`)
+
+**Context.** D-096 moved every size the studio reports or compares to FreeCAD's exact box, except in drawings, assemblies and file conversion. Everything below was measured on 2026-12-29 (Linux, FreeCAD 1.1.4) on copies of `d33f1c2` outside the project. Parts: a block of 60 x 40 x 20 mm with upright edges of 6 mm and a bottom edge of 1.5 mm; a disc of 60 x 10 mm with a rim of 2 mm. The same parts with sharp edges are the comparison.
+
+**Where the plain box is still read, and what goes wrong** (paths in `cad_engine/runtime/cad_runtime`). `cad_adapters`, `backend` and `engineering` never read it themselves; they use the numbers from here.
+
+1. `drawing_views.py:41` (`_model_view_bounds`): the expected size and the middle of a view, for the width check, overall dimensions, hole positions, center marks, details, sections and the cut line. **Wrong:** the drawing is refused. Block: 121.977 mm expected, 120 mm drawn at 2:1. Disc: 129.887 against 120 mm.
+2. `drawing_export.py:192`: the part's size in the drawing's data, used by the checks in `engineering/drawing_engine/verify.py`. Would be wrong the same way; not reached today, because point 1 refuses first.
+3. `inspection.py:332` (`_shape_facts` without a box), called by `conversion.py:253`, `:261` and `:407`: the size before and after an export, and after an import. **Wrong:** IGES export refused (block 60.989 x 40.989 against 60 x 40; disc 64.944 against 60). STEP export and import work but report 60.989 x 40.989 and 64.944 x 64.944.
+4. `conversion.py:609`: the box returned with the 3D preview. **Wrong:** block from -0.494 to 60.494, disc ±32.472 instead of ±30. The mesh itself is right.
+5. `assembly.py:379`: size and place of a component. **Wrong:** block 60.989 x 40.989 and 0.494 mm off; disc 64.944 and 2.472 mm off.
+6. `assembly.py:687`: skips pairs whose boxes do not overlap. No wrong answer found: too large only means one more pair is calculated. The plain box was also up to 0.159 mm too small (a tilted ring), so a real contact could in principle be skipped; in 175 tilted shapes no overlap above the reporting limit was lost. The overlap lengths returned for a pair are wrong (1.039 instead of 0.05 mm).
+7. **Harmless, stay as they are:** lengths that only have to be long enough (`drilled.py:165`, `holes.py:139`, `shelled.py:421`, `patterns.py:410` and `:413`, `drawing_sections.py:68`); mesh fineness (`conversion.py:216` and `:609`); the near test of pattern copies and the rim circles (`patterns.py:173` to `:186`); the check of new basic shapes (`validation.py:64`, D-096); the size of the mesh read back from an STL file (`conversion.py:223`); the live add-on's before-and-after comparison of sketches (`freecad_addon/.../drawer.py:64`).
+
+**Finding 1, confirmed: the exact box must not be used for STL export.** A mesh is slightly smaller than a round part, and the limit is 0.01 mm. Disc of 60 mm: mesh 59.981 mm, so with the exact box the export is refused, also with a sharp rim; disc of 300 mm: 299.907 mm. Today it passes only because FreeCAD's plain box becomes the box of the mesh once the mesh is made. So the size check of an STL compares the mesh with itself and cannot find a wrong size; the volume check remains.
+
+**Finding 2, confirmed: round parts have a second, separate cause.** A disc with a **sharp** rim is refused too, in the top view: overall width 60 mm expected, 30 mm drawn. The overall dimension is placed between corner points (`_op_add_dimension`), and a circle has none at its left and right end; it takes the seam point and the center. The same with the disc away from the origin, without a hole, as a turned ring, and for a plate with round ends (70 mm read as 40). The front view alone works. The box plays no part, and the F38 changes did not touch this code. **No option below makes the disc drawable in a top view.** With the exact box the front view alone of the rounded disc is drawn. Proposed: an open issue and a decision of its own.
+
+**Options.** All use `_exact_box`, leave STL on the box of the mesh, and change no tolerance or time limit.
+
+- **A. Exact box at points 1 to 6, read each time.** Smallest change, five places. Drawing with section, detail and three files: block 10.0 s; plate with 16 holes and rounded edges 26.3 s (the same plate with sharp edges: 6.2 s).
+- **B. As A, but a drawing step reads the box of the same shape once, and cuts the half for a section once.** Block 7.7 s, plate 13.1 s, with the same DXF files as A. About 25 more lines. Risk: a kept box must never be used for a changed shape; FreeCAD's own "same shape" test decides, and a test must prove it.
+- **C. Only what is refused today: points 1 and 2, and IGES.** Same drawing time as A or B. STEP, preview and assemblies keep reporting wrong sizes, so the open issue stays half open. The least to test again.
+
+Rejected: a wider tolerance. It would accept wrong drawings, and the error depends on the shape (0.99 mm on the block, 24.7 mm on a rounded disc of 300 mm).
+
+**What would change in tests and baselines** (measured with B; A gives the same DXF files; C was not run). Pinned drawing checks, runtime and executor tests: 196 passed. Real FreeCAD: 105 drawing tests; 92 for conversion, assembly, recognition, the TechDraw wait and the exact box; 13 through the API; all passed with no test changed. For the flagship plate and the sharp block the DXF files are identical byte for byte, and the SVG differs only in the printed checksum of the part file, which is new in every run. **No pinned checksum moved.** Picture baselines were not run: Playwright uses simulated CAD, which does not run this code, so none should move. New tests needed: both parts in drawings (with section and detail), IGES, STEP, import, preview and assembly, red before the change; a round part as STL that must still pass.
+
+**Cost.** Risk low for A and C, low to medium for B. Before closing, a full real FreeCAD run (the last one took 66 minutes of test time). The live add-on must be reinstalled afterwards, as it carries the same files. Size fields in the answers keep their form, only the numbers become right, so no contract change is expected.
+
+**Recommendation: B.** It mends every wrong size, and rounded parts with many holes stay twice as fast as with A.
+
+**Decided by the owner in chat, 2026-12-29.** (1) Option B: the exact box in all six places, each box read once for each drawing step. (2) STL stays on the box of the mesh; its weak size check is the open issue F22-STL-SIZE (low). (3) The missing overall dimension of round outlines is the open issue F24-ROUND-OUTLINE (medium), its own later step; it is older than F38.
+
+**Correction of the times of option B (2026-12-29, after the decision).** The copy measured above kept a box for as long as the FreeCAD process ran, so also from one step of a batch to the next. With the box forgotten at every step, as accepted, the block takes 8.3 s and the plate 14.0 s (instead of 7.7 and 13.1 s); option A 10.0 and 26.4 s in the same run. The DXF files are the same. The test runs named above were made with the first form.
