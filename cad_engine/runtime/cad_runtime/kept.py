@@ -88,9 +88,12 @@ def _kept_checks(before, after, edited):
     checks = [_check("other_values_kept", "state", [], names, None, "", not altered,
                      "stored sizes, counts and angles that the change altered besides the one asked for")]  # fmt: skip
     if altered:
-        shown = "; ".join("%s of %r from %s to %s" % (
-            a["parameter"], a["feature_id"], *("%g" % v if isinstance(v, (int, float)) else v for v in (a["from"], a["to"])))
-            for a in altered[:5])  # fmt: skip
+        first = altered[0]
+        shown = "%s of %r" % (first["parameter"], first["feature_id"])
+        if all(isinstance(first[k], (int, float)) for k in ("from", "to")):
+            shown += " from %g to %g" % (first["from"], first["to"])
+        if len(altered) > 1:  # one is named, so that the message is not cut off
+            shown += " and %d more" % (len(altered) - 1)
         raise _Failure(
             "GEOMETRY_VALIDATION_FAILED",
             "The change is refused: FreeCAD would also alter %s." % shown,

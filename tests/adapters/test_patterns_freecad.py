@@ -644,6 +644,18 @@ def test_copies_whose_rims_touch_each_other_are_refused(part, form, spacing) -> 
     assert part.look(done)["features"][-1]["type"] == "linear_pattern"
 
 
+def test_the_message_about_200_places_is_complete(part) -> None:  # noqa: F811
+    """The longest name and the most places: 60 mm of part, a hole every 11.5 mm, so nearly all copies miss it."""
+    name, _ = part.build(*BLOCK, hole("h", (8, 20), **SEATED))
+    fid = "n" * 64
+    row = ("add_linear_pattern", {"feature_id": fid, "features": ["h"], "directions": [way("X", 11.5, 200)]})  # fmt: skip
+    error = part.refused(row, name, FAILED)
+    outside = error.details["copies_outside"]
+    assert len(outside) > 190 and outside[-1] == 199
+    assert len(error.message) < 300
+    assert f"and {len(outside) - 5} more are completely outside the part's material." in error.message  # fmt: skip
+
+
 # ------------------------------------------------- what was asked for is what is there
 def link(part, source, owner, path, expression):  # noqa: F811
     """A copy of a document in which FreeCAD itself ties one size to another, as a person can do in its window."""

@@ -17,10 +17,8 @@ _AXES = {"X": (1, 0, 0), "Y": (0, 1, 0), "Z": (0, 0, 1)}
 
 _DRESSED = ("PartDesign::Fillet", "PartDesign::Chamfer")
 
-_WAY_OUT = (
-    "Nothing was saved. Go back to the revision before the edges were rounded or chamfered, "
-    "change the size there, and round or chamfer the edges again."
-)
+# Messages are cut at 300 characters, and a name can have 64: tests/unit/test_runtime_messages.py
+_WAY_OUT = "Nothing was saved. Go back to the revision before the rounding, change the size there, and round again."  # fmt: skip
 
 
 def _all_edges_of(faces, shape):
@@ -106,8 +104,8 @@ def _choose_edges_again(doc, before, obj, rule, tol):
         if any(n.startswith("?") for n in names):  # FreeCAD lost them
             raise _Failure(
                 "INVALID_OPERATION",
-                "This change needs the edges of %r to be chosen again, but the file does not say how they were "
-                "chosen: it was made by an older version of the studio or in FreeCAD. %s" % (obj.Name, _WAY_OUT),
+                "The edges of %r must be chosen again, but this part was rounded before the studio saved how. %s"
+                % (obj.Name, _WAY_OUT),
                 {"reason": "edge_rule_missing", "feature_id": obj.Name},
             )  # fmt: skip
         return
@@ -115,8 +113,8 @@ def _choose_edges_again(doc, before, obj, rule, tol):
     if len(found) != rule["count"]:
         raise _Failure(
             "INVALID_OPERATION",
-            "After this change the rule for the edges of %r finds %s; it was made with %d. %s"
-            % (obj.Name, "%d edges" % len(found) if found else "no edges", rule["count"], _WAY_OUT),
+            "After this change the rule for the edges of %r finds %d edges instead of %d. %s"
+            % (obj.Name, len(found), rule["count"], _WAY_OUT),
             {
                 "reason": "edge_count_changed" if found else "edges_not_found",
                 "feature_id": obj.Name,

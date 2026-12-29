@@ -97,7 +97,7 @@ def test_a_size_can_be_changed_after_the_top_edges_are_dressed(
 
 
 # ------------------------------------------------------------- what is refused
-WAY_OUT = "Go back to the revision before the edges were rounded or chamfered, change the size there, and round or chamfer the edges again."  # fmt: skip
+WAY_OUT = "Nothing was saved. Go back to the revision before the rounding, change the size there, and round again."  # fmt: skip
 BLOCK = steps("fillet", UPRIGHT)[:2]
 HIGHER = change("block", "length", 25)
 
@@ -137,7 +137,7 @@ def refused(part, step, source, reason):  # noqa: F811
     assert {f.name for f in (part.folder / "documents").iterdir()} == files
     assert part.volume(source) == near(before)
     assert error.details["reason"] == reason and error.details["feature_id"] == "edges"
-    assert "Nothing was saved." in error.message and WAY_OUT in error.message
+    assert error.message.endswith(" " + WAY_OUT)  # the complete sentence, not cut off
     return error
 
 
@@ -184,7 +184,10 @@ def test_a_part_without_a_stored_rule_stays_refused_with_the_way_out(part) -> No
     source, _ = part.build(*steps("fillet", UPRIGHT))
     old = by_hand(part, source, "o.removeProperty('CADStudioRule')")
     error = refused(part, HIGHER, old, "edge_rule_missing")
-    assert "older version of the studio" in error.message
+    assert error.message == (
+        "The edges of 'edges' must be chosen again, but this part was rounded before the studio saved how. "
+        + WAY_OUT
+    )
     name, _ = part.build(change("edges", "radius", 3), source=old)  # needs no new edges
     assert part.volume(name) == near((1600 - 9 * CORNER["fillet"]) * 20)
 

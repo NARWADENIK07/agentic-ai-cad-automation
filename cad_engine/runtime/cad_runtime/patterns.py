@@ -224,9 +224,13 @@ def _circles_of(App, obj):
 
 
 def _list_of(copies):
-    return ("copy %d" if len(copies) == 1 else "copies %s") % (
-        copies[0] if len(copies) == 1 else ", ".join(str(c) for c in copies[:10])
-    )
+    """At most 6 numbers, so that a message is not cut off; the rest is counted. ``details`` has them all."""
+    if len(copies) == 1:
+        return "copy %d" % copies[0]
+    if len(copies) <= 6:
+        return "copies " + ", ".join(str(c) for c in copies)
+    first = ", ".join(str(c) for c in copies[:5])
+    return "copies %s and %d more" % (first, len(copies) - 5)
 
 
 def _misses_text(past_edge, outside):
