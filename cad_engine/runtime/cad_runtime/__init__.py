@@ -13,6 +13,7 @@ MODULES = (
     "placement",
     "edges",
     "sketch",
+    "shelled",
     "planes",
     "turned",
     "holes",

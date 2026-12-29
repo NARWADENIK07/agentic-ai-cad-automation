@@ -10,6 +10,7 @@ from .common import _Failure
 from .drilled import _HOLE, _hole_summary, _is_boss
 from .patterns import _PATTERN_TYPES, _TURNED_TYPES, _pattern_summary
 from .planes import _datum_summary
+from .shelled import _SHELL, _shell_summary
 from .turned import _turn_summary
 from .validation import _check, _report
 
@@ -44,6 +45,8 @@ def _feature_values(body, obj):
         return out
     if obj.TypeId in _PATTERN_TYPES:
         return _pattern_summary(body, obj) or {"form": "other"}
+    if obj.TypeId == _SHELL:
+        return _shell_summary(obj)
     if obj.TypeId in _TURNED_TYPES:
         return _turn_summary(obj)
     if obj.TypeId == "PartDesign::Plane":

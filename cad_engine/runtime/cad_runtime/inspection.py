@@ -7,6 +7,7 @@ from .patterns import _PATTERN_TYPES, _pattern_summary
 from .placement import _rule_of
 from .planes import _datum_summary
 from .recognition import _recognize_features
+from .shelled import _SHELL, _shell_summary
 from .sketch import (
     _PLANE_ROLES,
     _body_solid,
@@ -27,6 +28,7 @@ _TYPE_NAMES = {
     "PartDesign::Groove": "groove",
     **_PATTERN_TYPES,
     _HOLE: "hole",
+    _SHELL: "shell",
     "PartDesign::Fillet": "fillet",
     "PartDesign::Chamfer": "chamfer",
 }
@@ -97,6 +99,10 @@ def _inspect_feature(obj):
         support = obj.AttachmentSupport[0][0] if obj.AttachmentSupport else None
         if support is not None and support.TypeId == "PartDesign::Plane":
             upstream.append(support.Name)
+    elif obj.TypeId == _SHELL:
+        parameters = _shell_summary(obj)
+        if obj.BaseFeature is not None:
+            upstream.append(obj.BaseFeature.Name)
     elif obj.TypeId in ("PartDesign::Fillet", "PartDesign::Chamfer"):
         key, prop = (
             ("radius_mm", "Radius")

@@ -26,6 +26,7 @@ from tests.adapters.test_patterns_freecad import (
     way,
 )
 from tests.adapters.test_vocabulary_freecad import (
+    BLOCK,
     change,
     datum,
     deg,
@@ -103,15 +104,25 @@ CHANGES = (
     change("plain", "diameter", 5),
 )
 
+# a part of its own: a shell has room for the walls of simple faces only
+CASE = (
+    *BLOCK,
+    ("add_shell", {"feature_id": "case", "open_faces": [{"normal": "+Z", "at": "max"}],
+                   "thickness": mm(2), "direction": "inward"}),
+    change("case", "thickness", 3),
+)  # fmt: skip
+
 
 def test_no_saved_file_of_the_studio_has_an_expression(part) -> None:  # noqa: F811
-    used = {operation for operation, _ in (*STEPS, *CHANGES)}
+    used = {operation for operation, _ in (*STEPS, *CHANGES, *CASE)}
     assert used == set(ALL_MODELING_PARAMS) - READ_ONLY  # every modeling operation
     name, _ = part.build(*STEPS)
     name, _ = part.build(*CHANGES, source=name)
     assert {f["state"] for f in part.look(name)["features"]} == {"valid"}
+    part.build(*CASE)
     # one saved file for each step and each change
-    assert assert_no_expressions(part.folder / "documents") == len(STEPS) + len(CHANGES)
+    files = assert_no_expressions(part.folder / "documents")
+    assert files == len(STEPS) + len(CHANGES) + len(CASE)
 
 
 def test_the_scan_fails_on_a_file_with_an_expression(part) -> None:  # noqa: F811

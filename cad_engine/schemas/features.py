@@ -58,6 +58,7 @@ from pydantic import (
 from pydantic_core import PydanticCustomError
 
 from cad_engine.schemas.patterns import PATTERN_PARAMS
+from cad_engine.schemas.shelled import SHELL_PARAMS
 from cad_engine.schemas.sketch import (
     MODELING_PARAMS,
     Direction,
@@ -360,7 +361,7 @@ class ModifyParameterParams(BaseModel):
       ``counterbore_diameter``, ``counterbore_depth``, ``countersink_diameter``, or ``x0``, ``y0`` and so on;
     * a linear pattern: ``spacing``, and ``spacing_2`` for the second direction;
     * a revolve or groove: the name of a dimensional constraint of its profile sketch;
-    * a fillet: ``radius``; a chamfer: ``size``; a datum plane: ``offset``.
+    * a fillet: ``radius``; a chamfer: ``size``; a datum plane: ``offset``; a shell: ``thickness``.
 
     ``value`` is a C3 length (mm after validation). Radius, diameter, length and
     size must be positive; coordinate offsets may be negative. Sketches, datum planes and
@@ -386,6 +387,7 @@ ALL_MODELING_PARAMS: dict[str, type[BaseModel]] = {
     **FEATURE_PARAMS,
     **TURNED_PARAMS,
     **PATTERN_PARAMS,
+    **SHELL_PARAMS,
 }
 
 

@@ -228,6 +228,15 @@ def describe(operation: str, params: dict[str, Any]) -> str:
         return f"Cut a pocket from sketch '{params['sketch_id']}'."
     if operation in ("add_linear_pattern", "add_polar_pattern", "add_mirror"):
         return _describe_repeat(operation, params)
+    if operation == "add_shell":
+        wall = _q(params["thickness"])
+        effect = (
+            "inward, so the outer size stays"
+            if params["direction"] == "inward"
+            else f"outward, so the part grows by {wall} mm on every closed side"
+        )
+        faces = " and ".join(_face(rule) for rule in params["open_faces"])
+        return f"Hollow the part out to a wall of {wall} mm, open at {faces}; the wall goes {effect}."
     if operation == "add_boss":
         n = len(params["positions"])
         return (

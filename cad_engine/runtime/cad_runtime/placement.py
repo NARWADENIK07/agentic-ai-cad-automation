@@ -162,7 +162,11 @@ def _rule_of(obj):
     except ValueError:
         rule = None
     dressed = getattr(obj, "TypeId", "") in ("PartDesign::Fillet", "PartDesign::Chamfer")  # fmt: skip
-    if isinstance(rule, dict) and dressed:
+    if getattr(obj, "TypeId", "") == "PartDesign::Thickness":
+        faces = rule.get("open") if isinstance(rule, dict) and len(rule) == 1 else None
+        if isinstance(faces, list) and 1 <= len(faces) <= 6 and all(map(_face_rule_ok, faces)):  # fmt: skip
+            return rule
+    elif isinstance(rule, dict) and dressed:
         if set(rule) == {"edges", "count"} and _edge_rule_ok(rule["edges"]):
             if type(rule["count"]) is int and 1 <= rule["count"] <= 1_000_000:
                 return rule

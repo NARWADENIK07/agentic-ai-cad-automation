@@ -26,6 +26,7 @@ CAD-IR 0.3 (F38, D-091) adds ``sketch`` (create_sketch), ``datum_plane`` (create
 solid feature may be a revolve. A sketch or datum plane on a face must depend on the solid
 feature before it, because the face is chosen on that solid. Also ``linear_pattern``, ``polar_pattern``,
 ``mirror``, ``boss`` and ``hole`` (counterbore, countersink, thread; D-092). A pattern names its features by id.
+``shell`` (add_shell, D-095) always states its direction.
 
 Anything else, or a supported type used in a way the operations cannot express
 (see ``_context_problems``), is ``unsupported`` and fails loudly. Nothing is
@@ -77,6 +78,7 @@ _OPERATION_03 = {
     "polar_pattern": "add_polar_pattern",
     "mirror": "add_mirror",
     "boss": "add_boss",
+    "shell": "add_shell",
     "hole": "add_hole",
 }
 _PLAIN_KEYS: dict[str, tuple[str, ...]] = {
@@ -84,6 +86,7 @@ _PLAIN_KEYS: dict[str, tuple[str, ...]] = {
     "polar_pattern": ("features", "axis", "axis_of", "angle", "count", "reversed"),
     "mirror": ("features", "plane"),
     "boss": ("on", "diameter", "height", "positions"),
+    "shell": ("open_faces", "thickness", "direction"),
     "hole": (
         "placement",
         "diameter",

@@ -13,6 +13,7 @@ from .placement import (
     _solid_before,
     _store_rule,
 )
+from .shelled import _choose_openings_again
 from .sketch import (
     _PLANE_ROLES,
     _aim_at_face,
@@ -146,13 +147,17 @@ def _follow_rules(App, doc, body, ctx):
     for obj in list(body.Group):
         rule = _rule_of(obj)
         dressed = obj.TypeId in _DRESSED
-        if rule is None and not dressed:
+        shell = obj.TypeId == "PartDesign::Thickness"
+        if rule is None and not dressed and not shell:
             continue
         before = _solid_before(body, obj)
         if before is not None and "Invalid" in before.State:
             break  # the feature before it failed: the state check reports that one
         if dressed:
             _choose_edges_again(doc, before, obj, rule, tol)
+            continue
+        if shell:
+            _choose_openings_again(App, doc, before, obj, rule, tol)
             continue
         (base, face), at, want = _wanted_place(App, body, obj, rule, tol)
         if "up_to" in rule:
@@ -199,6 +204,8 @@ def _rule_checks(App, body, ctx):
         before = _solid_before(body, obj)
         if any("Invalid" in o.State for o in (before, obj) if o is not None):
             continue
+        if "open" in rule:
+            continue  # ``shelled`` measures the shells itself
         if "edges" in rule:
             found = _edge_names(
                 _select_edges(before.Shape, rule["edges"], tol, obj.Name)

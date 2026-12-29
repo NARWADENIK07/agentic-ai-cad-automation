@@ -28,6 +28,7 @@ from .planes import (
     _rule_checks,
     _set_datum_offset,
 )
+from .shelled import _SHELL, _check_shell_rules_apply, _shells_after_change
 from .sketch import (
     _body_solid,
     _extrude,
@@ -503,6 +504,13 @@ def _op_modify_parameter(App, doc, params, ctx):
             obj.Size = v
 
         read = lambda: float(getattr(obj.Size, "Value", obj.Size))  # noqa: E731
+    elif obj.TypeId == _SHELL and name == "thickness":
+        old, positive = obj.Value.Value, True
+
+        def setter(v):  # noqa: E306
+            obj.Value = v
+
+        read = lambda: obj.Value.Value  # noqa: E731
     elif obj.TypeId == "PartDesign::Plane" and name == "offset":
         old, positive = _datum_summary(obj)["offset_mm"], False
 
@@ -527,6 +535,7 @@ def _op_modify_parameter(App, doc, params, ctx):
         raise _Failure("INVALID_PARAMETERS", "Parameter %r must be positive." % name)
 
     _check_edge_rules_apply(body, ctx["linear_tol"])
+    _check_shell_rules_apply(App, body, ctx["linear_tol"])
     before = _fingerprints(body)
     bores = _whole_bores(App, body, ctx["linear_tol"])
     stored = _stored_values(body)
@@ -592,6 +601,7 @@ def _op_modify_parameter(App, doc, params, ctx):
         checks.append(_check("sketch_on_face_" + name_, "dimension", base + value, height, tol, "mm",
                              abs(height - (base + value)) <= tol))  # fmt: skip
     checks += _rule_checks(App, body, ctx)
+    checks += _shells_after_change(App, body, ctx)
     checks += _hole_checks_after_change(App, body, ctx)
     checks += _kept_checks(stored, _stored_values(body), asked)
     checks += _bore_checks(bores, _whole_bores(App, body, tol))

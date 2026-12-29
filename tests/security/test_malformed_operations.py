@@ -162,6 +162,7 @@ def test_parameters_that_are_not_an_object_are_refused(executor, params):
         "add_polar_pattern",
         "add_mirror",
         "add_boss",
+        "add_shell",
         "inspect_document",
         "create_assembly",
         "create_drawing",

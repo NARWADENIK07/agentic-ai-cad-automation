@@ -94,7 +94,12 @@ _OPERATIONS: dict[str, tuple[Support, str]] = {
             "unsupported",
             "not implemented for Onshape in this studio",
         )
-        for name in ("add_linear_pattern", "add_polar_pattern", "add_mirror")
+        for name in (
+            "add_linear_pattern",
+            "add_polar_pattern",
+            "add_mirror",
+            "add_shell",
+        )
     },
     "add_boss": (
         "unsupported",

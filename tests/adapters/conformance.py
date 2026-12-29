@@ -55,6 +55,8 @@ C5_NAMES = {
     "create_datum_plane", "add_revolve", "add_groove",
     # F38 session 2 (ADR D-092)
     "add_linear_pattern", "add_polar_pattern", "add_mirror", "add_boss",
+    # F38 session 3 (ADR D-095)
+    "add_shell",
 }  # fmt: skip
 
 

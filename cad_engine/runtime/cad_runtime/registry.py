@@ -29,6 +29,7 @@ from .patterns import (
     _op_add_polar_pattern,
 )
 from .planes import _op_create_datum_plane
+from .shelled import _op_add_shell
 from .sketch import _op_add_pad, _op_add_pocket, _op_create_sketch
 from .turned import _op_add_groove, _op_add_revolve
 
@@ -49,6 +50,7 @@ MODEL_HANDLERS = {
     "add_polar_pattern": _op_add_polar_pattern,
     "add_mirror": _op_add_mirror,
     "add_boss": _op_add_boss,
+    "add_shell": _op_add_shell,
     "create_assembly": _op_create_assembly,
     "insert_component": _op_insert_component,
     "place_component": _op_place_component,
@@ -92,6 +94,7 @@ _BATCH_OPERATIONS = (
     "add_polar_pattern",
     "add_mirror",
     "add_boss",
+    "add_shell",
     "create_drawing",
     "add_view",
     "add_section_view",

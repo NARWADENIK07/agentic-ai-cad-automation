@@ -15,6 +15,7 @@ _OWN_PARAMS: dict[str, tuple[str, ...]] = {
     "chamfer": ("size",),
     "datum_plane": ("offset",),
     "boss": ("height",),
+    "shell": ("thickness",),
     "hole": (
         "diameter",
         "depth",
@@ -72,7 +73,7 @@ def owner_of(
 
     A sketch holds its dimensional constraints. A pad or pocket holds ``length`` and otherwise
     delegates to its profile sketch (first upstream), as a revolve or groove does. A datum plane holds ``offset``. A fillet holds ``radius``, a chamfer ``size``.
-    A boss, a hole with a wider entry or a thread, and a linear pattern hold the lengths in ``_OWN_PARAMS``.
+    A boss, a shell, a hole with a wider entry or a thread, and a linear pattern hold the lengths in ``_OWN_PARAMS``.
 
     Raises:
         CADError: ``NOT_FOUND`` when the feature or the parameter does not exist. Nothing is guessed.

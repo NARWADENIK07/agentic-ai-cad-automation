@@ -54,6 +54,7 @@ def test_the_registry_is_exactly_the_creation_and_modeling_operations() -> None:
         "add_polar_pattern",
         "add_mirror",
         "add_boss",
+        "add_shell",
     }
 
 
