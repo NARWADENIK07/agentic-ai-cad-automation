@@ -524,7 +524,8 @@ def shaft(part):
 def test_the_shaft_from_cad_ir_measures_as_designed(shaft) -> None:
     part, name = shaft
     data = part.look(name)
-    assert data["body"]["volume_mm3"] == near(shaft_volume())
+    # one millionth, 0.04 mm^3 (D-096); a keyway 0.01 mm too deep changes the volume by 1.5 mm^3
+    assert data["body"]["volume_mm3"] == pytest.approx(shaft_volume(), rel=1e-6)
     assert data["body"]["bounding_box_mm"]["size"] == pytest.approx([30, 30, 70], abs=0.01)  # fmt: skip
     sketches = [f["parameters"]["solver"] for f in data["features"] if f["type"] == "sketch"]  # fmt: skip
     assert [s["fully_constrained"] for s in sketches] == [True, True]
