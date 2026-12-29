@@ -6,13 +6,17 @@ reports at runtime (CONTRACTS C8). Do not edit by hand. `—` means unsupported.
 | Operation | freecad 0.1.0 (1.1.4) | onshape 0.1.0 (Onshape cloud (REST API v9 features, v10 documents, v11 export)) |
 |---|---|---|
 | `add_annotation` | native | — |
+| `add_boss` | native | — |
 | `add_detail_view` | native | — |
 | `add_dimension` | native | — |
 | `add_groove` | native | — |
 | `add_hole` | native | — |
 | `add_joint` | native | — |
+| `add_linear_pattern` | native | — |
+| `add_mirror` | native | — |
 | `add_pad` | native | native |
 | `add_pocket` | native | limited |
+| `add_polar_pattern` | native | — |
 | `add_revolve` | native | — |
 | `add_section_view` | native | — |
 | `add_view` | native | — |
@@ -58,12 +62,16 @@ Export formats: STEP. Import formats: none.
 | Operation | Level | Why |
 |---|---|---|
 | `add_annotation` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
+| `add_boss` | unsupported | A sketch on a chosen face, which a boss needs, is not supported on Onshape. |
 | `add_detail_view` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `add_dimension` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `add_groove` | unsupported | A revolve feature is not documented in the public Onshape API pages. |
 | `add_hole` | unsupported | No hole feature request is documented in the public Onshape API pages. |
 | `add_joint` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
+| `add_linear_pattern` | unsupported | No pattern or mirror feature request is documented in the public Onshape API pages. |
+| `add_mirror` | unsupported | No pattern or mirror feature request is documented in the public Onshape API pages. |
 | `add_pocket` | limited | Extrude with operation REMOVE. Feature JSON follows the public docs' pattern but was not verified on a live Onshape account. Same option limits as add_pad. |
+| `add_polar_pattern` | unsupported | No pattern or mirror feature request is documented in the public Onshape API pages. |
 | `add_revolve` | unsupported | A revolve feature is not documented in the public Onshape API pages. |
 | `add_section_view` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
 | `add_view` | unsupported | Assemblies and drawings are out of scope for the Onshape adapter. |
