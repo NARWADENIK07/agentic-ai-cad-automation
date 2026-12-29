@@ -17,6 +17,7 @@ MODULES = (
     "holes",
     "drilled",
     "patterns",
+    "kept",
     "recognition",
     "features",
     "inspection",

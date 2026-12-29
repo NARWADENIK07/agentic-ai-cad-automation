@@ -56,6 +56,8 @@ What does not work yet or has not been checked, in plain words. The security reg
 - **The checks at edges are tolerance checks, not a manufacturing check.** The studio refuses a hole with a counterbore, countersink or thread
   when it touches or crosses the edge of the part or the next hole. Any wall of more than 0.01 mm passes. A wall of 0.02 mm is
   therefore accepted, and it is **not safe to make**. Check the wall thickness for your material and process yourself.
+- **Sizes that you linked yourself in FreeCAD** (with an expression): when a change would also move a linked size, the studio refuses it and names
+  the size. Change such a part in FreeCAD, or remove the link.
 - **A later feature can cover an earlier one.** Example: a part has a round boss, and a step was added after it. If you make the step
   bigger, it can grow over the boss and swallow a part of it. The studio does not notice this and does not refuse the change.
   The same can happen to a hole. Look at the part after such a change.

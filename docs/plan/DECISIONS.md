@@ -2038,3 +2038,7 @@ Status: **accepted by the owner in chat, 2026-12-29**, all 12 points, with rules
 **Rejected.** Trusting the state that FreeCAD reports. Accepting copies that differ with a warning: a warning does not say which hole is wrong in the part. A default countersink angle of 90 degrees: an invented value.
 
 **Consequences.** Contracts 1.54, additive; no migration. A pattern written by hand in FreeCAD with single distances is shown as other and is not checked. The digest of the runtime changes again, so the live add-on must be installed again after the feature. Windows is not verified.
+
+**Addition ordered by the owner in chat on 2026-12-29 (not one of the 12 points).** Two gaps in what is read back are closed.
+- The place of each boss is measured on the solid and compared with the request itself, not with the sketch.
+- Every change of a size reads all stored sizes, counts and angles before and after it. When FreeCAD altered another one, the change is refused (`stored_value_altered`). Measured in 19 changes of holes and a linear pattern on FreeCAD 1.1.4: only the thread depth changes by itself. An expression that a person made in FreeCAD can alter others, so a change that moves such a linked size is refused as well.

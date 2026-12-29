@@ -6,6 +6,8 @@ Expected numbers are calculated by hand. Every document is inspected again in a 
 from __future__ import annotations
 
 import math
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -25,6 +27,8 @@ from tests.adapters.test_vocabulary_freecad import (
     turn,
 )
 
+from cad_engine.executor import batch, primitives
+from cad_engine.executor.runtime_files import RUNTIME_SCRIPT
 from cad_engine.schemas.threads import COARSE_THREADS
 from cad_ir import loads
 from cad_ir.translators.to_operations import translate_to_operations
@@ -638,3 +642,115 @@ def test_copies_whose_rims_touch_each_other_are_refused(part, form, spacing) -> 
     assert (error.details["reason"], error.details["copies"]) == ("copy_rim_not_whole", [1])  # fmt: skip
     done, _ = part.build(linear(["h"], way("X", spacing + 0.02, 2)), source=name)
     assert part.look(done)["features"][-1]["type"] == "linear_pattern"
+
+
+# ------------------------------------------------- what was asked for is what is there
+def link(part, source, owner, path, expression):  # noqa: F811
+    """A copy of a document in which FreeCAD itself ties one size to another, as a person can do in its window."""
+    folder = part.folder / "documents"
+    script, target = part.folder / "link.py", folder / "linked.FCStd"
+    script.write_text(
+        "import FreeCAD as App\n"
+        f"doc = App.openDocument({str(folder / (source + '.FCStd'))!r})\n"
+        f"doc.getObject({owner!r}).setExpression({path!r}, {expression!r})\n"
+        "doc.recompute()\n"
+        f"doc.saveAs({str(target)!r})\n",
+        encoding="utf-8",
+    )
+    subprocess.run(
+        [str(part.ex.freecad_cmd), str(script)],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        timeout=120,
+        check=False,  # the saved file is the evidence, not the exit code
+    )
+    assert target.is_file()
+    assert part.volume("linked") == near(part.volume(source))  # nothing moved yet
+    return "linked"
+
+
+ROW = (*BLOCK, hole("h", (8, 20), **SEATED), linear(["h"], way("X", 11.5, 4)))
+DISC = (
+    rect("ring", 0, 0, 30, 10, plane="XZ"),
+    turn("add_revolve", "ring"),
+    hole("h", (20, 0), diameter=mm(6)),
+    polar(["h"], 3, 90),
+)
+TWINS = (*BLOCK, rect("s", 20, 5, 8, 8, on=TOP), pad("lug", "s", 5), datum("mid", 30, plane="YZ"), mirror(["lug"], "mid"))  # fmt: skip
+THICKER = change("block", "length", 25)  # from 20
+
+
+@pytest.mark.parametrize(
+    "steps, owner, path, expression, step, altered",
+    [
+        # count 20 / 5 = 4 becomes 5; the fifth hole is at x = 54, its counterbore ends at 59.5, so it fits
+        pytest.param(ROW, "row", "Occurrences", "block.Length / 5mm", THICKER, ("row", "count", 4, 5), id="count"),
+        # spacing 20 / 2 + 1.5 = 11.5 becomes 14: the last hole is at x = 50
+        pytest.param(ROW, "row", "Offset", "block.Length / 2 + 1.5mm", THICKER, ("row", "spacing", 11.5, 14), id="spacing"),
+        # angle 10 x 9 = 90 becomes 99
+        pytest.param(DISC, "ring_of", "Angle", "ring.Constraints.ring_h / 1mm * 9deg", change("ring", "ring_h", 11),
+                     ("ring_of", "angle_deg", 90, 99), id="angle"),
+        pytest.param(ROW, "h", "HoleCutDepth", "block.Length / 4", THICKER,
+                     ("h", "counterbore_depth", 5, 6.25), id="counterbore-depth"),
+        # x = 20 / 2.5 = 8 becomes 10: the last hole is at x = 44.5
+        pytest.param(ROW, "h_sketch", "Constraints.x0", "block.Length / 2.5", THICKER,
+                     ("h_sketch", "x0", 8, 10), id="hole-position"),
+        pytest.param((*BLOCK, boss("b", (20, 20))), "b", "Length", "block.Length / 4", THICKER,
+                     ("b", "height", 5, 6.25), id="boss-height"),
+        # mirror plane 30 becomes 37.5: the copy of x 20 to 28 is then 47 to 55
+        pytest.param(TWINS, "mid", ".AttachmentOffset.Base.z", "block.Length * 1.5", THICKER,
+                     ("mid", "offset", 30, 37.5), id="mirror-plane"),
+    ],
+)  # fmt: skip
+def test_a_change_that_lets_freecad_alter_another_size_is_refused(
+    part,  # noqa: F811
+    steps,
+    owner,
+    path,
+    expression,
+    step,
+    altered,
+) -> None:
+    source, _ = part.build(*steps)
+    name = link(part, source, owner, path, expression)
+    error = part.refused(step, name, FAILED)
+    assert error.details["reason"] == "stored_value_altered"
+    (found,) = error.details["altered"]
+    assert (found["feature_id"], found["parameter"]) == altered[:2]
+    assert (found["from"], found["to"]) == (near(altered[2]), near(altered[3]))
+    assert altered[1] in error.message and altered[0] in error.message
+
+
+def test_a_change_that_leaves_the_other_sizes_alone_is_accepted(part) -> None:  # noqa: F811
+    """The same linked document, and a size that the link does not use."""
+    source, _ = part.build(*ROW)
+    name = link(part, source, "row", "Occurrences", "block.Length / 5mm")
+    done, _ = part.build(change("h", "counterbore_depth", 6), source=name)
+    assert part.look(done)["features"][-1]["parameters"]["count"] == 4
+
+
+@pytest.mark.parametrize("normal", ["+Z", "-Z", "+X", "-X", "+Y", "-Y"])
+def test_the_place_of_a_boss_is_measured_against_the_request(part, normal) -> None:  # noqa: F811
+    side = {"normal": normal, "at": "max"}
+    _, data = part.build(*BLOCK, boss("b", (15, 10), (28, 8), diameter=6, on=side))
+    checks = {c["id"]: c for c in data["validation"]["checks"]}
+    for i in (0, 1):
+        assert checks[f"boss_position_{i}"]["measured"] == pytest.approx(0, abs=1e-6)
+
+
+def test_a_boss_in_the_wrong_place_is_refused(part, monkeypatch) -> None:  # noqa: F811
+    """A copy of the runtime with a fault: it draws the circles 1 mm beside the place that was asked for."""
+    name, _ = part.build(*BLOCK)
+    folder = part.folder / "faulty"
+    shutil.copytree(RUNTIME_SCRIPT.parent, folder)
+    module = folder / "cad_runtime" / "drilled.py"
+    code = module.read_text(encoding="utf-8")
+    call = "sk = _round_sketch(App, doc, sketch_id, "
+    assert code.count(call) == 1
+    fault = "positions = [{**p, 'x': p['x'] + 1.0} for p in positions]\n    "
+    module.write_text(code.replace(call, fault + call), encoding="utf-8")
+    for user in (primitives, batch):
+        monkeypatch.setattr(user, "RUNTIME_SCRIPT", folder / RUNTIME_SCRIPT.name)
+    error = part.refused(boss("b", (20, 20)), name, FAILED)
+    (check,) = [c for c in error.details["validation"]["checks"] if c["id"] == "boss_position_0"]  # fmt: skip
+    assert (check["status"], check["measured"]) == ("fail", near(1))

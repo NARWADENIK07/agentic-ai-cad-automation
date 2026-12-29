@@ -513,8 +513,11 @@ def _is_boss(obj):
     )
 
 
-def _measured_pins(point, out, shape, tol):
-    """``[(diameter, start, end)]`` of the full outer cylinders about ``point``; lengths along ``out`` from it."""
+def _measured_pins(point, out, shape):
+    """``[(diameter, start, end, mm beside point)]`` of the full round outer walls along ``out``.
+
+    ``start`` and ``end`` are lengths along ``out`` from ``point``.
+    """
     walls = {}
     for face in shape.Faces:
         surface = face.Surface
@@ -522,18 +525,17 @@ def _measured_pins(point, out, shape, tol):
             continue
         if abs(abs(surface.Axis.dot(out)) - 1.0) > 1e-6:
             continue
-        if _axis_offset(point, surface.Center, out) > tol:
-            continue
+        aside = _axis_offset(point, surface.Center, out)
         u0, u1, v0, v1 = face.ParameterRange
         middle = face.valueAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
         normal = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
-        foot = point + out * (middle - point).dot(out)
+        foot = surface.Center + out * (middle - surface.Center).dot(out)
         if (middle - foot).dot(normal) <= 0:  # the wall of a hole
             continue
         ends = [(face.valueAt(u0, v) - point).dot(out) for v in (v0, v1)]
-        key = (round(surface.Radius, 4), round(min(ends), 3), round(max(ends), 3))
+        key = (round(surface.Radius, 4), round(min(ends), 3), round(max(ends), 3), round(aside, 6))  # fmt: skip
         walls[key] = walls.get(key, 0.0) + (u1 - u0)
-    return [(2.0 * r, a, b) for (r, a, b), turn in walls.items() if turn >= 2.0 * math.pi - 1e-6]  # fmt: skip
+    return [(2.0 * r, a, b, d) for (r, a, b, d), turn in walls.items() if turn >= 2.0 * math.pi - 1e-6]  # fmt: skip
 
 
 def _op_add_boss(App, doc, params, ctx):
@@ -550,7 +552,14 @@ def _op_add_boss(App, doc, params, ctx):
     for name in (fid, sketch_id):
         if doc.getObject(name) is not None:
             raise _Failure("CONFLICT", "An object named %r already exists." % name)
-    face, _ = _one_face(App, before, params["on"], tol, fid)
+    face, level = _one_face(App, before, params["on"], tol, fid)
+    # the places from the request itself: x and y run along the positive axes of the face (D-091), not from the sketch
+    k = "XYZ".index(params["on"]["normal"][1])
+    wanted_places = []
+    for p in positions:
+        place = [p["x"], p["y"]]
+        place.insert(k, level)
+        wanted_places.append(V(*place))
     sk = _round_sketch(App, doc, sketch_id, {"on": params["on"]}, diameter, positions, "diameter", ctx)  # fmt: skip
     out = sk.Placement.Rotation.multVec(V(0, 0, 1))
     if _looks_away(App, sk):
@@ -572,7 +581,14 @@ def _op_add_boss(App, doc, params, ctx):
         checks.append(_check("boss_on_face_%d" % i, "area", area, footprints[i], area_tol, "mm^2", stands,
                              "" if stands else "the foot of the boss does not lie wholly on the face"))  # fmt: skip
         # a boss on a cylinder of its own size is one wall with it, so only the upper end is compared
-        pins = [p for p in _measured_pins(point, out, after, tol) if p[1] <= tol < p[2]]
+        walls = [p for p in _measured_pins(point, out, after) if p[1] <= tol < p[2]]
+        pins = [p for p in walls if p[3] <= tol]
+        round_ones = [p for p in _measured_pins(wanted_places[i], out, after)
+                      if p[1] <= tol < p[2] and abs(p[0] - diameter) <= tol]  # fmt: skip
+        beside = min((p[3] for p in round_ones), default=None)
+        at_place = beside is not None and beside <= tol
+        checks.append(_check("boss_position_%d" % i, "dimension", 0.0, beside, tol, "mm", at_place,
+                             "" if at_place else "the boss is not where it was asked for"))  # fmt: skip
         size = _nearest([p[0] for p in pins], diameter)
         top = _nearest([p[2] for p in pins if abs(p[0] - diameter) <= tol], height)
         for name, wanted, got in (

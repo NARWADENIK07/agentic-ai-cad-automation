@@ -12,6 +12,7 @@ from .drilled import (
     _shaped_hole,
 )
 from .holes import _bore_inside, _measure_holes
+from .kept import _kept_checks, _stored_values
 from .patterns import _bore_checks, _pattern_checks, _whole_bores
 from .placement import _planar_face_extreme, _rule_of
 from .planes import (
@@ -568,6 +569,11 @@ def _op_modify_parameter(App, doc, params, ctx):
 
     before = _fingerprints(body)
     bores = _whole_bores(App, body, ctx["linear_tol"])
+    stored = _stored_values(body)
+    asked = {((sketch if sketch is not None else obj).Name, name)}
+    if obj.TypeId == _HOLE and name == "diameter":
+        # the circles that mark the places follow the bore; the setter above changes them
+        asked |= {k for k in stored if k[0] == obj.Profile[0].Name and k[1].startswith("#") and k[1].endswith(" Diameter")}  # fmt: skip
     before_volume = _volume(body)
     tol = ctx["linear_tol"]
     # D-073: cuts that start on the top face of a pad follow it when the pad gets thicker or thinner
@@ -627,6 +633,7 @@ def _op_modify_parameter(App, doc, params, ctx):
                              abs(height - (base + value)) <= tol))  # fmt: skip
     checks += _rule_checks(App, body, ctx)
     checks += _hole_checks_after_change(App, body, ctx)
+    checks += _kept_checks(stored, _stored_values(body), asked)
     checks += _bore_checks(bores, _whole_bores(App, body, tol))
     checks += _pattern_checks(App, doc, body, ctx)
     if sketch is not None:

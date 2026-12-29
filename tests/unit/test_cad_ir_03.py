@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from cad_ir import CADIR, PartIR, dumps, loads, parse_cad_ir
+from cad_ir.models.feature_types import FEATURE_SPECS_03
 from cad_ir.serialization import schema
 from cad_ir.translators.to_operations import build_report, translate_to_operations
 from common.errors import CADError, ErrorCode
@@ -93,6 +94,36 @@ def test_an_unknown_value_of_the_flange_stays_unknown(fid, change) -> None:
     error = code_of(translate_to_operations, parse_cad_ir(data))
     assert error.code is ErrorCode.CLARIFICATION_REQUIRED
     assert fid in error.details["missing"]
+
+
+OPTIONAL_03 = [
+    (kind, key)
+    for kind, spec in FEATURE_SPECS_03.items()
+    for key in sorted(spec.optional)
+]
+
+
+@pytest.mark.parametrize("kind, key", OPTIONAL_03)
+def test_every_optional_value_given_as_unknown_blocks_and_asks(kind, key) -> None:
+    """Unknown is null in CAD-IR. Session 1 read it as "not given" and built the part without the value."""
+    data = next((d for d in (flange(), shaft()) if any(f["type"] == kind for f in d["features"])), None)  # fmt: skip
+    if (
+        data is None
+    ):  # no reference part has this type: add one feature of which nothing is known
+        data, spec = flange(), FEATURE_SPECS_03[kind]
+        profile = ["disc_sketch"] if kind == "groove" else []
+        unknown = {k: None for k in (*spec.required, *(g[0] for g in spec.one_of))}
+        data["features"].append({
+            "id": "extra", "type": kind, "inputs": profile, "parameters": unknown,
+            "depends_on": ["bolt_circle", *profile], "coordinate_system": "cs_flange",
+        })  # fmt: skip
+    found = next(f for f in data["features"] if f["type"] == kind)
+    found["parameters"][key] = None
+    ir = parse_cad_ir(data)
+    assert next(f for f in ir.features if f.id == found["id"]).status == "blocked_missing_parameters"  # fmt: skip
+    error = code_of(translate_to_operations, ir)
+    assert error.code is ErrorCode.CLARIFICATION_REQUIRED
+    assert f"field:{key}" in error.details["missing"][found["id"]]
 
 
 def test_a_count_without_a_value_asks_for_it() -> None:
