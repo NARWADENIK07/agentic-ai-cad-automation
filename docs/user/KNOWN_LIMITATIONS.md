@@ -56,10 +56,20 @@ What does not work yet or has not been checked, in plain words. The security reg
 - **The checks at edges are tolerance checks, not a manufacturing check.** The studio refuses a hole with a counterbore, countersink or thread
   when it touches or crosses the edge of the part or the next hole. Any wall of more than 0.01 mm passes. A wall of 0.02 mm is
   therefore accepted, and it is **not safe to make**. Check the wall thickness for your material and process yourself.
-- **Set the sizes before you round upright edges.** After the upright edges of a block or a raised pad are rounded or chamfered, you cannot change
-  its length, width or height any more, nor the height of the part below it. The studio refuses the change and saves nothing; your part stays as
-  it was. This is a known bug. Go back to the revision before the rounding, change the size there and round the edges again. Edges around the
-  top face do not have this problem.
+- **Rounded and chamfered edges are chosen again after every change of a size**, by the rule that was used for them, for example "all upright
+  edges". The studio refuses the change and saves nothing in these cases:
+  - The rule now finds another number of edges, or none.
+  - The rule finds the same number of edges, but in another place. Example: the top edges of a tower are chamfered, and the block beside it
+    becomes higher than the tower. The chamfer would move to the block. The studio notices this only while FreeCAD still
+    knows at least one of the old edges, so look at the part after a change.
+  - You chose other edges for the rounding or chamfer yourself in FreeCAD. The studio would undo your work.
+  - The part was rounded before the studio saved the rule, and the change needs the edges to be chosen again.
+
+  The way out is always the same: go back to the revision before the rounding, change the size there, and round again.
+- **Very small roundings and chamfers are refused.** One that removes less than 0.01 % of the volume of the part is refused with "removed no
+  material". Example: 1 mm on the upright edges of a small pad on a large disc.
+- **The inside corners of a pocket cannot be rounded.** That adds material, and the studio expects a rounding to remove some, so it is refused with
+  the same words. Draw the pocket with rounded corners instead (a rounded rectangle; from CAD-IR 0.3 and the operations).
 - **Sizes that you linked yourself in FreeCAD** (with an expression): when a change would also move a linked size, the studio refuses it and names
   the size. Change such a part in FreeCAD, or remove the link.
 - **A later feature can cover an earlier one.** Example: a part has a round boss, and a step was added after it. If you make the step
