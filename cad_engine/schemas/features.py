@@ -28,6 +28,10 @@ EdgeSelector semantics (all against the solid the feature builds on)
 * ``face_normal``: every edge of the planar faces whose outward normal is
   ``normal`` and which lie at the extreme position along that normal (the top
   face for ``+Z``). Rims of holes in that face are edges of the face and match.
+* ``face``: every edge of the one planar face that the rule ``on`` matches (``FaceSelector``: ``max``, ``min`` or a
+  coordinate). No face or more than one is an error; ``face_normal`` takes all faces at the extreme position together.
+* ``loop``: a loop of that one face. ``outer`` is its outline. ``inner`` with a ``diameter`` is a round opening, such as
+  the rim of a hole; more than one of them is an error unless ``expected_count`` gives the number of edges.
 * ``bbox_corner``: every edge with an end vertex at the stated corner of the
   solid's bounding box (``min`` / ``max`` per axis).
 
@@ -287,8 +291,38 @@ class BBoxCornerSelector(_SelectorBase):
     z: Extreme
 
 
+class FaceEdgesSelector(_SelectorBase):
+    """Every edge of the one face that ``on`` matches."""
+
+    kind: Literal["face"]
+    on: FaceSelector
+
+
+class LoopSelector(_SelectorBase):
+    """The outline of the one face that ``on`` matches, or its round opening of ``diameter`` (mm)."""
+
+    kind: Literal["loop"]
+    on: FaceSelector
+    loop: Literal["outer", "inner"]
+    diameter: PositiveLength | None = Field(default=None, validate_default=True)
+
+    @field_validator("diameter")
+    @classmethod
+    def _diameter_of_inner(cls, value: float | None, info: ValidationInfo) -> float | None:  # fmt: skip
+        loop = info.data.get("loop")
+        if loop == "inner" and value is None:
+            raise PydanticCustomError("missing", "an inner loop needs its diameter")
+        if loop == "outer" and value is not None:
+            raise ValueError("the outer loop takes no diameter")
+        return value
+
+
 EdgeSelector = Annotated[
-    ParallelToAxisSelector | FaceNormalSelector | BBoxCornerSelector,
+    ParallelToAxisSelector
+    | FaceNormalSelector
+    | BBoxCornerSelector
+    | FaceEdgesSelector
+    | LoopSelector,
     Field(discriminator="kind"),
 ]
 

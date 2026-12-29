@@ -125,9 +125,22 @@ def _face_rule_ok(rule):
 
 
 def _edge_rule_ok(rule):
-    if not isinstance(rule, dict) or not all(isinstance(v, str) for v in rule.values()):
+    if not isinstance(rule, dict):
         return False
     kind = rule.get("kind")
+    if kind == "face":
+        return set(rule) == {"kind", "on"} and _face_rule_ok(rule["on"])
+    if kind == "loop":
+        if rule.get("loop") == "outer":
+            keys = {"kind", "on", "loop"}
+        else:
+            keys = {"kind", "on", "loop", "diameter"}
+            size = rule.get("diameter")
+            if rule.get("loop") != "inner" or not _is_number(size) or size <= 0:
+                return False
+        return set(rule) == keys and _face_rule_ok(rule["on"])
+    if not all(isinstance(v, str) for v in rule.values()):
+        return False
     if kind == "parallel_to_axis":
         return set(rule) == {"kind", "axis"} and rule["axis"] in ("X", "Y", "Z")
     if kind == "face_normal":

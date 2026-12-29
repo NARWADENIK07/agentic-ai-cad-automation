@@ -200,7 +200,9 @@ def _rule_checks(App, body, ctx):
         if any("Invalid" in o.State for o in (before, obj) if o is not None):
             continue
         if "edges" in rule:
-            found = _edge_names(_select_edges(before.Shape, rule["edges"], tol))
+            found = _edge_names(
+                _select_edges(before.Shape, rule["edges"], tol, obj.Name)
+            )
             right = len(set(found) & set(obj.Base[1]))
             ok = right == rule["count"] == len(obj.Base[1])
             checks.append(_check("edges_by_rule_" + obj.Name, "count", rule["count"], right, 0, "", ok))  # fmt: skip

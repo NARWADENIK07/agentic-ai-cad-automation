@@ -108,6 +108,17 @@ def _face(rule: dict[str, Any]) -> str:
     return f"the {rule['normal']} face at {_q(at['offset'])} mm"
 
 
+def _edges(selector: dict[str, Any]) -> str:
+    if selector.get("kind") == "face":
+        return f"all edges of {_face(selector['on'])}"
+    if selector.get("kind") == "loop":
+        if selector["loop"] == "outer":
+            return f"the outline of {_face(selector['on'])}"
+        many = "s" if (selector.get("expected_count") or 1) > 1 else ""
+        return f"the round opening{many} of diameter {_q(selector['diameter'])} mm in {_face(selector['on'])}"
+    return "the selected edges"
+
+
 def _where(params: dict[str, Any]) -> str:
     if params.get("on"):
         return _face(params["on"])
@@ -236,7 +247,7 @@ def describe(operation: str, params: dict[str, Any]) -> str:
         )
         return f"Drill {len(params['positions'])} holes of diameter {_q(params['diameter'])} mm, {depth}, at {pts} mm from the plate's lower-left corner."
     if operation in ("create_fillet", "create_chamfer"):
-        return f"Apply a {operation.removeprefix('create_')} to the selected edges."
+        return f"Apply a {operation.removeprefix('create_')} to {_edges(params.get('selector') or {})}."
     return f"Run {operation}."
 
 

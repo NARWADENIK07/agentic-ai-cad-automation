@@ -11,7 +11,12 @@ from .drilled import (
     _round_sketch,
     _shaped_hole,
 )
-from .edges import _check_edge_rules_apply, _select_edges, _store_edge_rule
+from .edges import (
+    _check_edge_rules_apply,
+    _check_loops,
+    _select_edges,
+    _store_edge_rule,
+)
 from .holes import _bore_inside, _measure_holes
 from .kept import _kept_checks, _stored_values
 from .patterns import _bore_checks, _pattern_checks, _whole_bores
@@ -206,7 +211,8 @@ def _dress_up(App, doc, params, ctx, kind):
             "INVALID_OPERATION", "A %s needs an existing solid; add a pad first." % kind
         )
     selector = params["selector"]
-    edges = _select_edges(tip.Shape, selector, ctx["linear_tol"])
+    _check_loops(App, tip.Shape, selector, ctx["linear_tol"], fid)
+    edges = _select_edges(tip.Shape, selector, ctx["linear_tol"], fid)
     expected = selector.get("expected_count")
     if not edges:
         raise _Failure(

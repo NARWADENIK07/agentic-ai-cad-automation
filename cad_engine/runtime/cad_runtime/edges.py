@@ -6,6 +6,7 @@ the pad changes. So a fillet or chamfer keeps the rule that chose its edges, and
 
 from .common import _Failure
 from .placement import (
+    _one_face,
     _planar_face_extreme,
     _rule_of,
     _solid_before,
@@ -22,6 +23,7 @@ _WAY_OUT = "Nothing was saved. Go back to the revision before the rounding, chan
 
 
 def _all_edges_of(faces, shape):
+    """Indices in ``shape`` of the edges of some faces or wires."""
     index = set()
     for face in faces:
         for edge in face.Edges:
@@ -31,8 +33,57 @@ def _all_edges_of(faces, shape):
     return index
 
 
-def _select_edges(shape, selector, tol):
-    """Resolve an EdgeSelector against ``shape``. Returns sorted 0-based edge indices."""
+def _is_round(wire, diameter, tol):
+    """True for a full circle of ``diameter``, also when it consists of several arcs."""
+    if not wire.isClosed():
+        return False
+    curves = [e.Curve for e in wire.Edges]
+    if any(type(c).__name__ != "Circle" for c in curves):
+        return False
+    center = curves[0].Center
+    return all(
+        abs(2.0 * c.Radius - diameter) <= tol and (c.Center - center).Length <= tol
+        for c in curves
+    )
+
+
+def _loops_of(face, selector, tol):
+    """The loops of a planar face that the selector names: its outline, or its round openings of one diameter."""
+    outline = face.OuterWire
+    if selector["loop"] == "outer":
+        return [outline]
+    inside = [w for w in face.Wires if not w.isSame(outline)]
+    return [w for w in inside if _is_round(w, selector["diameter"], tol)]
+
+
+def _check_loops(App, shape, selector, tol, owner):
+    """When the feature is made: one loop, or as many edges as the request itself says. Nothing is picked."""
+    if selector["kind"] != "loop" or selector["loop"] == "outer":
+        return
+    face, _ = _one_face(App, shape, selector["on"], tol, owner)
+    count = len(_loops_of(face, selector, tol))
+    if count == 0:
+        raise _Failure(
+            "INVALID_OPERATION",
+            "The face chosen for %r has no round inner loop of diameter %g mm."
+            % (owner, selector["diameter"]),
+            {"reason": "loop_not_found", "feature_id": owner, "matched": 0},
+        )
+    if count > 1 and selector.get("expected_count") is None:
+        raise _Failure(
+            "INVALID_OPERATION",
+            "The face chosen for %r has %d round inner loops of diameter %g mm, so none is picked. "
+            "To take them all, give their number of edges as expected_count."
+            % (owner, count, selector["diameter"]),
+            {"reason": "loop_not_unique", "feature_id": owner, "matched": count},
+        )
+
+
+def _select_edges(shape, selector, tol, owner=""):
+    """Resolve an EdgeSelector against ``shape``. Returns sorted 0-based edge indices.
+
+    ``face`` and ``loop`` raise when their face rule does not match exactly one face.
+    """
     import FreeCAD as App
     import Part
 
@@ -63,6 +114,14 @@ def _select_edges(shape, selector, tol):
         for i, edge in enumerate(shape.Edges):
             if any((v.Point - corner).Length <= tol for v in edge.Vertexes):
                 found.add(i)
+    elif kind == "face":
+        face, _ = _one_face(App, shape, selector["on"], tol, owner)
+        found = _all_edges_of([face], shape)
+    elif kind == "loop":
+        face, _ = _one_face(App, shape, selector["on"], tol, owner)
+        found = _all_edges_of(
+            _loops_of(face, selector, tol), shape
+        )  # a wire has Edges too
     else:
         raise _Failure("INVALID_PARAMETERS", "Unsupported edge selector.")
     return sorted(found)
@@ -87,7 +146,14 @@ def _check_edge_rules_apply(body, tol):
         if rule is None:
             continue
         before = _solid_before(body, obj)
-        found = _select_edges(before.Shape, rule["edges"], tol) if before else []
+        try:
+            found = (
+                _select_edges(before.Shape, rule["edges"], tol, obj.Name)
+                if before
+                else []
+            )
+        except _Failure:  # the rule does not even find its face
+            found = []
         if set(_edge_names(found)) != set(obj.Base[1]):
             raise _Failure(
                 "INVALID_OPERATION",
@@ -109,7 +175,12 @@ def _choose_edges_again(doc, before, obj, rule, tol):
                 {"reason": "edge_rule_missing", "feature_id": obj.Name},
             )  # fmt: skip
         return
-    found = _select_edges(before.Shape, rule["edges"], tol)
+    try:
+        found = _select_edges(before.Shape, rule["edges"], tol, obj.Name)
+    except _Failure as failure:  # no face, or more than one
+        raise _Failure(
+            failure.code, "%s %s" % (failure.message, _WAY_OUT), failure.details
+        )
     if len(found) != rule["count"]:
         raise _Failure(
             "INVALID_OPERATION",
