@@ -56,6 +56,10 @@ What does not work yet or has not been checked, in plain words. The security reg
 - **The checks at edges are tolerance checks, not a manufacturing check.** The studio refuses a hole with a counterbore, countersink or thread
   when it touches or crosses the edge of the part or the next hole. Any wall of more than 0.01 mm passes. A wall of 0.02 mm is
   therefore accepted, and it is **not safe to make**. Check the wall thickness for your material and process yourself.
+- **Set the sizes before you round upright edges.** After the upright edges of a block or a raised pad are rounded or chamfered, you cannot change
+  its length, width or height any more, nor the height of the part below it. The studio refuses the change and saves nothing; your part stays as
+  it was. This is a known bug. Go back to the revision before the rounding, change the size there and round the edges again. Edges around the
+  top face do not have this problem.
 - **Sizes that you linked yourself in FreeCAD** (with an expression): when a change would also move a linked size, the studio refuses it and names
   the size. Change such a part in FreeCAD, or remove the link.
 - **A later feature can cover an earlier one.** Example: a part has a round boss, and a step was added after it. If you make the step
