@@ -200,9 +200,36 @@ One ADR for each session (from D-090), accepted in chat before its contract text
 - Errors use the C2 codes and the C1/C11 envelopes; no secrets in logs; untrusted content stays data.
 - ADRs, CONTRACTS version, CODEMAP, PROGRESS with evidence, user docs and known limitations updated; committed and tagged (tag push with the owner's approval).
 
+**Checked on 2026-12-29, Linux, FreeCAD 1.1.4 (Snap); every number was run on this machine:**
+
+| Item | Evidence |
+|---|---|
+| Tests of section 6, no regressions | Real FreeCAD 631 passed + 1 known skip of 632; batching off and on 625 + 1 of 626 each; drawing 133 of 133 in each; pinned 111 (`~/cadstudio_f38_full_run_a246040/results.txt`). Without FreeCAD 4451 passed, 8 skipped, 3 expected failures. Test names against `9ee2b59`: 4572 then, 5127 now, none lost, one renamed |
+| Surface rule | The operations are workflow steps: `tests/unit/test_workflows.py`; the three parts run through the API in `tests/api/test_reference_parts_freecad.py` (4 tests). The agent part is F39 |
+| Real acceptance, measured in a new process | The same 4 tests, and the shaft, flange and enclosure with their changes in `tests/adapters` |
+| Window and browser | Window tests 5 of 5 runs, 11 tests each; Playwright 156 of 156; two browser tests on real FreeCAD, 1 passed each (15.4 s, 5.9 s) |
+| Lint, format, generated files | ruff, format, openapi, `api-schema.ts`, capability matrix, `schemas/cad_ir_0.3.json` current |
+| Error codes, secrets, untrusted content | C2 codes only; `tests/security` passed with the new operation names |
+| Documents | D-090 to D-096, contracts 1.57, CODEMAP, PROGRESS, user guide, known limitations, changelog |
+| CI | Green on `python`, `dependency-audit`, `clean-install`, push and pull request 18, `a246040` |
+| Not verified | Windows: no machine. The live add-on was not reinstalled |
+
 ## 8. Handoff
 
-Record in PROGRESS: evidence per platform (Linux, Windows), measured numbers named in section 6, open issues found, and which later features this unblocks (F39, F41, F45).
+Closed 2026-12-29. Results: PROGRESS, ledger row F38; decisions D-090 to D-096; contracts 1.57 (C5, C6, C8, C13, C14, C15, C18).
+
+- **Evidence is for Linux only.** Windows is not verified.
+- **For F39 (parts from text):** the target is CAD-IR 0.3, `PartIR` in `cad_ir/models/part.py`, translated by `cad_ir/translators/to_operations.py`. A null at any depth blocks its feature, also in an optional field. No operation has a default for a dimension, an angle or a direction. The chat makes none of the new shapes yet. "6 M8 holes" does not say tapped or clearance: F39 has to ask.
+- **Examples to start from:** `shaft_with_keyway.json`, `flange.json`, `enclosure.json` in `tests/fixtures/cad_ir/`, each with its list of operations. Their sizes were chosen for the tests.
+- **For F41 (STEP to an editable part):** the operations are `create_datum_plane`, `add_revolve`, `add_groove`, `add_linear_pattern`, `add_polar_pattern`, `add_mirror`, `add_boss`, `add_shell`, and `add_hole` with an entry or a thread. Not there: lofts, sweeps, tapered or two-sided pads, variable fillets.
+- **For F45 (parameters):** `modify_parameter` takes lengths only, not an angle, a count or a direction. The studio writes no FreeCAD expression (`test_no_expressions_freecad.py`); a change that moves another stored size is refused (`cad_runtime/kept.py`).
+- **Faces and edges by rule:** the rule is stored with the feature and applied again after every change. None, several or other matches refuse the change, and nothing is saved. Limit: the same number of edges in another place is accepted when FreeCAD lost all the old ones.
+- **Threads** are data and a tapping-drill bore, 12 coarse sizes. The note on the drill values must stay in the user documents and the tool descriptions (D-092).
+- **Sizes:** use `_exact_box` in `cad_runtime/validation.py`, never `optimalBoundingBox` directly: it raises on a shape without points. Drawings, assemblies and file conversion still use the plain box: F38-PLAIN-BOX (high, the next step). F38-BOX-ONCE is open (low).
+- **Live add-on:** the runtime changed. On this computer 26 of 41 files match; it has to be installed again before the live view works. The new operations are not drawn step by step in the window.
+- **Onshape:** the new operations answer `unsupported` with a reason.
+- **Helpers of the owner's runs,** git-ignored in `output/f38_work`: `freecad_suite.py` (full run), `web_run.py` (web build and Playwright), `addon.py` (check before and after the installation); the window tests use `output/f37_work/s2/gui_runs.py`. The first three are bound to `a246040` (`COMMIT` in `freecad_suite.py`).
+- **Unblocks:** F39, F41, F45 (their other dependencies stay).
 
 ## 9. Complexity and risks
 

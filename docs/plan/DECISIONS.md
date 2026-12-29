@@ -2134,4 +2134,6 @@ Status: **accepted by the owner in chat, 2026-12-29**, all three points · Date:
 
 **Shapes without points (corrected 2026-12-29).** FreeCAD's exact box raises for a null shape, a compound, solid, shell or wire of nothing, and for what is left when a cut takes everything; vertices, edges, wires and faces are fine. `_exact_box` gives back the plain box there, which is marked as not valid, as before D-096. Only changes of a value reached such a shape. `_exact_box` is the only place that asks FreeCAD for the exact box; a unit test keeps it so.
 
+**Result of the full run (2026-12-29, on `a246040`, Linux).** The exact box, the enclosure and the three workflows passed on real FreeCAD (31, 15 and 4 tests), the first two also with batching off and on; drawing tests 133 of 133 and pinned checks 111, unchanged.
+
 **Follow-up, not built.** The exact box could be read once for each step: a change now reads it for every feature before and after, and again for the result, so a feature that did not change is measured twice. That could save a part of the extra 0.3 s of the enclosure and 2.0 s of the plate with 100 rounded rims; how much has not been measured.

@@ -234,7 +234,7 @@
     },
     "F38": {
       "name": "More modelling tools",
-      "text": "New operations for flanges, shafts with keyways and enclosures.",
+      "text": "Builds flanges, shafts with keyways and enclosures from a workflow or a part file. The chat cannot make them yet.",
       "size": "XL"
     },
     "F39": {
@@ -368,20 +368,20 @@
       }
     ],
     "tests": {
-      "measured": "2026-12-28",
-      "on": "F37",
+      "measured": "2026-12-29",
+      "on": "F38",
       "items": [
         [
-          "4,169",
+          "4,451",
           "Python tests passed without FreeCAD"
         ],
         [
-          "323",
+          "631",
           "tests passed on real FreeCAD 1.1.4"
         ],
         [
-          "419",
-          "web tests passed (263 unit, 156 browser)"
+          "425",
+          "web tests passed (269 unit, 156 browser)"
         ]
       ]
     }
@@ -468,8 +468,12 @@
   },
   "problems": [
     {
+      "issue": "F38-PLAIN-BOX",
+      "text": "Some parts with rounded edges around a curve cannot be drawn or exported to IGES. In assemblies and STEP exports their size is reported too large."
+    },
+    {
       "issue": "F37-WINDOW-CRASH",
-      "text": "The FreeCAD window crashed once in 41 test windows while the studio drew in it. The cause is unknown."
+      "text": "The FreeCAD window crashed once in 56 test windows while the studio drew in it. The cause is unknown."
     },
     {
       "issue": "KILL-APPARMOR",
@@ -528,7 +532,6 @@
     {
       "text": "Chat builds only mounting plates, boxes and cylinders. Other shapes are refused.",
       "until": [
-        "F38",
         "F39"
       ]
     },

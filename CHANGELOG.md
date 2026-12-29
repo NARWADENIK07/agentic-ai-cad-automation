@@ -5,9 +5,15 @@ All notable changes to CAD Studio. Format: [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
-Contracts version 1.52.
+Contracts version 1.57.
 
 ### Added
+- New modeling operations: datum planes, revolve, groove, linear and polar patterns, mirror, bosses and shells; holes with a
+  counterbore, a countersink or a thread. A thread (M2 to M24, coarse) is a tapping-drill bore, not a modeled thread; the drill
+  values have not been checked against the ISO or DIN text. They work in workflows and in CAD-IR 0.3; the chat does not make them yet.
+- Sketches with lines and arcs, slots, rounded rectangles and construction lines. A sketch, pad or pocket can follow a face that is
+  chosen by a rule.
+- CAD-IR 0.3 describes such parts, for example a flange, a shaft with a keyway or an enclosure.
 - The chained steps of a plan or a drawing run in one FreeCAD process. Measured on one Linux computer: a test drawing 5.55 times
   faster, a plate in three steps 2.82 times. Exports, inspections and assemblies still start FreeCAD for each call.
 - The app says when FreeCAD could not be ended after a stop or a time limit and may still be running.
@@ -15,11 +21,16 @@ Contracts version 1.52.
   answer questions and read results. Their tools and their token cannot approve.
 
 ### Changed
+- The edges of a fillet or chamfer are chosen again by a stored rule after every change. A change is refused, and nothing is saved,
+  when the rule finds other edges, or when another size would change with it.
 - The live add-on must be installed again after this update (`python scripts/install_freecad_addon.py`); an older one is refused.
 - A hole through two flanges counts as two holes, each with its own depth. In a drawing, holes behind each other on one axis get
   one callout; the others are listed as skipped.
 
 ### Fixed
+- The size of a part with rounded edges that run around a curve was reported too large. Drawings, assemblies and file conversion
+  still have this fault: such a part cannot be drawn or exported to IGES.
+- A pad could not change after its upright edges were rounded or chamfered.
 - Two holes of one diameter on one axis with a gap between them were reported as one hole, with a depth that could include the
   gap, and drilling the second one was refused.
 - A new part gets the name that the request says ("named cover_a"). A name that is taken, not allowed or not clear is asked;
