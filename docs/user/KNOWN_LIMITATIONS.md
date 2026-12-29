@@ -72,6 +72,9 @@ What does not work yet or has not been checked, in plain words. The security reg
   number of rims in the request. If you later change the diameter of a hole whose rim was chosen by its diameter, the change is refused, because
   the rule no longer fits: go back to the revision before the rounding. The chat does not use these rules yet; they come from CAD-IR and
   the operations.
+- **"Top edges" and "all edges of the top face" are two different rules.** The older rule (`face_normal`) takes all faces at the greatest height
+  together and does not ask. It stays as it is, because saved plans use it. The new face rule (`face`) is the strict one: it must fit
+  exactly one face. It is the better choice for new plans.
 - **Very small roundings and chamfers are refused.** One that removes less than 0.01 % of the volume of the part is refused with "removed no
   material". Example: 1 mm on the upright edges of a small pad on a large disc.
 - **The inside corners of a pocket cannot be rounded.** That adds material, and the studio expects a rounding to remove some, so it is refused with

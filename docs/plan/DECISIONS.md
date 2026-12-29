@@ -2064,7 +2064,7 @@ Status: **accepted by the owner in chat, 2026-12-29**, all 7 points and the limi
 **Consequences.** Contracts 1.55, additive; no migration. The digest of the runtime changes, so the live add-on must be installed again after the feature. Not changed: a fillet or chamfer that removes less than 0.01 % of the volume, and one on the inside corners of a pocket, are refused with "removed no material". Windows is not verified.
 
 ## D-094 F38 session 3, second step: edges by one face and by a loop
-Status: **waiting for the owner's approval** · Date: 2026-12-29 · Feature: F38
+Status: **accepted by the owner in chat, 2026-12-29**, with all four choices (points 3, 4, 6 and 7) · Date: 2026-12-29 · Feature: F38
 
 **Context.** The spec (section 3, C) asks for selectors "by face (`FaceSelector`, all its edges) and by loop (outer loop, or inner loops with a diameter)". The owner's order in chat on 2026-12-29: a rule that matches nothing or more than one thing, or other edges than before after a change, is refused with a clear message, nothing is saved and nothing is guessed. The spec leaves the points below open.
 
