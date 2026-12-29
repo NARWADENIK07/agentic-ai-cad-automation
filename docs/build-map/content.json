@@ -381,7 +381,7 @@
         ],
         [
           "425",
-          "web tests passed on F38 (269 unit, 156 browser); not repeated, nothing they use changed"
+          "web tests passed on F38 (269 unit, 156 browser); not repeated, nothing they use changed. Also passed on this step: 2 browser tests on real FreeCAD"
         ]
       ]
     }
