@@ -2084,3 +2084,26 @@ Status: **accepted by the owner in chat, 2026-12-29**, with all four choices (po
 **Rejected.** Taking all openings of a diameter without a number: the owner's order says that more than one is refused. Choosing an opening by its position: not in the spec. Letting `face` take several faces at one height: that is `face_normal`.
 
 **Consequences.** Contracts 1.56, additive; no migration. The digest of the runtime changes. The live window accepts the new rules because the add-on uses the same runtime; this is not claimed until it is tested in a window. Onshape has no fillets or chamfers in this studio. Windows is not verified.
+
+## D-095 F38 session 3, third step: the shell
+Status: **waiting for the owner's approval** · Date: 2026-12-29 · Feature: F38
+
+**Context.** The spec asks for `add_shell` with the faces to open, the wall thickness and a direction that is always stated. The owner's order in chat: never FreeCAD's default direction; measure wall and cavity on the finished solid and compare them with a calculation of our own and with the request; refuse, saving nothing, when they differ, when the walls would meet or overlap, or when an opening rule finds nothing or more than one. Measured on FreeCAD 1.1.4, Linux, block 60 x 40 x 20 mm, top open: with a wall of 20 mm FreeCAD reports "Up-to-date" and leaves a broken body of 41143 mm³; with 30 mm it reports the same and the broken body is 30 mm high.
+
+**Decision.**
+1. **Request.** `{feature_id, open_faces: 1 to 6 FaceSelector, thickness, direction: inward | outward}`, no defaults. Every rule finds exactly one face (`face_not_found`, `face_not_unique`) and all of them another one (`face_twice`).
+2. **Direction.** `inward` keeps the outer size. `outward` keeps the part as the cavity and grows it by the thickness, not at an opening. The runtime always sets FreeCAD's direction itself. The plan text says which one and what it does.
+3. **Corners stay sharp** (FreeCAD's join "Intersection"). FreeCAD's default rounds them, which would add a radius that nobody asked for.
+4. **A second calculation.** Our own code offsets every kept face, fills the edges and corners, and compares the whole solid with FreeCAD's (volume of the difference at most 0.01 % of the wall). Also compared: outer size and wall behind every kept face (0.01 mm), cavity volume (0.01 %), one valid solid. The wall is measured along the normal at one point of each kept face; the comparison of the whole solid covers the rest.
+5. **Meet or overlap** (`walls_meet`) is found before FreeCAD's feature is made: with a wall that is 0.005 mm thicker, a kept face has no wall of its own any more, an opening is closed, the solid falls into pieces, or the walls of two faces that are not neighbours touch. So a hole 3 mm from a side is refused with a wall of 2 mm. More than about 0.01 mm of room passes; that is a tolerance check, not a manufacturing check.
+6. **Only what can be checked** (`CAPABILITY_UNSUPPORTED`, `shell_not_checkable`): flat faces, cylinders, whole cones without a tip, balls cut flat at both ends, and round rims square to their axis. Refused by name: other surfaces, a corner of more than three flat faces, an outward shell with a flat wall that leans over an opening. Roundings can be added after the shell. FreeCAD itself fails on a ball with a round closed end. Cones and balls were added because the owner asked for a test with them.
+7. **After a change** the openings are chosen again by their stored rules and the shell is measured again. A rule that fits nothing, more than one face or another face than now is refused, and so are openings changed by hand; the message gives the way out. `modify_parameter` takes `thickness`; the direction cannot be changed.
+8. **The outer size is read with FreeCAD's exact box** (`optimalBoundingBox`) for both solids. The plain box was 10 to 15 mm too large for our own solid when a flat rim is stored as a general surface, and good parts were refused (approved by the owner in chat, 2026-12-29).
+
+**Proof.** Every volume in the tests is worked out by hand. Each safeguard was switched off in a scratch copy: its own tests failed. With a wall made 0.05 mm too thick, all tests with a hand volume fail, with the checks of the studio on and also with them blind.
+
+**Limits.** A person who changes the thickness or the direction in FreeCAD gives the part new stored values; the studio takes them as they are.
+
+**Rejected.** Trusting FreeCAD's state or its validity check alone: a wall of 19.9 mm around almost nothing is valid, and a wrong direction is valid too. Letting FreeCAD round the outer corners. Accepting shapes that our own calculation does not know.
+
+**Consequences.** Contracts 1.57, additive; no migration. CAD-IR 0.3 gets the type `shell`. The digest of the runtime changes, so the live add-on must be installed again after the feature. Not implemented for Onshape in this studio. Windows is not verified.

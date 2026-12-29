@@ -224,7 +224,7 @@ pass means only that this check passed. Deactivate a pack to stop using it; to u
 
 ## Workflows and batches
 
-A step can also be a pattern, a mirror, a boss, or a hole with a counterbore, a countersink or a thread. A hole for a thread is a
+A step can also be a shell (the part is hollowed out; you always say whether the wall goes inward or outward), a pattern, a mirror, a boss, or a hole with a counterbore, a countersink or a thread. A hole for a thread is a
 **tapping-drill hole, not a modeled thread**, see Known limitations. The drill values agree with FreeCAD's table, a Hartner
 drill poster naming DIN 336 and AMESweb, and have not been checked against the ISO or DIN text. The checks at edges are
 tolerance checks, not a manufacturing check: a wall of 0.02 mm passes and is not safe to make (see Known limitations).

@@ -75,6 +75,18 @@ What does not work yet or has not been checked, in plain words. The security reg
 - **"Top edges" and "all edges of the top face" are two different rules.** The older rule (`face_normal`) takes all faces at the greatest height
   together and does not ask. It stays as it is, because saved plans use it. The new face rule (`face`) is the strict one: it must fit
   exactly one face. It is the better choice for new plans.
+- **A shell as thick as the part: FreeCAD reports success and leaves a broken body.** Example: a block 60 x 40 x 20 mm, open at the top, with
+  a wall of 20 mm. The studio does not rely on that report. It calculates the walls itself, measures the wall, the cavity and the outer size on the
+  finished part, and refuses such a shell. Nothing is saved. If you make a shell directly in FreeCAD, check it yourself.
+- **Shells** always need a direction. Inward keeps the outer size; outward makes the part bigger by the wall. Walls that would meet or overlap
+  anywhere are refused, also when a hole is closer to a side than two walls. Room of more than about 0.01 mm passes; that is a tolerance check,
+  **not a manufacturing check**. Inner and outer corners are sharp.
+- **Not every shape can get a shell.** The studio can check flat faces, cylinders, cones without a tip and balls that are cut flat at both ends.
+  It refuses other shapes, for example a part whose top edges are already rounded. Add roundings after the shell. The chat does not make
+  shells yet; they come from CAD-IR 0.3 and the operations.
+- **A shell after a change:** the openings are found again by their rule. If the rule fits no face, more than one, or another face than before, the
+  change is refused. Go back to the revision before the shell, change the size there, and add the shell again. The direction cannot be
+  changed afterwards.
 - **Very small roundings and chamfers are refused.** One that removes less than 0.01 % of the volume of the part is refused with "removed no
   material". Example: 1 mm on the upright edges of a small pad on a large disc.
 - **The inside corners of a pocket cannot be rounded.** That adds material, and the studio expects a rounding to remove some, so it is refused with
