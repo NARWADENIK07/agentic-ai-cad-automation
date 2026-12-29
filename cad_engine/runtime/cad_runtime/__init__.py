@@ -11,6 +11,7 @@ MODULES = (
     "validation",
     "primitives",
     "placement",
+    "edges",
     "sketch",
     "planes",
     "turned",

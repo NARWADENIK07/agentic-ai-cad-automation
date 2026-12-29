@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 
 import pytest
@@ -260,6 +261,47 @@ def test_a_stored_rule_from_a_strange_document_is_refused(text) -> None:
     with pytest.raises(rt._Failure) as info:
         rt._rule_of(Stored(text))
     assert info.value.details == {"reason": "rule_unreadable", "feature_id": "b"}
+
+
+UPRIGHT_RULE = {"edges": {"kind": "parallel_to_axis", "axis": "Z"}, "count": 4}
+
+
+@pytest.mark.parametrize(
+    "type_id, rule",
+    [
+        ("PartDesign::Fillet", {"edges": {"kind": "parallel_to_axis", "axis": "Z"}}),
+        ("PartDesign::Fillet", {**UPRIGHT_RULE, "count": 0}),
+        ("PartDesign::Fillet", {**UPRIGHT_RULE, "count": True}),
+        ("PartDesign::Fillet", {**UPRIGHT_RULE, "run": "x"}),
+        ("PartDesign::Fillet", {**UPRIGHT_RULE, "edges": ["Edge1"]}),
+        ("PartDesign::Fillet", {**UPRIGHT_RULE, "edges": {"kind": "parallel_to_axis", "axis": "Q"}}),
+        ("PartDesign::Fillet", {**UPRIGHT_RULE, "edges": {"kind": ["face_normal"], "normal": "+Z"}}),
+        ("PartDesign::Fillet", {**UPRIGHT_RULE, "edges": {"kind": "bbox_corner", "x": "min", "y": "min"}}),
+        ("PartDesign::Fillet", {"on": {"normal": "+Z", "at": "max"}}),
+        ("PartDesign::Pad", UPRIGHT_RULE),
+    ],
+)  # fmt: skip
+def test_a_strange_edge_rule_is_refused(type_id, rule) -> None:
+    stored = Stored(json.dumps(rule))
+    stored.TypeId = type_id
+    with pytest.raises(rt._Failure) as info:
+        rt._rule_of(stored)
+    assert info.value.details == {"reason": "rule_unreadable", "feature_id": "b"}
+
+
+@pytest.mark.parametrize("type_id", ["PartDesign::Fillet", "PartDesign::Chamfer"])
+@pytest.mark.parametrize(
+    "edges",
+    [
+        {"kind": "parallel_to_axis", "axis": "Z"},
+        {"kind": "face_normal", "normal": "-X"},
+        {"kind": "bbox_corner", "x": "min", "y": "max", "z": "min"},
+    ],
+)
+def test_an_edge_rule_is_read(type_id, edges) -> None:
+    stored = Stored(json.dumps({"edges": edges, "count": 3}))
+    stored.TypeId = type_id
+    assert rt._rule_of(stored) == {"edges": edges, "count": 3}
 
 
 def test_a_stored_rule_is_read_and_none_is_none() -> None:

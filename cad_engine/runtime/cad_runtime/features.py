@@ -11,6 +11,7 @@ from .drilled import (
     _round_sketch,
     _shaped_hole,
 )
+from .edges import _check_edge_rules_apply, _select_edges, _store_edge_rule
 from .holes import _bore_inside, _measure_holes
 from .kept import _kept_checks, _stored_values
 from .patterns import _bore_checks, _pattern_checks, _whole_bores
@@ -61,8 +62,6 @@ _HOLE_LENGTHS = {
 _SPACINGS = {"spacing": "Offset", "spacing_2": "Offset2"}
 
 _POSITIVE_ONLY = ("Distance", "Radius", "Diameter")
-
-_AXES = {"X": (1, 0, 0), "Y": (0, 1, 0), "Z": (0, 0, 1)}
 
 
 def _op_add_hole(App, doc, params, ctx):
@@ -195,53 +194,6 @@ def _op_add_hole(App, doc, params, ctx):
     return data
 
 
-def _all_edges_of(faces, shape):
-    index = set()
-    for face in faces:
-        for edge in face.Edges:
-            for i, e in enumerate(shape.Edges):
-                if e.isSame(edge):
-                    index.add(i)
-    return index
-
-
-def _select_edges(shape, selector, tol):
-    """Resolve an EdgeSelector against ``shape``. Returns sorted 0-based edge indices."""
-    import FreeCAD as App
-    import Part
-
-    V = App.Vector
-    kind = selector["kind"]
-    found = set()
-    if kind == "parallel_to_axis":
-        axis = V(*_AXES[selector["axis"]])
-        for i, edge in enumerate(shape.Edges):
-            if type(edge.Curve).__name__ != "Line" or len(edge.Vertexes) != 2:
-                continue
-            if any(edge.isSeam(f) for f in shape.ancestorsOfType(edge, Part.Face)):
-                continue  # a cylinder's seam line is a parametrisation artefact, not an edge
-            d = edge.Vertexes[1].Point - edge.Vertexes[0].Point
-            if d.Length > 1e-9 and abs(d.dot(axis)) / d.Length > 1.0 - 1e-9:
-                found.add(i)
-    elif kind == "face_normal":
-        sign = 1.0 if selector["normal"][0] == "+" else -1.0
-        direction = V(*_AXES[selector["normal"][1]]) * sign
-        found = _all_edges_of(_planar_face_extreme(shape, direction, tol), shape)
-    elif kind == "bbox_corner":
-        box = shape.BoundBox
-        corner = V(
-            box.XMin if selector["x"] == "min" else box.XMax,
-            box.YMin if selector["y"] == "min" else box.YMax,
-            box.ZMin if selector["z"] == "min" else box.ZMax,
-        )
-        for i, edge in enumerate(shape.Edges):
-            if any((v.Point - corner).Length <= tol for v in edge.Vertexes):
-                found.add(i)
-    else:
-        raise _Failure("INVALID_PARAMETERS", "Unsupported edge selector.")
-    return sorted(found)
-
-
 def _dress_up(App, doc, params, ctx, kind):
     body = _get_body(doc)
     fid = params["feature_id"]
@@ -276,6 +228,7 @@ def _dress_up(App, doc, params, ctx, kind):
         feature.Radius = params["radius"]
     else:
         feature.Size = params["size"]
+    _store_edge_rule(feature, selector, len(edges))
     doc.recompute()
 
     state = list(feature.State)
@@ -567,6 +520,7 @@ def _op_modify_parameter(App, doc, params, ctx):
     if positive and value <= 0:
         raise _Failure("INVALID_PARAMETERS", "Parameter %r must be positive." % name)
 
+    _check_edge_rules_apply(body, ctx["linear_tol"])
     before = _fingerprints(body)
     bores = _whole_bores(App, body, ctx["linear_tol"])
     stored = _stored_values(body)

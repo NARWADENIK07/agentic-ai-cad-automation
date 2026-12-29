@@ -3,6 +3,7 @@
 import math
 
 from .common import _Failure
+from .edges import _DRESSED, _choose_edges_again, _edge_names, _select_edges
 from .placement import (
     _axis_vector,
     _face_name,
@@ -136,7 +137,7 @@ def _wanted_place(App, body, obj, rule, tol):
 
 
 def _follow_rules(App, doc, body, ctx):
-    """Apply every stored face rule again, in the order of the body, after something changed (D-090 point 1).
+    """Apply every stored face or edge rule again, in the order of the body, after something changed (D-090 point 1).
 
     A rule that now matches no face or more than one raises ``_Failure``: nothing is picked and nothing is saved.
     Returns ``[{feature_id, normal, from_mm, to_mm}]`` of the planes that moved.
@@ -144,11 +145,15 @@ def _follow_rules(App, doc, body, ctx):
     tol, moved = ctx["linear_tol"], []
     for obj in list(body.Group):
         rule = _rule_of(obj)
-        if rule is None:
+        dressed = obj.TypeId in _DRESSED
+        if rule is None and not dressed:
             continue
         before = _solid_before(body, obj)
         if before is not None and "Invalid" in before.State:
             break  # the feature before it failed: the state check reports that one
+        if dressed:
+            _choose_edges_again(doc, before, obj, rule, tol)
+            continue
         (base, face), at, want = _wanted_place(App, body, obj, rule, tol)
         if "up_to" in rule:
             distance, _ = _aim_at_face(
@@ -185,7 +190,7 @@ def _follow_rules(App, doc, body, ctx):
 
 
 def _rule_checks(App, body, ctx):
-    """One check for each feature with a face rule: it is, or ends, where its rule says. Measured at the end."""
+    """One check for each feature with a stored rule: it is, or ends, where the rule says, or has its edges."""
     tol, checks = ctx["linear_tol"], []
     for obj in body.Group:
         rule = _rule_of(obj)
@@ -193,6 +198,12 @@ def _rule_checks(App, body, ctx):
             continue
         before = _solid_before(body, obj)
         if any("Invalid" in o.State for o in (before, obj) if o is not None):
+            continue
+        if "edges" in rule:
+            found = _edge_names(_select_edges(before.Shape, rule["edges"], tol))
+            right = len(set(found) & set(obj.Base[1]))
+            ok = right == rule["count"] == len(obj.Base[1])
+            checks.append(_check("edges_by_rule_" + obj.Name, "count", rule["count"], right, 0, "", ok))  # fmt: skip
             continue
         _, _, want = _wanted_place(App, body, obj, rule, tol)
         if "up_to" in rule:

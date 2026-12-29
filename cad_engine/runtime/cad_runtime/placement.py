@@ -124,6 +124,21 @@ def _face_rule_ok(rule):
     return place and rule["normal"] in ("+X", "-X", "+Y", "-Y", "+Z", "-Z")
 
 
+def _edge_rule_ok(rule):
+    if not isinstance(rule, dict) or not all(isinstance(v, str) for v in rule.values()):
+        return False
+    kind = rule.get("kind")
+    if kind == "parallel_to_axis":
+        return set(rule) == {"kind", "axis"} and rule["axis"] in ("X", "Y", "Z")
+    if kind == "face_normal":
+        names = ("+X", "-X", "+Y", "-Y", "+Z", "-Z")
+        return set(rule) == {"kind", "normal"} and rule["normal"] in names
+    if kind == "bbox_corner":
+        ends = [rule.get(k) in ("min", "max") for k in "xyz"]
+        return set(rule) == {"kind", "x", "y", "z"} and all(ends)
+    return False
+
+
 def _rule_of(obj):
     """The stored rule of ``obj`` or None. A document may come from anywhere, so its content is checked."""
     text = getattr(obj, _RULE_PROPERTY, "")
@@ -133,7 +148,12 @@ def _rule_of(obj):
         rule = json.loads(text) if isinstance(text, str) and len(text) < 500 else None
     except ValueError:
         rule = None
-    if isinstance(rule, dict):
+    dressed = getattr(obj, "TypeId", "") in ("PartDesign::Fillet", "PartDesign::Chamfer")  # fmt: skip
+    if isinstance(rule, dict) and dressed:
+        if set(rule) == {"edges", "count"} and _edge_rule_ok(rule["edges"]):
+            if type(rule["count"]) is int and 1 <= rule["count"] <= 1_000_000:
+                return rule
+    elif isinstance(rule, dict):
         if set(rule) == {"on"} and _face_rule_ok(rule["on"]):
             return rule
         if set(rule) == {"on", "offset"}:
@@ -144,7 +164,7 @@ def _rule_of(obj):
                 return rule
     raise _Failure(
         "INVALID_OPERATION",
-        "The stored face rule of %r cannot be read." % obj.Name,
+        "The stored rule of %r cannot be read." % obj.Name,
         {"reason": "rule_unreadable", "feature_id": obj.Name},
     )
 
