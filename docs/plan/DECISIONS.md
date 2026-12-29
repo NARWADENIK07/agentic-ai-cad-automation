@@ -2109,7 +2109,9 @@ Status: **accepted by the owner in chat, 2026-12-29**: corners (point 3), overla
 **Consequences.** Contracts 1.57, additive; no migration. CAD-IR 0.3 gets the type `shell`. The digest of the runtime changes, so the live add-on must be installed again after the feature. Not implemented for Onshape in this studio. Windows is not verified.
 
 ## D-096 F38 session 3, fourth step: the enclosure and the reference parts as workflows
-Status: **waiting for the owner's approval** · Date: 2026-12-29 · Feature: F38 · Work stopped at the first failed real FreeCAD test
+Status: **accepted by the owner in chat, 2026-12-29**, all three points · Date: 2026-12-29 · Feature: F38
+
+**Conditions of the owner.** Tests with rounded parts first, failing on the plain box and passing on the exact one. Measure the time; much slower means stop and ask; no time limit changes. A read-only trial on a rounded part for drawings, assemblies and file conversion before they become an open issue, with its severity set from the result. The pinned drawing checks and the drawing tests stay unchanged.
 
 **Context.** The spec asks for an enclosure with bosses and fillets as the third reference part, and for each reference part as a workflow through the API with real FreeCAD. Dimensions are chosen for the test, not a standard part: 100 x 70 x 40 mm, wall 2.5 mm, upright edges 6 mm, bottom edge 1.5 mm, four bosses 8 x 25 mm with holes of 3.4 mm.
 

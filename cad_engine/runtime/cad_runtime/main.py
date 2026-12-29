@@ -25,7 +25,7 @@ from .documents import _close_document
 from .modeling import _apply_modeling, _check_modeling, _start_modeling
 from .primitives import HANDLERS
 from .registry import MODEL_HANDLERS
-from .validation import validate_object
+from .validation import _exact_box, validate_object
 
 
 def _run_modeling(App, request, response_path):
@@ -158,7 +158,7 @@ def run(request_path):
             return
         os.makedirs(os.path.dirname(document_path), exist_ok=True)
         doc.saveAs(document_path)
-        box = obj.Shape.BoundBox
+        box = _exact_box(obj.Shape)
         _write_response(
             response_path,
             {

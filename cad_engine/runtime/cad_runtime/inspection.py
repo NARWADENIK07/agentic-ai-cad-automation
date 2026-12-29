@@ -16,7 +16,7 @@ from .sketch import (
     _solver_status,
 )
 from .turned import _turn_summary
-from .validation import _check, _report
+from .validation import _check, _exact_box, _report
 
 
 _TYPE_NAMES = {
@@ -146,7 +146,7 @@ def _inspect_imported(doc, provenance):
     shape = obj.Shape if obj is not None else None
     if shape is None or shape.isNull() or not shape.Solids:
         raise _Failure("NOT_FOUND", "The imported document holds no solid.")
-    facts = _shape_facts(shape)
+    facts = _shape_facts(shape, _exact_box(shape))
     checks = [
         _check(
             "solid_count",
@@ -212,7 +212,7 @@ def _op_inspect_document(App, doc, params, ctx):
         "holes": [],
     }
     if shape is not None:
-        box = shape.BoundBox
+        box = _exact_box(shape)
         body_info.update(
             solid_count=len(shape.Solids),
             volume_mm3=shape.Volume,
@@ -304,7 +304,7 @@ def _op_inspect_shape(App, doc, params, ctx):
             {"reason": "multi_solid", "solids_found": count},
         )
     shape = roots[0].Shape
-    box = shape.BoundBox
+    box = _exact_box(shape)
     valid = bool(shape.isValid())
     return {
         "body": {
@@ -327,8 +327,9 @@ def _op_inspect_shape(App, doc, params, ctx):
     }
 
 
-def _shape_facts(shape):
-    box = shape.BoundBox
+def _shape_facts(shape, box=None):
+    """Size, volume and solids of ``shape``; without ``box``, file conversion still reads the plain one (D-096)."""
+    box = box or shape.BoundBox
     return {
         "bbox_mm": {
             "min": [box.XMin, box.YMin, box.ZMin],

@@ -41,7 +41,7 @@ from .sketch import (
     _solver_status,
     _volume,
 )
-from .validation import _check, _report
+from .validation import _check, _exact_box, _report
 
 
 # ---------------------------------------------------- features (F04)
@@ -101,7 +101,8 @@ def _op_add_hole(App, doc, params, ctx):
         if not faces:
             raise _Failure("INVALID_OPERATION", "The part has no planar %s face (normal %sZ)."
                            % (placement["face"], "+" if top else "-"))  # fmt: skip
-        plane, offset = "XY", (shape.BoundBox.ZMax if top else shape.BoundBox.ZMin)
+        box = _exact_box(shape)
+        plane, offset = "XY", (box.ZMax if top else box.ZMin)
         reverse = reverse != (not top)
         where = {"plane": plane, "plane_offset": offset}
     else:
@@ -277,7 +278,7 @@ def _dress_up(App, doc, params, ctx, kind):
             "Geometry validation failed.",
             {"validation": report},
         )
-    box = after.BoundBox
+    box = _exact_box(after)
     return {
         "feature_id": fid,
         "feature_type": kind,
@@ -307,7 +308,7 @@ def _fingerprints(body):
         if shape is None or shape.isNull():
             out[obj.Name] = None
             continue
-        box = shape.BoundBox
+        box = _exact_box(shape)
         volume = shape.Volume if shape.Solids else 0.0
         out[obj.Name] = (
             volume,
@@ -660,7 +661,7 @@ def _op_modify_parameter(App, doc, params, ctx):
             ctx["warnings"].append(
                 {"code": "HOLE_END_CHANGED", "message": _end_changed(cut, now)}
             )
-    box = shape.BoundBox
+    box = _exact_box(shape)
     result = {
         "feature_id": obj.Name,
         "feature_type": "parameter_change",

@@ -12,6 +12,7 @@ from .placement import (
     _solid_before,
     _store_rule,
 )
+from .validation import _exact_box
 
 
 _AXES = {"X": (1, 0, 0), "Y": (0, 1, 0), "Z": (0, 0, 1)}
@@ -105,7 +106,7 @@ def _select_edges(shape, selector, tol, owner=""):
         direction = V(*_AXES[selector["normal"][1]]) * sign
         found = _all_edges_of(_planar_face_extreme(shape, direction, tol), shape)
     elif kind == "bbox_corner":
-        box = shape.BoundBox
+        box = _exact_box(shape)
         corner = V(
             box.XMin if selector["x"] == "min" else box.XMax,
             box.YMin if selector["y"] == "min" else box.YMax,

@@ -15,7 +15,7 @@ from .sketch import (
     _looks_away,
     _op_create_sketch,
 )
-from .validation import _check, _report
+from .validation import _check, _exact_box, _report
 
 
 _KIND_PROPERTY = "CADStudioKind"
@@ -486,7 +486,7 @@ def _shaped_hole(App, doc, params, ctx, where, reverse):
             "Geometry validation failed.",
             {"validation": report},
         )
-    box = after.BoundBox
+    box = _exact_box(after)
     result = {
         "feature_id": fid,
         "feature_type": "hole",

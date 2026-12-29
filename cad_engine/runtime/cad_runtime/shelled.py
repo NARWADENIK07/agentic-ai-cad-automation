@@ -10,7 +10,7 @@ import math
 from .common import _Failure
 from .placement import _face_name, _one_face, _rule_of, _solid_before, _store_rule
 from .sketch import _body_solid, _get_body
-from .validation import _check, _report
+from .validation import _check, _exact_box, _report
 
 
 _SHELL = "PartDesign::Thickness"
@@ -421,7 +421,7 @@ def _shell_checks(base, solid, hand, thickness, inward, ctx, suffix=""):
     side, reach = (-1.0 if inward else 1.0), base.BoundBox.DiagonalLength + thickness
     walls = [_wall_at(Part, solid, place, side, reach) for place in places]
     # the plain ``BoundBox`` can be many mm too large, for example with a flat rim stored as a general surface
-    a, b = (s.optimalBoundingBox(False, False) for s in (solid, base if inward else base.fuse(wall)))  # fmt: skip
+    a, b = (_exact_box(s) for s in (solid, base if inward else base.fuse(wall)))  # fmt: skip
     aside = max(abs(getattr(a, k) - getattr(b, k)) for k in ("XMin", "XMax", "YMin", "YMax", "ZMin", "ZMax"))  # fmt: skip
     hollow = base.cut(solid).Volume  # what is empty inside the earlier part
     wrong = solid.cut(wall).Volume + wall.cut(solid).Volume
@@ -499,7 +499,7 @@ def _op_add_shell(App, doc, params, ctx):
             {"validation": report},
         )
     after = _body_solid(body)
-    box = after.BoundBox
+    box = _exact_box(after)
     return {
         "feature_id": fid,
         "feature_type": "shell",

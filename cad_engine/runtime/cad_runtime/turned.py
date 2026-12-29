@@ -10,7 +10,7 @@ from .sketch import (
     _profile_of,
     _require_solved_sketch,
 )
-from .validation import _check, _report
+from .validation import _check, _exact_box, _report
 
 
 _TURN_AXES = {"sketch_x": "H_Axis", "sketch_y": "V_Axis", "construction_line": "Axis0"}
@@ -116,7 +116,7 @@ def _turn(App, doc, params, ctx, kind):
             "Geometry validation failed.",
             {"validation": report},
         )
-    box = after.BoundBox
+    box = _exact_box(after)
     return {
         "feature_id": fid,
         "feature_type": kind,

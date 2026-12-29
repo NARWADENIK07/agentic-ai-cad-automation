@@ -4,6 +4,15 @@
 # --------------------------------------------------------------- validator
 
 
+def _exact_box(shape):
+    """The outer box of ``shape`` for every size that is reported, compared or used to place something (D-096).
+
+    FreeCAD's plain ``BoundBox`` can be off by many mm on ring and free-form surfaces, mostly too large. Where a length
+    only has to be long enough, the plain one stays: this one takes some milliseconds for each such face.
+    """
+    return shape.optimalBoundingBox(False, False)
+
+
 def _check(check_id, kind, expected, measured, tolerance, unit, passed, message=""):
     return {
         "id": check_id,
@@ -48,7 +57,9 @@ def validate_object(doc, obj, expectation, linear_tol, volume_rel):
         checks.append(_check("shape_valid", "state", True, valid, None, "", valid))
         solids = len(shape.Solids)
         checks.append(_check("solid_count", "count", 1, solids, 0, "", solids == 1))
-        box = shape.BoundBox
+        box = (
+            shape.BoundBox
+        )  # primitives only: it is exact for a box, cylinder, cone and ball
         for axis, measured, want in zip(
             ("x", "y", "z"),
             (box.XLength, box.YLength, box.ZLength),

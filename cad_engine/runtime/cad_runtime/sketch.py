@@ -11,7 +11,7 @@ from .placement import (
     _rule_of,
     _store_rule,
 )
-from .validation import _check, _report
+from .validation import _check, _exact_box, _report
 
 
 _PLANE_ROLES = {"XY": "XY_Plane", "XZ": "XZ_Plane", "YZ": "YZ_Plane"}
@@ -573,7 +573,7 @@ def _aim_at_face(App, sk, coordinate, rule, owner, tol):
 
 def _reach(App, feature, rule):
     """Where the material of ``feature`` ends (mm on the axis of ``rule``), measured on its own shape."""
-    box = feature.AddSubShape.BoundBox
+    box = _exact_box(feature.AddSubShape)
     axis = rule["up_to"]["normal"][1]
     ends = {"X": (box.XMin, box.XMax), "Y": (box.YMin, box.YMax), "Z": (box.ZMin, box.ZMax)}  # fmt: skip
     return ends[axis][1 if rule["side"] > 0 else 0]
@@ -750,7 +750,7 @@ def _extrude(App, doc, params, ctx, kind):
             "Geometry validation failed.",
             {"validation": report},
         )
-    box = shape.BoundBox
+    box = _exact_box(shape)
     return {
         "feature_id": params["feature_id"],
         "feature_type": kind,

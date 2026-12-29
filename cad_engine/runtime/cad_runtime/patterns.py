@@ -24,7 +24,7 @@ from .drilled import (
 from .holes import _measure_holes
 from .sketch import _PLANE_ROLES, _get_body, _profile_of, _resolve_plane
 from .turned import _turn_axis, _turn_summary
-from .validation import _check, _report
+from .validation import _check, _exact_box, _report
 
 
 _PATTERN_TYPES = {
@@ -558,7 +558,7 @@ def _repeat(App, doc, params, ctx, type_id, spec, setup):
         )
     checks += _copy_checks(App, doc, body, feature, spec, ctx)
     shape = body.Shape
-    box = shape.BoundBox
+    box = _exact_box(shape)
     return {
         "feature_id": fid,
         "feature_type": _PATTERN_TYPES[type_id],
