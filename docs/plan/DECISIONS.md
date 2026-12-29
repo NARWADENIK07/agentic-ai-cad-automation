@@ -2160,7 +2160,7 @@ Status: **accepted by the owner in chat, 2026-12-29: option B, and points 2 and 
 **Options.** All use `_exact_box`, leave STL on the box of the mesh, and change no tolerance or time limit.
 
 - **A. Exact box at points 1 to 6, read each time.** Smallest change, five places. Drawing with section, detail and three files: block 10.0 s; plate with 16 holes and rounded edges 26.3 s (the same plate with sharp edges: 6.2 s).
-- **B. As A, but a drawing step reads the box of the same shape once, and cuts the half for a section once.** Block 7.7 s, plate 13.1 s, with the same DXF files as A. About 25 more lines. Risk: a kept box must never be used for a changed shape; FreeCAD's own "same shape" test decides, and a test must prove it.
+- **B. As A, but a drawing step reads the box of the same shape once, and cuts the half for a section once.** Block 8.3 s, plate 14.0 s, with the same DXF files as A. About 25 more lines. Risk: a kept box must never be used for a changed shape; FreeCAD's own "same shape" test decides, and a test must prove it.
 - **C. Only what is refused today: points 1 and 2, and IGES.** Same drawing time as A or B. STEP, preview and assemblies keep reporting wrong sizes, so the open issue stays half open. The least to test again.
 
 Rejected: a wider tolerance. It would accept wrong drawings, and the error depends on the shape (0.99 mm on the block, 24.7 mm on a rounded disc of 300 mm).
