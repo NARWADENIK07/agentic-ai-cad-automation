@@ -6,7 +6,12 @@ import os
 from .common import ASSEMBLY_NAME, _Failure, _part_path, _sha256_file
 from .documents import _open_document
 from .inspection import _component_root
-from .validation import _check, _recompute_check, _report
+from .validation import _check, _exact_box, _recompute_check, _report
+
+
+# Two parts are far apart only when their boxes leave a gap of more than this (mm). It has to be larger than the error
+# of the exact box: at most 0.0000001 mm where the size can be calculated by hand (D-097).
+_FAR_APART_MM = 0.01
 
 
 # ----------------------------------------------------------- assemblies (F23)
@@ -376,7 +381,7 @@ def _component_rows(asm, ctx):
             "bounding_box_mm": None,
         }
         if solid:
-            bb = shape.BoundBox
+            bb = _exact_box(shape)
             row["bounding_box_mm"] = {
                 "min": [bb.XMin, bb.YMin, bb.ZMin],
                 "max": [bb.XMax, bb.YMax, bb.ZMax],
@@ -670,7 +675,7 @@ def _op_inspect_assembly(App, doc, params, ctx):
 
 def _op_check_interference(App, doc, params, ctx):
     asm = _assembly(doc)
-    tol = ctx["linear_tol"]
+    margin = max(ctx["linear_tol"], _FAR_APART_MM)
     solids, not_checked = [], []
     for link in _links(asm):
         shape = link.Shape
@@ -679,18 +684,17 @@ def _op_check_interference(App, doc, params, ctx):
                 {"id": link.Name, "reason": "the component has no solid"}
             )
         else:
-            solids.append((link.Name, shape))
+            solids.append((link.Name, shape, _exact_box(shape)))
     pairs, skipped = [], []
     for i in range(len(solids)):
         for j in range(i + 1, len(solids)):
-            (na, sa), (nb, sb) = solids[i], solids[j]
-            a, b = sa.BoundBox, sb.BoundBox
+            (na, sa, a), (nb, sb, b) = solids[i], solids[j]
             overlap = [
                 min(a.XMax, b.XMax) - max(a.XMin, b.XMin),
                 min(a.YMax, b.YMax) - max(a.YMin, b.YMin),
                 min(a.ZMax, b.ZMax) - max(a.ZMin, b.ZMin),
             ]
-            if min(overlap) <= tol:
+            if min(overlap) < -margin:
                 skipped.append(
                     {"a": na, "b": nb, "reason": "bounding boxes do not overlap"}
                 )
@@ -722,5 +726,5 @@ def _op_check_interference(App, doc, params, ctx):
         "not_checked": not_checked,
         "checked_pairs": len(pairs),
         "exact": True,
-        "components": [n for n, _ in solids],
+        "components": [n for n, _, _ in solids],
     }
