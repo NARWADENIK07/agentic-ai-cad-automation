@@ -2062,3 +2062,25 @@ Status: **accepted by the owner in chat, 2026-12-29**, all 7 points and the limi
 **Rejected.** Using FreeCAD's old numbers without the question mark: they are right only as long as the numbering does not change. Applying the rule only when FreeCAD lost an edge: the result would depend on FreeCAD's bookkeeping.
 
 **Consequences.** Contracts 1.55, additive; no migration. The digest of the runtime changes, so the live add-on must be installed again after the feature. Not changed: a fillet or chamfer that removes less than 0.01 % of the volume, and one on the inside corners of a pocket, are refused with "removed no material". Windows is not verified.
+
+## D-094 F38 session 3, second step: edges by one face and by a loop
+Status: **waiting for the owner's approval** · Date: 2026-12-29 · Feature: F38
+
+**Context.** The spec (section 3, C) asks for selectors "by face (`FaceSelector`, all its edges) and by loop (outer loop, or inner loops with a diameter)". The owner's order in chat on 2026-12-29: a rule that matches nothing or more than one thing, or other edges than before after a change, is refused with a clear message, nothing is saved and nothing is guessed. The spec leaves the points below open.
+
+**Decision.**
+1. **By face:** `{kind: "face", on: FaceSelector}` takes every edge of the one face that `on` matches, rims of holes included. No face or more than one: `face_not_found`, `face_not_unique`, as in D-091.
+2. **By loop:** `{kind: "loop", on: FaceSelector, loop: "outer"}` takes the outline of that one face; `{..., loop: "inner", diameter}` a round opening of that diameter (tolerance 0.01 mm). The diameter is required for `inner` and asked for when it is missing; `outer` takes none. An opening that is not a full circle never matches. A circle of several arcs is one loop.
+3. **More than one round opening of the diameter** is refused (`loop_not_unique`), and none is `loop_not_found`. The spec speaks of "loops" in the plural, for example the rims of four equal holes. So there is one way to take them all: the request gives their number of edges itself, in the field `expected_count` that every edge selector already has. The number must be right, otherwise it is refused as before.
+4. **The old selector `face_normal` stays as it is:** it takes all faces at the furthest position together and does not ask. It is in saved plans and CAD-IR 0.1. The new `face` is the strict form.
+5. **After a change** D-093 applies without an exception: another number of edges, other edges, or edges changed by hand are refused. A face rule that then matches no face or more than one is refused with its own reason; the message also gives the way out.
+6. **The diameter in a loop rule does not follow the hole.** When a hole of 6 mm with a chamfered rim is changed to 7 mm, the rule "diameter 6" finds nothing and the change is refused. Following the hole would mean guessing that the rule meant this hole and not this size.
+7. **The plan names the edges** for the new rules ("the outline of the outermost +Z face"). For the older selectors the text stays "the selected edges".
+
+**Proof.** Every volume in the tests is calculated by hand and compared within 0.01 mm³. The new tests fail on the code before this step, but only because it does not know the rules. Therefore each of 8 safeguards was also switched off in a scratch copy: exactly the tests of that safeguard failed.
+
+**Limit.** That of D-093: when FreeCAD lost all old edges and the rule finds the same number in another place, the change is accepted.
+
+**Rejected.** Taking all openings of a diameter without a number: the owner's order says that more than one is refused. Choosing an opening by its position: not in the spec. Letting `face` take several faces at one height: that is `face_normal`.
+
+**Consequences.** Contracts 1.56, additive; no migration. The digest of the runtime changes. The live window accepts the new rules because the add-on uses the same runtime; this is not claimed until it is tested in a window. Onshape has no fillets or chamfers in this studio. Windows is not verified.

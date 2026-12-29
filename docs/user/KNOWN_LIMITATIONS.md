@@ -67,6 +67,11 @@ What does not work yet or has not been checked, in plain words. The security reg
   - The part was rounded before the studio saved the rule, and the change needs the edges to be chosen again.
 
   The way out is always the same: go back to the revision before the rounding, change the size there, and round again.
+- **Edges by face or by loop** must be clear. You can round or chamfer all edges of one face, only its outline, or the rim of a round opening of a given
+  diameter. If the rule fits no face or opening, or more than one, the studio refuses it and picks nothing. For several equal holes, give the
+  number of rims in the request. If you later change the diameter of a hole whose rim was chosen by its diameter, the change is refused, because
+  the rule no longer fits: go back to the revision before the rounding. The chat does not use these rules yet; they come from CAD-IR and
+  the operations.
 - **Very small roundings and chamfers are refused.** One that removes less than 0.01 % of the volume of the part is refused with "removed no
   material". Example: 1 mm on the upright edges of a small pad on a large disc.
 - **The inside corners of a pocket cannot be rounded.** That adds material, and the studio expects a rounding to remove some, so it is refused with
