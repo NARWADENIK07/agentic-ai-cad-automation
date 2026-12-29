@@ -328,8 +328,8 @@ def _op_inspect_shape(App, doc, params, ctx):
 
 
 def _shape_facts(shape, box=None):
-    """Size, volume and solids of ``shape``; without ``box``, file conversion still reads the plain one (D-096)."""
-    box = box or shape.BoundBox
+    """Size, volume and solids of ``shape``; from the exact box unless another one is given."""
+    box = box or _exact_box(shape)
     return {
         "bbox_mm": {
             "min": [box.XMin, box.YMin, box.ZMin],

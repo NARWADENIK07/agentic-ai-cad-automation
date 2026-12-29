@@ -15,7 +15,7 @@ from .common import (
 )
 from .documents import _close_document, _open_document, _written_files
 from .inspection import _shape_facts
-from .validation import _check, _report
+from .validation import _check, _exact_box, _report
 
 
 _EXPORT_FORMATS = {
@@ -258,7 +258,9 @@ def _export_geometry(App, request, response_path):
                         "message": "IGES stores faces; the solid was closed from them on re-read.",
                     }
                 )
-        before = _shape_facts(shape)
+        # The mesh of a round part is smaller than the part, so an STL is compared with the box of the mesh:
+        # that is what the plain box gives once the shape has one (D-097, point 2; open issue F22-STL-SIZE).
+        before = _shape_facts(shape, shape.BoundBox if mesh else None)
         checks = _compare_facts(before, after, linear_tol, volume_rel)
         status = "pass" if all(c["status"] == "pass" for c in checks) else "fail"
         round_trip = {
@@ -606,8 +608,7 @@ def _export_preview(App, request, response_path):
             shape = shaped[-1].Shape if shaped else None
         if shape is None or shape.isNull() or not shape.Solids:
             raise _Failure("EXPORT_FAILED", "The document holds no solid to preview.")
-        box = shape.BoundBox
-        deflection = max(box.DiagonalLength * 0.002, 0.01)
+        deflection = max(shape.BoundBox.DiagonalLength * 0.002, 0.01)
         points, facets = shape.tessellate(deflection)
         if len(facets) > limit:
             raise _Failure(
@@ -630,6 +631,7 @@ def _export_preview(App, request, response_path):
         _written_files.append(target)
         with open(target, "wb") as handle:
             handle.write(blob)
+        box = _exact_box(shape)
         data = {
             "operation": "export_preview",
             "file": target,
