@@ -11,6 +11,7 @@ from .drawing_dimensions import _callout_prefix, _drawn_dimension, _hole_group
 from .drawing_sections import _section_data, _source_hole
 from .drawing_sheet import _drawing_parts, _meta_get, _meta_json, _techdraw
 from .drawing_views import (
+    _box_of_step,
     _detail_geometry,
     _hidden_polylines,
     _notes,
@@ -189,7 +190,7 @@ def _op_export_drawing(App, doc, params, ctx):
         v.pop("_geom")
         v.pop("_rec")
     shape = source.Shape
-    box = shape.BoundBox
+    box = _box_of_step(shape)
     part_path = os.path.join(
         ctx["workspace"],
         "documents",

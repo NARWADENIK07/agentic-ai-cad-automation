@@ -13,7 +13,7 @@ from .drawing_sheet import (
     _meta_put_json,
     _techdraw,
 )
-from .validation import _check, _recompute_check, _report
+from .validation import _check, _exact_box, _recompute_check, _report
 
 
 def _basis(direction):
@@ -34,11 +34,28 @@ def _project(direction, vec):
     return (vec.dot(xv), vec.dot(yv))
 
 
+# ``(shape, exact box)`` of every shape that the running step has measured (D-097). ``_forget_step`` empties it.
+_step_boxes = []
+
+
+def _box_of_step(shape):
+    """The exact box of ``shape``, read once in a step: it takes some milliseconds for each rounded face.
+
+    The shape is kept beside its box, so FreeCAD can tell that it is the same one and not another in its place.
+    """
+    for known, box in _step_boxes:
+        if known.isSame(shape):
+            return box
+    box = _exact_box(shape)
+    _step_boxes.append((shape, box))
+    return box
+
+
 def _model_view_bounds(shape, direction):
     """Projected bounding box of the shape's bounding box in view coordinates: (xmin, ymin, xmax, ymax)."""
     import FreeCAD as App
 
-    b = shape.BoundBox
+    b = _box_of_step(shape)
     pts = [
         _project(direction, App.Vector(x, y, z))
         for x in (b.XMin, b.XMax)

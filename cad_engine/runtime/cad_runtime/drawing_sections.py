@@ -19,6 +19,7 @@ from .drawing_views import (
     _project,
     _require_notes_clear,
     _round_edges,
+    _step_boxes,
     _view_geometry,
     _view_object,
     _view_record,
@@ -59,11 +60,24 @@ def _section_plane(source, hole_index, axis):
     return normal, App.Vector(*hole["center_mm"])
 
 
-def _kept_half_center(shape, direction, normal, origin):
-    """Projected center of the half behind the plane, which TechDraw centers a section view on; with its size."""
+# ``(shape, normal, origin, half)`` of every section half that the running step has cut (D-097).
+_step_halves = []
+
+
+def _forget_step():
+    """Empty what a step keeps. Called before and after every step, so no step sees a box of another one."""
+    del _step_boxes[:], _step_halves[:]
+
+
+def _kept_half(shape, normal, origin):
+    """The half of ``shape`` behind the plane; cut once in a step."""
     import FreeCAD as App
     import Part
 
+    plane = tuple(normal), tuple(origin)
+    for known, *at, half in _step_halves:
+        if known.isSame(shape) and tuple(at) == plane:
+            return half
     size = 4.0 * (
         shape.BoundBox.DiagonalLength + (origin - shape.BoundBox.Center).Length
     )
@@ -71,7 +85,15 @@ def _kept_half_center(shape, direction, normal, origin):
     block.Placement = App.Placement(
         origin, App.Rotation(App.Vector(0, 0, 1), normal * -1.0)
     )
-    x0, y0, x1, y1 = _model_view_bounds(shape.common(block), direction)
+    half = shape.common(block)
+    _step_halves.append((shape, *plane, half))
+    return half
+
+
+def _kept_half_center(shape, direction, normal, origin):
+    """Projected center of the half behind the plane, which TechDraw centers a section view on; with its size."""
+    half = _kept_half(shape, normal, origin)
+    x0, y0, x1, y1 = _model_view_bounds(half, direction)
     return (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
 
 

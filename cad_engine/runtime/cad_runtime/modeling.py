@@ -10,6 +10,7 @@ from .common import (
     _within,
 )
 from .documents import _open_document, _wait_for_techdraw, _written_files
+from .drawing_sections import _forget_step
 from .registry import (
     MODEL_HANDLERS,
     _NEW_DOCUMENT_OPERATIONS,
@@ -60,6 +61,15 @@ def _start_modeling(App, source):
 
 
 def _apply_modeling(App, doc, request, ctx):
+    """One step: ``_apply_and_save`` with no box or section half kept from another step (D-097)."""
+    _forget_step()
+    try:
+        return _apply_and_save(App, doc, request, ctx)
+    finally:
+        _forget_step()  # also when the step fails
+
+
+def _apply_and_save(App, doc, request, ctx):
     """Run the handler on ``doc``, save it as the new document (unless it is read-only) and return the response."""
     operation = request["operation"]
     document_path = request["document_path"]
