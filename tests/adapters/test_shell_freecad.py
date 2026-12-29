@@ -22,6 +22,7 @@ from tests.adapters.test_patterns_freecad import linear, way
 from tests.adapters.test_vocabulary_freecad import (
     BLOCK,
     change,
+    deg,
     mm,
     pad,
     part,  # noqa: F401  (the fixture)
@@ -45,11 +46,11 @@ def shell(thickness=2, direction="inward", *faces):
     })  # fmt: skip
 
 
-def outline(sid, *corners):
+def outline(sid, *corners, **over):
     """A closed outline of straight lines through fixed corners."""
     lines = [{"type": "line", "start": pt(*a), "end": pt(*b)}
              for a, b in zip(corners, corners[1:] + corners[:1])]  # fmt: skip
-    return ("create_sketch", {"sketch_id": sid, "geometry": lines})
+    return ("create_sketch", {"sketch_id": sid, "geometry": lines, **over})
 
 
 def rounded(radius):
@@ -143,7 +144,71 @@ def test_the_volume_is_the_one_worked_out_by_hand(part, case) -> None:  # noqa: 
     _, data = part.build(*steps)
     values = measured(data)
     assert data["geometry"]["volume_mm3"] == pytest.approx(volume, rel=1e-6)
-    assert values["wall_min"] == values["wall_max"] == exactly(steps[-1][1]["thickness"]["value"])  # fmt: skip
+    asked = steps[-1][1]["thickness"]["value"]
+    assert values["wall_min"] == exactly(asked)
+    assert values["wall_max"] == exactly(asked)
+
+
+def ring(*points):
+    """Half of the section of a round part: points (radius, height), and lines between them."""
+    return outline("r", *points, plane="XZ"), turn("add_revolve", "r")
+
+
+def zone(radius, high):
+    """A ball cut flat at ``high`` above and below its middle, as a turned section."""
+    wide, up = math.sqrt(radius**2 - high**2), math.degrees(math.asin(high / radius))
+    arc = {
+        "type": "arc",
+        "center": pt(0, 0),
+        "radius": mm(radius),
+        "start_angle": deg(-up),
+        "end_angle": deg(up),
+    }
+    corners = ((wide, high), (0, high), (0, -high), (wide, -high))
+    lines = [
+        {"type": "line", "start": pt(*a), "end": pt(*b)}
+        for a, b in zip(corners, corners[1:])
+    ]
+    return ("create_sketch", {"sketch_id": "r", "plane": "XZ", "geometry": [arc, *lines]}), turn("add_revolve", "r")  # fmt: skip
+
+
+def frustum(low, top, height):
+    return PI * height / 3 * (low**2 + low * top + top**2)
+
+
+def ball_part(radius, low, high):
+    """The part of a ball between two heights: pi times the integral of radius^2 - z^2."""
+    return PI * (radius**2 * (high - low) - (high**3 - low**3) / 3)
+
+
+# The cone has radius 20 at the bottom and 10 at the top, 30 high: radius 20 - z / 3. A wall of 2 square to the
+# side is 2 * sqrt(1000) / 30 = 2.1082 wide at one height. Inside z runs from 2 to 30, outside from -2 to 30.
+SIDE = 2 * math.sqrt(1000) / 30
+CONE = frustum(20, 10, 30)
+# The ball has radius 20 and is cut flat at -12 and 12. Inside it has radius 18 from -10, outside 22 from -14.
+BALL = ball_part(20, -12, 12)
+CURVED = {
+    # outer size: width, height
+    "cone, inward": ("cone", "inward", CONE - frustum(20 - 2 / 3 - SIDE, 10 - SIDE, 28), 40, 30),
+    "cone, outward": ("cone", "outward", frustum(20 + 2 / 3 + SIDE, 10 + SIDE, 32) - CONE, 2 * (20 + 2 / 3 + SIDE), 32),
+    "ball, inward": ("ball", "inward", BALL - ball_part(18, -10, 12), 40, 24),
+    "ball, outward": ("ball", "outward", ball_part(22, -14, 12) - BALL, 44, 26),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("case", CURVED)
+def test_a_cone_and_a_ball_have_the_size_worked_out_by_hand(part, case) -> None:  # noqa: F811
+    """The outer size is read with FreeCAD's exact box; its plain box can be many mm too large."""
+    shape, direction, volume, wide, high = CURVED[case]
+    turned = zone(20, 12) if shape == "ball" else ring((0, 0), (20, 0), (10, 30), (0, 30))  # fmt: skip
+    _, data = part.build(*turned, shell(2, direction))
+    values = measured(data)
+    assert data["geometry"]["volume_mm3"] == pytest.approx(volume, rel=1e-6)
+    assert values["wall_min"] == exactly(2)
+    assert values["wall_max"] == exactly(2)
+    assert values["shell_outer_size"] == exactly(0)
+    box = data["geometry"]["bounding_box_mm"]
+    assert box == {"x": exactly(wide), "y": exactly(wide), "z": exactly(high)}
 
 
 # ----------------------------------------------- walls that meet or overlap
@@ -337,7 +402,7 @@ WRONG = {  # the finished solid as it could come out, and the check that must no
                    {"cavity_volume", "shell_like_request"}),
     "a hole that nobody asked for": (
         "Part.makeBox(56, 36, 18, V(2, 2, 2)).fuse(Part.makeCylinder(1, 5, V(6, 6, -1)))",
-        {"shell_like_request"}),
+        {"cavity_volume", "shell_like_request"}),
 }  # fmt: skip
 
 

@@ -58,22 +58,54 @@ def _slab(face, d, fid):
     kind = type(face.Surface).__name__
     if kind == "Plane":
         return face.extrude(_outward_at(face, face.CenterOfMass) * d)
-    if kind != "Cylinder":
-        raise _not_checkable(fid, "a face that is neither flat nor a cylinder")
     surface = face.Surface
     u0, u1, v0, v1 = face.ParameterRange
     p = face.valueAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
-    radial = p - surface.Center
-    radial = radial - surface.Axis * radial.dot(surface.Axis)
-    out = 1.0 if _outward_at(face, p).dot(radial) > 0 else -1.0
-    if surface.Radius + out * d <= 1e-6:
-        return None  # smaller than the wall: nothing is left of the face
-    want = face.Area * abs(d) * (1.0 + out * d / (2.0 * surface.Radius))
+    normal = _outward_at(face, p)
+    if kind == "Cylinder":
+        radial = p - surface.Center
+        radial = radial - surface.Axis * radial.dot(surface.Axis)
+        out = 1.0 if normal.dot(radial) > 0 else -1.0
+        if surface.Radius + out * d <= 1e-6:
+            return None  # smaller than the wall: nothing is left of the face
+        want = face.Area * abs(d) * (1.0 + out * d / (2.0 * surface.Radius))
+    elif kind == "Sphere":
+        if u1 - u0 < 2.0 * math.pi - 1e-9:
+            raise _not_checkable(fid, "a face that is only a piece of a ball")
+        radius = surface.Radius
+        moved = radius + (1.0 if normal.dot(p - surface.Center) > 0 else -1.0) * d
+        if moved <= 1e-6:
+            return None
+        want = face.Area * abs(moved**3 - radius**3) / (3.0 * radius**2)
+    elif kind == "Cone":
+        want = _cone_slab_volume(face, p, normal, d, fid)
+    else:
+        raise _not_checkable(fid, "a face that is not flat, a cylinder, a cone or a ball")  # fmt: skip
     for sign in (1.0, -1.0):  # which side is positive depends on the face
         piece = face.makeOffsetShape(sign * d, 1e-6, fill=True)
         if piece.Solids and abs(abs(piece.Volume) - want) <= 1e-6 * max(want, 1.0):
             return piece
     raise _not_checkable(fid, "a round face that cannot be offset by itself")
+
+
+def _cone_slab_volume(face, p, normal, d, fid):
+    """Volume between a cone and the same cone moved by ``d``; ``p`` is its middle point, ``normal`` the one there."""
+    surface = face.Surface
+    u0, u1, v0, v1 = face.ParameterRange
+    ends = [face.valueAt((u0 + u1) / 2.0, v) for v in (v0, v1)]
+
+    def off_axis(point):
+        way = point - surface.Center
+        return way - surface.Axis * way.dot(surface.Axis)
+
+    length, middle = (ends[1] - ends[0]).Length, off_axis(p).Length
+    if abs(face.Area - (u1 - u0) * length * middle) > 1e-6 * face.Area:
+        raise _not_checkable(fid, "a cone that something else cuts into")
+    lean = normal.dot(off_axis(p)) / middle
+    radii = [off_axis(end).Length for end in ends]
+    if min(radii) <= 1e-6 or min(radii) + lean * d <= 1e-6:
+        raise _not_checkable(fid, "a cone with a tip, or with an end narrower than the wall")  # fmt: skip
+    return (u1 - u0) * length * abs(d) * (middle + lean * d / 2.0)
 
 
 def _meeting_point(n1, d1, n2, d2):
@@ -83,31 +115,79 @@ def _meeting_point(n1, d1, n2, d2):
     return n1 * ((d1 - c * d2) / s) + n2 * ((d2 - c * d1) / s)
 
 
+def _round_about(face, center, axis):
+    """True when ``face`` stays the same when it is turned about the line through ``center`` along ``axis``."""
+    surface = face.Surface
+    kind = type(surface).__name__
+    if kind == "Plane":
+        return abs(abs(surface.Axis.dot(axis)) - 1.0) < 1e-9
+    if kind not in ("Cylinder", "Cone", "Sphere"):
+        return False
+    if (surface.Center - center).cross(axis).Length > 1e-6:
+        return False
+    return kind == "Sphere" or abs(abs(surface.Axis.dot(axis)) - 1.0) < 1e-9
+
+
+def _ball_section(Part, p, axis, flat, ball):
+    """The section of the wall at the rim between a flat face and a ball; False when the moved faces do not meet."""
+    (f1, d1), (f2, d2) = flat, ball
+    n1, n2 = _outward_at(f1, p), _outward_at(f2, p)
+    center = f2.Surface.Center
+    a = p + n1 * d1
+    b = p + n2 * d2
+    radius, high = (b - center).Length, (a - center).dot(axis)
+    if radius**2 - high**2 <= 1e-9:
+        return False
+    side = p - center
+    side = side - axis * side.dot(axis)
+    meet = center + axis * high + side * (math.sqrt(radius**2 - high**2) / side.Length)
+    if (meet - b).Length < 1e-7:
+        return None
+    middle = (meet + b) * 0.5 - center
+    middle = center + middle * (radius / middle.Length)
+    lines = [Part.makeLine(x, y) for x, y in ((b, p), (p, a), (a, meet)) if (x - y).Length > 1e-7]  # fmt: skip
+    face = Part.Face(Part.Wire([*lines, Part.Arc(meet, middle, b).toShape()]))
+    return face if face.Area > 1e-9 else None
+
+
 def _edge_piece(App, Part, edge, pair, fid):
-    """The part of the wall at an edge that no slab covers: its section is a quadrangle that runs along the edge."""
+    """The part of the wall at an edge that no slab covers: its section is a quadrangle that runs along the edge.
+
+    Returns ``(piece, beyond)``. ``beyond`` is True at an opening beside a wall that leans over it: there the slab
+    stands out past the opening, and the piece is what must go. False instead of a piece: the moved faces do not meet.
+    """
     (f1, d1), (f2, d2) = pair
     if d1 == 0 and d2 == 0:
-        return None
+        return None, False
     p = edge.valueAt(edge.FirstParameter)
     n1, n2 = _outward_at(f1, p), _outward_at(f2, p)
     if n1.cross(n2).Length < 1e-6:
         if d1 == d2 and n1.dot(n2) > 0:
-            return None  # one face runs smoothly into the other
+            return None, False  # one face runs smoothly into the other
         raise _not_checkable(fid, "an opening that runs smoothly into a wall")
-    section = _flat_piece(Part, [p, p + n1 * d1, p + _meeting_point(n1, d1, n2, d2), p + n2 * d2])  # fmt: skip
-    if section is None:
-        return None
+    beyond = d1 * d2 == 0 and d1 + d2 > 0 and n1.dot(n2) > 1e-9
     kind = type(edge.Curve).__name__
     if kind == "Line":
-        return section.extrude(edge.valueAt(edge.LastParameter) - p)
-    kinds = sorted(type(f.Surface).__name__ for f in (f1, f2))
-    if kind == "Circle" and kinds == ["Cylinder", "Plane"]:
-        flat, tube = (f1, f2) if type(f1.Surface).__name__ == "Plane" else (f2, f1)
-        axis = edge.Curve.Axis
-        square = abs(abs(_outward_at(flat, p).dot(axis)) - 1.0) < 1e-9
-        if square and abs(abs(tube.Surface.Axis.dot(axis)) - 1.0) < 1e-9:
+        if beyond:
+            raise _not_checkable(fid, "a flat wall that leans over an opening")
+        section = _flat_piece(Part, [p, p + n1 * d1, p + _meeting_point(n1, d1, n2, d2), p + n2 * d2])  # fmt: skip
+        way = edge.valueAt(edge.LastParameter) - p
+        return (None if section is None else section.extrude(way)), False
+    if kind == "Circle":
+        center, axis = edge.Curve.Center, edge.Curve.Axis
+        kinds = [type(f.Surface).__name__ for f in (f1, f2)]
+        if _round_about(f1, center, axis) and _round_about(f2, center, axis):
+            if "Sphere" not in kinds:
+                section = _flat_piece(Part, [p, p + n1 * d1, p + _meeting_point(n1, d1, n2, d2), p + n2 * d2])  # fmt: skip
+            elif "Plane" in kinds:
+                flat, ball = pair if kinds[0] == "Plane" else (pair[1], pair[0])
+                section = _ball_section(Part, p, axis, flat, ball)
+            else:
+                raise _not_checkable(fid, "a ball that meets another round face at an angle")  # fmt: skip
+            if not section:
+                return section, False
             turn = math.degrees(edge.LastParameter - edge.FirstParameter)
-            return section.revolve(edge.Curve.Center, axis, turn)
+            return section.revolve(center, axis, turn), beyond
     raise _not_checkable(fid, "an edge that is neither straight nor a square rim")
 
 
@@ -148,11 +228,14 @@ def _corner_piece(App, Part, point, around, fid):
 
 
 def _wall_pieces(App, shape, moves, fid):
-    """All pieces of the wall, or None when a face is smaller than the wall. ``moves``: mm per face, 0 for an opening."""
+    """``(pieces, beyond)``: the wall is all pieces less what stands out past an opening (``_edge_piece``).
+
+    None when a face is smaller than the wall. ``moves``: mm per face, 0 for an opening.
+    """
     import Part
 
     faces = shape.Faces
-    pieces = []
+    pieces, past = [], []
     for face, d in zip(faces, moves):
         if d:
             piece = _slab(face, d, fid)
@@ -167,12 +250,18 @@ def _wall_pieces(App, shape, moves, fid):
     for edge in shape.Edges:
         pair = around(edge)
         if len(pair) == 2:  # one face on both sides is the seam of a cylinder
-            pieces.append(_edge_piece(App, Part, edge, pair, fid))
+            piece, beyond = _edge_piece(App, Part, edge, pair, fid)
+            if piece is False:
+                return None
+            if piece is not None:
+                (past if beyond else pieces).append(piece)
+        elif edge.Degenerated:
+            continue  # the closed end of a ball
         elif not edge.isSeam(pair[0][0]):
             raise _not_checkable(fid, "an edge that cannot be read")
     for vertex in shape.Vertexes:
         pieces.append(_corner_piece(App, Part, vertex.Point, around(vertex), fid))
-    return [p for p in pieces if p is not None]
+    return [p for p in pieces if p is not None], past
 
 
 def _point_in(face):
@@ -216,7 +305,7 @@ def _place_behind(Part, face, d, boundary):
 def _same_surface(App, moved, face, d):
     """True when ``moved`` lies on the surface that ``face`` has after it was moved by ``d``."""
     a, b = moved.Surface, face.Surface
-    if type(a).__name__ not in ("Plane", "Cylinder"):
+    if type(a).__name__ not in ("Plane", "Cylinder", "Cone", "Sphere"):
         a = moved.findPlane(1e-6) or a  # a flat rim can be stored as a general surface
     kind = type(b).__name__
     if type(a).__name__ != kind:
@@ -226,8 +315,16 @@ def _same_surface(App, moved, face, d):
         aside = (moved.CenterOfMass - face.CenterOfMass).dot(normal) - d
         return abs(abs(a.Axis.dot(normal)) - 1.0) < 1e-9 and abs(aside) < 1e-6
     u0, u1, v0, v1 = face.ParameterRange
+    if kind == "Cone":
+        s0, s1, t0, t1 = moved.ParameterRange
+        q = moved.valueAt((s0 + s1) / 2.0, (t0 + t1) / 2.0)
+        foot = b.value(*b.parameter(q))
+        same = (foot + _outward_at(face, foot) * d - q).Length < 1e-6
+        return same and abs(abs(a.SemiAngle) - abs(b.SemiAngle)) < 1e-9 and _round_about(moved, b.Center, b.Axis)  # fmt: skip
     p = face.valueAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
     out = 1.0 if _outward_at(face, p).dot(p - b.Center) > 0 else -1.0
+    if kind == "Sphere":
+        return (a.Center - b.Center).Length < 1e-6 and abs(a.Radius - b.Radius - out * d) < 1e-6  # fmt: skip
     if abs(a.Radius - b.Radius - out * d) > 1e-6 or abs(abs(a.Axis.dot(b.Axis)) - 1.0) > 1e-9:  # fmt: skip
         return False
     return (a.Center - b.Center).cross(b.Axis).Length < 1e-6
@@ -270,10 +367,14 @@ def _shell_by_hand(App, shape, opening, thickness, inward, tol, fid):
         pieces = _wall_pieces(App, shape, moves, fid)
         if pieces is None:
             raise _walls_meet(fid, thickness)
-        return moves, pieces, (shape.cut(pieces) if inward else shape.fuse(pieces))
+        pieces, past = pieces
+        if inward:
+            return moves, shape.cut(pieces)
+        grown = shape.fuse(pieces)
+        return moves, (grown.cut(past) if past else grown)
 
     # room: with a wall that is a little thicker, every kept face still has its wall and every opening is open
-    moves, pieces, room = build(thickness + tol / 2.0)
+    moves, room = build(thickness + tol / 2.0)
     if len(room.Solids) != 1:
         raise _walls_meet(fid, thickness)
     if _strangers_meet(App, Part, shape, moves, room, fid):
@@ -294,7 +395,7 @@ def _shell_by_hand(App, shape, opening, thickness, inward, tol, fid):
         if place is None:
             raise _walls_meet(fid, thickness)
         places.append(place)
-    _, _, result = build(thickness)
+    _, result = build(thickness)
     wall = shape.cut(result) if inward else result.cut(shape)
     return wall, (result if inward else shape), places
 
@@ -319,7 +420,8 @@ def _shell_checks(base, solid, hand, thickness, inward, ctx, suffix=""):
     wall, cavity, places = hand
     side, reach = (-1.0 if inward else 1.0), base.BoundBox.DiagonalLength + thickness
     walls = [_wall_at(Part, solid, place, side, reach) for place in places]
-    a, b = solid.BoundBox, (base if inward else base.fuse(wall)).BoundBox
+    # the plain ``BoundBox`` can be many mm too large, for example with a flat rim stored as a general surface
+    a, b = (s.optimalBoundingBox(False, False) for s in (solid, base if inward else base.fuse(wall)))  # fmt: skip
     aside = max(abs(getattr(a, k) - getattr(b, k)) for k in ("XMin", "XMax", "YMin", "YMax", "ZMin", "ZMax"))  # fmt: skip
     hollow = base.cut(solid).Volume  # what is empty inside the earlier part
     wrong = solid.cut(wall).Volume + wall.cut(solid).Volume

@@ -99,8 +99,7 @@ def test_the_message_after_a_change_is_complete_with_the_longest_name(
     monkeypatch, found
 ) -> None:
     """The text about the face plus the way out."""
-    from cad_engine.runtime.cad_runtime import placement
-
+    placement = rt.sys.modules[rt._one_face.__module__]  # the one that the runtime uses
     faces = [(-99999.123456, None)] * found
     monkeypatch.setattr(placement, "_planar_faces", lambda *a: faces)
     monkeypatch.setattr(placement, "_axis_vector", lambda *a: 1.0)
