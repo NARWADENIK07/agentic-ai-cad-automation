@@ -225,7 +225,8 @@ pass means only that this check passed. Deactivate a pack to stop using it; to u
 ## Workflows and batches
 
 A step can also be a pattern, a mirror, a boss, or a hole with a counterbore, a countersink or a thread. A hole for a thread is a
-**tapping-drill hole, not a modeled thread**, and its diameter is not checked against the standard (see Known limitations).
+**tapping-drill hole, not a modeled thread**, and its diameter is not checked against the standard. The checks at edges are
+tolerance checks, not a manufacturing check: a wall of 0.02 mm passes and is not safe to make (see Known limitations).
 
 Save a finished plan as a workflow with named parameters and run it with new values (Workflows page). A **batch** runs a
 table of values, one FreeCAD process per row; a reviewer, admin or owner confirms it by typing the item count. A failed row

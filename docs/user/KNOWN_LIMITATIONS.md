@@ -53,6 +53,12 @@ What does not work yet or has not been checked, in plain words. The security reg
   hangs loose or would go through a thicker place is refused, and nothing is saved. Fillets, chamfers and patterns cannot be repeated. The number of
   copies and the angle cannot be changed afterwards. The chat does not make patterns, bosses, counterbores, countersinks or threads yet; they
   come from CAD-IR 0.3 and the operations. Drawings show no thread and no dimensions for counterbores and countersinks.
+- **The checks at edges are tolerance checks, not a manufacturing check.** The studio refuses a hole with a counterbore, countersink or thread
+  when it touches or crosses the edge of the part or the next hole. Any wall of more than 0.01 mm passes. A wall of 0.02 mm is
+  therefore accepted, and it is **not safe to make**. Check the wall thickness for your material and process yourself.
+- **A later feature can cover an earlier one.** Example: a part has a round boss, and a step was added after it. If you make the step
+  bigger, it can grow over the boss and swallow a part of it. The studio does not notice this and does not refuse the change.
+  The same can happen to a hole. Look at the part after such a change.
 - **A cut can become a closed cavity.** A sketch at a fixed distance, or on a datum plane at a fixed distance, does not follow when the part
   grows. Example: a shaft gets a larger radius, the keyway stays at the old one and ends up inside the shaft, with no opening. Every
   geometric check still passes, so the change is not refused. You get a warning in the plan and again on the result card. Look at the
