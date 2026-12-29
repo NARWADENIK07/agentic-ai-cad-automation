@@ -369,19 +369,19 @@
     ],
     "tests": {
       "measured": "2026-12-29",
-      "on": "F38",
+      "on": "F38-PLAIN-BOX",
       "items": [
         [
-          "4,451",
+          "4,455",
           "Python tests passed without FreeCAD"
         ],
         [
-          "631",
+          "659",
           "tests passed on real FreeCAD 1.1.4"
         ],
         [
           "425",
-          "web tests passed (269 unit, 156 browser)"
+          "web tests passed on F38 (269 unit, 156 browser); not repeated, nothing they use changed"
         ]
       ]
     }
@@ -468,16 +468,12 @@
   },
   "problems": [
     {
-      "issue": "F38-PLAIN-BOX",
-      "text": "Some parts with rounded edges around a curve cannot be drawn or exported to IGES. In assemblies and STEP exports their size is reported too large. The correction is built and waits for the full test run."
-    },
-    {
       "issue": "F24-ROUND-OUTLINE",
       "text": "A drawing of a round disc or a plate with round ends is refused when a view shows the round outline."
     },
     {
       "issue": "F37-WINDOW-CRASH",
-      "text": "The FreeCAD window crashed once in 56 test windows while the studio drew in it. The cause is unknown."
+      "text": "The FreeCAD window crashed once in 71 test windows while the studio drew in it. The cause is unknown."
     },
     {
       "issue": "KILL-APPARMOR",

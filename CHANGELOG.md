@@ -29,7 +29,8 @@ Contracts version 1.57.
 
 ### Fixed
 - The size of a part with rounded edges that run around a curve was reported too large. Such a part could not be drawn or exported
-  to IGES, and STEP exports, the 3D preview and assemblies showed a wrong size.
+  to IGES, and STEP exports, the 3D preview and assemblies showed a wrong size. Tested on Linux with FreeCAD 1.1.4 (all 660 tests on
+  real FreeCAD, 1 of them skipped as before); not verified on Windows. A drawing that shows a round outline is still refused.
 - The collision check of assemblies skipped parts whose outer boxes overlap by up to 0.01 mm. It now skips a pair only when the boxes
   are more than 0.01 mm apart, so a small overlap can be reported that was not reported before. The limit is still the shared volume.
 - A pad could not change after its upright edges were rounded or chamfered.
