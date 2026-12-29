@@ -61,7 +61,8 @@ What does not work yet or has not been checked, in plain words. The security reg
   - The rule now finds another number of edges, or none.
   - The rule finds the same number of edges, but in another place. Example: the top edges of a tower are chamfered, and the block beside it
     becomes higher than the tower. The chamfer would move to the block. The studio notices this only while FreeCAD still
-    knows at least one of the old edges, so look at the part after a change.
+    knows at least one of the old edges. If FreeCAD lost them all, the change **is accepted**, and the rounding or chamfer can then be in the
+    wrong place. Look at the part after a change.
   - You chose other edges for the rounding or chamfer yourself in FreeCAD. The studio would undo your work.
   - The part was rounded before the studio saved the rule, and the change needs the edges to be chosen again.
 

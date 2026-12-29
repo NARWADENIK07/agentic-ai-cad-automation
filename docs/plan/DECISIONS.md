@@ -2044,7 +2044,7 @@ Status: **accepted by the owner in chat, 2026-12-29**, all 12 points, with rules
 - Every change of a size reads all stored sizes, counts and angles before and after it. When FreeCAD altered another one, the change is refused (`stored_value_altered`). Measured in 19 changes of holes and a linear pattern on FreeCAD 1.1.4: only the thread depth changes by itself. An expression that a person made in FreeCAD can alter others, so a change that moves such a linked size is refused as well.
 
 ## D-093 F38 session 3, first step: edges of a fillet or chamfer are chosen again by a stored rule
-Status: **waiting for the owner's approval** · Date: 2026-12-29 · Feature: F38
+Status: **accepted by the owner in chat, 2026-12-29**, all 7 points and the limit on moved edges · Date: 2026-12-29 · Feature: F38
 
 **Context.** After the upright edges of a pad were rounded, no size of the pad could be changed. A fillet stored only FreeCAD's edge names, and FreeCAD renames the edges along a pad when the pad changes (`Edge1` becomes `?Edge1`). The spec of session 3 asks for a stored selector. The owner ordered this step in chat on 2026-12-29: save the rule, choose the edges again after every change, refuse when it gives another number of edges or none, and keep refusing parts without a rule, with the way out in the message.
 
@@ -2052,12 +2052,12 @@ Status: **waiting for the owner's approval** · Date: 2026-12-29 · Feature: F38
 1. **Stored rule.** `create_fillet` and `create_chamfer` keep `{"edges": selector, "count": edges found}` as JSON in the property `CADStudioRule`, as faces do (D-091 point 4). `expected_count` is not stored; the number that was found is. Text that is not exactly this is refused (`rule_unreadable`).
 2. **After every change** the rules are applied in the order of the body, each on the solid before its feature, together with the face rules. The check `edges_by_rule_<id>` compares the edges of the finished feature with the rule once more.
 3. **Another number, or none:** refused, `edge_count_changed` or `edges_not_found`.
-4. **The same number, but other edges:** refused, `edges_moved`. Not in the owner's first order; found while building it. A tower of 25 mm stands beside a block of 20 mm and its top edges are chamfered; with a block of 30 mm the rule finds 4 edges again, on the block. FreeCAD still follows the old edges there, which shows the difference. Before this step such a change was accepted and the chamfer stayed on the tower. *The owner said in chat on 2026-12-29 that this refusal is accepted; the record waits for approval.*
-5. **Edges changed by hand in FreeCAD:** refused before the change, `edges_not_by_rule`, because the rule would undo that work. *As point 4.*
+4. **The same number, but other edges:** refused, `edges_moved`. Not in the owner's first order; found while building it. A tower of 25 mm stands beside a block of 20 mm and its top edges are chamfered; with a block of 30 mm the rule finds 4 edges again, on the block. FreeCAD still follows the old edges there, which shows the difference. Before this step such a change was accepted and the chamfer stayed on the tower. *Accepted by the owner in chat, 2026-12-29.*
+5. **Edges changed by hand in FreeCAD:** refused before the change, `edges_not_by_rule`, because the rule would undo that work. *Accepted by the owner in chat, 2026-12-29.*
 6. **Parts without a rule** (older, or made in FreeCAD): refused with `edge_rule_missing` only when FreeCAD lost the edges. Changes that worked before still work, for example with rounded top edges.
 7. **Messages fit in 300 characters** with a name of 64 characters, because the runtime cuts them there. Two messages of session 2 change: a list of copies names at most 6, otherwise the first 5 "and N more" (it named 10 and did not say that there were more), and `stored_value_altered` names one size "and N more" (it could reach over 800 characters). `details` is as before.
 
-**Limit.** Point 4 needs an edge that FreeCAD still follows. When FreeCAD lost all of them and the rule finds the same number in another place, only the number is compared.
+**Limit, accepted by the owner in chat, 2026-12-29.** Point 4 needs an edge that FreeCAD still follows. When FreeCAD lost all of them and the rule finds the same number in another place, only the number is compared and the change is accepted. A position check on the chosen edges could close this (follow-up in PROGRESS).
 
 **Rejected.** Using FreeCAD's old numbers without the question mark: they are right only as long as the numbering does not change. Applying the rule only when FreeCAD lost an edge: the result would depend on FreeCAD's bookkeeping.
 
