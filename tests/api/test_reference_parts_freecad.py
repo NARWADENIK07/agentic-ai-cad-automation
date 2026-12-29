@@ -40,6 +40,15 @@ def shaft_volume(r=10, short=30, big=15, long=40, depth=4) -> float:
     return math.pi * (r**2 * short + big**2 * long) - keyway_volume(big, 6, 20, big - depth)  # fmt: skip
 
 
+def shaft_limit(value: float) -> Any:
+    """One millionth, 0.04 mm^3, for the shaft at its original values only (accepted by the owner, D-096).
+
+    FreeCAD's volume of this solid is 0.016 mm^3 below the hand calculation, the same on every run, so 0.01 mm^3
+    cannot be asked. A keyway 0.01 mm too deep changes the volume by 1.5 mm^3 and is still found.
+    """
+    return pytest.approx(value, rel=1e-6)
+
+
 # part: the changed values, the hand calculation before and after, the outer size after
 RUNS: dict[str, tuple[dict[str, float], float, float, list[float]]] = {
     "flange": (
@@ -113,7 +122,7 @@ def decided(api: Api, project: str, view: dict[str, Any], want: str) -> dict[str
 
 def measured(api: Api, revision: CadRevision, folder: Path) -> dict[str, Any]:
     """The saved file, checked against its stored checksum and measured in a FreeCAD process of its own."""
-    file = api.runtime.workspace / revision.storage_key
+    file = api.runtime.workspace / "store" / revision.storage_key
     assert hashlib.sha256(file.read_bytes()).hexdigest() == revision.sha256
     done = subprocess.run(
         [
@@ -153,7 +162,8 @@ def test_a_reference_part_runs_as_a_workflow_and_is_saved(api, name) -> None:
         assert len(saved) == number and saved[-1].validation_status == "pass"
         folder = api.runtime.workspace.parent / f"measure_{number}"
         body = measured(api, saved[-1], folder)
-        assert body["volume_mm3"] == exactly(volume)
+        limit = shaft_limit if (name, number) == ("shaft", 1) else exactly
+        assert body["volume_mm3"] == limit(volume)
         assert body["bounding_box_mm"]["size"] == [exactly(v) for v in outer]
         assert body["solid_count"] == 1
 
@@ -167,5 +177,6 @@ def test_an_enclosure_whose_walls_meet_fails_as_a_workflow_and_saves_nothing(
     values = {**PARTS["enclosure"].original, "wall": 6}
     view = started(api, project, wid, values, "too_thick")
     done = decided(api, project, view, "failed")
-    assert "walls_meet" in json.dumps(done)
+    assert done["error"]["code"] == "GEOMETRY_VALIDATION_FAILED", done["error"]
+    assert "would meet or overlap" in done["error"]["message"], done["error"]
     assert revisions(api) == []
