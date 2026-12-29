@@ -37,6 +37,13 @@ What does not work yet or has not been checked, in plain words. The security reg
   **ASME drawings** use the sheets A4 to A0; the US sheets A to D are not offered. All dimensions are in millimetres, not inches.
   ASME was tested on real FreeCAD on A4 and A3 only.
   Drawings are **not verified on Windows**; they were tested on Linux with FreeCAD 1.1.4 only.
+- **Some rounded parts cannot be drawn.** This concerns parts with a rounded edge that runs around a curve: a block with rounded upright
+  edges whose top or bottom edge is rounded too, or a round disc with a rounded rim. The studio reads their outer size too large there: up to 1 mm on
+  a block with corners of 6 mm, 5 mm on a disc of 60 mm. Chamfers, and roundings on straight edges only, are not affected.
+  - **Drawings** of such a part are refused. No wrong drawing is made.
+  - **Export:** IGES is refused. STEP works and the file is right, but the size in the report is too large. STL is right.
+  - **Assemblies** show the size too large and the place of the part's outer box slightly off. The part itself stands where you put it, and the
+    check for collisions is right.
 - **Live view in the FreeCAD window:** parts made by the studio and changes of their sizes only, on the computer that runs the server, not from the container. Checked on Linux with
   the Snap build of FreeCAD 1.1.4 only; not on Windows. Off until the server has `CADSTUDIO_LIVE_HOME` set, because everyone
   who may create requests can then draw in that window. One plan at a time; others wait up to 30 s.

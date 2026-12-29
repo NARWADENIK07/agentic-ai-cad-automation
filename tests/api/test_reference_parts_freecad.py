@@ -102,7 +102,7 @@ def started(
 
 
 def decided(api: Api, project: str, view: dict[str, Any], want: str) -> dict[str, Any]:
-    job = view["job_id"]
+    job = view["id"]
     ok = api.client.post(
         f"{V1}/projects/{project}/workflow-runs/{job}/approve",
         json={"plan_hash": view["approval"]["plan_hash"]},
