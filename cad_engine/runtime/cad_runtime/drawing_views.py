@@ -84,12 +84,33 @@ def _hidden_polylines(view, scale, geom):
     return out
 
 
+def _reach_the_curves(view, edges, scale, xs, ys):
+    """Add the real ends of the curved ``edges`` to the drawn coordinates: a polyline lies up to 0.02 mm inside (D-098).
+
+    Only for a view straight along X, Y or Z. The isometric view has no dimensions and stays where older drawings
+    have it.
+    """
+    import Part
+
+    if sum(abs(c) > 1e-6 for c in view.Direction) != 1:
+        return
+    curved = [edge for edge in edges if type(edge.Curve).__name__ != "Line"]
+    if not curved:
+        return
+    box = _exact_box(Part.makeCompound(curved))
+    ends_x = box.XMin / scale, box.XMax / scale
+    ends_y = -box.YMax / scale, -box.YMin / scale
+    for drawn, ends in ((xs, ends_x), (ys, ends_y)):
+        lo, hi = min(drawn), max(drawn)
+        drawn.extend(e for e in ends if e < lo - 1e-6 or e > hi + 1e-6)
+
+
 def _view_geometry(view, scale):
     """Visible edges of a TechDraw view as polylines in unscaled view units, Y up, centered on their bounds.
 
     Returns ``{"edges", "bounds", "circles", "measured_width", "raw_edges"}``; ``circles`` are
     ``(edge_index, cx, cy, r)`` in the same units. ``measured_width`` is the drawn width divided by
-    the scale, i.e. the model width the view really shows.
+    the scale, i.e. the model width the view really shows. The bounds are those of the curves themselves (D-098).
     """
     raw = view.getVisibleEdges()
     polylines, circles = [], []
@@ -110,6 +131,7 @@ def _view_geometry(view, scale):
             "measured_height": 0.0,
             "raw_edges": raw,
         }
+    _reach_the_curves(view, raw, scale, xs, ys)
     cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
     shifted = [[(x - cx, y - cy) for x, y in poly] for poly in polylines]
     circles = [(k, x - cx, y - cy, r) for k, x, y, r in circles]
