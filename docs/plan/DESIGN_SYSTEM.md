@@ -66,7 +66,7 @@ Self-host fonts with `@fontsource` packages so the desktop app works offline. Pr
 │ Projects    │  └──────────────────────────────┘  │ │                      │ │
 │  ▸ Bracket  │  Assistant prose in serif…         │ │   3D viewer          │ │
 │  ▸ Plate    │                                    │ │                      │ │
-│ Recents     │  ▸ Ran 4 operations · 2.1 s        │ │                      │ │
+│ Recents     │  ▸ 4 steps done · 2.1 s            │ │                      │ │
 │  Plate 120… │                                    │ └──────────────────────┘ │
 │             │  ┌ Plan ────────────────────────┐  │  120.00 × 80.00 × 10.00  │
 │             │  │ 1 Sketch  2 Pad  3 Holes     │  │  mm · valid solid        │
@@ -90,14 +90,16 @@ Self-host fonts with `@fontsource` packages so the desktop app works offline. Pr
 | Sidebar | New chat button, project list, recents, settings, account. Only the page that is open uses `--accent-soft`; the project that new work goes to has a small accent dot and the hidden words "current project". The list of chats names its project ("Recent chats in Plates"). Links inside a project mark the open page with an accent underline and `aria-current` (F59). |
 | Composer | First line: "Project: <name>", a link to the project new work goes to; absent while there is none (F59). Auto-growing textarea (max 8 lines), Enter sends, Shift+Enter newline. Left: attach menu (drawing, STEP, document). Chips: CAD system with connection dot, model chip showing **Local model** or **Cloud model** (privacy cue). Right: send button; becomes Stop while running. |
 | Message | Streaming text with a soft caret. Copy action on hover or focus. |
-| Tool-step row | One collapsed line: chevron, summary ("Created sketch and padded 10 mm"), step count, duration. Expands to a timeline of operations with parameters in mono and status icons. |
+| Tool-step row | One collapsed line: chevron and "3 steps done", "1 of 3 steps done" or "Applied 2 changes"; a change that failed says "The changes were not applied"; then the duration. A failed step stands under the closed line with its sentence. Expands to the steps in plain sentences with status icons; operation names and ids are behind "Show details" (F59). |
 | Clarification card | The question in plain words, quick-answer chips for likely values, a free-text field. Required values are labeled "Needed to continue". |
-| Drawing card (F34) | The sheet beside the values read from it; below 900 px the sheet is on top. Marks are numbered for waiting values, dashed for the others. Each waiting value has Confirm, Edit, Reject; there is no "confirm all". **Continue** is disabled until every one is decided. The sheet is white in both themes. |
-| Plan card | Ordered operations with parameters, units, dependencies and risk. Parameters carry provenance chips (see §6). Buttons: **Approve and run**, **Edit**, **Reject**. Approve is disabled while any critical parameter is assumed or unconfirmed. |
-| Validation card | Rows of check · expected · measured · tolerance · pass/fail icon. Summary line at top. Footer states: "Geometric checks only. This does not certify the design." |
-| Error card | What happened, why in one line, what to do next, a retry action if retryable. No apology, no vague wording. |
-| Artifact panel tabs | Preview · Feature tree · Checks · Files · History. |
-| Viewer | Orbit, pan, zoom, fit, wireframe toggle, perspective/orthographic toggle, bounding-box dimensions overlay. Label: "Preview mesh — the editable model is the native file." |
+| Drawing card (F34) | The sheet beside the values read from it; below 900 px the sheet is on top. Marks are numbered for waiting values, dashed for the others. The closed line names the other values: "Other values read (13), not used: 80.00 mm, …"; a value without a number says so (F59). Each waiting value has Confirm, Edit, Reject; there is no "confirm all". **Continue** is disabled until every one is decided. The sheet is white in both themes. |
+| Plan card | "Values" with units and provenance chips (see §6), then "Steps" as plain sentences. A value that a sentence leaves out stands under it and is never folded (`step-values.ts`). The risk is in words: Reads only, Low risk, Changes an existing document, High risk. Operation names, ids and dependencies are behind one "Show details" (F59). Buttons: **Approve and run**, **Edit**, **Reject**. Approve is disabled while any critical parameter is assumed or unconfirmed. |
+| Validation card | One line for each check, passed ones too, such as "expected 4, measured 3" with an icon and a word; failed checks come first. Summary line at top; it also counts warnings and what was not measured. The full table is in the Checks tab (F59). Footer states: "Geometric checks only. This does not certify the design." |
+| Error card | What happened, why in one line, what to do next, a retry action if retryable. Code and request id are behind "Show details". An unknown code says "The app has no explanation for this error." (F59). No apology, no vague wording. |
+| Impact report | The change with its id, the outcome, warnings, measured values, holes and everything not analyzed stay visible. Features without a problem become one line ("2 features affected, no problem found.", only when the change did not fail); features with a flag stay in a table "Features to look at" (F59). |
+| Show details | `Details` in `components/ui`: closed at first, for ids, codes and repeated values only. **Never inside it:** values, assumed values, warnings, failed checks, "does not certify". Tests use `toBeVisible`, because `toContainText` also finds folded text (F59). |
+| Artifact panel tabs | On the screen the panel is called "Result". Preview · Feature tree · Checks · Files · History. Below 600 px each check is a block instead of a table row. Checks always ends with "Geometric checks only. This does not certify the design."; the text of the server stands below it (F59). |
+| Viewer | Orbit, pan, zoom, fit, wireframe toggle, perspective/orthographic toggle, bounding-box dimensions overlay. Label: "This 3D picture is for viewing. The editable model is the CAD file." |
 | Toast | Bottom center, 4 s, repeats the action verb ("Approved", "Exported STEP"). |
 | Dialog | Centered card on a scrim; used for destructive actions and high-risk approval with explicit confirmation. |
 | Skeletons | Shimmer-free pulse on `--surface-sunken`. |

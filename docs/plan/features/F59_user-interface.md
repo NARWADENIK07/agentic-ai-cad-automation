@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Phase | 4 Interface |
-| Status | In progress. Session 1 of 5 is in `main` since 2026-12-30 at `4f68399` (pull request 21, tag `F59-session-1-done`). Session 2 is in progress; the owner approved its plan in chat on 2026-12-30. Session 3 starts only when the owner says so |
+| Status | In progress. Session 1 of 5 is in `main` since 2026-12-30 at `4f68399` (pull request 21, tag `F59-session-1-done`). Session 2 is built and the owner approved its pictures in chat on 2026-12-30; it is not in `main` yet. Session 3 starts only when the owner says so |
 | Depends on | F15, F16, F17, F18, F20, F27, F33, F34, F35, F36, F57, F58 |
 | Spec depth | detailed |
 | Branch | session 1: `feature/F59-session-1`, from `main` at `ad8fdab`; session 2: `feature/F59-session-2`, from `main` at `2ec0b81`; this plan was written on `docs/F59-USER-INTERFACE-plan` |
@@ -61,6 +61,9 @@ Some pictures change more than once: the project pages in sessions 1 and 3, the 
 - **Screens:** all chat cards (`features/chat/`), the impact report (`features/changes/`), the drawing values card (`features/intake/`), the five tabs of the right panel (`features/artifacts/`).
 - **Tests expected to change:** the 30 pictures; the unit and browser tests of chat, changes, artifacts and intake; 6 of the 8 pictures of the build map, which are copies; the desktop tests that click buttons by their text (`tests/desktop/`).
 - **Risks:** the highest of the five. If too much is folded, a person may approve a plan without reading it. Rule 3 is tested on the closed card: values, assumed values, warnings, failed checks and the "does not certify" text are visible without a click.
+- **Built on 2026-12-30.** 26 pictures changed, not 30: the 4 of the question card and of the dialog for a high risk stay. Exactly these 26 were renewed after the owner had looked at them: `chat-cards` 11, `changes` 4, `artifacts` 10, `screenshots` 1. No tolerance was changed, and the desktop tests needed no change.
+- **What may be folded:** a value under a step folds only if the exact words of the server's sentence say it (`features/chat/step-values.ts`, checked with real sentences of the server). Everything else stays visible, such as a pocket depth or a fillet radius.
+- **Added with the owner's yes:** unsent text is kept in memory for each person and conversation until sign-out or a reload; the Checks tab always says "Geometric checks only. This does not certify the design.", also when the server sends no such text. Left open: F59-SKETCH-VALUES (`PROGRESS.md`).
 
 ### Session 3: projects, documents, jobs and activity
 
@@ -105,15 +108,15 @@ Some pictures change more than once: the project pages in sessions 1 and 3, the 
 
 ## 5. Small faults and dead ends
 
-The first six were seen in the code at `1fa1e15`; the two for session 2 were found in session 1. The three of session 1 are mended (2026-12-30), the others are not.
+The first six were seen in the code at `1fa1e15`; the two for session 2 were found in session 1. The three of session 1 and the two of session 2 are mended (2026-12-30), the others are not.
 
 | Fault | Where | Session | What the session does |
 |---|---|---|---|
 | **Mended.** The serif weight 500 is used but not loaded; only 400 and 600 are, so the browser draws 400 | `styles/shell.css` (`.wordmark`), `features/workspace/workspace.css` (`.page__title`), `main.tsx` | 1 | Use a weight that is loaded. With 400 nothing changes on the screen; no font is added |
 | **Mended:** it opens the import of the current project; without a project it leads to the project list, which says so, and it never creates one. "Open a STEP file" on the home page only types that text into the message box. The attach menu says "STEP file (not available yet)", although the import exists on the project page | `features/home/Home.tsx`, `features/chat/Composer.tsx` | 1 | Lead to the real import, or do not offer it there |
 | **Mended.** F37-PARITY-BASELINE: the test overwrites its 4 tracked pictures at every run of `npm run e2e` | `apps/web/e2e/desktop-parity.spec.ts`, `apps/web/e2e/__desktop_parity__/` | 1 | **Only this:** the test stops overwriting tracked pictures. No picture is changed and no baseline is updated. If that needs more, session 1 stops and asks the owner |
-| At 390 px "Not measured" in the validation table is cut off at the right edge ("Not measure"). It was so before session 1. Rule 3 asks for failed and missing checks to be readable | `features/chat/ValidationCard.tsx`, `features/chat/chat.css` | 2 | The whole word is readable at 390 px, without scrolling sideways; checked by a test |
-| Choosing "STEP file" in the attach menu leaves the chat, and text that was typed but not sent is lost | `features/chat/Composer.tsx` | 2 (suggested; it may be done later) | Keep the text and put it back when the person returns. Session 2 is suggested because it works on the message box anyway |
+| **Mended.** At 390 px "Not measured" in the validation table is cut off at the right edge ("Not measure"). It was so before session 1. Rule 3 asks for failed and missing checks to be readable | `features/chat/ValidationCard.tsx`, `features/chat/chat.css` | 2 | The whole word is readable at 390 px, without scrolling sideways; checked by a test |
+| **Mended.** Choosing "STEP file" in the attach menu leaves the chat, and text that was typed but not sent is lost | `features/chat/Composer.tsx` | 2 (suggested; it may be done later) | Keep the text and put it back when the person returns. Session 2 is suggested because it works on the message box anyway |
 | A job has no link to its conversation | `features/workspace/Jobs.tsx` (open issue of F18) | 3 | Link through the request list; an honest fallback for older jobs |
 | The class `.sheet` is defined twice with different spacing (8 and 16 px), so the two can influence each other | `features/intake/intake.css`, `features/drawings/drawings.css` | 4 | A name of its own for each; check the drawing values card and the drawing page |
 | The empty workflow list says "Finish a request in a chat, then save it as a workflow", but no such button exists | `features/automation/Workflows.tsx` | 4 | Say only what is possible, such as importing a file. The button itself is a later feature |

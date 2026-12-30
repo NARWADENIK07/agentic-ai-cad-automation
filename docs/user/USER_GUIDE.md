@@ -6,7 +6,7 @@ app has no screen yet.
 ## How a request is handled
 
 You describe a part in the chat. The assistant extracts the requirements and **asks for every missing dimension**; it never
-makes one up. It then shows a **plan**: the operations, the parameters, and what will be checked. Nothing runs until you
+makes one up. It then shows a **plan**: the values, the steps in plain words, and what will be checked. Codes and ids are behind "Show details". Nothing runs until you
 approve that exact plan (a changed plan needs a new approval). After running, an independent measurement of the saved
 document checks the result against the plan (bounding box, hole count and centres, volume). Success means those checks
 passed, not that a program exited. Your source documents are never overwritten: work happens on copies and each result is
