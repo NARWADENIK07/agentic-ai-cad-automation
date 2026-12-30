@@ -88,7 +88,8 @@ Written by `/checkpoint`, cleared by `/finish-feature`.
 - Hidden on purpose in the finished code, one at a time: an assumed value, an impact warning, a failed check, the "does not certify" text in the chat and in the Checks tab. Each time the matching test failed; each file was restored byte for byte.
 - Corrected: the browser test "the whole flow works with the keyboard alone" passed before without opening the steps row. Its search for the text also matched the whole page, and `create_sketch` was found in the plan card. It now waits for the row to be open. The app was not at fault.
 - New pictures of `drawings` and of the two job pages differ a little from the stored ones with the old code too (at most 0.1% there); they were not renewed. For the job pages see F18-JOBS-PICTURE.
-- **Not verified for session 2:** real FreeCAD (the two browser tests are next, run by the owner), Windows, the FreeCAD window tests.
+- **The two browser tests on real FreeCAD**, run by the owner on this machine on 2026-12-30 at 20:04, on commit `c8458d6`: plate drawing 1 passed (21 s), scanned drawing 1 passed (12 s). FreeCAD not running afterwards, test ports free, no changed files, database `9fad45d19022fc1d` unchanged. Notes: `~/cadstudio_f59_session2_web_c8458d6_20261230_200417/results.txt`; script `output/f59_work/session2_web.py` (not in git).
+- **Not verified for F59, session 2 included:** Windows, and the FreeCAD window tests (`freecad_gui`). The other tests that need FreeCAD were not run for session 2 either.
 
 **F59, session 1 of 5 (frame, navigation, home): built on 2026-12-30** on `feature/F59-session-1`, from `main` at `ad8fdab`; in `main` since 2026-12-30 at `4f68399`, pull request 21, tag `F59-session-1-done` on the same commit. The owner looked at the new pictures and said yes in chat; exactly 26 baselines were renewed (`screenshots` 6, `screens-visual` 17, `chat-cards` 1, `changes` 2), the 1% tolerance and the 4 desktop references are unchanged.
 

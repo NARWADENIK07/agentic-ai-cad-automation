@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Phase | 4 Interface |
-| Status | In progress. Session 1 of 5 is in `main` since 2026-12-30 at `4f68399` (pull request 21, tag `F59-session-1-done`). Session 2 is built and the owner approved its pictures in chat on 2026-12-30; it is not in `main` yet. Session 3 starts only when the owner says so |
+| Status | In progress. Session 1 of 5 is in `main` since 2026-12-30 at `4f68399` (pull request 21, tag `F59-session-1-done`). Session 2 is built and the owner approved its pictures in chat on 2026-12-30; both browser tests on real FreeCAD passed on `c8458d6`; it is not in `main` yet. Session 3 starts only when the owner says so |
 | Depends on | F15, F16, F17, F18, F20, F27, F33, F34, F35, F36, F57, F58 |
 | Spec depth | detailed |
 | Branch | session 1: `feature/F59-session-1`, from `main` at `ad8fdab`; session 2: `feature/F59-session-2`, from `main` at `2ec0b81`; this plan was written on `docs/F59-USER-INTERFACE-plan` |
@@ -64,6 +64,7 @@ Some pictures change more than once: the project pages in sessions 1 and 3, the 
 - **Built on 2026-12-30.** 26 pictures changed, not 30: the 4 of the question card and of the dialog for a high risk stay. Exactly these 26 were renewed after the owner had looked at them: `chat-cards` 11, `changes` 4, `artifacts` 10, `screenshots` 1. No tolerance was changed, and the desktop tests needed no change.
 - **What may be folded:** a value under a step folds only if the exact words of the server's sentence say it (`features/chat/step-values.ts`, checked with real sentences of the server). Everything else stays visible, such as a pocket depth or a fillet radius.
 - **Added with the owner's yes:** unsent text is kept in memory for each person and conversation until sign-out or a reload; the Checks tab always says "Geometric checks only. This does not certify the design.", also when the server sends no such text. Left open: F59-SKETCH-VALUES (`PROGRESS.md`).
+- **Checked on real FreeCAD on 2026-12-30,** by the owner on this machine, on commit `c8458d6`: the two browser tests, plate drawing (1 passed, 21 s) and scanned drawing (1 passed, 12 s); no changed files, database unchanged. Not verified for F59: Windows and the FreeCAD window tests. Details: `PROGRESS.md`, Work in progress.
 
 ### Session 3: projects, documents, jobs and activity
 

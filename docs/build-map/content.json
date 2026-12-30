@@ -338,7 +338,7 @@
     },
     "F59": {
       "name": "Simpler screens",
-      "text": "Plain words, clearer navigation and no dead ends, with the look of today. Two of five small sessions are built. The first passed both browser tests on real FreeCAD; the second is not tested on it yet.",
+      "text": "Plain words, clearer navigation and no dead ends, with the look of today. Two of five small sessions are built, and each passed both browser tests on real FreeCAD. Not tested on Windows or in the FreeCAD window.",
       "size": "L"
     }
   },
