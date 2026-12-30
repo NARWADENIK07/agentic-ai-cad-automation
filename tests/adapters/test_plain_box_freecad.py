@@ -241,10 +241,10 @@ def test_the_front_of_a_rounded_disc_is_drawn(bench) -> None:
 
 
 @pytest.mark.parametrize("name", ["sharp_disc", "disc"])
-def test_a_disc_seen_from_above_is_still_refused(bench, name) -> None:
-    """Open issue F24-ROUND-OUTLINE, a cause of its own: nobody should take it for mended by the exact box."""
-    with pytest.raises(pytest.fail.Exception, match="refused, GEOMETRY_VALIDATION"):
-        draw(bench.file(name), plain("top"))
+def test_a_disc_seen_from_above_is_drawn(bench, name) -> None:
+    """Refused until D-098: the overall size was taken between corner points, and a circle has none at its ends."""
+    found = draw(bench.file(name), plain("top"))
+    assert [found["overall_x"], found["overall_y"]] == near([60, 60])
 
 
 @pytest.mark.parametrize("name", ["sharp_block", "block"])
