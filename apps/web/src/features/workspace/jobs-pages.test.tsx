@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { JobPage, JobsPage } from "./Jobs";
@@ -55,6 +55,15 @@ describe("the list of jobs", () => {
     expect(await screen.findByRole("link", { name: "A flange with six holes" })).toBeVisible();
     expect(screen.getByRole("link", { name: TEXT })).toBeVisible();
   });
+  it("says that there may be more jobs when the server has reached its limit, and only then", async () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => job(`j${i}`, { kind: "batch_run", request_id: null }));
+    jobs({ [`${P}/jobs`]: list(many(500)), [`${P}/requests`]: list([]) });
+    expect(await screen.findByText(/The server lists at most 500 jobs of a project\. This project may have more/)).toBeVisible();
+    cleanup();
+    jobs({ [`${P}/jobs`]: list(many(3)), [`${P}/requests`]: list([]) });
+    await screen.findByRole("table", { name: "Jobs" });
+    expect(screen.queryByText(/The server lists at most/)).not.toBeInTheDocument();
+  }, 20_000);
   it("keeps the ids behind Show details, with the name beside each", async () => {
     jobs({ [`${P}/jobs`]: list([job("a")]), [`${P}/requests`]: list([request("a", TEXT)]) });
     await screen.findByRole("link", { name: TEXT });

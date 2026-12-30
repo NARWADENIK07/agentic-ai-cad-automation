@@ -6,11 +6,12 @@ import { Chip } from "../../components/ui/Chip";
 import { Dialog } from "../../components/ui/Dialog";
 import { useToast } from "../../components/ui/Toast";
 import { ApiError } from "../../services/api";
-import { adminApi, type DocumentRow, type JobRow, type ProjectRow } from "../../services/admin-api";
+import { adminApi, type DocumentRow, type ProjectRow } from "../../services/admin-api";
 import { useProjects } from "../../stores/projects";
 import { UploadedDrawings } from "../intake/UploadedDrawings";
 import { GEOMETRY_ONLY_NOTE, IMPORT_ACCEPT, importFormatOf } from "../conversion/model";
-import { JOB_LABEL, JOB_TONE, ROLE_LABEL, can, fileFromDesktop, formatWhen } from "./model";
+import { adapterLabel } from "../chat/model";
+import { ROLE_LABEL, can, fileFromDesktop, formatWhen } from "./model";
 import { Async, Empty, Page, useLoad } from "./ui";
 
 export function useProject(projectId: string) {
@@ -94,7 +95,7 @@ export function ProjectsPage() {
                 <li key={p.id}>
                   <Card className="rowcard">
                     <Link to={`/projects/${p.id}`} className="rowcard__title">{p.name}</Link>
-                    <p className="muted">{p.description || "No description."}</p>
+                    {p.description && <p className="muted">{p.description}</p>}
                     <p className="muted">Created {formatWhen(p.created_at)} {p.role && <Chip>{ROLE_LABEL[p.role]}</Chip>}</p>
                   </Card>
                 </li>
@@ -191,25 +192,8 @@ export function DocumentsTable({ projectId, docs }: { projectId: string; docs: D
               {d.document_type === "drawing" && <> <Chip>Drawing</Chip>{d.source_document && <span className="muted"> of <Link to={`/projects/${projectId}/documents/${encodeURIComponent(d.source_document)}`} className="mono">{d.source_document}</Link></span>}</>}
             </th>
             <td>{d.revision_count}</td>
-            <td>{d.adapter_id ?? "—"}</td>
+            <td>{d.adapter_id ? adapterLabel(d.adapter_id) : "—"}</td>
             <td>{formatWhen(d.created_at)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-export function JobsTable({ projectId, jobs, now = false }: { projectId: string; jobs: JobRow[]; now?: boolean }) {
-  return (
-    <table className="table" aria-label="Jobs">
-      <thead><tr><th scope="col">Job</th><th scope="col">Status</th><th scope="col">{now ? "Updated" : "Created"}</th></tr></thead>
-      <tbody>
-        {jobs.map((j) => (
-          <tr key={j.id}>
-            <th scope="row"><Link to={`/projects/${projectId}/jobs/${j.id}`} className="mono">{j.id}</Link></th>
-            <td><Chip tone={JOB_TONE[j.status]}>{JOB_LABEL[j.status]}</Chip></td>
-            <td>{formatWhen(now ? j.updated_at : j.created_at)}</td>
           </tr>
         ))}
       </tbody>
@@ -237,7 +221,7 @@ export function ProjectPage() {
         </>
       }
     >
-      <Async state={project}>{(p) => <><p className="muted">{p.description || "No description."}</p><ProjectNav projectId={projectId} role={p.role} /></>}</Async>
+      <Async state={project}>{(p) => <>{p.description && <p className="muted">{p.description}</p>}<ProjectNav projectId={projectId} role={p.role} /></>}</Async>
       {importing && role && !can(role, "import") && <p className="note" role="status">Your role in this project does not allow importing files. Ask an organization admin for access.</p>}
       <h2 className="section">Documents</h2>
       <Async state={docs}>

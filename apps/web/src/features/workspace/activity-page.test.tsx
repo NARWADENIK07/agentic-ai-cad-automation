@@ -35,7 +35,7 @@ describe("events", () => {
   ])("%s %j reads as '%s'", async (kind, data, text) => {
     await open([row(kind, data)]);
     expect(await within(table()).findByText(text)).toBeVisible();
-    expect(within(table()).queryByText(kind)).not.toBeInTheDocument();
+    expect(within(table()).getByText(kind)).not.toBeVisible(); // the code is in the details
   });
   it("shows an event it does not know with its code, without a click", async () => {
     await open([row("a_later.event")]);
@@ -96,6 +96,49 @@ describe("filters", () => {
     await apply();
     await waitFor(() => expect(within(table()).queryByText("Vic")).not.toBeInTheDocument());
     expect(within(table()).getByText("Unknown person (usr_2c9d4e1f…)")).toBeVisible();
+  });
+  const state = () => screen.getByTestId("search-state");
+  const endless = (q: URLSearchParams) => list([row("a_later.event", { page: q.get("cursor") ?? "0" })], `c${Number((q.get("cursor") ?? "c0").slice(1)) + 1}`);
+  it("says that the list is not complete when the log is longer than one search, and goes on where it stopped", async () => {
+    const asked = await open(endless);
+    await userEvent.selectOptions(what(), "Other / unknown");
+    await apply();
+    await waitFor(() => expect(state()).toHaveTextContent("This list is not complete. Only the newest 20 events were searched, older ones were not."));
+    expect(state()).toBeVisible();
+    expect(screen.queryByText(/complete:/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Search older events" }));
+    await waitFor(() => expect(state()).toHaveTextContent("Only the newest 40 events were searched"));
+    expect(asked.filter((a) => a.includes("cursor=c20"))).toHaveLength(1);
+    expect(within(table()).getAllByRole("row")).toHaveLength(41);
+  });
+  it("does not say that nothing matches when only a part was searched", async () => {
+    await open((q: URLSearchParams) => list([row("plan_created")], `c${Number((q.get("cursor") ?? "c0").slice(1)) + 1}`));
+    await userEvent.selectOptions(what(), "Other / unknown");
+    await apply();
+    await waitFor(() => expect(state()).toHaveTextContent("This list is not complete."));
+    expect(screen.queryByText(/^No events match/)).not.toBeInTheDocument();
+  });
+  it("says that the list is not complete when reading breaks off, keeps what was found, and Retry goes on", async () => {
+    let broken = true;
+    await open((q: URLSearchParams) => (!q.get("cursor") ? list([row("a_later.event")], "next") : broken ? fail(500, "INTERNAL_ERROR", "The log could not be read.") : list([row("another.event")])));
+    await userEvent.selectOptions(what(), "Other / unknown");
+    await apply();
+    await waitFor(() => expect(state()).toHaveTextContent("This list is not complete. Only the newest event was searched"));
+    expect(screen.getByRole("alert")).toHaveTextContent("The log could not be read.");
+    expect(within(table()).getByText("Other: a_later.event")).toBeVisible();
+    broken = false;
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await within(table()).findByText("Other: another.event")).toBeVisible();
+    expect(within(table()).getByText("Other: a_later.event")).toBeVisible();
+    expect(state()).toHaveTextContent("The search is complete: all 2 events were searched.");
+  });
+  it("says that members look unknown when the member list cannot be read", async () => {
+    await open([row("plan_created", {}, VIC)], { "/organization": fail(403, "PERMISSION_DENIED") });
+    expect(await screen.findByText("The list of members could not be read, so other people are shown as unknown.")).toBeVisible();
+  });
+  it("without a filter, says that older events are not shown yet", async () => {
+    await open(() => list([row("plan_created")], "next"));
+    expect(await screen.findByText("Older events are not shown yet.")).toBeVisible();
   });
   it("says so when no event is unknown", async () => {
     await open([row("plan_created")]);

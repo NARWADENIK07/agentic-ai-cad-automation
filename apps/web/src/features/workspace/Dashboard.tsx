@@ -4,24 +4,27 @@ import { Chip } from "../../components/ui/Chip";
 import { adminApi, type DocumentRow, type JobRow, type ProjectRow } from "../../services/admin-api";
 import { useAuth } from "../../stores/auth";
 import { formatWhen } from "./model";
+import { jobName } from "./job-names";
 import { JOB_LABEL, JOB_TONE } from "./model";
 import { Async, Empty, Page, useLoad } from "./ui";
 
 interface Overview {
   projects: ProjectRow[];
   documents: (DocumentRow & { projectId: string; project: string })[];
-  jobs: (JobRow & { projectId: string; project: string })[];
+  jobs: (JobRow & { projectId: string; project: string; name: string })[];
 }
 
 const LOOK_AT = 5; // projects whose documents and jobs the dashboard reads
 
-/** Newest projects first; one failed project does not hide the others. */
+/** Newest projects first; one failed project does not hide the others. The jobs are read first: a job that is done then has its document in the list (F18-DASHBOARD-RACE). */
 async function overview(): Promise<Overview> {
   const projects = (await adminApi.projects()).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const parts = await Promise.allSettled(
     projects.slice(0, LOOK_AT).map(async (p) => {
-      const [docs, jobs] = await Promise.all([adminApi.documents(p.id), adminApi.jobs(p.id)]);
-      return { docs: docs.map((d) => ({ ...d, projectId: p.id, project: p.name })), jobs: jobs.map((j) => ({ ...j, projectId: p.id, project: p.name })) };
+      const jobs = await adminApi.jobs(p.id);
+      const [docs, requests] = await Promise.all([adminApi.documents(p.id), adminApi.requests(p.id).catch(() => [])]);
+      const byId = new Map(requests.map((r) => [r.id, r]));
+      return { docs: docs.map((d) => ({ ...d, projectId: p.id, project: p.name })), jobs: jobs.map((j) => ({ ...j, projectId: p.id, project: p.name, name: jobName(j, j.request_id ? byId.get(j.request_id) : null) })) };
     }),
   );
   const ok = parts.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
@@ -52,6 +55,8 @@ export function Dashboard() {
           o.projects.length === 0 ? (
             <Empty action={<Link to="/projects" className="ui-button ui-button--primary">Create a project</Link>}>No projects yet. Create a project, then describe a part to create the first document.</Empty>
           ) : (
+            <>
+            {o.projects.length > LOOK_AT && <p className="muted">Documents and jobs are shown for the {LOOK_AT} newest of {o.projects.length} projects.</p>}
             <div className="grid">
               <section aria-labelledby="d-projects">
                 <h2 id="d-projects" className="section">Recent projects</h2>
@@ -66,10 +71,11 @@ export function Dashboard() {
               <section aria-labelledby="d-jobs">
                 <h2 id="d-jobs" className="section">Recent jobs</h2>
                 {o.jobs.length === 0 ? <p className="muted">No jobs yet.</p> : (
-                  <ul className="plain-list">{o.jobs.slice(0, 6).map((j) => <li key={j.id}><Link to={`/projects/${j.projectId}/jobs/${j.id}`} className="mono">{j.id}</Link> <Chip tone={JOB_TONE[j.status]}>{JOB_LABEL[j.status]}</Chip> <span className="muted">{j.project}</span></li>)}</ul>
+                  <ul className="plain-list">{o.jobs.slice(0, 6).map((j) => <li key={j.id}><Link to={`/projects/${j.projectId}/jobs/${j.id}`} >{j.name}</Link> <Chip tone={JOB_TONE[j.status]}>{JOB_LABEL[j.status]}</Chip> <span className="muted">in {j.project} · {formatWhen(j.created_at)}</span></li>)}</ul>
                 )}
               </section>
             </div>
+            </>
           )
         }
       </Async>

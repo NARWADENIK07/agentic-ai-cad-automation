@@ -97,14 +97,15 @@ for (const theme of ["light", "dark"] as const) {
     await page.goto(`/projects/${project}/documents/plate`);
     const row = page.getByTestId("rev-2");
     await expect(row).toContainText("Parameter change");
-    // ids and times differ on every run and change how the description wraps, so the screenshot sees fixed ones
+    // times differ on every run and change how the description wraps, so the screenshot sees a fixed one
     await page.route(/\/changes\/chg_[^/]+$/, async (route) => {
       const body = await (await route.fetch()).json();
-      await route.fulfill({ json: { ...body, created_by: "usr_example", decided_by: "usr_example", decided_at: "2026-12-15T10:00:00Z" } });
+      await route.fulfill({ json: { ...body, decided_at: "2026-12-15T10:00:00Z" } });
     });
     await row.getByRole("button", { name: "Impact report of r0002" }).click();
     const dialog = page.getByRole("dialog", { name: "Change request" });
     await expect(dialog).toContainText("Applied");
+    await expect(dialog.getByText(/Created by Ada, decided by Ada on/)).toBeVisible();
     await expect(dialog.getByTestId("impact-change")).toHaveText("holes_sketch.diameter: 8.00 mm → 10.00 mm");
     await expect(dialog).toHaveScreenshot(`impact-dialog-${theme}.png`);
     await axe(page, `impact dialog ${theme}`);

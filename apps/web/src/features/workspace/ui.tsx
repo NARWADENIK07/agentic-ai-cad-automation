@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../../components/ui/Button";
+import { Details } from "../../components/ui/Details";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { ApiError } from "../../services/api";
 import "./workspace.css";
@@ -63,8 +64,8 @@ export function ErrorNote({ error, onRetry }: { error: ApiError; onRetry?: () =>
   return (
     <div role="alert" className="note note--danger">
       <p>{error.message} {hint}</p>
-      {error.correlationId && <p className="muted mono">Reference {error.correlationId}</p>}
       {onRetry && <Button variant="secondary" onClick={onRetry}>Retry</Button>}
+      {error.correlationId && <Details><p className="muted mono">Reference {error.correlationId}</p></Details>}
     </div>
   );
 }

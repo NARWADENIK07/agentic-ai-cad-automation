@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
 import { useToast } from "../../components/ui/Toast";
+import { CheckIcon, CrossIcon } from "../../components/ui/icons";
 import { ApiError } from "../../services/api";
 import { adminApi, type ExportResult, type InspectView } from "../../services/admin-api";
 import { EXPORT_CHOICES, GEOMETRY_ONLY_NOTE, isGeometryOnly, recognizedRows, roundTripLine, unrecognizedLine, type ExportFormat } from "./model";
@@ -53,12 +54,12 @@ export function ConversionPanel({ projectId, doc, inspect, onSave }: {
         </div>
       )}
       <h2 className="section">Export to another format</h2>
-      <ul className="facts" aria-label="Export formats" style={{ listStyle: "none", paddingLeft: 0 }}>
+      <ul className="exports" aria-label="Export formats">
         {EXPORT_CHOICES.map((c) => (
           <li key={c.format}>
             <Button variant="secondary" disabled={busy !== null} onClick={() => void run(c.format)} aria-label={`Export as ${c.label}`}>
               {busy === c.format ? "Exporting…" : `Export ${c.label}`}
-            </Button>{" "}
+            </Button>
             <span className="muted">{c.summary}</span>
           </li>
         ))}
@@ -66,7 +67,7 @@ export function ConversionPanel({ projectId, doc, inspect, onSave }: {
       {error && <p role="alert" className="note note--danger">{error}</p>}
       {result && (
         <div className="note" data-testid="export-result">
-          <p>{roundTripLine(result.round_trip)}</p>
+          <p className="export-result__line"><span className="status">{result.round_trip.status === "pass" ? <><CheckIcon />Passed</> : <><CrossIcon />Failed</>}</span> {roundTripLine(result.round_trip)}</p>
           <p className="muted">Keeps: {result.limits.keeps.join("; ")}. Loses: {result.limits.loses.join("; ")}.</p>
           <Button variant="primary" onClick={() => void download()}>Download {result.format}</Button>
         </div>

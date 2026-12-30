@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Button } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
+import { Card } from "../../components/ui/Card";
+import { Details } from "../../components/ui/Details";
 import { Dialog } from "../../components/ui/Dialog";
 import { useToast } from "../../components/ui/Toast";
 import { CheckIcon, CrossIcon, DashIcon, WarnIcon } from "../../components/ui/icons";
@@ -11,9 +13,11 @@ import { adminApi, type Diff, type Rev } from "../../services/admin-api";
 import { ConversionPanel } from "../conversion/ConversionPanel";
 import { DrawingSheet } from "../drawings/DrawingSheet";
 import { ImpactReportView } from "../changes/ImpactReport";
+import { checkLabel } from "../chat/model";
 import { STATUS_LABEL } from "../changes/model";
 import { formatSize, revisionTag } from "../artifacts/model";
 import { KIND_LABEL, can, formatWhen, showValue, summarizeDiff } from "./model";
+import { usePeople, type People } from "./people";
 import { useProject } from "./Projects";
 import { Async, Empty, ErrorNote, Page, useLoad } from "./ui";
 
@@ -72,15 +76,28 @@ function RollbackDialog({ projectId, doc, target, onClose, onDone }: { projectId
 }
 
 /** The change request that made a revision, with the impact report that was approved (F21). */
-function ChangeDialog({ projectId, changeId, onClose }: { projectId: string; changeId: string | null; onClose: () => void }) {
+function ChangeDialog({ projectId, changeId, people, onClose }: { projectId: string; changeId: string | null; people: People; onClose: () => void }) {
   const change = useLoad(() => (changeId ? adminApi.change(projectId, changeId) : Promise.resolve(null)), `change:${projectId}:${changeId}`);
   if (!changeId) return null;
   const c = change.data;
   return (
-    <Dialog open onClose={onClose} title="Change request" description={c ? `${STATUS_LABEL[c.status] ?? c.status}. Created by ${c.created_by}${c.decided_by ? `, decided by ${c.decided_by} on ${formatWhen(c.decided_at)}` : ""}.` : "Loading the impact report."}>
+    <Dialog open onClose={onClose} title="Change request" description={c ? `${STATUS_LABEL[c.status] ?? c.status}. Created by ${people.name(c.created_by)}${c.decided_by ? `, decided by ${people.name(c.decided_by)} on ${formatWhen(c.decided_at)}` : ""}.` : "Loading the impact report."}>
       {change.error ? <ErrorNote error={change.error} onRetry={change.reload} /> : c?.report ? <ImpactReportView report={c.report} /> : <p className="muted">{c ? "This change request has no report." : "Loading…"}</p>}
+      {c && <Details><p className="muted mono">Change {c.id}, created by {c.created_by}{c.decided_by ? `, decided by ${c.decided_by}` : ""}</p></Details>}
       <div className="ui-dialog__actions"><Button variant="secondary" onClick={onClose}>Close</Button></div>
     </Dialog>
+  );
+}
+
+/** One side of a check: the measured value and the result in words. */
+function Side({ side, unit }: { side: Diff["checks"][number]["from"]; unit: string | null }) {
+  if (!side) return <span className="muted">Not in this revision</span>;
+  const missing = side.measured === null || side.measured === undefined;
+  return (
+    <span className="check-side">
+      {!(missing && side.status === "unmeasured") && <span className="mono">{showValue(side.measured, unit)}</span>}
+      {side.status && <Status value={side.status} />}
+    </span>
   );
 }
 
@@ -91,27 +108,36 @@ export function DiffView({ diff }: { diff: Diff }) {
       <p><strong>{revisionTag(diff.from.number)}</strong> → <strong>{revisionTag(diff.to.number)}</strong>. {s.line}</p>
       <ul className="facts">
         <li>File size {formatSize(diff.metadata.size_bytes.from)} → {formatSize(diff.metadata.size_bytes.to)}</li>
-        <li>Validation: <Status value={diff.metadata.validation_status.from} /> → <Status value={diff.metadata.validation_status.to} /></li>
-        {diff.metadata.operations_added.length > 0 && <li>Operations added: <span className="mono">{diff.metadata.operations_added.join(", ")}</span></li>}
-        {diff.metadata.operations_removed.length > 0 && <li>Operations removed: <span className="mono">{diff.metadata.operations_removed.join(", ")}</span></li>}
+        <li>Check result: <Status value={diff.metadata.validation_status.from} /> → <Status value={diff.metadata.validation_status.to} /></li>
+        {diff.metadata.operations_added.length > 0 && <li>Operations added: {diff.metadata.operations_added.length}</li>}
+        {diff.metadata.operations_removed.length > 0 && <li>Operations removed: {diff.metadata.operations_removed.length}</li>}
       </ul>
       {diff.parameters === "not_recorded" && <p className="muted">Parameter values are not recorded per revision, so this comparison covers validation checks and file facts only.</p>}
       {diff.checks.length === 0 ? (
         <p className="muted">Neither revision has a stored validation report.</p>
       ) : (
-        <table className="table" aria-label="Check differences">
+        <table className="table table--stack" aria-label="Check differences">
           <thead><tr><th scope="col">Check</th><th scope="col">{revisionTag(diff.from.number)}</th><th scope="col">{revisionTag(diff.to.number)}</th><th scope="col">Changed</th></tr></thead>
           <tbody>
             {diff.checks.map((c) => (
               <tr key={c.id} data-changed={c.changed}>
-                <th scope="row" className="mono">{c.id}</th>
-                <td className="mono">{c.from ? `${showValue(c.from.measured, c.unit)} · ${c.from.status ?? "—"}` : "absent"}</td>
-                <td className="mono">{c.to ? `${showValue(c.to.measured, c.unit)} · ${c.to.status ?? "—"}` : "absent"}</td>
+                <th scope="row">{checkLabel(c.id)}</th>
+                <td data-label={revisionTag(diff.from.number)}><Side side={c.from} unit={c.unit} /></td>
+                <td data-label={revisionTag(diff.to.number)}><Side side={c.to} unit={c.unit} /></td>
                 <td>{c.changed ? <Chip tone="warning">Changed</Chip> : <span className="muted">Same</span>}</td>
               </tr>
             ))}
           </tbody>
         </table>
+      )}
+      {(diff.checks.length > 0 || diff.metadata.operations_added.length + diff.metadata.operations_removed.length > 0) && (
+        <Details>
+          <ul className="facts muted">
+            {diff.checks.map((c) => <li key={c.id}>{checkLabel(c.id)}: check {c.id}</li>)}
+            {diff.metadata.operations_added.length > 0 && <li>Operations added: {diff.metadata.operations_added.join(", ")}</li>}
+            {diff.metadata.operations_removed.length > 0 && <li>Operations removed: {diff.metadata.operations_removed.join(", ")}</li>}
+          </ul>
+        </Details>
       )}
     </section>
   );
@@ -120,6 +146,7 @@ export function DiffView({ diff }: { diff: Diff }) {
 export function DocumentPage() {
   const { projectId = "", name = "" } = useParams();
   const project = useProject(projectId);
+  const people = usePeople();
   const doc = useLoad(() => adminApi.document(projectId, name), `doc:${projectId}:${name}`);
   const revs = useLoad(() => adminApi.revisions(projectId, name), `revs:${projectId}:${name}`);
   const isDrawing = doc.data?.document_type === "drawing";
@@ -134,6 +161,7 @@ export function DocumentPage() {
   const role = project.data?.role ?? null;
   const head = doc.data?.head_revision_id ?? null;
   const rows = revs.data ? [...revs.data].sort((a, b) => b.number - a.number) : [];
+  const current = rows.find((r) => r.id === head) ?? rows[0]; // the newest one until the document has answered; a new revision always becomes the current one
 
   // Compare the previous revision with the head by default.
   useEffect(() => {
@@ -174,19 +202,33 @@ export function DocumentPage() {
             <Empty>This document has no revisions yet.</Empty>
           ) : (
             <>
-              {isDrawing && <h2 className="section">Revisions</h2>}
+              {current && (
+                <section aria-labelledby="current-revision">
+                  <Card className="current-revision">
+                    <h2 id="current-revision" className="section">Current revision</h2>
+                    <p className="current-revision__line"><Chip className="mono" tone="selected">{revisionTag(current.number)}</Chip> <Status value={current.validation_status} /></p>
+                    <p className="muted">{KIND_LABEL[current.kind] ?? current.kind} on {formatWhen(current.created_at)} by {people.name(current.actor)}</p>
+                    <p>{isDrawing ? "This does not certify the drawing or the design." : "Geometric checks only. This does not certify the design."}</p>
+                    <div><Button variant="primary" onClick={() => void download(current)} aria-label="Download the current revision">Download FreeCAD file</Button></div>
+                  </Card>
+                </section>
+              )}
+
+              {doc.data && !isDrawing && <ConversionPanel projectId={projectId} doc={name} inspect={inspect.data} onSave={(url, file) => save(url, file)} />}
+
+              <h2 className="section">Revisions</h2>
               <p className="muted">Revisions are read-only. The current revision is the latest saved state; {isDrawing ? "each change to the drawing makes a new one" : "promotion to a new revision happens when you approve a change in a chat"}.</p>
-              <table className="table" aria-label="Revisions">
-                <thead><tr><th scope="col">Revision</th><th scope="col">How it was made</th><th scope="col">Validation</th><th scope="col">Size</th><th scope="col">By</th><th scope="col">When</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+              <table className="table table--stack" aria-label="Revisions">
+                <thead><tr><th scope="col">Revision</th><th scope="col">How it was made</th><th scope="col">Check result</th><th scope="col">Size</th><th scope="col">By</th><th scope="col">When</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                   {rows.map((r) => (
                     <tr key={r.id} data-testid={`rev-${r.number}`}>
                       <th scope="row"><Chip className="mono" tone={r.id === head ? "selected" : "neutral"}>{revisionTag(r.number)}</Chip> {r.id === head && <span className="muted">Current</span>}</th>
                       <td>{KIND_LABEL[r.kind] ?? r.kind}{r.change_request_id && <> <Chip tone="neutral">Parameter change</Chip></>}</td>
                       <td><Status value={r.validation_status} /></td>
-                      <td>{formatSize(r.size_bytes)}</td>
-                      <td className="mono">{r.actor}</td>
-                      <td>{formatWhen(r.created_at)}</td>
+                      <td data-label="Size">{formatSize(r.size_bytes)}</td>
+                      <td data-label="By">{people.name(r.actor)}</td>
+                      <td data-label="When">{formatWhen(r.created_at)}</td>
                       <td className="actions">
                         {r.change_request_id && <Button variant="ghost" onClick={() => setShownChange(r.change_request_id!)} aria-label={`Impact report of ${revisionTag(r.number)}`}>Impact report</Button>}
                         <Button variant="ghost" onClick={() => void download(r)} aria-label={`Download ${revisionTag(r.number)}`}>Download</Button>
@@ -196,8 +238,9 @@ export function DocumentPage() {
                   ))}
                 </tbody>
               </table>
-
-              {doc.data && !isDrawing && <ConversionPanel projectId={projectId} doc={name} inspect={inspect.data} onSave={(url, file) => save(url, file)} />}
+              <Details>
+                <ul className="facts muted">{rows.map((r) => <li key={r.id}>{revisionTag(r.number)}: revision {r.id}, by {r.actor}, SHA-256 {r.sha256}</li>)}</ul>
+              </Details>
 
               <h2 className="section">Compare revisions</h2>
               {rows.length < 2 ? (
@@ -213,7 +256,7 @@ export function DocumentPage() {
           )
         }
       </Async>
-      <ChangeDialog projectId={projectId} changeId={shownChange} onClose={() => setShownChange(null)} />
+      <ChangeDialog projectId={projectId} changeId={shownChange} people={people} onClose={() => setShownChange(null)} />
       <RollbackDialog projectId={projectId} doc={name} target={rollback} onClose={() => setRollback(null)} onDone={refresh} />
     </Page>
   );

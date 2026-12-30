@@ -39,6 +39,9 @@ function crc32(buf: Buffer): number {
   return ~c >>> 0;
 }
 
+const JOB_TEXT = "Create a mounting plate 120 × 80 × 10 mm with four 8 mm holes, equally spaced from the edges.";
+const JOB_NAME = /^Create a mounting plate 120 × 80 × 10 mm/; // a long text is shortened in a list
+
 interface World { project: string; owner: Session; viewer: Session; ownerEmail: string; viewerEmail: string; job: string }
 
 /** Owner with a project, document `plate` (r0001, r0002 with a report), a waiting job; plus a viewer in the same organization. */
@@ -53,7 +56,7 @@ async function seed(request: APIRequestContext): Promise<World> {
   });
   const added = await request.post("/api/v1/organization/members", { data: { email: viewer.email, role: "viewer" }, headers: auth(owner.session) });
   expect(added.status(), await added.text()).toBe(201);
-  const job = await request.post(`/api/v1/projects/${project}/jobs`, { data: { text: "Create a mounting plate 120 × 80 × 10 mm with four 8 mm holes, equally spaced from the edges." }, headers: auth(owner.session) });
+  const job = await request.post(`/api/v1/projects/${project}/jobs`, { data: { text: JOB_TEXT }, headers: auth(owner.session) });
   expect(job.status()).toBe(202);
   return { project, owner: owner.session, viewer: viewer.session, ownerEmail: owner.email, viewerEmail: viewer.email, job: (await job.json()).id };
 }
@@ -78,7 +81,7 @@ test("dashboard shows the project, its document, its job and system health", asy
   await expect(page.getByTestId("health")).toHaveText("System ready");
   await expect(page.getByRole("region", { name: "Recent projects" }).getByRole("link", { name: "Plates" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Recent documents" }).getByRole("link", { name: "plate" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Recent jobs" }).getByRole("link", { name: world.job })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Recent jobs" }).getByRole("link", { name: JOB_NAME })).toBeVisible();
   await page.getByRole("region", { name: "Recent documents" }).getByRole("link", { name: "plate" }).click();
   await expect(page).toHaveURL(new RegExp(`/projects/${world.project}/documents/plate`));
 });
@@ -141,7 +144,7 @@ test("revisions: list, compare, roll back by keyboard with the name typed", asyn
   const diff = page.getByTestId("diff");
   await expect(diff).toContainText("r0001");
   await expect(diff).toContainText("Parameter values are not recorded per revision");
-  await expect(diff.getByRole("row", { name: /bbox_x/ })).toContainText("Changed");
+  await expect(diff.getByRole("row", { name: /Length \(X\)/ })).toContainText("Changed");
 
   await page.getByRole("button", { name: "Roll back to r0001" }).focus();
   await page.keyboard.press("Enter");
@@ -161,12 +164,13 @@ test("revisions: list, compare, roll back by keyboard with the name typed", asyn
 test("jobs: live status, log, cancel with confirmation", async ({ page }) => {
   await signInAs(page, world.ownerEmail);
   await page.goto(`/projects/${world.project}/jobs`);
-  const row = page.getByRole("row", { name: new RegExp(world.job) });
-  await expect(row).toContainText("Waiting for your answer");
-  await row.getByRole("link", { name: world.job }).click();
+  const row = page.getByRole("row", { name: /Create a mounting plate/ });
+  await expect(row.getByText("Waiting for your answer")).toBeVisible();
+  await row.getByRole("link", { name: JOB_NAME }).click();
+  await expect(page.getByText(JOB_TEXT)).toBeVisible();
   await expect(page.getByTestId("job-status")).toHaveText("Waiting for your answer");
-  await expect(page.getByTestId("job-log")).toContainText("queued");
-  await page.getByRole("button", { name: `Cancel job ${world.job}` }).click();
+  await expect(page.getByTestId("job-log")).toContainText("Queued");
+  await page.getByRole("button", { name: /^Cancel job: Create a mounting plate/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Cancel job" }).click();
   await expect(page.getByTestId("job-status")).toHaveText("Cancelled");
   await expect(page.getByRole("button", { name: /^Cancel job/ })).toHaveCount(0);
@@ -176,9 +180,14 @@ test("activity: audit events with filters", async ({ page }) => {
   await signInAs(page, world.ownerEmail);
   await page.goto(`/projects/${world.project}/audit`);
   await expect(page.getByRole("table", { name: "Audit events" })).toBeVisible();
-  await page.getByLabel("Event kind").fill("no.such.kind");
+  await page.getByLabel("What happened").selectOption("Rolled back a document");
+  await page.getByLabel("Who").selectOption("Vic");
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(page.getByText("No events match.")).toBeVisible();
+  await page.getByLabel("What happened").selectOption("Other / unknown");
+  await page.getByLabel("Who").selectOption("Everyone");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page.getByTestId("search-state")).toHaveText(/^The search is complete/); // the real server hands out the whole log
   await page.getByRole("button", { name: "Clear" }).click();
   await expect(page.getByRole("table", { name: "Audit events" })).toBeVisible();
 });
@@ -223,7 +232,7 @@ test("a viewer sees no destructive action anywhere", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Download r0001" })).toBeVisible(); // reading and downloading stay
 
   await page.goto(`/projects/${world.project}/jobs`);
-  await expect(page.getByRole("row", { name: new RegExp(world.job) })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Create a mounting plate/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Cancel job/ })).toHaveCount(0);
 
   await page.goto(`/projects/${world.project}/audit`);

@@ -76,7 +76,8 @@ describe("the job page", () => {
   });
   it("shows no such text for an ordinary cancel", async () => {
     const log = await show({ status: "cancelled" }, [ev(1, "queued"), ev(2, "cancelled", { reason: "cancelled_by_user" })]);
-    expect(await within(log).findByText(/cancelled_by_user/)).not.toHaveTextContent("process");
+    expect(await within(log).findByText("Cancelled by a person")).toBeVisible();
+    expect(screen.getByText(/cancelled cancelled_by_user/)).not.toHaveTextContent("process");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

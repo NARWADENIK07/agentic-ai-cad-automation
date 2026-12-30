@@ -17,6 +17,10 @@ const JOBS = [
   { id: "job_done", request_id: "req_1", kind: "agent_request", status: "completed", cancel_requested: false, error: null, created_at: "2026-12-10T09:31:00+00:00", updated_at: WHEN, started_at: "2026-12-10T09:31:01+00:00", finished_at: "2026-12-10T09:31:05+00:00" },
   { id: "job_wait", request_id: "req_2", kind: "agent_request", status: "approval_required", cancel_requested: false, error: null, created_at: "2026-12-10T09:40:00+00:00", updated_at: WHEN, started_at: "2026-12-10T09:40:01+00:00", finished_at: null },
 ];
+const REQUESTS = [
+  { id: "req_1", conversation_id: "conv_1", title: "Create a mounting plate 120 × 80 × 10 mm", text: "Create a mounting plate 120 × 80 × 10 mm", created_at: "2026-12-10T09:31:00+00:00" },
+  { id: "req_2", conversation_id: "conv_1", title: "Create a mounting plate 120 × 80 × 10 mm", text: "Make the four holes 10 mm", created_at: "2026-12-10T09:40:00+00:00" },
+];
 const EVENTS = [
   { job_id: "job_done", sequence: 1, type: "queued", timestamp: WHEN, payload: {} },
   { job_id: "job_done", sequence: 2, type: "started", timestamp: WHEN, payload: {} },
@@ -37,7 +41,7 @@ const ORG = {
 };
 const AUDIT = [
   { id: "aud_2", timestamp: "2026-12-10T10:00:00+00:00", kind: "document.rollback", actor: "usr_test", request_id: null, data: { document: "plate", rolled_back_to_number: 1 } },
-  { id: "aud_1", timestamp: WHEN, kind: "plan_approved", actor: "usr_test", request_id: "req_1", data: { plan_id: "plan_1" } },
+  { id: "aud_1", timestamp: WHEN, kind: "approval_decided", actor: "usr_test", request_id: "req_1", data: { decision: "approved", plan_hash: "b".repeat(64) } },
 ];
 const ENV = { status: "READY", failed_checks: 0, warning_checks: 1, checks: [{ id: "freecad", name: "FreeCAD", status: "PASS", version: "1.1.4", message: "FreeCAD runs and reports its version." }, { id: "ollama", name: "Ollama", status: "WARN", message: "No model server found." }] };
 const CAPS = { adapter_id: "mock", adapter_version: "1", cad_version: "simulated", operations: { create_box: "native", add_hole: "limited" }, features: {}, formats: { export: ["FCStd"], import: [] }, reasons: { add_hole: "Simulated only." } };
@@ -64,18 +68,21 @@ async function mockScreens(page: Page, role = "owner") {
     if (path === "/projects/proj_1/jobs/job_done") return json(route, JOBS[0]);
     if (path === "/projects/proj_1/jobs/job_done/events") return json(route, { items: EVENTS, next_cursor: null });
     if (path === "/projects/proj_1/audit") return json(route, { items: AUDIT, next_cursor: null });
+    if (path === "/projects/proj_1/requests") return json(route, { items: REQUESTS, next_cursor: null });
+    if (path === "/projects/proj_1/requests/req_1") return json(route, REQUESTS[0]);
+    if (path === "/projects/proj_1/drawings") return json(route, { items: [], next_cursor: null, retention_days: null });
     if (path.endsWith("/requests")) return json(route, { items: [], next_cursor: null });
     return json(route, apiError("NOT_FOUND", "Not found."), 404);
   });
 }
 
 const SCREENS = [
-  { name: "dashboard", url: "/dashboard", ready: (p: Page) => p.getByRole("region", { name: "Recent jobs" }).getByRole("link", { name: "job_done" }) },
+  { name: "dashboard", url: "/dashboard", ready: (p: Page) => p.getByRole("region", { name: "Recent jobs" }).getByRole("link", { name: "Create a mounting plate 120 × 80 × 10 mm" }) },
   { name: "projects", url: "/projects", ready: (p: Page) => p.getByRole("link", { name: "Plates" }).first() },
   { name: "project", url: "/projects/proj_1", ready: (p: Page) => p.getByRole("table", { name: "Documents" }) },
   { name: "document", url: "/projects/proj_1/documents/plate", ready: (p: Page) => p.getByTestId("diff") },
   { name: "jobs", url: "/projects/proj_1/jobs", ready: (p: Page) => p.getByRole("table", { name: "Jobs" }) },
-  { name: "job", url: "/projects/proj_1/jobs/job_done", ready: (p: Page) => p.getByTestId("job-log").getByText(/completed/) },
+  { name: "job", url: "/projects/proj_1/jobs/job_done", ready: (p: Page) => p.getByTestId("job-log").getByText("Completed") },
   { name: "audit", url: "/projects/proj_1/audit", ready: (p: Page) => p.getByRole("table", { name: "Audit events" }) },
   { name: "settings", url: "/settings", ready: (p: Page) => p.getByRole("tab", { name: "Appearance" }) },
 ] as const;
@@ -86,6 +93,8 @@ for (const theme of ["light", "dark"] as const) {
       await page.addInitScript((t) => localStorage.setItem("cadstudio.theme", t), theme);
       await mockScreens(page);
       await page.setViewportSize({ width: 1280, height: 800 });
+      // The duration of a waiting job grows with every real minute (F18-JOBS-PICTURE): only this picture gets a fixed clock.
+      if (s.name === "jobs") await page.clock.setFixedTime(new Date("2026-12-10T09:52:01Z"));
       await page.goto(s.url);
       await expect(s.ready(page)).toBeVisible();
       await fontsReady(page);
