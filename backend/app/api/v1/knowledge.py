@@ -87,8 +87,11 @@ def list_knowledge(
     cursor: Cursor = None,
 ) -> dict[str, Any]:
     """The documents of the project. `indexing` lists uploads that are still being indexed."""
+    # Keep this order. An upload first saves its document and then ends its job, so an upload that is not running any
+    # more at the first read is among the documents at the second. The other way round it could be in neither list.
+    indexing = knowledge.indexing(project_id)
     page = knowledge.list(project_id, limit, cursor)
-    return {**page.model_dump(), "indexing": knowledge.indexing(project_id)}
+    return {**page.model_dump(), "indexing": indexing}
 
 
 @router.post("/knowledge/search")

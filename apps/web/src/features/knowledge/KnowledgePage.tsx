@@ -132,7 +132,8 @@ function Documents({ projectId, role }: { projectId: string; role: string | null
             <table className="table" aria-label="Reference documents">
               <thead><tr><th scope="col">Document</th><th scope="col">Status</th><th scope="col">Added</th><th scope="col">Actions</th></tr></thead>
               <tbody>
-                {indexing.map((i) => (
+                {/* A document is saved just before its job ends: then it is in both lists, and only "Ready" is shown. */}
+                {indexing.filter((i) => !items.some((d) => d.id === i.document_id)).map((i) => (
                   <tr key={i.document_id}>
                     <th scope="row" className="knowledge__name">{i.name}</th>
                     <td><Chip tone="selected">Indexing</Chip></td>

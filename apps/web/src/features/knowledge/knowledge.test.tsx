@@ -153,6 +153,15 @@ describe("knowledge page", () => {
     expect(await screen.findByRole("alert", {}, { timeout: 4000 })).toHaveTextContent("scan.pdf was not added. The file has no text.");
     expect(screen.queryByRole("rowheader", { name: "scan.pdf" })).toBeNull();
   });
+  it("shows a document once when it is ready but its job has not ended, and keeps checking", async () => {
+    h.list = { items: [DOC], indexing: [{ document_id: DOC.id, job_id: "job_1", name: DOC.name }] };
+    h.jobs.job_1 = { status: "completed" };
+    showPage();
+    const rows = await screen.findAllByRole("rowheader", { name: DOC.name });
+    expect(rows.map((r) => r.closest("tr")!.textContent)).toEqual([expect.stringContaining("Ready")]);
+    h.list = { items: [{ ...DOC, chunk_count: 3 }], indexing: [] };
+    expect(await screen.findByText("Markdown, 3 passages", {}, { timeout: 4000 })).toBeInTheDocument();
+  });
   it("uploads each file and names the one the server refuses", async () => {
     h.uploadError = new ApiError(409, "CONFLICT", "This file is already in the project's knowledge.");
     showPage();

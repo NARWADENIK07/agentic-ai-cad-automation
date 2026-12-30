@@ -12,6 +12,8 @@ from typing import Any
 import pytest
 from api_support import V1, Api
 
+from backend.app.jobs import JobStore
+from backend.app.services.knowledge import KnowledgeService
 from common.errors import CADError, ErrorCode
 from knowledge_engine.embeddings import HashingEmbedder
 from knowledge_engine.vector_store import InMemoryVectorStore
@@ -130,6 +132,39 @@ def test_a_running_upload_is_listed_and_the_same_file_is_refused(api: Api, gate:
     assert ended(api, project, first["job_id"])["status"] == "completed"
     assert begin(api, project, name="copy.md").status_code == 409
     assert len(listed(api, project)["items"]) == 1
+
+
+def test_an_upload_that_ends_between_the_two_reads_is_still_listed(api: Api, gate: Gate, monkeypatch: pytest.MonkeyPatch):  # fmt: skip
+    """F35-LIST-RACE: the job is held until the list has done its first read, and has ended before the second one."""
+    project = api.project()
+    gate.let_go.clear()
+    upload = begin(api, project).json()
+    assert gate.at_door.wait(15)
+    jobs, reads = JobStore(api.runtime.session_factory), []
+
+    def then_finish(name: str) -> None:
+        read = getattr(KnowledgeService, name)
+
+        def wrapped(*args: Any) -> Any:
+            found = read(*args)
+            reads.append(name)
+            if len(reads) == 1:
+                gate.let_go.set()
+                deadline = time.monotonic() + 15
+                while jobs.get(upload["job_id"]).status != "completed":
+                    assert time.monotonic() < deadline
+                    time.sleep(0.01)
+            return found
+
+        monkeypatch.setattr(KnowledgeService, name, wrapped)
+
+    then_finish("list")
+    then_finish("indexing")
+    found = listed(api, project)
+    assert sorted(reads) == ["indexing", "list"]
+    ready = [d["id"] for d in found["items"]]
+    running = [i["document_id"] for i in found["indexing"]]
+    assert upload["document_id"] in ready + running, (reads, found)
 
 
 @pytest.mark.parametrize(
