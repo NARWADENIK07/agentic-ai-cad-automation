@@ -470,7 +470,7 @@
   "problems": [
     {
       "issue": "F24-ROUND-OUTLINE",
-      "text": "A drawing of a round disc or a plate with round ends is refused when a view shows the round outline."
+      "text": "A drawing of a round disc or a plate with round ends was refused when a view showed the round outline. Corrected on a branch on 2026-12-30; the full test on real FreeCAD is still to come."
     },
     {
       "issue": "F37-WINDOW-CRASH",

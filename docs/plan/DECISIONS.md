@@ -2189,7 +2189,7 @@ Rejected: a wider tolerance. It would accept wrong drawings, and the error depen
 ---
 
 ## D-098 F24-ROUND-OUTLINE: the overall size of a round outline in drawings
-Status: **accepted by the owner in chat, 2026-12-30: option A. Nothing is built yet**; the implementation plan comes first · Date: 2026-12-30 · Feature: F24 (follow-up step, branch `fix/F24-ROUND-OUTLINE`)
+Status: **accepted by the owner in chat, 2026-12-30: option A. Built 2026-12-30**; the full real FreeCAD run is still to come · Date: 2026-12-30 · Feature: F24 (follow-up step, branch `fix/F24-ROUND-OUTLINE`)
 
 **Context.** A drawing is refused when a view shows a part that is round at its left and right or its top and bottom end. No wrong drawing is made. The code is from F24. Measured on 2026-12-30 (Linux, FreeCAD 1.1.4 Snap) on copies of `5968d97` outside the project, `~/cadstudio_round_outline_d098`.
 
@@ -2246,3 +2246,11 @@ The app side (`engineering/drawing_engine`) compares these numbers (`verify.py`)
 **Decided by the owner in chat, 2026-12-30: A.** TechDraw's own outline dimension, only where the corner points do not reach, and the outline measured exactly instead of on short straight pieces. The limit of 0.01 mm stays. The reason: TechDraw measures the drawn outline itself, existing drawings stay the same, and the check against the part keeps its worth.
 
 **Not covered.** A disc gets a width and a height, not one diameter (Ø60) as is usual in drawings: open issue F24-ROUND-DIAMETER (low). Such a drawing was not opened in the FreeCAD window and not tested on Windows.
+
+**Built (2026-12-30).** The tests came first (`171753c`), then the exact outline (`e1a41ca`, `_reach_the_curves` in `drawing_views.py`), then the dimension (`2c36ea5`, `_overall_dimension` in `drawing_dimensions.py`). Evidence, Linux, FreeCAD 1.1.4 Snap, on the project itself:
+- **Before the change** 10 of the 14 new tests and the 2 changed ones failed, all because of the corner points: 30 for 60 mm, 30 and 36 for 70 mm, 45.981 for 65.981 mm, 30.685 for 61.37 mm, 105 for 120 mm. The 4 guards passed. With the exact outline alone the same 12 were still refused.
+- **After it** all 14 new tests, the 28 plain-box tests, the 133 drawing tests and the 111 pinned drawing checks pass. No existing test changed except the two named above.
+- **The five reference drawings** are the same before and after each change: the DXF byte for byte, the SVG without the checksums in its text. Times as before: 2.6, 2.1, 8.1, 5.8 and 13.8 s.
+- **The guards work,** each in a copy outside the project. Without the rule for straight views the 3 isometric tests fail. Without the exact outline 5 tests fail: the disc (59.9802 instead of 60) and the flange four times (a hole at 59.980108 instead of 60).
+- **The limit of 0.01 mm is unchanged.** `_REACHED_MM` (0.001 mm) only chooses the kind of dimension; no check uses it. A new test accepts 60 and refuses 60.02 for the 60 mm disc.
+- An existing drawing whose outer edge is a curve can move by up to about 0.02 mm, to the right place.

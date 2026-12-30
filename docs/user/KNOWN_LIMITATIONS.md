@@ -37,9 +37,8 @@ What does not work yet or has not been checked, in plain words. The security reg
   **ASME drawings** use the sheets A4 to A0; the US sheets A to D are not offered. All dimensions are in millimetres, not inches.
   ASME was tested on real FreeCAD on A4 and A3 only.
   Drawings are **not verified on Windows**; they were tested on Linux with FreeCAD 1.1.4 only.
-- **Round outlines cannot be drawn from above.** A round disc, or a plate with round ends, is refused as soon as a view shows the round outline, also with
-  sharp edges: the studio reads the overall width too small there (30 mm for a disc of 60 mm, 40 mm for a plate of 70 mm). No wrong drawing is
-  made. A drawing with only the front view works for these parts.
+- **A round disc gets two sizes in a drawing, not one diameter.** Seen from above it shows a width and a height, for example 60 and 60 mm,
+  instead of Ø60. The sizes are right. Drawings of round outlines are tested on Linux with FreeCAD 1.1.4 only; none was opened in the FreeCAD window.
 - **STL export:** the check of the outer size cannot find a wrong size, because it compares the mesh with itself; the volume is checked. A mesh is a
   little smaller than a round part: 59.981 mm for a disc of 60 mm, 299.907 mm for one of 300 mm.
 - **Drawings of parts with many rounded edges take longer:** measured on one Linux computer, a plate with 16 holes took 13.8 s with rounded outer
