@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Phase | 4 Interface |
-| Status | In progress. Session 1 of 5 is in `main` since 2026-12-30 at `4f68399` (pull request 21, tag `F59-session-1-done`). Session 2 is built and the owner approved its pictures in chat on 2026-12-30; both browser tests on real FreeCAD passed on `c8458d6`; it is not in `main` yet. Session 3 starts only when the owner says so |
+| Status | In progress. Session 1 of 5 is in `main` since 2026-12-30 at `4f68399` (pull request 21, tag `F59-session-1-done`). Session 2 is in `main` since 2026-12-30 at `923fbcb` (pull request 23, tag `F59-session-2-done`). Session 3 is in progress; the owner approved its plan in chat on 2026-12-30. Session 4 starts only when the owner says so, after the fix of F13-JOB-500 |
 | Depends on | F15, F16, F17, F18, F20, F27, F33, F34, F35, F36, F57, F58 |
 | Spec depth | detailed |
-| Branch | session 1: `feature/F59-session-1`, from `main` at `ad8fdab`; session 2: `feature/F59-session-2`, from `main` at `2ec0b81`; this plan was written on `docs/F59-USER-INTERFACE-plan` |
+| Branch | session 1: `feature/F59-session-1`, from `main` at `ad8fdab`; session 2: `feature/F59-session-2`, from `main` at `2ec0b81`; session 3: `feature/F59-session-3`, from `main` at `923fbcb`; this plan was written on `docs/F59-USER-INTERFACE-plan` |
 | Estimated size | L (5 small sessions) |
 | Decisions | D-099 (look, details, what is left for later), D-100 (order) |
 
@@ -40,7 +40,7 @@ Paths are under `apps/web/src/`. The picture counts are the most that is expecte
 |---|---|---|
 | 1 | 24 | `screenshots` 6, `screens-visual` 17, `chat-cards` 1 (whole conversation at 390 px) |
 | 2 | 30 | `chat-cards` 15, `changes` 4, `artifacts` 10, `screenshots` 1 (the open panel shows its title; found on 2026-12-30) |
-| 3 | 15 | `screens-visual`: all but the 2 of the settings |
+| 3 | 17, and 3 new ones | `screens-visual` 15: all but the 2 of the settings; `changes` 2 (`impact-dialog` shows who made the change; found on 2026-12-30). New, only after the owner has seen them: `jobs`, `job` and `project` at 390 px in light |
 | 4 | 21 | `drawings` |
 | 5 | 3, and the 4 desktop references | `screens-visual` 2 (settings), `screenshots` 1 (`login-dark-1280`), `__desktop_parity__` 4 |
 
@@ -70,8 +70,8 @@ Some pictures change more than once: the project pages in sessions 1 and 3, the 
 
 - **Scope:** jobs shown by the title of their request, with a link to the conversation; names of people instead of user ids; the document page in the order of what people do most.
 - **Screens:** dashboard, projects, project, document, jobs, job, activity (`features/workspace/`), the export panel (`features/conversion/`).
-- **Tests expected to change:** the 15 pictures; `e2e/screens.spec.ts`, `e2e/conversion.spec.ts`.
-- **Risks:** the app loads at most 200 requests of a project, so an older job may have no title and no link; it then needs an honest fallback. Names are available only for members of the organization that is loaded; other ids stay ids. Export, rollback and import must stay easy to find.
+- **Tests expected to change:** the 17 pictures; `e2e/screens.spec.ts`, `e2e/screens-visual.spec.ts`, `e2e/conversion.spec.ts`, `e2e/changes.spec.ts`.
+- **Risks:** the app loads at most 200 requests of a project. They are an arbitrary part, not the newest, because the server sorts by random ids (F13-LIST-500), so any job may have no title and no link; it then needs an honest fallback. Names are available only for members of the organization that is loaded; other ids stay ids. Export, rollback and import must stay easy to find.
 
 ### Session 4: drawings, knowledge, workflows and batches
 
