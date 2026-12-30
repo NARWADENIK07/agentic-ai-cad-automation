@@ -53,6 +53,7 @@ Some pictures change more than once: the project pages in sessions 1 and 3, the 
 - **Tests expected to change:** the 24 pictures; `e2e/shell.spec.ts`, `e2e/screens.spec.ts`; `e2e/desktop-parity.spec.ts`, without any change to its 4 pictures.
 - **Risks:** every full-page picture changes at once, so a mistake is easy to overlook. Keyboard paths, the drawer and the full-screen panel at 390 px can break.
 - **Built on 2026-12-30.** 26 pictures changed, not 24: the message box is one line taller, so it also covers a little more of the card in `impact-plan-light` and `impact-plan-dark`. Added with the owner's yes: opening the home page no longer creates the project "My designs"; the first message, or the first attached drawing, does (`stores/chat.ts`).
+- **Checked on real FreeCAD on 2026-12-30,** by the owner on this machine, on commit `69cd9e6`: the two browser tests, plate drawing (1 passed, 22 s) and scanned drawing (1 passed, 12 s); no changed files, database unchanged. Not verified: Windows and the FreeCAD window tests. Details: `PROGRESS.md`, Work in progress.
 
 ### Session 2: chat and result panel
 
