@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Phase | 4 Interface |
-| Status | In progress. Session 1 of 5 is in `main` since 2026-12-30 at `4f68399` (pull request 21, tag `F59-session-1-done`). Session 2 is in `main` since 2026-12-30 at `923fbcb` (pull request 23, tag `F59-session-2-done`). Session 3 is in progress; the owner approved its plan in chat on 2026-12-30. Session 4 starts only when the owner says so, after the fix of F13-JOB-500 |
+| Status | In progress. Session 1 of 5 is in `main` since 2026-12-30 at `4f68399` (pull request 21, tag `F59-session-1-done`). Session 2 is in `main` since 2026-12-30 at `923fbcb` (pull request 23, tag `F59-session-2-done`). Session 3 is built and the owner approved its pictures in chat on 2026-12-30; it is not in `main` yet. Session 4 starts only when the owner says so, after the fix of F13-JOB-500 |
 | Depends on | F15, F16, F17, F18, F20, F27, F33, F34, F35, F36, F57, F58 |
 | Spec depth | detailed |
 | Branch | session 1: `feature/F59-session-1`, from `main` at `ad8fdab`; session 2: `feature/F59-session-2`, from `main` at `2ec0b81`; session 3: `feature/F59-session-3`, from `main` at `923fbcb`; this plan was written on `docs/F59-USER-INTERFACE-plan` |
@@ -72,6 +72,11 @@ Some pictures change more than once: the project pages in sessions 1 and 3, the 
 - **Screens:** dashboard, projects, project, document, jobs, job, activity (`features/workspace/`), the export panel (`features/conversion/`).
 - **Tests expected to change:** the 17 pictures; `e2e/screens.spec.ts`, `e2e/screens-visual.spec.ts`, `e2e/conversion.spec.ts`, `e2e/changes.spec.ts`.
 - **Risks:** the app loads at most 200 requests of a project. They are an arbitrary part, not the newest, because the server sorts by random ids (F13-LIST-500), so any job may have no title and no link; it then needs an honest fallback. Names are available only for members of the organization that is loaded; other ids stay ids. Export, rollback and import must stay easy to find.
+- **Built on 2026-12-30.** 15 pictures changed, not 17: the 2 of the project list stay. Exactly these 15 were renewed after the owner had looked at them (`screens-visual` 13, `changes` 2), and 3 are new (`jobs`, `job`, `project` at 390 px in light). No tolerance was changed. `e2e/conversion.spec.ts` needed no change; `process-left.test.tsx` did.
+- **Order of the document page:** current revision with "Geometric checks only. This does not certify the design.", the "Geometry only" note, Export, all revisions, Compare. A drawing keeps its sheet first.
+- **What may be folded here:** ids, hashes, codes, the raw log and the reference number of an error. An event, a value or a person that the app does not know stays visible.
+- **Fallbacks:** a job without a readable request is called "Request from <date>" and has no link; a person who is not in the member list is "Unknown person (usr_…)"; an activity list that was read only in part says that it is not complete; 500 jobs or more: the page says that the server lists no more.
+- **Added:** `Composer.tsx` shares the name of the CAD system, `services/api.ts` loads further pages. Mended on the way: F18-DASHBOARD-RACE and F18-JOBS-PICTURE. Recorded, not fixed: F13-JOB-500 and F13-LIST-500 (`PROGRESS.md`).
 
 ### Session 4: drawings, knowledge, workflows and batches
 
@@ -98,8 +103,8 @@ Some pictures change more than once: the project pages in sessions 1 and 3, the 
 - **The session asks the owner before updating any baseline,** every time, and names the files.
 - `login-dark-1280.png` does not show the sign-in page. It is the same file, byte for byte, as `shell-dark-1280.png`: the test is still signed in when it opens `/login`. So no compared browser picture shows the sign-in page; only the desktop references do.
 - `e2e/desktop-parity.spec.ts` wrote over its 4 tracked pictures at every run of `npm run e2e` (F37-PARITY-BASELINE). Since session 1 a normal run leaves them alone; only `CADSTUDIO_UPDATE_PARITY=1` writes them, and only with the owner's yes.
-- There are 73 compared pictures and 4 desktop references. These have none: the drawing values card, the answer card, knowledge, workflows, batches, the import dialog, wizard steps 1, 2, 3 and 6, and the settings tabs except Appearance.
-- The two `jobs` pictures show how long a waiting job has run until now, so they differ a little at every run. That stays inside the 1% tolerance and is no change of the screen.
+- There are 76 compared pictures (73 before session 3) and 4 desktop references. These have none: the drawing values card, the answer card, knowledge, workflows, batches, the import dialog, wizard steps 1, 2, 3 and 6, and the settings tabs except Appearance.
+- The two `jobs` pictures showed how long a waiting job had run until now, so they differed a little at every run. Since session 3 the clock stands still in these tests.
 - The build map copies 8 of the pictures; its test fails when they are stale. `python scripts/gen_build_map.py` renews them.
 
 **Data**
@@ -109,7 +114,7 @@ Some pictures change more than once: the project pages in sessions 1 and 3, the 
 
 ## 5. Small faults and dead ends
 
-The first six were seen in the code at `1fa1e15`; the two for session 2 were found in session 1. The three of session 1 and the two of session 2 are mended (2026-12-30), the others are not.
+The first six were seen in the code at `1fa1e15`; the two for session 2 were found in session 1. The three of session 1, the two of session 2 and the one of session 3 are mended (2026-12-30), the others are not.
 
 | Fault | Where | Session | What the session does |
 |---|---|---|---|
@@ -118,7 +123,7 @@ The first six were seen in the code at `1fa1e15`; the two for session 2 were fou
 | **Mended.** F37-PARITY-BASELINE: the test overwrites its 4 tracked pictures at every run of `npm run e2e` | `apps/web/e2e/desktop-parity.spec.ts`, `apps/web/e2e/__desktop_parity__/` | 1 | **Only this:** the test stops overwriting tracked pictures. No picture is changed and no baseline is updated. If that needs more, session 1 stops and asks the owner |
 | **Mended.** At 390 px "Not measured" in the validation table is cut off at the right edge ("Not measure"). It was so before session 1. Rule 3 asks for failed and missing checks to be readable | `features/chat/ValidationCard.tsx`, `features/chat/chat.css` | 2 | The whole word is readable at 390 px, without scrolling sideways; checked by a test |
 | **Mended.** Choosing "STEP file" in the attach menu leaves the chat, and text that was typed but not sent is lost | `features/chat/Composer.tsx` | 2 (suggested; it may be done later) | Keep the text and put it back when the person returns. Session 2 is suggested because it works on the message box anyway |
-| A job has no link to its conversation | `features/workspace/Jobs.tsx` (open issue of F18) | 3 | Link through the request list; an honest fallback for older jobs |
+| **Mended.** A job has no link to its conversation | `features/workspace/Jobs.tsx` (open issue of F18) | 3 | Link through the request list; an honest fallback for older jobs |
 | The class `.sheet` is defined twice with different spacing (8 and 16 px), so the two can influence each other | `features/intake/intake.css`, `features/drawings/drawings.css` | 4 | A name of its own for each; check the drawing values card and the drawing page |
 | The empty workflow list says "Finish a request in a chat, then save it as a workflow", but no such button exists | `features/automation/Workflows.tsx` | 4 | Say only what is possible, such as importing a file. The button itself is a later feature |
 

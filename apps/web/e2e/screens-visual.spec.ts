@@ -150,3 +150,18 @@ test("errors and empty states read plainly", async ({ page }) => {
   await page.goto("/projects/proj_1/audit");
   await expect(page.getByRole("alert")).toContainText("Your role does not allow this action. Ask an organization admin for access.");
 });
+
+for (const name of ["jobs", "job", "project"] as const) {
+  test(`${name} at 390 px: axe and baseline`, async ({ page }) => {
+    const s = SCREENS.find((x) => x.name === name)!;
+    await mockScreens(page);
+    await page.setViewportSize({ width: 390, height: 900 });
+    if (name === "jobs") await page.clock.setFixedTime(new Date("2026-12-10T09:52:01Z"));
+    await page.goto(s.url);
+    await expect(s.ready(page)).toBeVisible();
+    await fontsReady(page);
+    const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+    expect(result.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+    await expect(page).toHaveScreenshot(`${name}-light-390.png`);
+  });
+}

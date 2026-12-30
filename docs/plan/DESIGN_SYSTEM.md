@@ -98,6 +98,10 @@ Self-host fonts with `@fontsource` packages so the desktop app works offline. Pr
 | Error card | What happened, why in one line, what to do next, a retry action if retryable. Code and request id are behind "Show details". An unknown code says "The app has no explanation for this error." (F59). No apology, no vague wording. |
 | Impact report | The change with its id, the outcome, warnings, measured values, holes and everything not analyzed stay visible. Features without a problem become one line ("2 features affected, no problem found.", only when the change did not fail); features with a flag stay in a table "Features to look at" (F59). |
 | Show details | `Details` in `components/ui`: closed at first, for ids, codes and repeated values only. **Never inside it:** values, assumed values, warnings, failed checks, "does not certify". Tests use `toBeVisible`, because `toContainText` also finds folded text (F59). |
+| Jobs, dashboard | A job is named by the text of its request (80 characters, then "…"), never by its id. State, date and "Open conversation" stand beside it. A job without a chat says what it does ("Read an uploaded drawing"). The job page tells its steps in words; the raw log is behind "Show details" (F59). |
+| Document page | Current revision first: check result, person, date, download, "Geometric checks only. This does not certify the design."; then "Geometry only", Export, all revisions, Compare (F59). |
+| Activity | What happened in one sentence, by whom, and every value. A failure is in the sentence. An unknown event shows its code ("Other: …"). Both filters end with "Other / unknown"; a list that was read only in part says "This list is not complete" (F59). |
+| Tables below 900 px | A table people act in (`table--stack`) becomes one block for each row, so no action is reached by scrolling sideways (F59). |
 | Artifact panel tabs | On the screen the panel is called "Result". Preview · Feature tree · Checks · Files · History. Below 600 px each check is a block instead of a table row. Checks always ends with "Geometric checks only. This does not certify the design."; the text of the server stands below it (F59). |
 | Viewer | Orbit, pan, zoom, fit, wireframe toggle, perspective/orthographic toggle, bounding-box dimensions overlay. Label: "This 3D picture is for viewing. The editable model is the CAD file." |
 | Toast | Bottom center, 4 s, repeats the action verb ("Approved", "Exported STEP"). |
@@ -126,6 +130,7 @@ Self-host fonts with `@fontsource` packages so the desktop app works offline. Pr
 - Errors: what happened + how to fix. Example: "FreeCAD did not respond within 60 s. Check that FreeCAD is installed, then retry."
 - The product never says a design is "correct", "safe" or "compliant". It says "valid solid", "dimensions within tolerance".
 - Looking at a page never creates anything. The first message, or the first attached drawing, creates the project "My designs" when there is none (F59).
+- People are shown by name; two with the same name get their e-mail; an id without a name is "Unknown person (usr_…)" with the full id behind "Show details" (F59).
 - Empty states invite an action: "No documents yet. Describe a part to create the first one."
 
 ## 9. Responsive
