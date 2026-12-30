@@ -66,7 +66,7 @@ export function eventTitle(kind: string, data: Record<string, unknown>): string 
 
 export interface Fact { label: string; value: string }
 
-const FIELD: Record<string, string> = { new_value_mm: "New value (mm)", size_bytes: "Size (bytes)", validation_status: "Check result", ok: "Worked", number: "Revision number", rolled_back_to_number: "Back to revision number", new_number: "New revision number", hits: "Places found" };
+const FIELD: Record<string, string> = { new_value_mm: "New value (mm)", size_bytes: "Size (bytes)", validation_status: "Check result", ok: "Worked", number: "Revision number", rolled_back_to_number: "Back to revision number", new_number: "New revision number", hits: "Places found", feature_id: "Feature", message: "Message", retryable: "Can be retried" };
 const ID_KEY = /(^|_)(id|ids|hash|sha256)$/;
 const NOT_AN_ID = new Set(["feature_id", "pack_id"]); // names a person reads
 const ID_VALUE = /^(?:[a-z]+_[0-9a-f]{32}|[0-9a-f]{64})$/;
@@ -77,6 +77,7 @@ const word = (path: string[], v: unknown): string =>
   typeof v === "boolean" ? (v ? "yes" : "no") : /status$/.test(last(path)) && CHECK_WORD[String(v)] ? CHECK_WORD[String(v)]! : String(v);
 const labelOf = (path: string[]): string => {
   const text = FIELD[last(path)] ?? humanize(last(path));
+  if (path.length === 2 && path[0] === "error") return text;
   return path.length > 1 ? `${path.slice(0, -1).map(humanize).join(", ")}: ${text}` : text;
 };
 

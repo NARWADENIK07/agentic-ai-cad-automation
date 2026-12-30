@@ -67,7 +67,7 @@ export function ConversionPanel({ projectId, doc, inspect, onSave }: {
       {error && <p role="alert" className="note note--danger">{error}</p>}
       {result && (
         <div className="note" data-testid="export-result">
-          <p className="export-result__line"><span className="status">{result.round_trip.status === "pass" ? <><CheckIcon />Passed</> : <><CrossIcon />Failed</>}</span> {roundTripLine(result.round_trip)}</p>
+          <p><span className="status">{result.round_trip.status === "pass" ? <CheckIcon /> : <CrossIcon />}{roundTripLine(result.round_trip)}</span></p>
           <p className="muted">Keeps: {result.limits.keeps.join("; ")}. Loses: {result.limits.loses.join("; ")}.</p>
           <Button variant="primary" onClick={() => void download()}>Download {result.format}</Button>
         </div>

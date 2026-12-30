@@ -27,6 +27,12 @@
 .table tbody th[scope="row"] { font-weight: 500; }
 .table td.actions { text-align: right; }
 .table td.actions .ui-button { white-space: nowrap; }
+@media (min-width: 1200px) {
+  .table td.actions { white-space: nowrap; }
+  .table td.actions .ui-button { padding: 0 var(--space-2); }
+  .table td[data-label="When"], .table td[data-label="Created"] { min-width: 120px; }
+}
+.job__link { color: var(--text); }
 .table tr[data-changed="true"] { background: var(--accent-soft); }
 .table a { color: var(--text); }
 @media (max-width: 899px) { .table { display: block; overflow-x: auto; } }
@@ -45,7 +51,7 @@
 .event-values { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); overflow-wrap: anywhere; }
 .check-side { display: inline-flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); align-items: center; }
 .current-revision { display: flex; flex-direction: column; gap: var(--space-2); }
-.current-revision__line, .export-result__line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.current-revision__line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .conversion { display: flex; flex-direction: column; gap: var(--space-3); }
 .exports { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
 .exports li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
@@ -56,6 +62,7 @@
 
 .status { display: inline-flex; align-items: center; gap: var(--space-1); }
 .status svg { width: 16px; height: 16px; }
+.facts .status { vertical-align: bottom; }
 .facts { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-1); }
 .toolbar { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .compare, .filters { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: flex-end; }

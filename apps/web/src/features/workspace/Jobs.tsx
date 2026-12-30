@@ -184,7 +184,7 @@ export function JobPage() {
             {full && full !== name && <p className="job__text">{full}</p>}
             {requestId && answered && !full && <p className="muted">The text of this request is not available.</p>}
             {!requestId && !fromChat(j) && <p className="muted">This job did not start in a chat.</p>}
-            {drawing && <p>Drawing: <Link to={`/projects/${projectId}/documents/${encodeURIComponent(drawing)}`} className="mono">{drawing}</Link></p>}
+            {drawing && <p>Drawing: <Link to={`/projects/${projectId}/documents/${encodeURIComponent(drawing)}`} className="mono job__link">{drawing}</Link></p>}
             <ul className="facts">
               <li>Created {formatWhen(j.created_at)}</li>
               <li>Duration {formatDuration(j.started_at, j.finished_at)}</li>

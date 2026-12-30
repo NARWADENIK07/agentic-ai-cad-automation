@@ -183,7 +183,7 @@ export function ImportDocument({ projectId, onDone, openNow = false, onOpened }:
 
 export function DocumentsTable({ projectId, docs }: { projectId: string; docs: DocumentRow[] }) {
   return (
-    <table className="table" aria-label="Documents">
+    <table className="table table--stack" aria-label="Documents">
       <thead><tr><th scope="col">Document</th><th scope="col">Revisions</th><th scope="col">CAD system</th><th scope="col">Created</th></tr></thead>
       <tbody>
         {docs.map((d) => (
@@ -191,9 +191,9 @@ export function DocumentsTable({ projectId, docs }: { projectId: string; docs: D
             <th scope="row"><Link to={`/projects/${projectId}/documents/${encodeURIComponent(d.name)}`} className="mono">{d.name}</Link>
               {d.document_type === "drawing" && <> <Chip>Drawing</Chip>{d.source_document && <span className="muted"> of <Link to={`/projects/${projectId}/documents/${encodeURIComponent(d.source_document)}`} className="mono">{d.source_document}</Link></span>}</>}
             </th>
-            <td>{d.revision_count}</td>
-            <td>{d.adapter_id ? adapterLabel(d.adapter_id) : "—"}</td>
-            <td>{formatWhen(d.created_at)}</td>
+            <td data-label="Revisions">{d.revision_count}</td>
+            <td data-label="CAD system">{d.adapter_id ? adapterLabel(d.adapter_id) : "—"}</td>
+            <td data-label="Created">{formatWhen(d.created_at)}</td>
           </tr>
         ))}
       </tbody>
