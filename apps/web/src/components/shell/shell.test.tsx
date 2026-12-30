@@ -167,13 +167,13 @@ describe("panel button", () => {
   it("is there in the chat only, and an open panel comes back with the chat without taking the focus", async () => {
     show("/c/conv_1");
     await userEvent.click(screen.getByRole("button", { name: "Show preview" }));
-    expect(screen.getByRole("complementary", { name: "Artifact panel" })).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "Result panel" })).toBeInTheDocument();
     await userEvent.click(within(main()).getByRole("link", { name: "Dashboard" }));
     expect(screen.queryByRole("complementary")).toBeNull();
     expect(screen.queryByRole("button", { name: /preview/i })).toBeNull();
     const chat = within(main()).getByRole("link", { name: "Disc" });
     await userEvent.click(chat);
-    expect(screen.getByRole("complementary", { name: "Artifact panel" })).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "Result panel" })).toBeInTheDocument();
     expect(chat).toHaveFocus();
   });
 });

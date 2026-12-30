@@ -2,14 +2,17 @@ import { useState } from "react";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Chip } from "../../components/ui/Chip";
+import { Details } from "../../components/ui/Details";
 import { Dialog } from "../../components/ui/Dialog";
 import { WarnIcon } from "../../components/ui/icons";
 import { ImpactReportView } from "../changes/ImpactReport";
 import { changesOf } from "../changes/model";
 import { assumedIds, canApprove, dependsOn, formatQuantity, paramLines, provenance, type ChatItem } from "./model";
+import { valuesLeftOut } from "./step-values";
 
 type Item = Extract<ChatItem, { kind: "plan" }>;
 const DECISION = { pending: "", approved: "Approved by you", rejected: "Rejected by you", edited: "Replaced by an edited plan" } as const;
+const RISK = { read: "Reads only", low: "Low risk", modify: "Changes an existing document", high: "High risk" } as const;
 
 interface Props {
   item: Item;
@@ -18,7 +21,7 @@ interface Props {
   onEdit: (answers: Record<string, string>) => void;
 }
 
-/** Ordered operations, parameters with provenance, risk, and the three decisions. Approve waits for every assumed value to be confirmed. */
+/** Values with their source, the steps in words, risk, and the three decisions. Approve waits for every assumed value to be confirmed. Only names, ids and repeated values are behind "Show details" (F59, rule 3). */
 export function PlanCard({ item, onApprove, onReject, onEdit }: Props) {
   const { plan, policy } = item.approval;
   const [confirmed, setConfirmed] = useState<ReadonlySet<string>>(new Set());
@@ -40,14 +43,14 @@ export function PlanCard({ item, onApprove, onReject, onEdit }: Props) {
     <Card className="card card--plan" role="region" aria-label="Plan">
       <header className="card__head">
         <h3 className="card__title">Plan</h3>
-        <Chip tone={plan.risk === "low" || plan.risk === "read" ? "neutral" : "warning"}>Risk: {plan.risk}</Chip>
+        <Chip tone={plan.risk === "low" || plan.risk === "read" ? "neutral" : "warning"}>{RISK[plan.risk] ?? `Risk: ${String(plan.risk)}`}</Chip>
       </header>
       {item.proposedBy && <p data-testid="proposed-by"><Chip tone="warning" icon={<WarnIcon />}>Proposed by assistant: {item.proposedBy}</Chip></p>}
       <p className="prose">{plan.summary}</p>
       <p className="muted">Document <span className="mono">{plan.document_name}</span></p>
       {item.drawing && <p className="muted" data-testid="plan-drawing">From the drawing {item.drawing.name}{item.drawing.deleted ? " (original deleted)" : ""}</p>}
 
-      <h4 className="card__sub">Parameters</h4>
+      <h4 className="card__sub">Values</h4>
       <ul className="params-list">
         {plan.parameters.map((p) => {
           const prov = provenance(p, Boolean(item.drawing));
@@ -72,20 +75,35 @@ export function PlanCard({ item, onApprove, onReject, onEdit }: Props) {
           <h4 className="card__sub">Impact on the current revision</h4>
           <ImpactReportView report={plan.change.report} />
         </>
-      ) : (<>
-      <h4 className="card__sub">Operations</h4>
-      <ol className="ops">
-        {plan.steps.map((s) => {
-          const deps = dependsOn(s, plan.steps);
-          return (
-            <li key={s.operation_id}>
-              <div>{s.description}</div>
-              <div className="mono muted">{s.operation}{s.translation !== "native" ? ` · ${s.translation}` : ""}{deps.length ? ` · depends on ${deps.join(", ")}` : ""}</div>
-              <ul className="mono params">{paramLines(s.params).map((l) => <li key={l}>{l}</li>)}</ul>
-            </li>
-          );
-        })}
-      </ol></>)}
+      ) : (
+        <>
+          <h4 className="card__sub">Steps</h4>
+          <ol className="ops">
+            {plan.steps.map((s) => {
+              const left = valuesLeftOut(s, plan.steps);
+              return (
+                <li key={s.operation_id}>
+                  <div>{s.description}</div>
+                  {left.length > 0 && <ul className="step-values">{left.map((v) => <li key={v}>{v}</li>)}</ul>}
+                </li>
+              );
+            })}
+          </ol>
+          <Details>
+            <ol className="ops">
+              {plan.steps.map((s) => {
+                const deps = dependsOn(s, plan.steps);
+                return (
+                  <li key={s.operation_id}>
+                    <div className="mono muted">{s.operation}{s.translation !== "native" ? ` · ${s.translation}` : ""}{deps.length ? ` · depends on ${deps.join(", ")}` : ""}</div>
+                    <ul className="mono params">{paramLines(s.params).map((l) => <li key={l}>{l}</li>)}</ul>
+                  </li>
+                );
+              })}
+            </ol>
+          </Details>
+        </>
+      )}
 
       {plan.assumptions.length > 0 && (<><h4 className="card__sub">Assumptions</h4><ul className="limits">{plan.assumptions.map((a) => <li key={a}>{a}</li>)}</ul></>)}
       {plan.limitations.length > 0 && (<><h4 className="card__sub">Limits</h4><ul className="limits">{plan.limitations.map((a) => <li key={a}>{a}</li>)}</ul></>)}

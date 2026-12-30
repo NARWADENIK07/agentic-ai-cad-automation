@@ -66,11 +66,15 @@ for (const theme of ["light", "dark"] as const) {
     // the plan is the impact report, measured on a copy
     const plan = page.getByRole("region", { name: "Plan" });
     await expect(plan).toBeVisible();
-    await expect(plan).toContainText("Risk: modify");
+    await expect(plan.getByText("Changes an existing document")).toBeVisible();
     const impact = plan.getByTestId("impact-report");
     await expect(impact.getByTestId("impact-change")).toHaveText("holes_sketch.diameter: 8.00 mm → 10.00 mm");
     await expect(impact.getByRole("row", { name: /Volume/ })).toContainText("−1131.0 mm³");
-    await expect(impact.getByRole("table", { name: "Features affected" }).getByRole("row")).toHaveCount(3);
+    await expect(impact.getByText("2 features affected, no problem found.")).toBeVisible();
+    await impact.getByText("Show details").click();
+    await expect(impact.getByRole("table", { name: "Features without a problem" }).getByRole("row")).toHaveCount(3);
+    await impact.getByText("Show details").click(); // closed again, as in the picture
+    await page.mouse.move(0, 0);
     await expect(impact.getByRole("table", { name: "Holes before and after" }).getByRole("row", { name: /Hole 1/ })).toContainText("Size changed");
     await expect(impact.getByRole("list", { name: "Downstream" }).getByText("Not analyzed", { exact: true })).toHaveCount(4);
     await expect(plan.getByText(/approval is always required/)).toBeVisible();

@@ -46,7 +46,7 @@ export function summarize(checks: Pick<Check, "status">[]): Summary {
 }
 
 export const FILE_LABEL: Record<string, string> = {
-  native_revision: "Native model",
+  native_revision: "Editable CAD file",
   step: "STEP export",
   preview_mesh: "Preview mesh",
 };

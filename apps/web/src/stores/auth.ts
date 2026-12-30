@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { api, ApiError, setTokenSource, type Profile, type TokenPair } from "../services/api";
+import { useDraft } from "./draft";
 import { useTheme } from "./theme";
 
 const REFRESH_KEY = "cadstudio.refresh";
@@ -80,6 +81,7 @@ export const useAuth = create<AuthState>((set, get) => {
       }
       localStorage.removeItem(REFRESH_KEY);
       useTheme.getState().forUser(null);
+      useDraft.getState().clear();
       set({ accessToken: null, profile: null, status: "signed_out" });
     },
   };

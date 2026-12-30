@@ -42,6 +42,12 @@ export type Drafts = Readonly<Record<string, Draft>>;
 
 export const mm = (value: number): string => `${value.toFixed(2)} mm`;
 
+/** `Ø 6.00 mm`, `R 4.00 mm`, `80.00 mm`. */
+export const sizeOf = (item: DrawingItem, value: number): string => `${item.kind === "diameter" ? "Ø " : item.kind === "radius" ? "R " : ""}${mm(value)}`;
+
+/** A value for the closed line of the other values: its size, or what was read when it has no number. */
+export const readAs = (item: DrawingItem): string => (item.value_mm === null ? `“${item.raw_text}” (no value)` : sizeOf(item, item.value_mm));
+
 /** The sheet's own unit; millimetres while the sheet does not say. */
 export const entryUnit = (gate: DrawingGate): Unit => gate.source.unit ?? "mm";
 

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { IconButton } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
 import { CloseIcon, PlusIcon, SendIcon, StopIcon } from "../../components/ui/icons";
@@ -7,7 +7,9 @@ import { Menu } from "../../components/ui/Menu";
 import { TextArea } from "../../components/ui/TextArea";
 import { adminApi } from "../../services/admin-api";
 import { useAttachment } from "../../stores/attachment";
+import { useAuth } from "../../stores/auth";
 import { useChat } from "../../stores/chat";
+import { useDraft } from "../../stores/draft";
 import { useProjects } from "../../stores/projects";
 import "../intake/intake.css";
 
@@ -93,7 +95,17 @@ function CurrentProject() {
 
 /** Auto-growing field, attach menu, CAD system and model chips, Send that becomes Stop while a job runs (DESIGN_SYSTEM section 5). */
 export function Composer({ placeholder = "Describe a part or a change…", initial = "" }: { placeholder?: string; initial?: string }) {
-  const [text, setText] = useState(initial);
+  // Unsent text stays with the person and the conversation when this page is left (F59).
+  const { conversationId = "new" } = useParams();
+  const person = useAuth((a) => a.profile?.id ?? "");
+  const draft = `${person}/${conversationId}`;
+  const text = useDraft((d) => d.texts[draft] ?? "");
+  const setText = (next: string) => useDraft.getState().write(draft, next);
+  const suggested = useRef(false);
+  useEffect(() => {
+    if (initial && !suggested.current) useDraft.getState().write(draft, initial);
+    suggested.current = true;
+  }, [initial, draft]);
   const { run, send, stop, adapter, project } = useChat();
   const model = useProjectModel();
   const { file, attach } = useAttachment();
@@ -104,8 +116,9 @@ export function Composer({ placeholder = "Describe a part or a change…", initi
   const blocked = file !== null && file.state !== "ready";
   const read = file?.state === "ready" ? file.drawingId : null;
   useEffect(() => {
-    if (read) setText((t) => (t.trim() ? t : DRAWING_REQUEST));
-  }, [read]);
+    const { texts, write } = useDraft.getState();
+    if (read && !(texts[draft] ?? "").trim()) write(draft, DRAWING_REQUEST);
+  }, [read, draft]);
   const submit = () => {
     const t = text.trim();
     if (!t || running || blocked) return;

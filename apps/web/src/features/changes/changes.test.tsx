@@ -78,12 +78,13 @@ describe("impact report model", () => {
 });
 
 describe("impact report view", () => {
-  it("renders the change, geometry, features, holes and the not-analyzed list as text", () => {
+  it("renders the change, geometry, features, holes and the not-analyzed list as text", async () => {
     render(<ImpactReportView report={report()} />);
     expect(screen.getByTestId("impact-change")).toHaveTextContent("holes_sketch.diameter: 8.00 mm → 10.00 mm");
     const geometry = screen.getByRole("table", { name: "Geometry before and after" });
     expect(within(geometry).getByRole("row", { name: /Volume/ })).toHaveTextContent("93861.4 mm³ (−1131.0 mm³)");
-    expect(within(screen.getByRole("table", { name: "Features affected" })).getAllByRole("row")).toHaveLength(3);
+    await userEvent.click(screen.getByText("Show details"));
+    expect(within(screen.getByRole("table", { name: "Features without a problem" })).getAllByRole("row")).toHaveLength(3);
     expect(within(screen.getByRole("table", { name: "Holes before and after" })).getAllByRole("row")).toHaveLength(3);
     const downstream = screen.getByRole("list", { name: "Downstream" });
     expect(within(downstream).getAllByText("Not analyzed")).toHaveLength(4);
@@ -95,10 +96,11 @@ describe("impact report view", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("The change cannot be applied: Geometry validation failed.");
     expect(screen.getByRole("row", { name: /holes/ })).toHaveTextContent("Failed");
   });
-  it("shows a feature of a type it does not know like any other (F38)", () => {
+  it("shows a feature of a type it does not know like any other (F38)", async () => {
     render(<ImpactReportView report={report({
       affected_features: [{ id: "case", type: "shell", relation: "downstream", state_before: "valid", state_after: "valid", changed: true, flags: [] }] })} />);
-    const row = within(screen.getByRole("table", { name: "Features affected" })).getByRole("row", { name: /case/ });
+    await userEvent.click(screen.getByText("Show details"));
+    const row = within(screen.getByRole("table", { name: "Features without a problem" })).getByRole("row", { name: /case/ });
     expect(row).toHaveTextContent("Depends on it");
     expect(row).toHaveTextContent("Valid → Valid");
     expect(row).toHaveTextContent("Values changed");
@@ -141,6 +143,13 @@ describe("impact report, closed (F59 session 2)", () => {
     await userEvent.click(screen.getByText("Show details"));
     expect(screen.getByText("Changed here")).toBeVisible();
   });
+  it("does not say that there is no problem when the change failed or nothing was listed", () => {
+    const { unmount } = render(<ImpactReportView report={report({ outcome: "failed", error: { code: "X", message: "It failed." } })} />);
+    expect(screen.getByText("2 features affected.")).toBeVisible();
+    unmount();
+    render(<ImpactReportView report={report({ affected_features: [] })} />);
+    expect(screen.getByText("0 features affected.")).toBeVisible();
+  });
   it.each([["failed", "Failed"], ["missing_after", "Missing in the result"], ["state_changed", "State changed"], ["not_evaluated", "Not evaluated"], ["a_later_flag", "a_later_flag"]])("never folds a feature with the flag %s", (flag, text) => {
     const [ok] = report().affected_features;
     render(<ImpactReportView report={report({ affected_features: [ok!, { id: "holes", type: "pocket", relation: "downstream", state_before: "valid", state_after: "error", changed: true, flags: [flag] }] })} />);
@@ -167,9 +176,9 @@ describe("plan card for a change", () => {
   };
   it("puts the impact report in the plan, in place of the operation list, and keeps the approval gate", async () => {
     const fns = setup();
-    expect(screen.getByText("Risk: modify")).toBeInTheDocument();
+    expect(screen.getByText("Changes an existing document")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Impact report" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Operations" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Steps" })).not.toBeInTheDocument();
     expect(screen.getByText(/approval is always required/)).toBeInTheDocument();
     expect(screen.getByText(/Not analyzed: assemblies/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Approve and run" }));

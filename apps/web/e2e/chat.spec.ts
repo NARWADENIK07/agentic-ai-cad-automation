@@ -48,11 +48,12 @@ test("flagship: offsets requested, answered, plan shown, approved, validation sh
   await expect(page.getByRole("log").getByText("Completed and validated.")).toBeVisible();
 
   // the collapsed tool-step row expands to the operations that ran
-  const row = page.getByRole("button", { name: /Ran 3 operations/ });
+  const row = page.getByRole("button", { name: /3 steps done/ });
   await expect(row).toHaveAttribute("aria-expanded", "false");
   await row.click();
-  await expect(page.getByText(/^create_sketch/).first()).toBeVisible();
-  await expect(page.getByText(/^add_hole/).first()).toBeVisible();
+  await page.locator(".steps").last().getByText("Show details").click();
+  await expect(page.locator(".steps").getByText(/^create_sketch/).first()).toBeVisible();
+  await expect(page.locator(".steps").getByText(/^add_hole/).first()).toBeVisible();
 
   // the conversation is in the sidebar and survives a reload
   await expect(page.getByRole("link", { name: /Create a mounting plate/ })).toBeVisible();
@@ -151,9 +152,13 @@ test("the whole flow works with the keyboard alone", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page.getByRole("region", { name: "Validation" })).toBeVisible();
 
-  await tabTo(focused(/Ran 3 operations/));
+  await expect(page.getByRole("complementary", { name: "Result panel" }).getByRole("tab", { name: "Preview" })).toBeFocused(); // the panel opens by itself and takes the focus
+  await tabTo(focused(/^3 steps done/)); // from the start: the text of the whole page has these words too
   await page.keyboard.press("Enter");
-  await expect(page.getByText(/^create_sketch/).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /3 steps done/ })).toHaveAttribute("aria-expanded", "true");
+  await tabTo(focused(/^Show details$/));
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".steps").getByText(/^create_sketch/).first()).toBeVisible();
 });
 
 test("Send becomes Stop while a job runs and Stop cancels it", async ({ page }) => {

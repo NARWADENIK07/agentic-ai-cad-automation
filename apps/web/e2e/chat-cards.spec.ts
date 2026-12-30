@@ -25,7 +25,7 @@ const cards: { name: string; conversation: string; card: (p: Page) => Locator; b
   { name: "plan", conversation: "conv_plan", card: (p) => p.getByRole("region", { name: "Plan" }) },
   { name: "plan-assumed", conversation: "conv_assumed", card: (p) => p.getByRole("region", { name: "Plan" }) },
   { name: "validation", conversation: "conv_done", card: (p) => p.getByRole("region", { name: "Validation" }) },
-  { name: "tool-steps", conversation: "conv_done", card: (p) => p.locator(".steps"), before: async (p) => void (await p.getByRole("button", { name: /Ran 3 operations/ }).click()) },
+  { name: "tool-steps", conversation: "conv_done", card: (p) => p.locator(".steps"), before: async (p) => void (await p.getByRole("button", { name: /3 steps done/ }).click()) },
   { name: "error", conversation: "conv_fail", card: (p) => p.getByRole("alert") },
 ];
 
@@ -59,15 +59,13 @@ for (const theme of ["light", "dark"] as const) {
 test("validation card shows expected, measured, tolerance and an icon plus a word for each result", async ({ page }) => {
   await open(page, "conv_done", "light");
   const card = page.getByRole("region", { name: "Validation" });
-  const row = card.getByRole("row", { name: /Width/ });
-  await expect(row).toContainText("80");
-  await expect(row).toContainText("80.00");
-  await expect(row).toContainText("±0.01 mm");
-  await expect(row).toContainText("Pass");
-  await expect(card.getByRole("row", { name: /Hole count/ })).toContainText("Fail");
-  await expect(card.getByRole("row", { name: /Hole 1 center/ })).toContainText("Not measured");
+  const row = card.getByRole("listitem").filter({ hasText: "Width (Y)" });
+  await expect(row.getByText("expected 80, measured 80.00, tolerance ±0.01 mm")).toBeVisible();
+  await expect(row.getByText("Pass", { exact: true })).toBeVisible();
+  await expect(card.getByRole("listitem").filter({ hasText: "Hole count" }).getByText("Fail", { exact: true })).toBeVisible();
+  await expect(card.getByRole("listitem").filter({ hasText: "Hole 1 center" }).getByText("Not measured", { exact: true })).toBeVisible();
   await expect(card.getByTestId("validation-summary")).toHaveText("2 of 4 checks passed · 1 failed · 1 not measured");
-  await expect(card).toContainText("Geometric checks only. This does not certify the design.");
+  await expect(card.getByText("Geometric checks only. This does not certify the design.")).toBeVisible();
 });
 
 test("error card says what happened, why, what next, and offers Retry", async ({ page }) => {
@@ -76,7 +74,8 @@ test("error card says what happened, why, what next, and offers Retry", async ({
   await expect(card).toContainText("FreeCAD did not respond within 60 s.");
   await expect(card).toContainText("Why:");
   await expect(card).toContainText("Next:");
-  await expect(card).toContainText("EXECUTION_TIMEOUT");
+  await card.getByText("Show details").click();
+  await expect(card.getByText(/EXECUTION_TIMEOUT/)).toBeVisible();
   await expect(card.getByRole("button", { name: "Retry" })).toBeVisible();
 });
 

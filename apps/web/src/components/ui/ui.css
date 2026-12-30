@@ -98,3 +98,11 @@
 .ui-resize { position: absolute; z-index: 5; top: 0; bottom: 0; left: -4px; width: 8px; cursor: col-resize; touch-action: none; }
 .ui-resize::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; transition: background-color var(--ease-fast); }
 .ui-resize:hover::after, .ui-resize:focus-visible::after { background: var(--accent); }
+
+/* Show details (F59) */
+.ui-details summary { display: inline-flex; align-items: center; min-height: var(--touch); padding-right: var(--space-2); color: var(--text-muted); font-size: 14px; cursor: pointer; border-radius: var(--radius-control); list-style: none; }
+.ui-details summary::-webkit-details-marker { display: none; }
+.ui-details summary::before { content: "▸"; margin-right: var(--space-2); }
+.ui-details[open] > summary::before { content: "▾"; }
+.ui-details summary:hover { color: var(--text); }
+.ui-details__body { display: flex; flex-direction: column; gap: var(--space-2); overflow-wrap: anywhere; }

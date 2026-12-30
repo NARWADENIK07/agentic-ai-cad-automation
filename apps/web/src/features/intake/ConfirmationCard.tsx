@@ -5,7 +5,7 @@ import { Chip } from "../../components/ui/Chip";
 import { WarnIcon } from "../../components/ui/icons";
 import type { Decision, DrawingItem, PlateField } from "../../services/intake-api";
 import type { ChatItem } from "../chat/model";
-import { canAccept, entryUnit, evaluate, FIELD_LABEL, mm, needsUnit, reasonText, roleOf, ROLES, split, summary, toMm, type Choice, type Draft, type Unit } from "./model";
+import { canAccept, entryUnit, evaluate, FIELD_LABEL, mm, needsUnit, readAs, reasonText, roleOf, ROLES, sizeOf, split, summary, toMm, type Choice, type Draft, type Unit } from "./model";
 import { SourceViewer, type Mark } from "./SourceViewer";
 import "./intake.css";
 
@@ -88,7 +88,7 @@ export function ConfirmationCard({ item, projectId, onUnit, onDecide, onCancel }
               <ul className="values">{pending.map((i) => row(i, true))}</ul>
               {others.length > 0 && (
                 <details className="intake__others">
-                  <summary>Other values read ({others.length})</summary>
+                  <summary><span>Other values read ({others.length}), {others.some((i) => drafts[i.id]?.field) ? "used only where you say so" : "not used"}: {others.map(readAs).join(", ")}</span></summary>
                   <p className="muted">They are not used unless you say what they are. Anything still missing is asked afterwards.</p>
                   <ul className="values">{others.map((i) => row(i, false))}</ul>
                 </details>
@@ -125,7 +125,7 @@ function ValueRow({ id, item, number, waits, unit, draft, active, disabled, onFo
   const role = roleOf(item, draft);
   const typed = (draft?.value ?? "").trim();
   const bad = draft?.choice === "correct" && typed !== "" && toMm(typed, unit) === null;
-  const read = item.value_mm === null ? "no value" : `${item.kind === "diameter" ? "Ø " : item.kind === "radius" ? "R " : ""}${mm(item.value_mm)}`;
+  const read = item.value_mm === null ? "no value" : sizeOf(item, item.value_mm);
   const choices: Choice[] = canAccept(item) ? ["accept", "correct", "reject"] : ["correct", "reject"];
   const reasons = item.reasons.filter((r) => r !== "user_corrected");
   return (

@@ -30,6 +30,11 @@
 .steps__op--done .steps__icon { color: var(--success); }
 .steps__op--failed .steps__icon { color: var(--danger); }
 .steps__op--not_run .steps__icon { color: var(--text-muted); }
+.steps__failed { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0 var(--space-2) var(--space-2) var(--space-5); font-size: 14px; color: var(--danger); overflow-wrap: anywhere; }
+.steps__failed svg { flex: none; width: 16px; height: 16px; margin-top: 3px; }
+.steps__body { margin-left: var(--space-4); }
+.steps__body .steps__list { margin-left: 0; }
+.step-values { list-style: none; margin: var(--space-1) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 var(--space-4); font: 400 13px/1.5 var(--font-mono); overflow-wrap: anywhere; }
 .params { list-style: none; margin: var(--space-1) 0 0; padding: 0; color: var(--text-muted); }
 
 /* Cards */
@@ -64,7 +69,11 @@
 .ops { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); font-size: 14px; }
 .limits { margin: 0; padding-left: var(--space-5); font-size: 14px; color: var(--text-muted); }
 
-.table-wrap { overflow-x: auto; }
+.check-lines { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.check-lines li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--border); }
+.check-lines strong { flex: 0 1 140px; font-weight: 500; }
+.check-lines .mono { flex: 1 1 180px; overflow-wrap: anywhere; }
+.check-lines .result { align-self: center; }
 .checks { width: 100%; border-collapse: collapse; font-size: 14px; }
 .checks th, .checks td { text-align: left; padding: var(--space-2) var(--space-3) var(--space-2) 0; border-bottom: 1px solid var(--border); white-space: nowrap; font-weight: 400; }
 .checks thead th { color: var(--text-muted); font-size: 13px; font-weight: 500; }
@@ -79,7 +88,17 @@
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
 
 @media (max-width: 899px) { .thread { padding: 0 var(--space-4); } .msg--user p { max-width: 100%; } }
-@media (max-width: 599px) { .checks th, .checks td { white-space: normal; padding-right: var(--space-2); } .checks { font-size: 13px; } }
+/* A narrow table: each check is a block, with the column name before each value. The header stays for screen readers. */
+@media (max-width: 599px) {
+  .checks, .checks tbody, .checks tr { display: block; }
+  .checks thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .checks tbody tr { display: grid; grid-template-columns: 1fr auto; padding: var(--space-2) 0; border-bottom: 1px solid var(--border); }
+  .checks tbody th, .checks tbody td { padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
+  .checks tbody th { font-weight: 500; }
+  .checks tbody td:not(:last-child) { grid-column: 1 / -1; }
+  .checks tbody td:not(:last-child)::before { content: attr(data-label) ": "; color: var(--text-muted); font-family: var(--font-sans); }
+  .checks tbody td:last-child { grid-area: 1 / 2; }
+}
 
 /* Answer from project documents (F35) */
 .answer__text { display: flex; flex-direction: column; gap: var(--space-2); }

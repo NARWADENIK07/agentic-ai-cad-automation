@@ -42,7 +42,7 @@ async function openFixture(page: Page, { theme = "light", sha = SHA, previewStat
   await page.getByRole("button", { name: "Open preview" }).click();
 }
 
-const panel = (page: Page) => page.getByRole("complementary", { name: "Artifact panel" });
+const panel = (page: Page) => page.getByRole("complementary", { name: "Result panel" });
 const viewer = (page: Page) => page.getByTestId("viewer");
 const ready = async (page: Page) => {
   await expect(viewer(page)).toHaveAttribute("data-state", "ready");
@@ -72,7 +72,7 @@ const axe = async (page: Page, label: string) => {
 test("viewer draws the model, the controls respond and the facts are also text", async ({ page }) => {
   await openFixture(page);
   await ready(page);
-  await expect(panel(page).getByText("Preview mesh — the editable model is the native file.")).toBeVisible();
+  await expect(panel(page).getByText("This 3D picture is for viewing. The editable model is the CAD file.")).toBeVisible();
 
   const first = await painted(page);
   expect(first.painted / first.total).toBeGreaterThan(0.02); // not blank
@@ -130,16 +130,17 @@ test("viewer draws the model, the controls respond and the facts are also text",
 test("tabs switch by keyboard and each holds its content", async ({ page }) => {
   await openFixture(page);
   await ready(page);
-  const tablist = panel(page).getByRole("tablist", { name: "Artifact views" });
+  const tablist = panel(page).getByRole("tablist", { name: "Result views" });
   await tablist.getByRole("tab", { name: "Preview" }).focus();
 
   await page.keyboard.press("ArrowRight");
   await expect(tablist.getByRole("tab", { name: "Feature tree" })).toHaveAttribute("aria-selected", "true");
   const tree = page.getByTestId("feature-tree");
   await expect(tree.getByRole("listitem")).toHaveCount(3);
-  await expect(tree).toContainText("base_pad");
   await expect(tree).toContainText("length 10.00 mm");
-  await expect(tree).toContainText("Builds on mount_holes_sketch, base_pad");
+  await panel(page).getByText("Show details").click();
+  await expect(panel(page).getByText("mount_holes, builds on mount_holes_sketch, base_pad")).toBeVisible();
+  await tablist.getByRole("tab", { name: "Feature tree" }).focus();
 
   await page.keyboard.press("ArrowRight");
   await expect(page.getByTestId("checks-summary")).toHaveText("4 of 4 checks passed");
@@ -148,8 +149,8 @@ test("tabs switch by keyboard and each holds its content", async ({ page }) => {
   await page.keyboard.press("ArrowRight");
   const files = page.getByTestId("files");
   await expect(files.getByRole("listitem")).toHaveCount(3);
-  await expect(files).toContainText("Native model");
-  await expect(files).toContainText("Source of truth");
+  await expect(files).toContainText("Editable CAD file");
+  await expect(files).toContainText("Main file");
   await expect(files).toContainText("STEP export");
   await expect(files).toContainText("Preview mesh");
 

@@ -10,8 +10,8 @@ describe("feature tree (F38)", () => {
     const shown = { projectId: "proj_1", requestId: "req_1", documentName: "enclosure", plan: null, artifacts: [], report: { inspection: { features } } as unknown as Report } as Shown;
     render(<TreeTab shown={shown} />);
     const row = within(screen.getByTestId("feature-tree")).getByRole("listitem");
-    expect(within(row).getByText("shell")).toBeInTheDocument();
-    expect(row).toHaveTextContent("Builds on corners");
+    expect(within(row).getByText("Shell")).toBeVisible();
+    expect(screen.getByText("case, builds on corners")).toBeInTheDocument();
     expect(row).toHaveTextContent("Valid");
   });
 });

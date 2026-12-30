@@ -33,16 +33,16 @@ export function ArtifactPanel({ onClose, handle }: { onClose: () => void; handle
   }, [onClose]);
 
   return (
-    <aside ref={root} className="panel" aria-label="Artifact panel">
+    <aside ref={root} className="panel" aria-label="Result panel">
       {handle}
       <div className="panel__head">
-        <h2 className="panel__title">Artifacts</h2>
+        <h2 className="panel__title">Result</h2>
         <IconButton aria-label="Close preview" onClick={onClose}>
           <CloseIcon />
         </IconButton>
       </div>
       <Tabs
-        label="Artifact views"
+        label="Result views"
         value={tab}
         onChange={(id) => setTab(id as ArtifactTab)}
         tabs={TABS.map((t) => ({

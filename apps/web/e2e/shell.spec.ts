@@ -62,7 +62,7 @@ test("artifact panel opens, shows its tabs and closes with Esc", async ({ page }
   await page.goto("/");
   const toggle = page.getByRole("button", { name: "Show preview" });
   await toggle.click();
-  const panel = page.getByRole("complementary", { name: "Artifact panel" });
+  const panel = page.getByRole("complementary", { name: "Result panel" });
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("tab")).toHaveText(["Preview", "Feature tree", "Checks", "Files", "History"]);
   await expect(panel.getByRole("tabpanel")).toContainText("Nothing to preview yet");
@@ -103,7 +103,7 @@ test("responsive: icon rail at 1024 px, drawer and full-screen sheet at 390 px",
   await page.getByRole("link", { name: "New chat" }).click();
   await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
   await page.getByRole("button", { name: "Show preview" }).click();
-  const box = await page.getByRole("complementary", { name: "Artifact panel" }).boundingBox();
+  const box = await page.getByRole("complementary", { name: "Result panel" }).boundingBox();
   expect(box?.width).toBeGreaterThanOrEqual(389);
 });
 
@@ -191,7 +191,7 @@ for (const t of ["light", "dark"] as const) {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.getByRole("button", { name: "Show preview" }).click();
-    await expect(page.getByRole("complementary", { name: "Artifact panel" })).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Result panel" })).toBeVisible();
     let r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "best-practice"]).analyze();
     expect(r.violations, JSON.stringify(r.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]))).toEqual([]);
 

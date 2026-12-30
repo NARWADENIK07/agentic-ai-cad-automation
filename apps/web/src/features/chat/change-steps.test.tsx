@@ -18,7 +18,7 @@ test.each([[1, "Applied 1 change"], [3, "Applied 3 changes"]])("an applied chang
   show(reportOf("applied"), planOf(count));
   const head = screen.getByRole("button");
   expect(head).toHaveTextContent(text);
-  expect(head).not.toHaveTextContent("Ran");
+  expect(head).not.toHaveTextContent("steps");
   await userEvent.click(head);
   expect(screen.getAllByText("Done.")).toHaveLength(count);
   expect(screen.queryByText("Not run.")).toBeNull();
@@ -27,7 +27,7 @@ test.each([[1, "Applied 1 change"], [3, "Applied 3 changes"]])("an applied chang
 test("a change that failed is not called applied", async () => {
   show(reportOf("failed", { error: { code: "GEOMETRY_VALIDATION_FAILED", message: "Sample." } }), planOf(2));
   const head = screen.getByRole("button");
-  expect(head).toHaveTextContent("Ran 0 of 2 operations");
+  expect(head).toHaveTextContent("The changes were not applied");
   await userEvent.click(head);
   expect(screen.queryByText("Done.")).toBeNull();
 });
@@ -35,8 +35,8 @@ test("a change that failed is not called applied", async () => {
 test("a new part keeps its text, also when it stops half way", () => {
   const ran = (n: number) => ({ executed: NAMES.slice(0, n).map((_, step) => ({ step, operation: "add_pad", operation_id: `op_${step}`, attempt: 1 })) });
   const { unmount } = show(reportOf(null, ran(3)), planOf(3, "add_pad"));
-  expect(screen.getByRole("button")).toHaveTextContent("Ran 3 operations");
+  expect(screen.getByRole("button")).toHaveTextContent("3 steps done");
   unmount();
   show(reportOf(null, { ...ran(1), error: { code: "EXECUTION_FAILED", message: "Sample." } }), planOf(3, "add_pad"));
-  expect(screen.getByRole("button")).toHaveTextContent("Ran 1 of 3 operations");
+  expect(screen.getByRole("button")).toHaveTextContent("1 of 3 steps done");
 });

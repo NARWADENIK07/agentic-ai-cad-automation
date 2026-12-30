@@ -54,7 +54,7 @@ export function holeRows(report: ImpactReportData): HoleRow[] {
 
 const FLAG: Record<string, string> = { failed: "Failed", state_changed: "State changed", missing_after: "Missing in the result", not_evaluated: "Not evaluated" };
 
-export interface FeatureRow { id: string; role: string; before: string; after: string; result: string; bad: boolean }
+export interface FeatureRow { id: string; role: string; before: string; after: string; result: string; bad: boolean; /** Has a flag or an error, so it is never folded (F59, rule 3). */ look: boolean }
 
 export function featureRows(report: ImpactReportData): FeatureRow[] {
   const state = (s: string | null): string => (s === null ? "—" : s === "valid" ? "Valid" : s === "error" ? "Error" : s);
@@ -65,6 +65,7 @@ export function featureRows(report: ImpactReportData): FeatureRow[] {
     after: state(f.state_after),
     result: f.flags.length ? f.flags.map((x) => FLAG[x] ?? x).join(", ") : f.changed ? "Values changed" : "Unchanged",
     bad: f.flags.some((x) => x === "failed" || x === "missing_after"),
+    look: f.flags.length > 0 || f.state_after !== "valid",
   }));
 }
 
@@ -86,12 +87,13 @@ const KIND: Record<string, string> = {
   features: "Features", assemblies: "Assemblies", drawings: "Drawings", exports: "Existing exports", references_in_other_documents: "References in other documents",
 };
 
-export interface Downstream { kind: string; analyzed: boolean; text: string }
+export interface Downstream { kind: string; is: string; analyzed: boolean; text: string }
 
 /** One line per downstream kind. A kind that was not analyzed carries its reason and is never shown as "none". */
 export function downstreamRows(report: ImpactReportData): Downstream[] {
   return report.downstream.map((d) => ({
     kind: KIND[d.kind] ?? d.kind,
+    is: d.kind,
     analyzed: d.status === "analyzed",
     text: d.status === "analyzed" ? (d.items.length ? d.items.join(", ") : "Nothing found") : d.reason || "No reason was given.",
   }));

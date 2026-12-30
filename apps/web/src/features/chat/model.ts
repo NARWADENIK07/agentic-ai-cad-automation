@@ -2,6 +2,7 @@
 import type { Decision, DrawingGate } from "../../services/intake-api";
 import type { Answer } from "../../services/knowledge-api";
 import type { Check, Plan, PlanParameter, PlanStep, PublicError, Question, Report, Approval } from "../../services/chat-api";
+import { valuesLeftOut } from "./step-values";
 
 export interface StepNode {
   key: string;
@@ -14,6 +15,8 @@ export interface Operation {
   operation: string;
   description: string;
   params: string[];
+  /** Values that the description leaves out; they stay visible (F59). */
+  values: string[];
   status: "done" | "failed" | "not_run";
   attempts: number;
 }
@@ -129,11 +132,12 @@ export function buildOperations(report: Report | null, plan: Plan | null): Opera
     operation: s.operation,
     description: s.description,
     params: paramLines(s.params),
+    values: valuesLeftOut(s, steps),
     status: applied || done.has(s.step) ? "done" : s.step === failedStep ? "failed" : "not_run",
     attempts: done.get(s.step)?.attempts ?? 0,
   }));
   if (rows.length === 0 && report) {
-    return report.executed.map((e, i) => ({ step: e.step, operation: e.operation, description: report.plan.steps[i] ?? e.operation, params: [], status: "done", attempts: e.attempt }));
+    return report.executed.map((e, i) => ({ step: e.step, operation: e.operation, description: report.plan.steps[i] ?? e.operation, params: [], values: [], status: "done", attempts: e.attempt }));
   }
   return rows;
 }
@@ -145,13 +149,24 @@ export function durationSeconds(from: string, to: string | null): number | null 
 }
 
 export function stepsSummary(item: Extract<ChatItem, { kind: "steps" }>): string {
-  if (item.operations.length > 0) {
+  const all = item.operations.length;
+  if (all > 0) {
     const ran = item.operations.filter((o) => o.status === "done").length;
-    if (ran === item.operations.length && item.operations.every((o) => o.operation === "modify_parameter")) return `Applied ${ran} ${ran === 1 ? "change" : "changes"}`;
-    return ran === item.operations.length ? `Ran ${ran} ${ran === 1 ? "operation" : "operations"}` : `Ran ${ran} of ${item.operations.length} operations`;
+    const word = (n: number, one: string) => (n === 1 ? one : `${one}s`);
+    if (isChange(item.operations)) return ran === all ? `Applied ${ran} ${word(ran, "change")}` : `The ${word(all, "change")} ${all === 1 ? "was" : "were"} not applied`;
+    return ran === all ? `${ran} ${word(ran, "step")} done` : `${ran} of ${all} steps done`;
   }
   if (item.live) return "Working…";
   return `${item.nodes.length} ${item.nodes.length === 1 ? "step" : "steps"}`;
+}
+
+/** The change service applies all changes together or none, so no single one of them is to blame. */
+const isChange = (operations: Operation[]): boolean => operations.every((o) => o.operation === "modify_parameter");
+
+/** The failed step in words, for the closed row. */
+export function failedStep(operations: Operation[]): string | null {
+  const i = isChange(operations) ? -1 : operations.findIndex((o) => o.status === "failed");
+  return i < 0 ? null : `Step ${i + 1} failed: ${operations[i]!.description}`;
 }
 
 const num = (n: number): string => (Number.isInteger(n) ? String(n) : n.toFixed(2));
@@ -198,7 +213,7 @@ const SHAPE_HELP = new Map([
 
 export function errorHelp(error: PublicError): { why: string; next: string } {
   const shape = error.code === "CAPABILITY_UNSUPPORTED" ? SHAPE_HELP.get(error.reason ?? "") : undefined;
-  return shape ?? ERROR_HELP[error.code] ?? { why: `Code ${error.code}.`, next: error.retryable ? "Retry in a moment." : "Change the request, then try again." };
+  return shape ?? ERROR_HELP[error.code] ?? { why: "The app has no explanation for this error.", next: error.retryable ? "Retry in a moment." : "Change the request, then try again." };
 }
 
 /** Tolerance by check id, from the plan's expectations (the report itself does not carry it). */
