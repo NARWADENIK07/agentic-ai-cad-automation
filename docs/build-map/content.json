@@ -234,7 +234,7 @@
     },
     "F38": {
       "name": "More modelling tools",
-      "text": "Builds flanges, shafts with keyways and enclosures from a workflow or a part file. The chat cannot make them yet.",
+      "text": "Builds flanges, shafts with keyways and enclosures from a workflow or a part file. The chat cannot make them yet. Rounded parts show their real size since 2026-12-30 (F38-PLAIN-BOX, in main at 5968d97, pull request 19, tag F38-PLAIN-BOX-done).",
       "size": "XL"
     },
     "F39": {
@@ -462,7 +462,8 @@
       {
         "title": "Record the demo and refresh the README",
         "short": "record the demo",
-        "text": "A 60 to 90 second video with a real model, and a README that matches what works today."
+        "text": "A 60 to 90 second video with a real model, and a README that matches what works today.",
+        "done": "2026-12-27"
       }
     ]
   },
