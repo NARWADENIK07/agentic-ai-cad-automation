@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Phase | 4 Interface |
-| Status | In progress. Session 1 of 5 is in `main` since 2026-12-30 at `4f68399` (pull request 21, tag `F59-session-1-done`). Session 2 is in `main` since 2026-12-30 at `923fbcb` (pull request 23, tag `F59-session-2-done`). Session 3 is built and the owner approved its pictures in chat on 2026-12-30; it is not in `main` yet. Session 4 starts only when the owner says so, after the fix of F13-JOB-500 |
+| Status | In progress. Session 1 of 5 is in `main` since 2026-12-30 at `4f68399` (pull request 21, tag `F59-session-1-done`). Session 2 is in `main` since 2026-12-30 at `923fbcb` (pull request 23, tag `F59-session-2-done`). Session 3 is built and the owner approved its pictures in chat on 2026-12-30; both browser tests on real FreeCAD passed on `3eb183e`; it is not in `main` yet. Session 4 starts only when the owner says so, after the fix of F13-JOB-500 |
 | Depends on | F15, F16, F17, F18, F20, F27, F33, F34, F35, F36, F57, F58 |
 | Spec depth | detailed |
 | Branch | session 1: `feature/F59-session-1`, from `main` at `ad8fdab`; session 2: `feature/F59-session-2`, from `main` at `2ec0b81`; session 3: `feature/F59-session-3`, from `main` at `923fbcb`; this plan was written on `docs/F59-USER-INTERFACE-plan` |
@@ -77,6 +77,7 @@ Some pictures change more than once: the project pages in sessions 1 and 3, the 
 - **What may be folded here:** ids, hashes, codes, the raw log and the reference number of an error. An event, a value or a person that the app does not know stays visible.
 - **Fallbacks:** a job without a readable request is called "Request from <date>" and has no link; a person who is not in the member list is "Unknown person (usr_…)"; an activity list that was read only in part says that it is not complete; 500 jobs or more: the page says that the server lists no more.
 - **Added:** `Composer.tsx` shares the name of the CAD system, `services/api.ts` loads further pages. Mended on the way: F18-DASHBOARD-RACE and F18-JOBS-PICTURE. Recorded, not fixed: F13-JOB-500 and F13-LIST-500 (`PROGRESS.md`).
+- **Checked on real FreeCAD on 2026-12-30,** by the owner on this machine, on commit `3eb183e`: the two browser tests, plate drawing (1 passed, 22 s) and scanned drawing (1 passed, 13 s); no changed files, database unchanged. Not verified for F59: Windows and the FreeCAD window tests. Details: `PROGRESS.md`, Work in progress.
 
 ### Session 4: drawings, knowledge, workflows and batches
 
