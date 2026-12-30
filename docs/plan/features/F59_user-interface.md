@@ -3,12 +3,12 @@
 | | |
 |---|---|
 | Phase | 4 Interface |
-| Status | Planned, not started. Session 1 starts only when the owner says so |
+| Status | Planned, not started. Next feature, before F39 (D-100). Session 1 starts only when the owner says so |
 | Depends on | F15, F16, F17, F18, F20, F27, F33, F34, F35, F36, F57, F58 |
 | Spec depth | detailed |
-| Branch | none yet for the work; this plan is on `docs/F59-USER-INTERFACE-plan` |
+| Branch | none yet for the work; this plan was written on `docs/F59-USER-INTERFACE-plan` |
 | Estimated size | L (5 small sessions) |
-| Decisions | D-099 |
+| Decisions | D-099 (look, details, what is left for later), D-100 (order) |
 
 Written on 2026-12-30 after a read-only audit of the code at `1fa1e15`. No program and no test was run for it. **Seen** means read in the files or in a stored picture. **Expected** means a judgement that the session has to check.
 
@@ -48,9 +48,9 @@ Some pictures change more than once: the project pages in sessions 1 and 3, the 
 
 ### Session 1: frame, navigation and home
 
-- **Scope:** a clearer sidebar; the name of the project at the message box; the current page marked in the project links; an icon strip that also leads to the dashboard, the projects and the recents; home suggestions that do what they say; the panel button only where it makes sense.
+- **Scope:** a clearer sidebar; the name of the project at the message box; the current page marked in the project links; an icon strip that also leads to the dashboard, the projects and the recents; home suggestions that do what they say; the panel button only where it makes sense. Also the fault F37-PARITY-BASELINE, only as far as section 5 says.
 - **Screens:** frame, sidebar and top bar (`components/shell/`), home (`features/home/Home.tsx`), message box (`features/chat/Composer.tsx`), project links (`ProjectNav` in `features/workspace/`).
-- **Tests expected to change:** the 24 pictures; `e2e/shell.spec.ts`, `e2e/screens.spec.ts`.
+- **Tests expected to change:** the 24 pictures; `e2e/shell.spec.ts`, `e2e/screens.spec.ts`; `e2e/desktop-parity.spec.ts`, without any change to its 4 pictures.
 - **Risks:** every full-page picture changes at once, so a mistake is easy to overlook. Keyboard paths, the drawer and the full-screen panel at 390 px can break.
 
 ### Session 2: chat and result panel
@@ -91,7 +91,7 @@ Some pictures change more than once: the project pages in sessions 1 and 3, the 
 - **The owner looks at every new picture personally before any baseline is updated.**
 - **The session asks the owner before updating any baseline,** every time, and names the files.
 - `login-dark-1280.png` does not show the sign-in page. It is the same file, byte for byte, as `shell-dark-1280.png`: the test is still signed in when it opens `/login`. So no compared browser picture shows the sign-in page; only the desktop references do.
-- `e2e/desktop-parity.spec.ts` writes over its 4 tracked pictures at every run of `npm run e2e` (open issue F37-PARITY-BASELINE). Until that is mended, run it from a copy outside the project, or check `git status` after the run and ask before keeping a changed picture.
+- `e2e/desktop-parity.spec.ts` writes over its 4 tracked pictures at every run of `npm run e2e` (open issue F37-PARITY-BASELINE, a fault for session 1, section 5). Until that is mended, run it from a copy outside the project, or check `git status` after the run and ask before keeping a changed picture.
 - There are 73 compared pictures and 4 desktop references. These have none: the drawing values card, the answer card, knowledge, workflows, batches, the import dialog, wizard steps 1, 2, 3 and 6, and the settings tabs except Appearance.
 - The build map copies 8 of the pictures; its test fails when they are stale. `python scripts/gen_build_map.py` renews them.
 
@@ -102,19 +102,20 @@ Some pictures change more than once: the project pages in sessions 1 and 3, the 
 
 ## 5. Small faults and dead ends
 
-All five were seen in the code at `1fa1e15`. None is mended yet.
+All six were seen in the code at `1fa1e15`. None is mended yet.
 
 | Fault | Where | Session | What the session does |
 |---|---|---|---|
 | The serif weight 500 is used but not loaded; only 400 and 600 are, so the browser draws 400 | `styles/shell.css` (`.wordmark`), `features/workspace/workspace.css` (`.page__title`), `main.tsx` | 1 | Use a weight that is loaded. With 400 nothing changes on the screen; no font is added |
 | "Open a STEP file" on the home page only types that text into the message box. The attach menu says "STEP file (not available yet)", although the import exists on the project page | `features/home/Home.tsx`, `features/chat/Composer.tsx` | 1 | Lead to the real import, or do not offer it there |
+| F37-PARITY-BASELINE: the test overwrites its 4 tracked pictures at every run of `npm run e2e` | `apps/web/e2e/desktop-parity.spec.ts`, `apps/web/e2e/__desktop_parity__/` | 1 | **Only this:** the test stops overwriting tracked pictures. No picture is changed and no baseline is updated. If that needs more, session 1 stops and asks the owner |
 | A job has no link to its conversation | `features/workspace/Jobs.tsx` (open issue of F18) | 3 | Link through the request list; an honest fallback for older jobs |
 | The class `.sheet` is defined twice with different spacing (8 and 16 px), so the two can influence each other | `features/intake/intake.css`, `features/drawings/drawings.css` | 4 | A name of its own for each; check the drawing values card and the drawing page |
 | The empty workflow list says "Finish a request in a chat, then save it as a workflow", but no such button exists | `features/automation/Workflows.tsx` | 4 | Say only what is possible, such as importing a file. The button itself is a later feature |
 
 ## 6. Read first, in every session
 
-- This file, D-099 and `docs/plan/DESIGN_SYSTEM.md`
+- This file, D-099, D-100 and `docs/plan/DESIGN_SYSTEM.md`
 - `apps/web/src/styles/tokens.css` and the screens of the session
 - The tests named in the session
 

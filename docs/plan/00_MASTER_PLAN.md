@@ -155,6 +155,7 @@ Sequence is fixed by dependencies. There are no calendar dates here: a feature t
 | F56 | [Observability, operations and hardening v2](features/F56_observability-hardening-v2.md) | 14 Team and production | F55, F30 | outline |
 | F57 | [Live view: approved plans drawn in an open FreeCAD window](features/F57_live-view-freecad.md) | 13 Live agent and desktop | F07, F10, F16 | detailed |
 | F58 | [MCP server: assistants propose, a person approves](features/F58_mcp-server.md) | 13 Live agent and desktop | F12, F14, F16, F57 | detailed |
+| F59 | [User interface: simpler screens in plain words](features/F59_user-interface.md) | 4 Interface | F15, F16, F17, F18, F20, F27, F33, F34, F35, F36, F57, F58 | detailed |
 
 ## 7. The flagship test
 

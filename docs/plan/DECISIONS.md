@@ -2260,7 +2260,7 @@ The app side (`engineering/drawing_engine`) compares these numbers (`verify.py`)
 ---
 
 ## D-099 F59-USER-INTERFACE: keep the look, move technical words behind details, leave four items for later
-Status: **the three decisions below are accepted by the owner in chat, 2026-12-30.** Nothing is built · Date: 2026-12-30 · Feature: F59 (planned, not started)
+Status: **the three decisions below are accepted by the owner in chat, 2026-12-30.** Nothing is built · Date: 2026-12-30 · Feature: F59 (planned, not started) · Order: D-100
 
 **Context.** A read-only audit of the web app and the desktop window at `1fa1e15` found a recorded design with dark mode that works, and a first-time user who meets technical words, unclear places and a few dead ends. The plan is in `features/F59_user-interface.md`.
 
@@ -2270,3 +2270,14 @@ Status: **the three decisions below are accepted by the owner in chat, 2026-12-3
 3. **Left for later features, no work in F59:** the 3D view on the document page, "save as workflow", renaming or deleting a project, and one recents list across projects.
 
 **Consequences.** `DESIGN_SYSTEM.md` stays the base, also its rule "No hidden state" (section 11). A test has to show that what point 2 names stays visible on a closed card. No contract changes.
+
+---
+
+## D-100 F59 comes before F39
+Status: **the order below is accepted by the owner in chat, 2026-12-30** · Date: 2026-12-30 · Features: F59, F39 (both not started)
+
+**Context.** `PROGRESS.md` named F39 (Text-to-CAD v2) as the next feature. F59 (simpler screens, D-099) was planned without a place in the order. Everything that either of them depends on is done, so both could start.
+
+**Decided by the owner in chat, 2026-12-30.** F59 comes first, F39 after it.
+
+**Consequences.** `/start-feature` and the build map take the first feature in the Ledger of `PROGRESS.md` that is not started and whose needs are met. The F59 row therefore stands before F39 there. F39 does not depend on F59, and its outline does not change. This decision starts nothing: session 1 of F59 begins only when the owner says so.
