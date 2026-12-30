@@ -93,13 +93,42 @@ test("projects: list, create, open, sidebar switcher, import a document", async 
   await expect(page.getByText("Created project", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Brackets" })).toBeVisible();
   await expect(page.getByText("No documents yet.")).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Brackets" })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Brackets" })).toHaveAttribute("aria-current", "page");
 
   await page.getByRole("button", { name: "Import document" }).click();
   await page.getByLabel("FreeCAD file (.FCStd)").setInputFiles({ name: "my part.FCStd", mimeType: "application/octet-stream", buffer: fcstd() });
   await expect(page.getByLabel("Document name")).toHaveValue("my_part");
   await page.getByRole("button", { name: "Import", exact: true }).click();
   await expect(page.getByRole("link", { name: "my_part" })).toBeVisible();
+});
+
+test("Open a STEP file opens the import of the current project; the project links mark the current page", async ({ page }) => {
+  await signInAs(page, world.ownerEmail);
+  await page.addInitScript((id) => { if (!localStorage.getItem("cadstudio.project")) localStorage.setItem("cadstudio.project", id); }, world.project);
+  await page.goto("/");
+  await expect(page.getByTestId("composer-project")).toHaveText("Project: Plates");
+  await page.getByRole("button", { name: "Open a STEP file" }).click();
+  await expect(page.getByRole("dialog", { name: "Import a document" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/projects/${world.project}$`));
+  await page.keyboard.press("Escape");
+  const links = page.getByRole("navigation", { name: "Project sections" });
+  await expect(links.getByRole("link", { name: "Documents" })).toHaveAttribute("aria-current", "page");
+  for (const [name, path] of [["Jobs", "jobs"], ["Workflows", "workflows"], ["Batches", "batches"], ["Knowledge", "knowledge"], ["Activity", "audit"]]) {
+    await links.getByRole("link", { name }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(new RegExp(`/${path}$`));
+    await expect(links.locator("[aria-current]")).toHaveText([name!]);
+  }
+});
+
+test("a viewer who chooses Open a STEP file reads why it is not possible", async ({ page }) => {
+  await signInAs(page, world.viewerEmail);
+  await page.addInitScript((id) => localStorage.setItem("cadstudio.project", id), world.project);
+  await page.goto("/");
+  await expect(page.getByTestId("composer-project")).toHaveText("Project: Plates");
+  await page.getByRole("button", { name: "Open a STEP file" }).click();
+  await expect(page.getByText("Your role in this project does not allow importing files.")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("revisions: list, compare, roll back by keyboard with the name typed", async ({ page }) => {
@@ -199,4 +228,23 @@ test("a viewer sees no destructive action anywhere", async ({ page }) => {
 
   await page.goto(`/projects/${world.project}/audit`);
   await expect(page.getByRole("alert")).toContainText("Your role does not allow reading the audit log");
+});
+
+test("a new user: opening the home page creates no project, the first message does", async ({ page, request }) => {
+  const email = `new-${Date.now()}@example.com`;
+  expect((await request.post("/api/v1/auth/register", { data: { email, password: PASSWORD, display_name: "New" } })).ok()).toBe(true);
+  const { access_token } = await (await request.post("/api/v1/auth/login", { data: { email, password: PASSWORD } })).json();
+  const names = async () => ((await (await request.get("/api/v1/projects", { headers: { Authorization: `Bearer ${access_token}` } })).json()).items as { name: string }[]).map((p) => p.name);
+  await signInAs(page, email);
+  await page.goto("/");
+  await expect(page.getByText("No projects yet. Describe a part to create the first one.")).toBeVisible();
+  await expect(page.getByText("Simulated CAD")).toBeVisible(); // the app has finished asking the server
+  await page.getByRole("button", { name: "Open a STEP file" }).click();
+  await expect(page.getByText(/A STEP file is imported into a project/)).toBeVisible();
+  await page.getByRole("link", { name: "New chat" }).click();
+  expect(await names()).toEqual([]);
+  await page.getByLabel("Describe a part or a change").fill("Create a mounting plate 120 x 80 x 10 mm");
+  await page.getByLabel("Describe a part or a change").press("Enter");
+  await expect(page.getByTestId("composer-project")).toHaveText("Project: My designs");
+  expect(await names()).toEqual(["My designs"]);
 });

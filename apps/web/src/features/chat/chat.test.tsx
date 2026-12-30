@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "../../components/ui/Toast";
 import type { Approval, JobEvent, Plan, RequestView } from "../../services/chat-api";
@@ -239,7 +240,7 @@ describe("draw in my FreeCAD window", () => {
 
   it("is absent when the server has not switched the live view on, and the default CAD system is used", async () => {
     hoisted.live = { enabled: false, available: false, reason: "The live view is not switched on for this server." };
-    render(<Composer />);
+    render(<MemoryRouter><Composer /></MemoryRouter>);
     await waitFor(() => expect(useChat.getState().live).not.toBeNull());
     expect(screen.queryByRole("switch")).toBeNull();
     expect(await send()).toContain('"mock"');
@@ -248,7 +249,7 @@ describe("draw in my FreeCAD window", () => {
   it("is off with the reason while FreeCAD is closed, also when the user had chosen it", async () => {
     localStorage.setItem("cadstudio.drawLive.usr_a", "on");
     hoisted.live = { enabled: true, available: false, reason: "Start FreeCAD with the CAD Studio Live add-on." };
-    render(<Composer />);
+    render(<MemoryRouter><Composer /></MemoryRouter>);
     const toggle = await screen.findByRole("switch", { name: NAME });
     expect(toggle).toBeDisabled();
     expect(toggle).not.toBeChecked();
@@ -259,7 +260,7 @@ describe("draw in my FreeCAD window", () => {
   it("comes on when the user returns from FreeCAD, and the request goes to the window", async () => {
     localStorage.setItem("cadstudio.drawLive.usr_a", "on");
     hoisted.live = { enabled: true, available: false, reason: "Start FreeCAD with the CAD Studio Live add-on." };
-    render(<Composer />);
+    render(<MemoryRouter><Composer /></MemoryRouter>);
     await screen.findByRole("switch", { name: NAME });
     hoisted.live = { enabled: true, available: true, reason: null };
     window.dispatchEvent(new Event("focus"));
@@ -269,18 +270,18 @@ describe("draw in my FreeCAD window", () => {
 
   it("starts off and is remembered for this user only", async () => {
     hoisted.live = { enabled: true, available: true, reason: null };
-    const { unmount } = render(<Composer />);
+    const { unmount } = render(<MemoryRouter><Composer /></MemoryRouter>);
     const toggle = await screen.findByRole("switch", { name: NAME });
     expect(toggle).not.toBeChecked();
     await userEvent.click(toggle);
     expect(toggle).toBeChecked();
     unmount();
     as("usr_b");
-    const other = render(<Composer />);
+    const other = render(<MemoryRouter><Composer /></MemoryRouter>);
     await waitFor(() => expect(screen.getByRole("switch", { name: NAME })).not.toBeChecked());
     other.unmount();
     as("usr_a");
-    render(<Composer />);
+    render(<MemoryRouter><Composer /></MemoryRouter>);
     await waitFor(() => expect(screen.getByRole("switch", { name: NAME })).toBeChecked());
   });
 });

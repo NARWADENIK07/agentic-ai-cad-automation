@@ -55,7 +55,7 @@
 
 .ui-scrim { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: var(--space-4); background: var(--scrim); }
 .ui-dialog { width: min(480px, 100%); display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-raised); }
-.ui-dialog__title { font-size: 20px; font-weight: 500; line-height: 1.25; }
+.ui-dialog__title { font-size: 20px; font-weight: 400; line-height: 1.25; }
 .ui-dialog__actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
 
 .ui-menu { position: relative; display: inline-flex; }

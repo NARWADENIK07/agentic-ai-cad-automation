@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { IconButton } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
 import { CloseIcon, PlusIcon, SendIcon, StopIcon } from "../../components/ui/icons";
@@ -7,6 +8,7 @@ import { TextArea } from "../../components/ui/TextArea";
 import { adminApi } from "../../services/admin-api";
 import { useAttachment } from "../../stores/attachment";
 import { useChat } from "../../stores/chat";
+import { useProjects } from "../../stores/projects";
 import "../intake/intake.css";
 
 const ADAPTER_LABEL: Record<string, string> = { freecad: "FreeCAD", mock: "Simulated CAD" };
@@ -75,12 +77,27 @@ function AttachedFile() {
   );
 }
 
+/** The project new work goes to. Absent until its name is known. */
+function CurrentProject() {
+  const projectId = useChat((c) => c.projectId);
+  const { items, loaded, load } = useProjects();
+  const project = items.find((p) => p.id === projectId);
+  const missing = loaded && projectId !== null && !project;
+  // The chat makes the first project itself; the list was read before that.
+  useEffect(() => {
+    if (missing) void load();
+  }, [missing, projectId, load]);
+  if (!project) return null;
+  return <p className="composer__project" data-testid="composer-project">Project: <Link to={`/projects/${project.id}`}>{project.name}</Link></p>;
+}
+
 /** Auto-growing field, attach menu, CAD system and model chips, Send that becomes Stop while a job runs (DESIGN_SYSTEM section 5). */
 export function Composer({ placeholder = "Describe a part or a change…", initial = "" }: { placeholder?: string; initial?: string }) {
   const [text, setText] = useState(initial);
   const { run, send, stop, adapter, project } = useChat();
   const model = useProjectModel();
   const { file, attach } = useAttachment();
+  const navigate = useNavigate();
   const picker = useRef<HTMLInputElement>(null);
   const running = run === "running";
   // A file that is not read yet, or could not be read, is never left out silently: it blocks Send until it is ready or removed.
@@ -97,6 +114,7 @@ export function Composer({ placeholder = "Describe a part or a change…", initi
   };
   return (
     <form className="composer" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+      <CurrentProject />
       <AttachedFile />
       <input
         ref={picker}
@@ -119,7 +137,7 @@ export function Composer({ placeholder = "Describe a part or a change…", initi
           trigger={<PlusIcon />}
           items={[
             { id: "drawing", label: "Drawing (PDF, PNG or JPEG)", onSelect: () => picker.current?.click() },
-            { id: "step", label: "STEP file (not available yet)", disabled: true, onSelect: () => undefined },
+            { id: "step", label: "STEP file (opens the import)", onSelect: () => void useProjects.getState().importPath().then((to) => navigate(to)) },
             { id: "doc", label: "Document (not available yet)", disabled: true, onSelect: () => undefined },
           ]}
         />

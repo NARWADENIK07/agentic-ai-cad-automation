@@ -44,7 +44,7 @@ Shape and spacing:
 - Shadow: only the composer and menus. `0 2px 12px rgba(20,20,19,.06)` plus a hairline border.
 - Conversation column: max width 768 px, centered, 24 px side padding.
 - Artifact panel: default 45% of the window, minimum 380 px, resizable by drag handle.
-- Sidebar: 280 px, collapsible to 0 (icon button).
+- Sidebar: 280 px, collapsible to 0 (icon button); a 56 px icon strip from 900 to 1199 px.
 
 ## 3. Typography
 
@@ -54,7 +54,7 @@ Shape and spacing:
 | UI chrome, user messages, buttons, labels | Sans: `Inter` | 14/1.5 UI, 15/1.6 user message |
 | Parameters, code, file names, IDs | Mono: `JetBrains Mono` | 13/1.5 |
 
-Self-host fonts with `@fontsource` packages so the desktop app works offline. Provide full fallback stacks (`Georgia, serif` / `system-ui, sans-serif` / `ui-monospace, monospace`). Scale: 12, 13, 14, 15, 17, 20, 24, 28. Limit prose to about 70 characters per line. Use weight 400 and 500 only; 600 for the greeting at most.
+Self-host fonts with `@fontsource` packages so the desktop app works offline. Provide full fallback stacks (`Georgia, serif` / `system-ui, sans-serif` / `ui-monospace, monospace`). Scale: 12, 13, 14, 15, 17, 20, 24, 28. Limit prose to about 70 characters per line. Use weight 400 and 500 only; 600 for the greeting at most. The serif is loaded in 400 and 600 only, so page titles, dialog titles and the word mark use 400 (F59).
 
 ## 4. Layout
 
@@ -79,16 +79,16 @@ Self-host fonts with `@fontsource` packages so the desktop app works offline. Pr
 └─────────────┴────────────────────────────────────┴──────────────────────────┘
 ```
 
-- Empty state: serif greeting centered, composer centered below it, three suggestion chips ("Create a mounting plate", "Open a STEP file", "Change a hole diameter"). After the first message the composer docks to the bottom.
-- The artifact panel opens when there is something to show and closes with Esc or its close button. It never opens over the conversation on wide screens.
+- Empty state: serif greeting centered, composer centered below it, three suggestion chips ("Create a mounting plate", "Open a STEP file", "Change a hole diameter"). After the first message the composer docks to the bottom. A suggestion does what it says: "Open a STEP file" opens the import; the other two fill the composer (F59).
+- The artifact panel opens when there is something to show and closes with Esc or its close button. It never opens over the conversation on wide screens. The panel and its button exist only on the home page and in a conversation (F59).
 - Messages are left-aligned. User messages sit in a sunken rounded bubble. Assistant messages have no bubble and no avatar.
 
 ## 5. Components
 
 | Component | Behavior |
 |---|---|
-| Sidebar | New chat button, project list, recents, settings, account. Active item uses `--accent-soft`. |
-| Composer | Auto-growing textarea (max 8 lines), Enter sends, Shift+Enter newline. Left: attach menu (drawing, STEP, document). Chips: CAD system with connection dot, model chip showing **Local model** or **Cloud model** (privacy cue). Right: send button; becomes Stop while running. |
+| Sidebar | New chat button, project list, recents, settings, account. Only the page that is open uses `--accent-soft`; the project that new work goes to has a small accent dot and the hidden words "current project". The list of chats names its project ("Recent chats in Plates"). Links inside a project mark the open page with an accent underline and `aria-current` (F59). |
+| Composer | First line: "Project: <name>", a link to the project new work goes to; absent while there is none (F59). Auto-growing textarea (max 8 lines), Enter sends, Shift+Enter newline. Left: attach menu (drawing, STEP, document). Chips: CAD system with connection dot, model chip showing **Local model** or **Cloud model** (privacy cue). Right: send button; becomes Stop while running. |
 | Message | Streaming text with a soft caret. Copy action on hover or focus. |
 | Tool-step row | One collapsed line: chevron, summary ("Created sketch and padded 10 mm"), step count, duration. Expands to a timeline of operations with parameters in mono and status icons. |
 | Clarification card | The question in plain words, quick-answer chips for likely values, a free-text field. Required values are labeled "Needed to continue". |
@@ -123,18 +123,20 @@ Self-host fonts with `@fontsource` packages so the desktop app works offline. Pr
 - The same verb through the whole flow: button "Approve and run" → toast "Approved" → history "Approved by you".
 - Errors: what happened + how to fix. Example: "FreeCAD did not respond within 60 s. Check that FreeCAD is installed, then retry."
 - The product never says a design is "correct", "safe" or "compliant". It says "valid solid", "dimensions within tolerance".
+- Looking at a page never creates anything. The first message, or the first attached drawing, creates the project "My designs" when there is none (F59).
 - Empty states invite an action: "No documents yet. Describe a part to create the first one."
 
 ## 9. Responsive
 
 - ≥ 1200 px: three columns as drawn.
-- 900–1199 px: sidebar collapsed to an icon rail; artifact panel overlays at 55%.
+- 900–1199 px: sidebar collapsed to an icon rail with tooltips: open, new chat, dashboard, all projects, recent chats, settings, account (F59); artifact panel overlays at 55%.
 - < 900 px: single column; sidebar becomes a drawer; the artifact panel is a full-screen sheet reached from an "Open preview" row in the conversation.
 - Touch targets ≥ 40 px.
 
 ## 10. Accessibility
 
 - Visible focus ring: 2 px `--accent` with 2 px offset on every interactive element.
+- An opened drawer or sidebar over the page takes the focus and keeps it, Esc closes it, and the focus returns to where it was (F59).
 - Full keyboard path: composer, plan approval, tabs (arrow keys), viewer controls, dialogs (focus trap, Esc closes).
 - Never rely on color alone: pass/fail uses icon + text. Warnings use an icon + the word "Assumed".
 - Live region announces streaming completion, plan ready, job finished, errors.

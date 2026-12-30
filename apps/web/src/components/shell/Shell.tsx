@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef } from "react";
-import { Outlet } from "react-router-dom";
+import { useCallback, useEffect, useRef, type KeyboardEvent } from "react";
+import { Outlet, useLocation } from "react-router-dom";
 import { useLayout } from "../../stores/layout";
 import { useTheme } from "../../stores/theme";
 import { IconButton } from "../ui/Button";
@@ -22,6 +22,11 @@ export function Shell() {
   const { sidebarOpen, panelOpen, panelWidth, setSidebar, toggleSidebar, openPanel, closePanel, setPanelWidth } = useLayout();
   const { mode, cycle } = useTheme();
   const main = useRef<HTMLElement>(null);
+  const side = useRef<HTMLDivElement>(null);
+  // The panel shows the result of the chat, so it belongs to the chat pages. Elsewhere it waits, as the user left it.
+  const { pathname } = useLocation();
+  const inChat = pathname === "/" || pathname.startsWith("/c/");
+  const showPanel = panelOpen && inChat;
 
   // Sidebar is open by default only where it has room; a breakpoint change resets it.
   useEffect(() => setSidebar(bp === "wide"), [bp, setSidebar]);
@@ -31,25 +36,57 @@ export function Shell() {
   const expandedOverlay = !wide && sidebarOpen;
   const close = useCallback(() => closePanel(), [closePanel]);
 
+  // The sidebar over the page: the focus goes into it, Esc closes it, and the focus returns to what opened it.
+  const asked = useRef<"first" | "recents" | null>(null);
+  const toggle = (to?: "recents") => {
+    if (!wide && !sidebarOpen) asked.current = to ?? "first";
+    toggleSidebar();
+  };
+  useEffect(() => {
+    if (!asked.current) return;
+    if (expandedOverlay) {
+      const recents = asked.current === "recents" ? side.current?.querySelector<HTMLElement>("[data-recents] a") ?? side.current?.querySelector<HTMLElement>("[data-recents]") : null;
+      (recents ?? side.current?.querySelector<HTMLElement>("a"))?.focus();
+    } else {
+      asked.current = null;
+      (bp === "mid" ? side.current : main.current)?.querySelector<HTMLElement>("button")?.focus();
+    }
+  }, [expandedOverlay, bp]);
+  const onSideKey = (e: KeyboardEvent) => {
+    if (e.key !== "Escape" || e.defaultPrevented || !expandedOverlay) return;
+    e.preventDefault(); // the panel below stays open
+    setSidebar(false);
+  };
+
+  // A panel that comes back with the chat page must not take the focus: nobody opened it now.
+  const waiting = useRef(false);
+  const focused = typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null);
+  useEffect(() => {
+    if (inChat && waiting.current) focused?.focus();
+    waiting.current = panelOpen && !inChat;
+  }); // runs after the panel's own effect
+
   const windowWidth = typeof window === "undefined" ? 1280 : window.innerWidth;
   const inlineWidth = Math.max(PANEL_MIN, panelWidth ?? Math.round(windowWidth * 0.45));
   const maxWidth = Math.max(PANEL_MIN, Math.round(windowWidth * 0.7));
 
   return (
-    <div className={`shell shell--${bp}`} data-panel={panelOpen ? "open" : "closed"}>
+    <div className={`shell shell--${bp}`} data-panel={showPanel ? "open" : "closed"}>
       {!wide && sidebarOpen && <div className="shell__scrim" onClick={() => setSidebar(false)} />}
       <div
-        className={`shell__sidebar ${bp !== "mid" && !sidebarOpen ? "shell__sidebar--hidden" : ""} ${expandedOverlay ? "shell__sidebar--overlay" : ""}`}
+        ref={side}
+        onKeyDown={onSideKey}
+        className={`shell__sidebar ${rail ? "shell__sidebar--rail" : ""} ${bp !== "mid" && !sidebarOpen ? "shell__sidebar--hidden" : ""} ${expandedOverlay ? "shell__sidebar--overlay" : ""}`}
         inert={bp !== "mid" && !sidebarOpen}
       >
-        <Sidebar rail={rail} onToggle={toggleSidebar} onNavigate={() => !wide && setSidebar(false)} />
+        <Sidebar rail={rail} onToggle={toggle} onNavigate={() => !wide && setSidebar(false)} />
       </div>
 
-      <main ref={main} className="shell__main" id="main">
+      <main ref={main} className="shell__main" id="main" inert={expandedOverlay}>
         <header className="topbar">
           {!sidebarOpen && bp !== "mid" && (
             <Tooltip text="Open sidebar">
-              <IconButton aria-label="Open sidebar" onClick={toggleSidebar}>
+              <IconButton aria-label="Open sidebar" onClick={() => toggle()}>
                 <SidebarIcon />
               </IconButton>
             </Tooltip>
@@ -60,18 +97,20 @@ export function Shell() {
               {THEME_ICON[mode]}
             </IconButton>
           </Tooltip>
-          <Tooltip text={panelOpen ? "Close preview" : "Open preview"}>
-            <IconButton aria-label={panelOpen ? "Hide preview" : "Show preview"} aria-pressed={panelOpen} onClick={() => (panelOpen ? close() : openPanel())}>
-              <PanelIcon />
-            </IconButton>
-          </Tooltip>
+          {inChat && (
+            <Tooltip text={panelOpen ? "Close preview" : "Open preview"}>
+              <IconButton aria-label={panelOpen ? "Hide preview" : "Show preview"} aria-pressed={panelOpen} onClick={() => (panelOpen ? close() : openPanel())}>
+                <PanelIcon />
+              </IconButton>
+            </Tooltip>
+          )}
         </header>
         <div className="shell__scroll">
           <Outlet />
         </div>
       </main>
 
-      {panelOpen && (
+      {showPanel && (
         <>
           <div className="shell__panel" style={wide ? { width: inlineWidth } : undefined}>
             <ArtifactPanel

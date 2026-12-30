@@ -10,6 +10,9 @@ function Icon({ children, ...rest }: SVGProps<SVGSVGElement>) {
 }
 
 export const PlusIcon = () => <Icon><path d="M10 4v12M4 10h12" /></Icon>;
+export const DashboardIcon = () => <Icon><rect x="3.5" y="3.5" width="5.5" height="5.5" rx="1" /><rect x="11" y="3.5" width="5.5" height="5.5" rx="1" /><rect x="3.5" y="11" width="5.5" height="5.5" rx="1" /><rect x="11" y="11" width="5.5" height="5.5" rx="1" /></Icon>;
+export const FolderIcon = () => <Icon><path d="M3 6a1.5 1.5 0 011.5-1.5h3L9.5 7h6A1.5 1.5 0 0117 8.5v6a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 013 14.5z" /></Icon>;
+export const ChatsIcon = () => <Icon><path d="M4.5 4h11A1.5 1.5 0 0117 5.5v7a1.5 1.5 0 01-1.5 1.5H9l-3.5 2.8V14h-1A1.5 1.5 0 013 12.5v-7A1.5 1.5 0 014.5 4z" /></Icon>;
 export const SidebarIcon = () => <Icon><rect x="3" y="4" width="14" height="12" rx="2" /><path d="M8 4v12" /></Icon>;
 export const PanelIcon = () => <Icon><rect x="3" y="4" width="14" height="12" rx="2" /><path d="M12 4v12" /></Icon>;
 export const CloseIcon = () => <Icon><path d="M5 5l10 10M15 5L5 15" /></Icon>;

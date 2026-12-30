@@ -6,7 +6,7 @@
 .shell--mid .shell__sidebar { width: var(--rail-width); }
 .shell--mid .shell__sidebar--overlay, .shell--narrow .shell__sidebar { position: absolute; z-index: 30; top: 0; bottom: 0; left: 0; width: var(--sidebar-width); max-width: 86vw; }
 .shell--narrow .shell__sidebar--hidden { visibility: hidden; }
-.shell--mid .shell__main { margin-left: var(--rail-width); }
+.shell--mid .shell__sidebar--overlay ~ .shell__main { margin-left: var(--rail-width); } /* the strip leaves the row while it is open */
 .shell__scrim { position: absolute; inset: 0; z-index: 25; background: var(--scrim); }
 
 .shell__main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -27,7 +27,7 @@
 .sidebar { display: flex; flex-direction: column; height: 100%; width: 100%; padding: var(--space-2); gap: var(--space-2); }
 .sidebar--rail { align-items: center; }
 .sidebar__head { display: flex; align-items: center; justify-content: space-between; padding-left: var(--space-2); min-height: var(--touch); }
-.wordmark { font-size: 20px; font-weight: 500; }
+.wordmark { font-size: 20px; font-weight: 400; }
 .sidebar__new, .sidebar__row {
   display: flex; align-items: center; gap: var(--space-2); min-height: var(--touch); padding: 0 var(--space-3); width: 100%;
   border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text); text-decoration: none; text-align: left; font-weight: 500;
@@ -67,4 +67,13 @@
 .sidebar__list { list-style: none; margin: 0; padding: 0; }
 .sidebar__recent { font-weight: 400; font-size: 14px; }
 .sidebar__links { display: flex; flex-direction: column; }
-.sidebar__row[aria-current="page"], .sidebar__row[aria-current="true"] { background: var(--accent-soft); }
+.sidebar__row[aria-current="page"], .sidebar .ui-icon-button[aria-current="page"] { background: var(--accent-soft); }
+.sidebar__dot { flex: none; width: 6px; height: 6px; margin-left: auto; border-radius: 50%; background: var(--accent-strong); }
+/* Icon strip: hints stand beside it, where there is room */
+.shell--mid .shell__sidebar--rail { position: relative; z-index: 21; overflow: visible; }
+.sidebar--rail .sidebar__head { padding: 0; }
+.sidebar:not(.sidebar--rail) .sidebar__head .ui-tooltip__bubble { left: auto; right: 0; transform: none; }
+.sidebar--rail .sidebar__links { gap: var(--space-1); }
+.sidebar--rail .ui-tooltip__bubble { left: calc(100% + 6px); top: 50%; transform: translateY(-50%); }
+.composer__project { padding-bottom: var(--space-1); font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
+.composer__project a { color: var(--text); }

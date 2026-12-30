@@ -107,6 +107,71 @@ test("responsive: icon rail at 1024 px, drawer and full-screen sheet at 390 px",
   expect(box?.width).toBeGreaterThanOrEqual(389);
 });
 
+/** What has the keyboard focus, by its accessible name. */
+const focusName = (page: Page) => page.evaluate(() => { const e = document.activeElement as HTMLElement; return e === document.body ? "(nothing)" : (e.getAttribute("aria-label") ?? e.innerText).trim(); });
+
+test("keyboard only: every place of the sidebar and the message box is reached in order with a visible focus", async ({ page }) => {
+  await mockApi(page, { signedIn: true, theme: "light" });
+  await page.goto("/");
+  await expect(page.getByTestId("composer-project")).toHaveText("Project: My designs");
+  const seen: string[] = [];
+  for (let i = 0; i < 18; i++) {
+    await page.keyboard.press("Tab");
+    const name = await focusName(page);
+    if (name === "(nothing)") break; // the end of the page
+    seen.push(name);
+    const visible = await page.evaluate(() => { const e = document.activeElement!; const s = getComputedStyle(e); const box = e.closest(".composer"); return (s.outlineStyle !== "none" && s.outlineWidth !== "0px") || (e.tagName === "TEXTAREA" && box !== null && getComputedStyle(box).borderColor === "rgb(217, 119, 87)"); });
+    expect(visible, `no visible focus on ${name}`).toBe(true);
+  }
+  expect(seen).toEqual(["Collapse sidebar", "New chat", "Dashboard", "All projects", "My designs\n, current project", "Settings", "Account", "Theme: Light. Switch to Dark", "Show preview", "My designs", "Describe a part or a change", "Attach", "Create a mounting plate", "Open a STEP file", "Change a hole diameter"]);
+});
+
+test("icon strip at 1024 px: links, hints and recent chats work with the keyboard", async ({ page }) => {
+  await mockApi(page, { signedIn: true });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  const left = async () => (await page.locator("main").boundingBox())!.x;
+  expect(await left()).toBe(56); // beside the strip, no second gap
+  await nav.getByRole("link", { name: "Dashboard" }).focus();
+  await expect(nav.getByRole("tooltip", { name: "Dashboard" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(nav.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("button", { name: /preview/i })).toHaveCount(0); // the result belongs to the chat
+  await nav.getByRole("button", { name: "Recent chats" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(nav.getByRole("region", { name: "Recent chats in My designs" })).toBeFocused();
+  expect(await left()).toBe(56); // the page does not jump
+  await page.keyboard.press("Escape");
+  await expect(nav.getByRole("button", { name: "Expand sidebar" })).toBeFocused();
+  await expect(nav.getByText("No conversations yet.")).toBeHidden();
+});
+
+test("drawer at 390 px: the focus goes in, stays in, and Esc gives it back", async ({ page }) => {
+  await mockApi(page, { signedIn: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open sidebar" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("link", { name: "New chat" })).toBeFocused();
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.activeElement === document.body || document.activeElement!.closest(".sidebar") !== null)).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Open sidebar" }).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Open sidebar" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.getByRole("link", { name: "All projects" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/projects$/);
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Open sidebar" })).toBeFocused();
+});
+
 test("no request leaves the origin (fonts and assets are local)", async ({ page, baseURL }) => {
   const external: string[] = [];
   page.on("request", (r) => {

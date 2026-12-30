@@ -6,7 +6,7 @@ import { useProjects } from "../../stores/projects";
 import { useTheme, type ThemeMode } from "../../stores/theme";
 import { IconButton } from "../ui/Button";
 import { Menu } from "../ui/Menu";
-import { MonitorIcon, MoonIcon, PlusIcon, SettingsIcon, SidebarIcon, SunIcon, UserIcon } from "../ui/icons";
+import { ChatsIcon, DashboardIcon, FolderIcon, MonitorIcon, MoonIcon, PlusIcon, SettingsIcon, SidebarIcon, SunIcon, UserIcon } from "../ui/icons";
 import { Tooltip } from "../ui/Tooltip";
 
 export const THEME_LABEL: Record<ThemeMode, string> = { light: "Light", dark: "Dark", system: "System" };
@@ -17,7 +17,7 @@ export function Wordmark() {
   return <span className="wordmark serif">CAD Studio</span>;
 }
 
-export function Sidebar({ rail, onToggle, onNavigate }: { rail: boolean; onToggle: () => void; onNavigate: () => void }) {
+export function Sidebar({ rail, onToggle, onNavigate }: { rail: boolean; onToggle: (to?: "recents") => void; onNavigate: () => void }) {
   const profile = useAuth((s) => s.profile);
   const signOut = useAuth((s) => s.signOut);
   const { mode, setMode } = useTheme();
@@ -25,13 +25,14 @@ export function Sidebar({ rail, onToggle, onNavigate }: { rail: boolean; onToggl
   const { items: projects, loaded, currentId, load, select } = useProjects();
   const navigate = useNavigate();
   useEffect(() => void load(), [load]);
+  const working = projects.find((p) => p.id === currentId);
 
   return (
     <nav className={`sidebar ${rail ? "sidebar--rail" : ""}`} aria-label="Main">
       <div className="sidebar__head">
         {!rail && <Wordmark />}
         <Tooltip text={rail ? "Expand sidebar" : "Collapse sidebar"}>
-          <IconButton aria-label={rail ? "Expand sidebar" : "Collapse sidebar"} onClick={onToggle}>
+          <IconButton aria-label={rail ? "Expand sidebar" : "Collapse sidebar"} onClick={() => onToggle()}>
             <SidebarIcon />
           </IconButton>
         </Tooltip>
@@ -44,8 +45,15 @@ export function Sidebar({ rail, onToggle, onNavigate }: { rail: boolean; onToggl
 
       {!rail && (
         <div className="sidebar__links">
-          <NavLink to="/dashboard" className="sidebar__row sidebar__section-link" onClick={onNavigate}>Dashboard</NavLink>
-          <NavLink to="/projects" end className="sidebar__row sidebar__section-link" onClick={onNavigate}>All projects</NavLink>
+          <NavLink to="/dashboard" className="sidebar__row sidebar__section-link" onClick={onNavigate}><DashboardIcon />Dashboard</NavLink>
+          <NavLink to="/projects" end className="sidebar__row sidebar__section-link" onClick={onNavigate}><FolderIcon />All projects</NavLink>
+        </div>
+      )}
+      {rail && (
+        <div className="sidebar__links">
+          <Tooltip text="Dashboard"><NavLink to="/dashboard" className="ui-icon-button" aria-label="Dashboard"><DashboardIcon /></NavLink></Tooltip>
+          <Tooltip text="All projects"><NavLink to="/projects" className="ui-icon-button" aria-label="All projects"><FolderIcon /></NavLink></Tooltip>
+          <Tooltip text="Recent chats"><IconButton aria-label="Recent chats" onClick={() => onToggle("recents")}><ChatsIcon /></IconButton></Tooltip>
         </div>
       )}
 
@@ -59,25 +67,26 @@ export function Sidebar({ rail, onToggle, onNavigate }: { rail: boolean; onToggl
               <ul className="sidebar__list">
                 {projects.map((p) => (
                   <li key={p.id}>
-                    <Link to={`/projects/${p.id}`} className="sidebar__row sidebar__recent" aria-current={p.id === currentId ? "true" : undefined} onClick={() => { select(p.id); onNavigate(); }}>
+                    <NavLink to={`/projects/${p.id}`} className="sidebar__row sidebar__recent" onClick={() => { select(p.id); onNavigate(); }}>
                       <span className="sidebar__account">{p.name}</span>
-                    </Link>
+                      {p.id === currentId && <><span className="sidebar__dot" title="Current project" aria-hidden="true" /><span className="sr-only">, current project</span></>}
+                    </NavLink>
                   </li>
                 ))}
               </ul>
             )}
           </section>
-          <section aria-labelledby="sb-recents">
-            <h2 id="sb-recents" className="sidebar__heading">Recents</h2>
+          <section aria-labelledby="sb-recents" data-recents tabIndex={-1}>
+            <h2 id="sb-recents" className="sidebar__heading">{working ? `Recent chats in ${working.name}` : "Recent chats"}</h2>
             {recents.length === 0 ? (
               <p className="sidebar__empty">No conversations yet.</p>
             ) : (
               <ul className="sidebar__list">
                 {recents.map((r) => (
                   <li key={r.conversationId}>
-                    <Link to={`/c/${r.conversationId}`} className="sidebar__row sidebar__recent" onClick={onNavigate}>
+                    <NavLink to={`/c/${r.conversationId}`} className="sidebar__row sidebar__recent" onClick={onNavigate}>
                       <span className="sidebar__account">{r.title}</span>
-                    </Link>
+                    </NavLink>
                   </li>
                 ))}
               </ul>

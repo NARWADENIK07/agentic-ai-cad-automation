@@ -250,15 +250,16 @@ const known = get().items.find((i) => i.kind === "user" && i.drawing?.id === v.d
     if (jobId && get().stream === "closed") startStream(jobId, lastSequence);
   };
 
-  /** One lookup at a time: init and the first send both ask, and must not each create a project. */
-  let projectLookup: Promise<string> | null = null;
-  const ensureProject = (): Promise<string> => {
+  /** The working project, or null when the user has none: looking never creates one. One lookup at a time. */
+  let projectLookup: Promise<string | null> | null = null;
+  const findProject = (): Promise<string | null> => {
     const known = get().projectId;
     if (known) return Promise.resolve(known);
     projectLookup ??= (async () => {
       const projects = await chatApi.projects();
       const saved = localStorage.getItem(PROJECT_KEY);
-      const chosen = projects.find((p) => p.id === saved) ?? projects[0] ?? (await chatApi.createProject("My designs"));
+      const chosen = projects.find((p) => p.id === saved) ?? projects[0];
+      if (!chosen) return null;
       localStorage.setItem(PROJECT_KEY, chosen.id);
       set({ projectId: chosen.id });
       return chosen.id;
@@ -266,6 +267,22 @@ const known = get().items.find((i) => i.kind === "user" && i.drawing?.id === v.d
       projectLookup = null;
     });
     return projectLookup;
+  };
+
+  /** The project for new work, made when there is none. One at a time: a message and an upload must not each create one. */
+  let projectMaking: Promise<string> | null = null;
+  const ensureProject = (): Promise<string> => {
+    projectMaking ??= (async () => {
+      const found = await findProject();
+      if (found) return found;
+      const { id } = await chatApi.createProject("My designs");
+      localStorage.setItem(PROJECT_KEY, id);
+      set({ projectId: id });
+      return id;
+    })().finally(() => {
+      projectMaking = null;
+    });
+    return projectMaking;
   };
 
   /** A finished or paused request from its view alone (history: no events are replayed). */
@@ -361,7 +378,8 @@ const known = get().items.find((i) => i.kind === "user" && i.drawing?.id === v.d
 
     refreshRecents: async () => {
       try {
-        const projectId = await ensureProject();
+        const projectId = await findProject();
+        if (!projectId) return set({ recents: [] }); // no project yet: the first message makes it
         const seen = new Map<string, string>();
         for (const r of [...(await chatApi.list(projectId))].sort((a, b) => b.created_at.localeCompare(a.created_at))) if (!seen.has(r.conversation_id)) seen.set(r.conversation_id, r.title || r.text);
         set({ recents: [...seen].map(([conversationId, title]) => ({ conversationId, title })) });

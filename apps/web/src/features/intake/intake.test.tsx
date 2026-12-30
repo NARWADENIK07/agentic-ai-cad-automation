@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "../../components/ui/Toast";
 import { ApiError } from "../../services/api";
@@ -167,7 +168,7 @@ beforeEach(() => {
 
 describe("composer with a drawing", () => {
   it("blocks Send while the drawing is read, then fills the message and sends the drawing once", async () => {
-    render(<Composer />);
+    render(<MemoryRouter><Composer /></MemoryRouter>);
     await userEvent.upload(screen.getByTestId("drawing-file"), PDF());
     await waitFor(() => expect(screen.getByTestId("attached")).toHaveTextContent("Reading…"));
     await userEvent.type(screen.getByLabelText("Describe a part or a change"), "x{Enter}");
@@ -183,7 +184,7 @@ describe("composer with a drawing", () => {
     expect(useChat.getState().items[0]).toMatchObject({ kind: "user", drawing: { id: "art_1", name: "plate.pdf" } });
   });
   it("shows why a drawing was not read and does not send without it until it is removed", async () => {
-    render(<Composer />);
+    render(<MemoryRouter><Composer /></MemoryRouter>);
     await userEvent.upload(screen.getByTestId("drawing-file"), PDF());
     await waitFor(() => expect(h.streams).toHaveLength(1));
     reading(ev(2, "failed", { error: { code: "INVALID_PARAMETERS", message: "The PDF could not be read.", retryable: false } }));
@@ -195,7 +196,7 @@ describe("composer with a drawing", () => {
   });
   it("shows a refused upload and refuses a large file without sending it", async () => {
     h.uploadError = new ApiError(403, "PERMISSION_DENIED", "Your role does not allow this.");
-    render(<Composer />);
+    render(<MemoryRouter><Composer /></MemoryRouter>);
     await userEvent.upload(screen.getByTestId("drawing-file"), PDF());
     await waitFor(() => expect(screen.getByTestId("attached")).toHaveTextContent("Your role does not allow this."));
     const big = PDF();
@@ -205,7 +206,7 @@ describe("composer with a drawing", () => {
     expect(called("upload")).toHaveLength(1);
   });
   it("says Stopping until the reading has ended", async () => {
-    render(<Composer />);
+    render(<MemoryRouter><Composer /></MemoryRouter>);
     await userEvent.upload(screen.getByTestId("drawing-file"), PDF());
     await waitFor(() => expect(screen.getByTestId("attached")).toHaveTextContent("Reading…"));
     await userEvent.click(screen.getByRole("button", { name: "Remove plate.pdf" }));

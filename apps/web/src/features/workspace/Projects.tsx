@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Link, NavLink, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Chip } from "../../components/ui/Chip";
@@ -21,12 +21,12 @@ export function ProjectNav({ projectId, role }: { projectId: string; role: strin
   const base = `/projects/${projectId}`;
   return (
     <nav className="subnav" aria-label="Project sections">
-      <Link to={base}>Documents</Link>
-      <Link to={`${base}/jobs`}>Jobs</Link>
-      <Link to={`${base}/workflows`}>Workflows</Link>
-      <Link to={`${base}/batches`}>Batches</Link>
-      <Link to={`${base}/knowledge`}>Knowledge</Link>
-      {can(role, "read_audit") && <Link to={`${base}/audit`}>Activity</Link>}
+      <NavLink to={base} end>Documents</NavLink>
+      <NavLink to={`${base}/jobs`}>Jobs</NavLink>
+      <NavLink to={`${base}/workflows`}>Workflows</NavLink>
+      <NavLink to={`${base}/batches`}>Batches</NavLink>
+      <NavLink to={`${base}/knowledge`}>Knowledge</NavLink>
+      {can(role, "read_audit") && <NavLink to={`${base}/audit`}>Activity</NavLink>}
     </nav>
   );
 }
@@ -78,10 +78,12 @@ export function ProjectsPage() {
   const state = useLoad(() => adminApi.projects(), "projects");
   const nav = useNavigate();
   const load = useProjects((s) => s.load);
+  const importing = useSearchParams()[0].get("import") === "1"; // "Open a STEP file" without a project
   const roles = state.data?.map((p) => p.role) ?? [];
   const mayCreate = roles.length === 0 || roles.some((r) => can(r, "create_project"));
   return (
-    <Page title="Projects" actions={mayCreate ? <NewProject onDone={(p) => { void load(); nav(`/projects/${p.id}`); }} /> : null}>
+    <Page title="Projects" actions={mayCreate ? <NewProject onDone={(p) => { void load(); nav(`/projects/${p.id}${importing ? "?import=1" : ""}`); }} /> : null}>
+      {importing && <p className="note" role="status">A STEP file is imported into a project. Create a project first; the import opens next. Or open a project and choose Import document.</p>}
       <Async state={state}>
         {(projects) =>
           projects.length === 0 ? (
@@ -107,13 +109,19 @@ export function ProjectsPage() {
 
 const safeName = (file: string) => file.replace(/\.[^.]*$/, "").replace(/[^A-Za-z0-9_-]/g, "_").replace(/^[^A-Za-z0-9]+/, "").slice(0, 80);
 
-export function ImportDocument({ projectId, onDone }: { projectId: string; onDone: () => void }) {
+/** `openNow` opens the dialog once ("Open a STEP file" in the chat); `onOpened` then takes the wish out of the address. */
+export function ImportDocument({ projectId, onDone, openNow = false, onOpened }: { projectId: string; onDone: () => void; openNow?: boolean; onOpened?: () => void }) {
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
+  useEffect(() => {
+    if (!openNow) return;
+    setOpen(true);
+    onOpened?.();
+  }, [openNow, onOpened]);
   // The desktop shell sends a natively chosen file as `desktop:file-chosen`; preventDefault tells it the event was taken.
   useEffect(() => {
     const onChosen = (e: Event) => {
@@ -215,6 +223,9 @@ export function ProjectPage() {
   const docs = useLoad(() => adminApi.documents(projectId), `docs:${projectId}`);
   const select = useProjects((s) => s.select);
   const role = project.data?.role ?? null;
+  const [params, setParams] = useSearchParams();
+  const importing = params.get("import") === "1";
+  const importOpened = useCallback(() => setParams({}, { replace: true }), [setParams]);
   return (
     <Page
       title={project.data?.name ?? "Project"}
@@ -222,11 +233,12 @@ export function ProjectPage() {
       actions={
         <>
           <Link to="/" className="ui-button ui-button--secondary" onClick={() => select(projectId)}>Open chat</Link>
-          {can(role, "import") && <ImportDocument projectId={projectId} onDone={docs.reload} />}
+          {can(role, "import") && <ImportDocument projectId={projectId} onDone={docs.reload} openNow={importing} onOpened={importOpened} />}
         </>
       }
     >
       <Async state={project}>{(p) => <><p className="muted">{p.description || "No description."}</p><ProjectNav projectId={projectId} role={p.role} /></>}</Async>
+      {importing && role && !can(role, "import") && <p className="note" role="status">Your role in this project does not allow importing files. Ask an organization admin for access.</p>}
       <h2 className="section">Documents</h2>
       <Async state={docs}>
         {(rows) =>
