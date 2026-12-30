@@ -69,6 +69,7 @@ export const COPY = {
   stopped: "Stopped. Nothing further was run.",
   rejected: "Rejected. Nothing was run.",
   cancelledClarify: "Cancelled. Nothing was run.",
+  nothingLoaded: "No message of this conversation could be loaded. It may belong to another project, or the project has more requests than the server lists.",
 };
 
 /** `120.00 mm`: value and unit, always (DESIGN_SYSTEM section 6). Counts have no unit. */
@@ -183,7 +184,8 @@ export function checkLabel(id: string): string {
     exp_bbox_x: "Length (X)", exp_bbox_y: "Width (Y)", exp_bbox_z: "Height (Z)", exp_solid_count: "Solid count",
     exp_hole_count: "Hole count", exp_hole_diameter: "Hole diameter", mock_recorded: "Operations recorded",
   };
-  if (known[id]) return known[id];
+  const hit = known[id] ?? known[`exp_${id}`];
+  if (hit) return hit;
   const hole = /^hole_(\d+)_center$/.exec(id);
   if (hole) return `Hole ${hole[1]} center`;
   return id.replace(/^exp_/, "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
@@ -228,5 +230,9 @@ export function dependsOn(step: PlanStep, steps: PlanStep[]): string[] {
   const ids = new Set(steps.filter((s) => s.step < step.step).map((s) => s.feature_id));
   return [...new Set(Object.values(step.params).filter((v): v is string => typeof v === "string" && ids.has(v)))];
 }
+
+/** The CAD system by name; one the app does not know keeps its id. */
+const ADAPTER_LABEL: Record<string, string> = { freecad: "FreeCAD", mock: "Simulated CAD" };
+export const adapterLabel = (id: string): string => ADAPTER_LABEL[id] ?? id;
 
 export const humanize = (s: string): string => s.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());

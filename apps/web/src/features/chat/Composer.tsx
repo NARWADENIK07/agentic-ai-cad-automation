@@ -13,7 +13,7 @@ import { useDraft } from "../../stores/draft";
 import { useProjects } from "../../stores/projects";
 import "../intake/intake.css";
 
-const ADAPTER_LABEL: Record<string, string> = { freecad: "FreeCAD", mock: "Simulated CAD" };
+import { adapterLabel } from "./model";
 
 /** "Draw in my FreeCAD window" (F57). Absent unless the server switched the live view on; off with the reason while FreeCAD cannot draw. */
 function LiveSwitch() {
@@ -156,9 +156,9 @@ export function Composer({ placeholder = "Describe a part or a change…", initi
         />
         <div className="composer__chips">
           {adapter && (
-            <Chip aria-label={`CAD system: ${ADAPTER_LABEL[adapter] ?? adapter}, available`}>
+            <Chip aria-label={`CAD system: ${adapterLabel(adapter)}, available`}>
               <span className="dot" aria-hidden="true" />
-              {ADAPTER_LABEL[adapter] ?? adapter}
+              {adapterLabel(adapter)}
             </Chip>
           )}
           {model && <Chip aria-label={`Model: ${model.is_local ? "local" : "cloud"}`}>{model.is_local ? "Local model" : "Cloud model"}</Chip>}

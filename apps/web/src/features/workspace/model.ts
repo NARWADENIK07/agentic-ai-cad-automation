@@ -69,6 +69,12 @@ export function formatWhen(iso: string | null | undefined): string {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
+/** Only the time of day, with seconds: the steps of one job. */
+export function formatClock(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleTimeString(undefined, { timeStyle: "medium" });
+}
+
 export function formatDuration(from: string | null, to: string | null): string {
   if (!from) return "—";
   const ms = (to ? Date.parse(to) : Date.now()) - Date.parse(from);
@@ -107,12 +113,6 @@ export function auditQuery(f: { kind: string; actor: string; since: string; unti
     until: f.until ? `${f.until}T23:59:59.999999+00:00` : "",
   };
 }
-
-export const auditSummary = (data: Record<string, unknown>): string =>
-  Object.entries(data)
-    .slice(0, 4)
-    .map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`)
-    .join(" · ");
 
 /** A file picked in the desktop shell (C17 `openFileDialog` shape) turned into a `File`, or `null` when the detail is not valid. */
 export function fileFromDesktop(detail: unknown): File | null {

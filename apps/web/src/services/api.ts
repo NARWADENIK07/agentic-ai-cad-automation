@@ -83,6 +83,19 @@ export async function request<T>(
   return (await res.json()) as T;
 }
 
+/** Every row of a list the server hands out in pages. Stops when a page repeats its cursor, so a wrong answer cannot loop for ever. */
+export async function requestAll<T>(path: string): Promise<T[]> {
+  const rows: T[] = [];
+  const seen = new Set<string>();
+  for (let cursor: string | null = null; ; ) {
+    const page: { items: T[]; next_cursor?: string | null } = await request("GET", `${path}?limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
+    rows.push(...page.items);
+    cursor = page.next_cursor ?? null;
+    if (!cursor || seen.has(cursor)) return rows;
+    seen.add(cursor);
+  }
+}
+
 /**
  * An authenticated GET of a binary body (artifact download, preview mesh). `url` is the `/api/v1/...` address
  * the API itself put in an artifact view. Returns the bytes and the response headers.

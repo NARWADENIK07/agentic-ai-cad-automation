@@ -498,7 +498,7 @@ const known = get().items.find((i) => i.kind === "user" && i.drawing?.id === v.d
         const latest = [...views].reverse().find(hasResult);
         if (latest) useArtifacts.getState().show(projectId, latest, { open: false }); // history: show, do not pop the panel open
         if (!last) {
-          set({ loading: false });
+          set({ loading: false, items: [{ id: uid("assistant"), kind: "assistant", text: COPY.nothingLoaded, animate: false }] });
           return;
         }
         const active = last.job_status === "queued" || last.job_status === "started";

@@ -1,7 +1,7 @@
 /** Calls for the project, document, revision, job, audit, settings and organization screens (F18). Shapes: docs/openapi.json. */
 import type { Recognized, RoundTrip } from "../features/conversion/model";
-import { request, requestUpload } from "./api";
-import type { ImpactReportData, JobEvent } from "./chat-api";
+import { request, requestAll, requestUpload } from "./api";
+import type { ImpactReportData, JobEvent, RequestListItem } from "./chat-api";
 
 export type Role = "owner" | "admin" | "engineer" | "reviewer" | "viewer";
 
@@ -85,10 +85,12 @@ export type JobState = "queued" | "started" | "approval_required" | "needs_clari
 
 export interface JobRow {
   id: string;
-  request_id: string;
+  /** Null for a job that did not start in a chat. */
+  request_id: string | null;
   kind: string;
   status: JobState;
   cancel_requested: boolean;
+  result?: Record<string, unknown> | null;
   error: { code: string; message: string; retryable: boolean } | null;
   created_at: string;
   updated_at: string;
@@ -278,12 +280,14 @@ export const adminApi = {
       idempotencyKey: key,
     }),
   downloadUrl: (id: string, name: string, revision: string) => `/api/v1${D(id, name)}/revisions/${revision}/download`,
-  jobs: (id: string) => items(request<{ items: JobRow[] }>("GET", `${P(id)}/jobs?limit=200`)),
+  jobs: (id: string) => requestAll<JobRow>(`${P(id)}/jobs`),
+  requests: (id: string) => requestAll<RequestListItem>(`${P(id)}/requests`),
+  request: (id: string, requestId: string) => request<RequestListItem>("GET", `${P(id)}/requests/${encodeURIComponent(requestId)}`),
   job: (id: string, job: string) => request<JobRow>("GET", `${P(id)}/jobs/${job}`),
   jobEvents: (id: string, job: string, after = 0) => items(request<{ items: JobEvent[] }>("GET", `${P(id)}/jobs/${job}/events?after=${after}`)),
   cancelJob: (id: string, job: string) => request<JobRow>("POST", `${P(id)}/jobs/${job}/cancel`, { body: {} }),
-  audit: (id: string, query: Record<string, string>, cursor?: string | null) => {
-    const q = new URLSearchParams({ limit: "50", ...Object.fromEntries(Object.entries(query).filter(([, v]) => v)) });
+  audit: (id: string, query: Record<string, string>, cursor?: string | null, limit = 50) => {
+    const q = new URLSearchParams({ limit: String(limit), ...Object.fromEntries(Object.entries(query).filter(([, v]) => v)) });
     if (cursor) q.set("cursor", cursor);
     return request<{ items: AuditRow[]; next_cursor: string | null }>("GET", `${P(id)}/audit?${q}`);
   },

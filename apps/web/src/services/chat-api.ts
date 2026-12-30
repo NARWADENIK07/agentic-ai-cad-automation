@@ -1,5 +1,5 @@
 /** Calls and shapes the chat workspace uses. The API returns plain JSON for requests (no OpenAPI model), so the shapes are written here. */
-import { request } from "./api";
+import { request, requestAll } from "./api";
 import type { Decision, DrawingGate } from "./intake-api";
 import type { Answer } from "./knowledge-api";
 
@@ -272,7 +272,7 @@ export const chatApi = {
       body: { text, ...(conversationId ? { conversation_id: conversationId } : {}), ...(adapterId ? { adapter_id: adapterId } : {}), ...(drawingId ? { drawing_id: drawingId } : {}) },
       idempotencyKey: key,
     }),
-  list: (project: string) => request<{ items: RequestListItem[] }>("GET", `${P(project)}/requests?limit=200`).then((r) => r.items),
+  list: (project: string) => requestAll<RequestListItem>(`${P(project)}/requests`),
   get: (project: string, id: string) => request<RequestView>("GET", `${P(project)}/requests/${id}`),
   clarify: (project: string, id: string, answers: Record<string, string> | null) =>
     request<Accepted>("POST", `${P(project)}/requests/${id}/clarifications`, { body: { answers } }),
