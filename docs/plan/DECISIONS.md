@@ -2256,3 +2256,17 @@ The app side (`engineering/drawing_engine`) compares these numbers (`verify.py`)
 - An existing drawing whose outer edge is a curve can move by up to about 0.02 mm, to the right place.
 
 **Full run, on this machine on commit `74649c8`** (2026-12-30, Linux, FreeCAD 1.1.4 Snap, by the owner): as the product is 673 passed + 1 known skip of 674, batching off and batching on 667 + 1 of 668 each; the 133 drawing tests in each round; 111 pinned drawing checks; capability matrix unchanged; fixtures `f9b43b63fd60db1b` and database `9fad45d19022fc1d` as before. The 14 new tests are in all three rounds. The window tests: 5 of 5 runs passed. The two browser tests on real FreeCAD: both passed, the plate drawing in 20 s and the scanned drawing in 12 s, no changed files, same database. Not verified on Windows; the live add-on is not reinstalled; a drawing with a round outline was not opened in the FreeCAD window. Still open: F24-ROUND-DIAMETER, F22-STL-SIZE and F23-MOCK-SKIP (low), F37-WINDOW-CRASH.
+
+---
+
+## D-099 F59-USER-INTERFACE: keep the look, move technical words behind details, leave four items for later
+Status: **the three decisions below are accepted by the owner in chat, 2026-12-30.** Nothing is built · Date: 2026-12-30 · Feature: F59 (planned, not started)
+
+**Context.** A read-only audit of the web app and the desktop window at `1fa1e15` found a recorded design with dark mode that works, and a first-time user who meets technical words, unclear places and a few dead ends. The plan is in `features/F59_user-interface.md`.
+
+**Decided by the owner in chat, 2026-12-30.**
+1. **The look stays.** The current colors and fonts are kept and the interface is simplified.
+2. **Technical words may be folded.** Operation names, ids and codes may move behind "Show details" on the plan card and elsewhere. All values, assumed values, warnings, failed checks and the "does not certify" text stay visible.
+3. **Left for later features, no work in F59:** the 3D view on the document page, "save as workflow", renaming or deleting a project, and one recents list across projects.
+
+**Consequences.** `DESIGN_SYSTEM.md` stays the base, also its rule "No hidden state" (section 11). A test has to show that what point 2 names stays visible on a closed card. No contract changes.

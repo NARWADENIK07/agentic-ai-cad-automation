@@ -1,0 +1,135 @@
+# F59 — User interface: simpler screens in plain words
+
+| | |
+|---|---|
+| Phase | 4 Interface |
+| Status | Planned, not started. Session 1 starts only when the owner says so |
+| Depends on | F15, F16, F17, F18, F20, F27, F33, F34, F35, F36, F57, F58 |
+| Spec depth | detailed |
+| Branch | none yet for the work; this plan is on `docs/F59-USER-INTERFACE-plan` |
+| Estimated size | L (5 small sessions) |
+| Decisions | D-099 |
+
+Written on 2026-12-30 after a read-only audit of the code at `1fa1e15`. No program and no test was run for it. **Seen** means read in the files or in a stored picture. **Expected** means a judgement that the session has to check.
+
+## 1. Goal
+
+A person who opens the app for the first time finds the way to a finished part without learning our technical words. The app keeps its look. It gets fewer words, clearer places and no dead ends.
+
+**This is a simplification, not a replacement.** Every screen, function, color variable and font of today stays.
+
+## 2. Rules for all five sessions
+
+1. The current colors and fonts stay (D-099, point 1).
+2. Operation names, ids and codes may move behind "Show details", on the plan card and elsewhere. They are moved, not removed (D-099, point 2).
+3. **Always visible, never folded:** all values, assumed values, warnings, failed checks and the "does not certify" text.
+4. No server change. If a session finds that it needs one, it stops and asks the owner.
+5. No picture baseline is updated before the owner has looked at every new picture and has said yes (section 4).
+6. Every session works through the checklist of `DESIGN_SYSTEM.md`, section 12: light and dark, 1280, 1024 and 390 px, keyboard only, contrast, empty, loading and error states. It updates `DESIGN_SYSTEM.md` where a rule changes.
+7. Drawing previews stay images only (`<img>` from `data:`, D-058).
+8. No Anthropic or Claude marks (D-008).
+9. One session at a time. The next one starts only when the owner says so.
+
+**Left for later features, no work in F59 (D-099, point 3):** the 3D view on the document page, "save as workflow", renaming or deleting a project, and one recents list across projects.
+
+## 3. The five sessions
+
+Paths are under `apps/web/src/`. The picture counts are the most that is expected to change, not a measurement.
+
+| Session | Pictures expected to change, at most | From |
+|---|---|---|
+| 1 | 24 | `screenshots` 6, `screens-visual` 17, `chat-cards` 1 (whole conversation at 390 px) |
+| 2 | 29 | `chat-cards` 15, `changes` 4, `artifacts` 10 |
+| 3 | 15 | `screens-visual`: all but the 2 of the settings |
+| 4 | 21 | `drawings` |
+| 5 | 3, and the 4 desktop references | `screens-visual` 2 (settings), `screenshots` 1 (`login-dark-1280`), `__desktop_parity__` 4 |
+
+Some pictures change more than once: the project pages in sessions 1 and 3, the settings in 1 and 5, the whole conversation at 390 px in 1 and 2.
+
+### Session 1: frame, navigation and home
+
+- **Scope:** a clearer sidebar; the name of the project at the message box; the current page marked in the project links; an icon strip that also leads to the dashboard, the projects and the recents; home suggestions that do what they say; the panel button only where it makes sense.
+- **Screens:** frame, sidebar and top bar (`components/shell/`), home (`features/home/Home.tsx`), message box (`features/chat/Composer.tsx`), project links (`ProjectNav` in `features/workspace/`).
+- **Tests expected to change:** the 24 pictures; `e2e/shell.spec.ts`, `e2e/screens.spec.ts`.
+- **Risks:** every full-page picture changes at once, so a mistake is easy to overlook. Keyboard paths, the drawer and the full-screen panel at 390 px can break.
+
+### Session 2: chat and result panel
+
+- **Scope:** a shorter plan card with the steps in plain words and the codes behind "Show details"; a plainer name for "Artifacts"; simpler checks, without the same table twice.
+- **Screens:** all chat cards (`features/chat/`), the impact report (`features/changes/`), the drawing values card (`features/intake/`), the five tabs of the right panel (`features/artifacts/`).
+- **Tests expected to change:** the 29 pictures; the unit and browser tests of chat, changes, artifacts and intake; 6 of the 8 pictures of the build map, which are copies; the desktop tests that click buttons by their text (`tests/desktop/`).
+- **Risks:** the highest of the five. If too much is folded, a person may approve a plan without reading it. Rule 3 is tested on the closed card: values, assumed values, warnings, failed checks and the "does not certify" text are visible without a click.
+
+### Session 3: projects, documents, jobs and activity
+
+- **Scope:** jobs shown by the title of their request, with a link to the conversation; names of people instead of user ids; the document page in the order of what people do most.
+- **Screens:** dashboard, projects, project, document, jobs, job, activity (`features/workspace/`), the export panel (`features/conversion/`).
+- **Tests expected to change:** the 15 pictures; `e2e/screens.spec.ts`, `e2e/conversion.spec.ts`.
+- **Risks:** the app loads at most 200 requests of a project, so an older job may have no title and no link; it then needs an honest fallback. Names are available only for members of the organization that is loaded; other ids stay ids. Export, rollback and import must stay easy to find.
+
+### Session 4: drawings, knowledge, workflows and batches
+
+- **Scope:** the same page style as in session 3; plain titles for warnings, with the code in the details; a workflow text that promises only what exists.
+- **Screens:** drawing sheet and export, drawing wizard, drawing editor (`features/drawings/`), knowledge and rule packs (`features/knowledge/`), workflows and batches (`features/automation/`).
+- **Tests expected to change:** the 21 pictures and 2 pictures of the build map; the unit and browser tests of drawings, knowledge and automation. New pictures for screens that have none are proposed to the owner first.
+- **Risks:** the drawing editor is sensitive to layout changes, because its frames lie exactly over the picture. Rule 7 must hold.
+
+### Session 5: settings, sign-in, desktop and the final check
+
+- **Scope:** everyday settings first, technical ones under "Advanced"; desktop texts that match the web app; a walk through the app as a first-time user; the full test run of the feature.
+- **Screens:** settings (6 tabs), sign-in, create account (`features/auth/`), the status strip and the "Cannot reach the server" page of the desktop window (`apps/desktop/window.py`).
+- **Tests expected to change:** the 3 pictures and the 4 desktop references; `e2e/desktop-parity.spec.ts`, `tests/desktop/`.
+- **Risks:** the main desktop test needs a real FreeCAD, which the owner starts. The installer and the pairing screen belong to F51 and stay out.
+
+## 4. Known facts
+
+**Pictures**
+
+- **The home pictures are out of date.** The wide ones (1280 px) come from F16, before F18 added "Dashboard" and "All projects" to the sidebar. They also lack the attach button and the chips in the message box. Seen in `shell-panel-light-1280.png` and `shell-dark-1280.png`. The phone picture `shell-light-390.png` does show the attach button and the chips.
+- **They passed because of the 1% tolerance** (`maxDiffPixelRatio: 0.01` in `apps/web/playwright.config.ts`): the difference is smaller than 1% of the picture. The five panel tabs have their own tolerance of 3%.
+- **The tolerance stays unchanged.** A green picture test is therefore no proof that a small change is right or that a picture is current.
+- **The owner looks at every new picture personally before any baseline is updated.**
+- **The session asks the owner before updating any baseline,** every time, and names the files.
+- `login-dark-1280.png` does not show the sign-in page. It is the same file, byte for byte, as `shell-dark-1280.png`: the test is still signed in when it opens `/login`. So no compared browser picture shows the sign-in page; only the desktop references do.
+- `e2e/desktop-parity.spec.ts` writes over its 4 tracked pictures at every run of `npm run e2e` (open issue F37-PARITY-BASELINE). Until that is mended, run it from a copy outside the project, or check `git status` after the run and ask before keeping a changed picture.
+- There are 73 compared pictures and 4 desktop references. These have none: the drawing values card, the answer card, knowledge, workflows, batches, the import dialog, wizard steps 1, 2, 3 and 6, and the settings tabs except Appearance.
+- The build map copies 8 of the pictures; its test fails when they are stale. `python scripts/gen_build_map.py` renews them.
+
+**Data**
+
+- A job carries the id of its request, and the request list has the title and the conversation. Titles and links for jobs need no server change.
+- "Save as workflow" has a server route, but it needs a mapping of parameters. That is why it is a feature of its own.
+
+## 5. Small faults and dead ends
+
+All five were seen in the code at `1fa1e15`. None is mended yet.
+
+| Fault | Where | Session | What the session does |
+|---|---|---|---|
+| The serif weight 500 is used but not loaded; only 400 and 600 are, so the browser draws 400 | `styles/shell.css` (`.wordmark`), `features/workspace/workspace.css` (`.page__title`), `main.tsx` | 1 | Use a weight that is loaded. With 400 nothing changes on the screen; no font is added |
+| "Open a STEP file" on the home page only types that text into the message box. The attach menu says "STEP file (not available yet)", although the import exists on the project page | `features/home/Home.tsx`, `features/chat/Composer.tsx` | 1 | Lead to the real import, or do not offer it there |
+| A job has no link to its conversation | `features/workspace/Jobs.tsx` (open issue of F18) | 3 | Link through the request list; an honest fallback for older jobs |
+| The class `.sheet` is defined twice with different spacing (8 and 16 px), so the two can influence each other | `features/intake/intake.css`, `features/drawings/drawings.css` | 4 | A name of its own for each; check the drawing values card and the drawing page |
+| The empty workflow list says "Finish a request in a chat, then save it as a workflow", but no such button exists | `features/automation/Workflows.tsx` | 4 | Say only what is possible, such as importing a file. The button itself is a later feature |
+
+## 6. Read first, in every session
+
+- This file, D-099 and `docs/plan/DESIGN_SYSTEM.md`
+- `apps/web/src/styles/tokens.css` and the screens of the session
+- The tests named in the session
+
+## 7. Done when
+
+**Each session**
+
+- [ ] Its scope is built and its faults of section 5 are mended
+- [ ] Rule 3 is checked by a test wherever something was folded
+- [ ] Type check, unit and browser tests pass; the Python tests without FreeCAD pass
+- [ ] The owner has looked at every new picture and has said yes before a baseline was updated
+- [ ] No server file changed; no database changed
+- [ ] `DESIGN_SYSTEM.md`, CODEMAP, PROGRESS and the build map are up to date
+
+**The feature**
+
+- [ ] All five sessions are done and the walk of session 5 found no dead end
+- [ ] The full test run has passed, with the parts that need FreeCAD started by the owner

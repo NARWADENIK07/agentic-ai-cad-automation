@@ -174,7 +174,7 @@
     },
     "F24": {
       "name": "Drawing engine",
-      "text": "Makes dimensioned 2D drawings from a part, also of round parts seen from above (corrected on 2026-12-30, F24-ROUND-OUTLINE, on a branch, not in main yet)."
+      "text": "Makes dimensioned 2D drawings from a part, also of round parts seen from above (corrected on 2026-12-30, F24-ROUND-OUTLINE, in main at 1fa1e15, tag F24-ROUND-OUTLINE-done, pull request 20 merged)."
     },
     "F25": {
       "name": "Drawing to CAD",
@@ -335,6 +335,11 @@
       "name": "Use it from Claude (MCP)",
       "text": "Claude proposes a part, you approve it, FreeCAD draws it.",
       "size": "M"
+    },
+    "F59": {
+      "name": "Simpler screens",
+      "text": "Plain words, clearer navigation and no dead ends, with the look of today. Planned in five small sessions.",
+      "size": "L"
     }
   },
   "built": {
