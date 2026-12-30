@@ -2189,7 +2189,7 @@ Rejected: a wider tolerance. It would accept wrong drawings, and the error depen
 ---
 
 ## D-098 F24-ROUND-OUTLINE: the overall size of a round outline in drawings
-Status: **accepted by the owner in chat, 2026-12-30: option A. Built 2026-12-30**; the full real FreeCAD run is still to come · Date: 2026-12-30 · Feature: F24 (follow-up step, branch `fix/F24-ROUND-OUTLINE`)
+Status: **accepted by the owner in chat, 2026-12-30: option A. Built and tested 2026-12-30** · Date: 2026-12-30 · Feature: F24 (follow-up step, branch `fix/F24-ROUND-OUTLINE`)
 
 **Context.** A drawing is refused when a view shows a part that is round at its left and right or its top and bottom end. No wrong drawing is made. The code is from F24. Measured on 2026-12-30 (Linux, FreeCAD 1.1.4 Snap) on copies of `5968d97` outside the project, `~/cadstudio_round_outline_d098`.
 
@@ -2254,3 +2254,5 @@ The app side (`engineering/drawing_engine`) compares these numbers (`verify.py`)
 - **The guards work,** each in a copy outside the project. Without the rule for straight views the 3 isometric tests fail. Without the exact outline 5 tests fail: the disc (59.9802 instead of 60) and the flange four times (a hole at 59.980108 instead of 60).
 - **The limit of 0.01 mm is unchanged.** `_REACHED_MM` (0.001 mm) only chooses the kind of dimension; no check uses it. A new test accepts 60 and refuses 60.02 for the 60 mm disc.
 - An existing drawing whose outer edge is a curve can move by up to about 0.02 mm, to the right place.
+
+**Full run, on this machine on commit `74649c8`** (2026-12-30, Linux, FreeCAD 1.1.4 Snap, by the owner): as the product is 673 passed + 1 known skip of 674, batching off and batching on 667 + 1 of 668 each; the 133 drawing tests in each round; 111 pinned drawing checks; capability matrix unchanged; fixtures `f9b43b63fd60db1b` and database `9fad45d19022fc1d` as before. The 14 new tests are in all three rounds. The window tests: 5 of 5 runs passed. The two browser tests on real FreeCAD: both passed, the plate drawing in 20 s and the scanned drawing in 12 s, no changed files, same database. Not verified on Windows; the live add-on is not reinstalled; a drawing with a round outline was not opened in the FreeCAD window. Still open: F24-ROUND-DIAMETER, F22-STL-SIZE and F23-MOCK-SKIP (low), F37-WINDOW-CRASH.

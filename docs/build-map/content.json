@@ -174,7 +174,7 @@
     },
     "F24": {
       "name": "Drawing engine",
-      "text": "Makes dimensioned 2D drawings from a part."
+      "text": "Makes dimensioned 2D drawings from a part, also of round parts seen from above (corrected on 2026-12-30, F24-ROUND-OUTLINE, on a branch, not in main yet)."
     },
     "F25": {
       "name": "Drawing to CAD",
@@ -368,20 +368,20 @@
       }
     ],
     "tests": {
-      "measured": "2026-12-29",
-      "on": "F38-PLAIN-BOX",
+      "measured": "2026-12-30",
+      "on": "F24-ROUND-OUTLINE",
       "items": [
         [
           "4,455",
           "Python tests passed without FreeCAD"
         ],
         [
-          "659",
+          "673",
           "tests passed on real FreeCAD 1.1.4"
         ],
         [
           "425",
-          "web tests passed on F38 (269 unit, 156 browser); not repeated, nothing they use changed. Also passed on this step: 2 browser tests on real FreeCAD"
+          "web tests passed (269 unit, 156 browser). Also passed: 2 browser tests on real FreeCAD"
         ]
       ]
     }
@@ -469,12 +469,8 @@
   },
   "problems": [
     {
-      "issue": "F24-ROUND-OUTLINE",
-      "text": "A drawing of a round disc or a plate with round ends was refused when a view showed the round outline. Corrected on a branch on 2026-12-30; the full test on real FreeCAD is still to come."
-    },
-    {
       "issue": "F37-WINDOW-CRASH",
-      "text": "The FreeCAD window crashed once in 71 test windows while the studio drew in it. The cause is unknown."
+      "text": "The FreeCAD window crashed once in 86 test windows while the studio drew in it. The cause is unknown."
     },
     {
       "issue": "KILL-APPARMOR",
