@@ -120,6 +120,18 @@ test("a drawing: list, part link, preview, checks, tables", async ({ page }) => 
   await expect(page.getByRole("region", { name: "Drawings of this part" }).getByRole("link")).toHaveText(["evil_drw", "plate_drw"]);
 });
 
+for (const width of [1280, 390]) {
+  test(`a drawing says that it does not certify the drawing or the design, without a click, at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await signIn(page, world.owner);
+    await open(page, "plate_drw");
+    const line = page.getByRole("region", { name: "Current revision" }).getByText("This does not certify the drawing or the design.", { exact: true });
+    await expect(line).toBeVisible();
+    await line.scrollIntoViewIfNeeded();
+    await expect(line).toBeInViewport({ ratio: 1 }); // not cut off at the side
+  });
+}
+
 test("keyboard: zoom, move and fit", async ({ page }) => {
   await signIn(page, world.owner);
   await open(page, "plate_drw");
