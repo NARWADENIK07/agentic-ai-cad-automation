@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Phase | 4 Interface |
-| Status | In progress. Session 1 of 5 is built (2026-12-30); the owner said yes to its pictures in chat. Session 2 starts only when the owner says so |
+| Status | In progress. Session 1 of 5 is in `main` since 2026-12-30 at `4f68399` (pull request 21, tag `F59-session-1-done`). Session 2 is in progress; the owner approved its plan in chat on 2026-12-30. Session 3 starts only when the owner says so |
 | Depends on | F15, F16, F17, F18, F20, F27, F33, F34, F35, F36, F57, F58 |
 | Spec depth | detailed |
-| Branch | session 1: `feature/F59-session-1`, from `main` at `ad8fdab`; this plan was written on `docs/F59-USER-INTERFACE-plan` |
+| Branch | session 1: `feature/F59-session-1`, from `main` at `ad8fdab`; session 2: `feature/F59-session-2`, from `main` at `2ec0b81`; this plan was written on `docs/F59-USER-INTERFACE-plan` |
 | Estimated size | L (5 small sessions) |
 | Decisions | D-099 (look, details, what is left for later), D-100 (order) |
 
@@ -39,7 +39,7 @@ Paths are under `apps/web/src/`. The picture counts are the most that is expecte
 | Session | Pictures expected to change, at most | From |
 |---|---|---|
 | 1 | 24 | `screenshots` 6, `screens-visual` 17, `chat-cards` 1 (whole conversation at 390 px) |
-| 2 | 29 | `chat-cards` 15, `changes` 4, `artifacts` 10 |
+| 2 | 30 | `chat-cards` 15, `changes` 4, `artifacts` 10, `screenshots` 1 (the open panel shows its title; found on 2026-12-30) |
 | 3 | 15 | `screens-visual`: all but the 2 of the settings |
 | 4 | 21 | `drawings` |
 | 5 | 3, and the 4 desktop references | `screens-visual` 2 (settings), `screenshots` 1 (`login-dark-1280`), `__desktop_parity__` 4 |
@@ -59,7 +59,7 @@ Some pictures change more than once: the project pages in sessions 1 and 3, the 
 
 - **Scope:** a shorter plan card with the steps in plain words and the codes behind "Show details"; a plainer name for "Artifacts"; simpler checks, without the same table twice.
 - **Screens:** all chat cards (`features/chat/`), the impact report (`features/changes/`), the drawing values card (`features/intake/`), the five tabs of the right panel (`features/artifacts/`).
-- **Tests expected to change:** the 29 pictures; the unit and browser tests of chat, changes, artifacts and intake; 6 of the 8 pictures of the build map, which are copies; the desktop tests that click buttons by their text (`tests/desktop/`).
+- **Tests expected to change:** the 30 pictures; the unit and browser tests of chat, changes, artifacts and intake; 6 of the 8 pictures of the build map, which are copies; the desktop tests that click buttons by their text (`tests/desktop/`).
 - **Risks:** the highest of the five. If too much is folded, a person may approve a plan without reading it. Rule 3 is tested on the closed card: values, assumed values, warnings, failed checks and the "does not certify" text are visible without a click.
 
 ### Session 3: projects, documents, jobs and activity
