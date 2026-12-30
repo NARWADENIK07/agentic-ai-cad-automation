@@ -2185,3 +2185,64 @@ Rejected: a wider tolerance. It would accept wrong drawings, and the error depen
 **The guards work.** In copies outside the project: with the reset and the same-shape test both off, the changed part is drawn with its old box and refused (60 against 80 mm), and 3 of the 4 unit tests fail; with the exact box, the STL export of the 60 mm disc is refused (60.0 against 59.981 mm).
 **Times of the built code** (three runs, drawing with section, detail and three files): block 8.1 to 8.2 s, plate with 16 holes and rounded edges 13.8 s, the same plate with sharp edges 6.0 to 6.1 s, sharp block 2.1 s, flagship 2.5 to 2.6 s (before the change 2.7 s).
 **Full run, on this machine on commit `3683652`** (2026-12-29, Linux, FreeCAD 1.1.4 Snap, by the owner): as the product is 659 passed + 1 known skip of 660, batching off and batching on 653 + 1 of 654 each; the 133 drawing tests in each round; 111 pinned drawing checks; capability matrix unchanged; fixtures `f9b43b63fd60db1b` and database `9fad45d19022fc1d` as before. The 28 new tests are in all three rounds. The window tests: 5 of 5 runs passed. The two browser tests on real FreeCAD, by the owner on this machine on commit `fe816d8` (only documents changed after `3683652`): both passed, the plate drawing in 20 s and the scanned drawing in 11 s, no changed files, database `9fad45d19022fc1d`. The 269 web unit and 156 browser tests were not repeated, because nothing they use changed. Not verified on Windows. The live add-on is not reinstalled. Still open: F24-ROUND-OUTLINE (medium), F22-STL-SIZE and F23-MOCK-SKIP (low), F37-WINDOW-CRASH.
+
+---
+
+## D-098 F24-ROUND-OUTLINE: the overall size of a round outline in drawings
+Status: **accepted by the owner in chat, 2026-12-30: option A. Nothing is built yet**; the implementation plan comes first · Date: 2026-12-30 · Feature: F24 (follow-up step, branch `fix/F24-ROUND-OUTLINE`)
+
+**Context.** A drawing is refused when a view shows a part that is round at its left and right or its top and bottom end. No wrong drawing is made. The code is from F24. Measured on 2026-12-30 (Linux, FreeCAD 1.1.4 Snap) on copies of `5968d97` outside the project, `~/cadstudio_round_outline_d098`.
+
+| Part, seen from above | Width: real, drawn | Height: real, drawn |
+|---|---|---|
+| Disc 60 mm, with or without a bore of 12 mm | 60, **30** | 60, **0** |
+| Plate with round ends 70 x 40 mm | 70, **30** | 40, 40 |
+| The same with a hole of 12 mm in one end | 70, **36** | 40, 40 |
+| Flange 120 mm, bore 50 mm, six holes of 9 mm on a bolt circle of 90 mm | 120, **105** | 120, **77.942** |
+
+The front view alone is drawn for the disc (60 x 10) and the flange (120 x 15).
+
+**Two causes, both have to be corrected.**
+1. **The dimension is placed between corner points.** `_op_add_dimension` (`drawing_dimensions.py:316-327`) takes the outermost of TechDraw's points. A circle has only its start point at the right and its center, so other points win, for example a bolt hole.
+2. **The outline is measured on short straight pieces.** `_view_geometry` (`drawing_views.py:97-122`) takes the outer size from pieces that may lie 0.02 mm inside the curve. The disc comes out as 59.980 x 59.990 mm, the flange as 120.000 x 119.960 mm. The limit is 0.01 mm. With only cause 1 corrected, the disc is still refused (59.980 against 60) and the flange too (a hole at 59.980 instead of 60).
+
+**Every place in the drawing code that uses corner points or the drawn outer size** (`cad_engine/runtime/cad_runtime`)
+
+| Place | What it does on a round outline |
+|---|---|
+| `drawing_dimensions.py:316-327`, overall size | **Wrong:** cause 1. The only overall size taken between corner points |
+| `drawing_dimensions.py:79`, `_bore_wall` | Right: looks for the two ends of a bore wall in a section, not for an overall size |
+| `drawing_views.py:97-122`, `_view_geometry` | **Up to 0.04 mm too small:** cause 2. All places below read it |
+| `drawing_dimensions.py:219-247`, `_drawn_dimension` | **Wrong by cause 2:** end points of an overall size, and hole positions, which are measured from the drawn left and lower edge |
+| `drawing_views.py:194`, `_view_top`; `drawing_export.py:104`, bounds of a view | Up to 0.02 mm off on each side; used for the layout only |
+| `drawing_views.py:278`, `drawing_sections.py:285-300`, width check | Passes: its limit is relative and wide enough |
+| `_model_view_bounds`, `_kept_half_center`, details, center marks, cut line | Right: they use the exact box of the part (D-097) |
+| `drawing_sections.py:130-135`, `_wire_loop` | Not an overall size: the outline of the hatching |
+
+The app side (`engineering/drawing_engine`) compares these numbers (`verify.py`) and takes the expected size from the part. It needs no change.
+
+**Options.** All three need the same correction of cause 2: in straight views the outer size of the curved edges is read with `_exact_box`. The isometric view is left alone; it has no dimensions, and otherwise the drawings of rounded parts would move by 0.005 mm there.
+
+- **A. TechDraw's own extent dimension, only where the corner points do not reach the drawn outline** (`TechDraw::DrawViewDimExtent`). Whether they reach it is decided from the drawing, not from the expected size, so the check against the part stays independent.
+  - Cost: about 25 lines in two files. The reference drawings take the same time as before, within 0.2 s.
+  - Risk: a second kind of dimension object in the FreeCAD file. It lists its two points in the other order for a height; `_place_dimensions` already reads the order.
+- **B. Extra points at the ends of the outline** (cosmetic vertices), with the dimension kind of today.
+  - Cost: about 30 lines in the same two files, the same time.
+  - Risk: higher. The drawing gets points that are not on the part, stored in the file. The dimension refers to them by number, and the studio itself decides where they are, so TechDraw measures between points of ours instead of the outline.
+- **C. Measure the size in our own code, without a TechDraw dimension,** as hole positions are today. Not tried; from reading the code.
+  - Cost: smallest.
+  - Risk: the overall size would be missing in the DXF file and in the FreeCAD drawing, because both get only TechDraw dimensions. The check would compare our own number with itself.
+
+**Results of the trial.** A and B drew 13 shapes with all checks passed in SVG, PDF and DXF: the parts above, a plate with round ends upright and turned by 30 degrees, a disc of 61.37 mm, a flange turned by 15 degrees, a plate with one round end, a disc with a rounded rim, a sharp and a rounded block. The flange, a flange of 300 mm at a chosen scale and the round-ended plate also passed with a section and a detail, the flange also as ASME. A flange with every step in its own FreeCAD process passed too.
+
+**What stays the same.** With A in its last form, the SVG (without checksums in the text) and the DXF of five reference drawings are the same byte for byte: flagship, sharp block, rounded block, plate with 16 holes with sharp and with rounded edges.
+
+**Tests that would change** (A, existing tests run in a scratch copy before the isometric view was left alone; that last change was checked with the drawings above only)
+- `test_a_disc_seen_from_above_is_still_refused[sharp_disc]` and `[disc]` in `test_plain_box_freecad.py` fail, because the disc is now drawn. They were written to guard this open issue. They would be replaced by a test that the disc is drawn with 60 x 60 mm.
+- Nothing else: the other 26 tests of that file, the 133 drawing tests and the 111 pinned drawing checks passed unchanged. No pinned checksum moves. No picture baseline moves: the web tests use the simulated CAD and none of its files change.
+- The same tests would change with B. With C the DXF tests would need a new rule for a missing overall size.
+- New tests, first seen failing: the four parts of the table, a turned round-ended plate, a disc of an odd size, one part with every step in its own process, the overall sizes in the DXF, and unchanged drawings for parts with straight outlines.
+
+**Decided by the owner in chat, 2026-12-30: A.** TechDraw's own outline dimension, only where the corner points do not reach, and the outline measured exactly instead of on short straight pieces. The limit of 0.01 mm stays. The reason: TechDraw measures the drawn outline itself, existing drawings stay the same, and the check against the part keeps its worth.
+
+**Not covered.** A disc gets a width and a height, not one diameter (Ø60) as is usual in drawings: open issue F24-ROUND-DIAMETER (low). Such a drawing was not opened in the FreeCAD window and not tested on Windows.
