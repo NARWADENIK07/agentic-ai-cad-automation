@@ -265,6 +265,14 @@ describe("chat with a drawing", () => {
   });
 });
 
+describe("other values of the drawing (F59 session 2)", () => {
+  it("names them on the closed line, with their problem when they have no number", () => {
+    const noNumber = item("f", { raw_text: "1O.5", value_mm: null });
+    render(<ConfirmationCard item={{ id: "drawing-1", kind: "drawing", requestId: "r", drawingId: null, deleted: false, gate: gate([LENGTH, OTHER, RADIUS, noNumber], ["a"]), state: "open", sent: null } as unknown as Extract<ChatItem, { kind: "drawing" }>} projectId="p" onUnit={vi.fn()} onDecide={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByText("Other values read (3), not used: 80.00 mm, R 4.00 mm, “1O.5” (no value)")).toBeVisible();
+  });
+});
+
 describe("plan from a drawing", () => {
   const p = { id: "plate_length", name: "Plate length", value: 120, unit: "mm", source: "extracted" as const, confirmed: true };
   it("says that the person confirmed the value, only for a drawing and only when confirmed", () => {

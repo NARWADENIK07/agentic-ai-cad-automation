@@ -118,6 +118,38 @@ describe("impact report view", () => {
   });
 });
 
+describe("impact report, closed (F59 session 2)", () => {
+  const table = () => screen.getByRole("table", { name: "Features to look at" });
+  it("shows the change with its id, the outcome, every measured value and each hole", () => {
+    render(<ImpactReportView report={report()} />);
+    expect(screen.getByText("holes_sketch.diameter: 8.00 mm → 10.00 mm")).toBeVisible();
+    for (const text of ["94992.4 mm³", "93861.4 mm³ (−1131.0 mm³)", "Ø 8.00 mm at (10.0, 10.0)", "Ø 10.00 mm at (110.0, 10.0)", "The change works on a copy of the current revision."]) expect(screen.getByText(text)).toBeVisible();
+    expect(screen.getByText(/say nothing about strength, safety or compliance/)).toBeVisible();
+  });
+  it("shows warnings and everything that was not analyzed", () => {
+    render(<ImpactReportView report={report({ warnings: [{ code: "HOLE_LOST" }] })} />);
+    expect(screen.getByText("A hole of the current revision is no longer in the result.")).toBeVisible();
+    for (const kind of ["Assemblies", "Drawings", "Existing exports", "References in other documents"]) expect(screen.getByText(kind)).toBeVisible();
+    const marks = screen.getAllByText("Not analyzed");
+    expect(marks).toHaveLength(4);
+    for (const m of marks) expect(m).toBeVisible();
+  });
+  it("folds features without a problem into one line", async () => {
+    render(<ImpactReportView report={report()} />);
+    expect(screen.getByText("2 features affected, no problem found.")).toBeVisible();
+    expect(screen.getByText("Changed here")).not.toBeVisible();
+    await userEvent.click(screen.getByText("Show details"));
+    expect(screen.getByText("Changed here")).toBeVisible();
+  });
+  it.each([["failed", "Failed"], ["missing_after", "Missing in the result"], ["state_changed", "State changed"], ["not_evaluated", "Not evaluated"], ["a_later_flag", "a_later_flag"]])("never folds a feature with the flag %s", (flag, text) => {
+    const [ok] = report().affected_features;
+    render(<ImpactReportView report={report({ affected_features: [ok!, { id: "holes", type: "pocket", relation: "downstream", state_before: "valid", state_after: "error", changed: true, flags: [flag] }] })} />);
+    expect(screen.getByText("2 features affected, 1 to look at.")).toBeVisible();
+    expect(within(table()).getByText("holes")).toBeVisible();
+    expect(within(table()).getByText(text)).toBeVisible();
+  });
+});
+
 describe("plan card for a change", () => {
   const plan = (): Plan => ({
     plan_id: "plan_1", document_name: "plate", risk: "modify", summary: "Change holes_sketch.diameter from 8 mm to 10 mm. Impact analysis on a copy: 2 features affected.",
