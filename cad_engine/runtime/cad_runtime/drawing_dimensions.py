@@ -156,6 +156,7 @@ def _hole_in_view(source, view_rec, geom, hole_index):
     return hole, best
 
 
+_REACHED_MM = 1e-3  # corner points this close to the drawn outline carry the overall size; no check uses it (D-098)
 _SAME_MM = 0.01  # holes of one callout, or of one shared position, differ by no more than this (D-056)
 
 
@@ -265,6 +266,37 @@ def _model_dimension(source, view_rec, geom, rec):
     return (px - mx0) if idx == 0 else (py - my0)
 
 
+def _overall_dimension(doc, view, rec, geom, scale):
+    """The TechDraw dimension of an overall size.
+
+    Between the two outermost corner points when they reach the drawn outline. A round end has no corner point; then
+    TechDraw measures the whole outline itself (D-098). The expected size plays no part in this choice.
+    """
+    verts = view.getVisibleVertexes()
+    if len(verts) < 2:
+        raise _Failure(
+            "INVALID_OPERATION",
+            "View %r has too few vertices to dimension." % rec["view"],
+            {"view_id": rec["view"]},
+        )
+    sel = 0 if rec["axis"] == "x" else 1
+    pts = [(k, (q.x, q.y)[sel]) for k, q in enumerate(verts)]
+    lo, hi = min(pts, key=lambda p: p[1]), max(pts, key=lambda p: p[1])
+    drawn = geom[("measured_width", "measured_height")[sel]]
+    name = "dim_" + rec["id"]
+    if abs((hi[1] - lo[1]) / scale - drawn) <= _REACHED_MM:
+        dim = doc.addObject("TechDraw::DrawViewDimension", name)
+        ends = [(view, "Vertex%d" % lo[0]), (view, "Vertex%d" % hi[0])]
+    else:
+        dim = doc.addObject("TechDraw::DrawViewDimExtent", name)
+        dim.DirExtent = sel
+        dim.Source = [(view, [""])]
+        ends = [(view, "")]
+    dim.Type = "DistanceX" if sel == 0 else "DistanceY"
+    dim.References2D = ends
+    return dim
+
+
 def _op_add_dimension(App, doc, params, ctx):
     _techdraw()
     page, source = _drawing_parts(doc)
@@ -311,27 +343,17 @@ def _op_add_dimension(App, doc, params, ctx):
         # The dimension is drawn at the first hole; ``hole_indexes`` marks a grouped drawing.
         rec.update(hole_index=group[0], hole_indexes=group)
     if kind in ("length", "diameter", "depth"):
-        dim = doc.addObject("TechDraw::DrawViewDimension", "dim_" + did)
         if kind == "length":
-            verts = view.getVisibleVertexes()
-            if len(verts) < 2:
-                raise _Failure(
-                    "INVALID_OPERATION",
-                    "View %r has too few vertices to dimension." % vid,
-                    {"view_id": vid},
-                )
-            sel = 0 if params["axis"] == "x" else 1
-            pts = [(k, (q.x, q.y)[sel]) for k, q in enumerate(verts)]
-            lo, hi = min(pts, key=lambda p: p[1]), max(pts, key=lambda p: p[1])
-            dim.Type = "DistanceX" if params["axis"] == "x" else "DistanceY"
-            dim.References2D = [(view, "Vertex%d" % lo[0]), (view, "Vertex%d" % hi[0])]
-        elif kind == "depth":
+            dim = _overall_dimension(doc, view, rec, geom, scale)
+        else:
+            dim = doc.addObject("TechDraw::DrawViewDimension", "dim_" + did)
+        if kind == "depth":
             _, rec["axis"], ends = _bore_wall(
                 view, view_rec, source, params["hole_index"], scale, geom
             )
             dim.Type = "DistanceX" if rec["axis"] == "x" else "DistanceY"
             dim.References2D = [(view, "Vertex%d" % e[0]) for e in ends]
-        else:
+        elif kind == "diameter":
             _, best = _hole_in_view(source, view_rec, geom, rec["hole_index"])
             dim.Type = "Diameter"
             if count:
