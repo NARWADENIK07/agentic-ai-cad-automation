@@ -2351,3 +2351,44 @@ Also decided: while the role is loading, or when loading it failed, the settings
 **Consequences.**
 - What the settings hide for a role is only a matter of display. The server stays the real control (`require_admin` in `backend/app/api/v1/system.py`).
 - No server file, contract, dependency, database, color or picture tolerance changes.
+
+---
+
+## D-103 F39 Text-to-CAD v2: how it is built, measured and released
+Status: **accepted by the owner, approved in chat on 2026-12-31** · Date: 2026-12-31 · Feature: F39 · Uses: D-019, D-020, D-021, D-071, D-079, D-091, D-092, D-095, D-102
+
+**Context.** The plan of F39 had nine questions. The owner said yes to all nine recommended answers and added two points. The details are in `features/F39_text-to-cad-v2.md`, part B.
+
+**Decided by the owner in chat, 2026-12-31. The nine answers:**
+1. **Five sessions on one branch,** `feature/F39-text-to-cad-v2`, merged once, at the end.
+2. **"Make a drawing" and "inspect this part" from the chat are left for later.**
+3. **Target:** at least 80 percent valid plans on the 30 complete held-out requests, and 0 invented values. An invented value blocks the release. The 80 percent may be raised, and is never lowered without a decision of the owner.
+4. **The owner writes 20 of the 60 held-out requests.**
+5. **Local models first.** A cloud model is measured only after a separate yes of the owner, with the owner's own key and a hard limit of 15 dollars.
+6. **If no local model reaches the target,** new shapes work only in projects that chose a model that did. Other projects get a clear refusal.
+7. **Three layout facts may be assumed, and no others:** the bore is in the center, the bolt circle goes all the way round, the hole goes through. Each is shown as "Assumed" and has to be ticked. A dimension is never assumed.
+8. **The diameter of a clearance hole is asked,** not looked up.
+9. **The five reference parts are proven on Linux only** and recorded as not verified on Windows.
+
+**The two additions of the owner:**
+- **A. Backup after every step:** the branch is pushed after every step, each push only with the owner's yes and with CI checked on all three jobs (`python`, `dependency-audit`, `clean-install`). It is not merged until the end.
+- **B. Hidden requests:** the owner writes the 20 requests into a file outside the project. Only its checksum is recorded. The file is not opened until the final run.
+
+**Consequences.**
+- Point 9 replaces, for F39, the lines of the feature file that ask for a proof on Windows.
+- Point 8 changes the example of the outline: "six M8 clearance holes" leads to a question about the diameter.
+- Contracts become 1.58 with additions only, and migration 0013 adds two columns. Both come in later steps. Step 0 changes documents only.
+
+**Six more points.** Status: **accepted by the owner, approved in chat on 2026-12-31**, after the owner had seen the specification. Points 1, 2, 3, 5 and 6 as they were proposed, point 4 with a tightening:
+1. **The target of 80 percent counts the first try, in the weakest of the three runs:** at least 24 of 30 in every run.
+2. **The feature types of the first version** are those of section B3: `block`, `disc`, `section`, `angle`, `boss`, `hole`, `hole_circle`, `corner_holes`, `keyway`, `shell`, `fillet`, `chamfer`.
+3. **The owner's 20 requests:** 10 complete, 4 with missing values, 2 contradictory, 3 to be refused, 1 with hidden instructions. The practice set: 15, 6, 3, 4 and 2.
+4. **The first hole of a bolt circle on the X axis is a coordinate convention,** see the clarification below.
+5. **The 15 dollars are the limit for all cloud runs of F39 together.**
+6. **The release switch of a model is called `whole_parts`.**
+
+**Clarification of point 7 of the nine answers (accepted with point 4 above).** The first hole of a bolt circle on the X axis is a coordinate convention, like the part standing on the XY plane. It is not an assumption, so "and no others" stands.
+- It applies only when the part is round and nothing else depends on the angle: no keyway, no other feature off the axis, no stated angle.
+- The plan card shows "Convention: first hole on the X axis", without a tick.
+- The evaluation does not count it as an invented value.
+- If any of these conditions fails, the start angle is asked.

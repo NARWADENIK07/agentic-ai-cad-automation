@@ -135,7 +135,7 @@ Sequence is fixed by dependencies. There are no calendar dates here: a feature t
 | F36 | [LLM providers, budgets and evaluation harness](features/F36_llm-providers-evaluation.md) | 9 General modeling | F08, F09, F10 | detailed |
 | F37 | [Runtime v2: modular FreeCAD runtime and batched execution](features/F37_runtime-v2.md) | 9 General modeling | F07, F13 | outline |
 | F38 | [Modeling vocabulary v2 and CAD-IR 0.3](features/F38_modeling-vocabulary-v2.md) | 9 General modeling | F37, F06, F04 | outline |
-| F39 | [Text-to-CAD v2: model-proposed feature graphs](features/F39_text-to-cad-v2.md) | 9 General modeling | F36, F38 | outline |
+| F39 | [Text-to-CAD v2: model-proposed feature graphs](features/F39_text-to-cad-v2.md) | 9 General modeling | F36, F38 | detailed (started 2026-12-31, step 0) |
 | F40 | [Natural-language modification v2](features/F40_nl-modification-v2.md) | 9 General modeling | F39, F21 | outline |
 | F41 | [STEP-to-CAD v2: feature reconstruction](features/F41_step-reconstruction.md) | 10 Reverse engineering | F22, F38, F39 | outline |
 | F42 | [Drawing-to-CAD v2 and Sketch-to-CAD](features/F42_drawing-sketch-to-cad-v2.md) | 10 Reverse engineering | F34, F39, F36 | outline |
