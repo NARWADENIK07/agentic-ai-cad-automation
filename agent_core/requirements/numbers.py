@@ -166,6 +166,15 @@ def written_lengths(value: float | None, span: str, text: str) -> list[WrittenLe
     In "120 x 80 x 10 mm" and "50, 30 and 20 mm" the unit belongs to all numbers. "All dimensions in mm" covers
     numbers without one. ``value=None`` returns every number.
     """
+    return [
+        w
+        for w in placed_lengths(span, text).values()
+        if value is None or abs(w.value - value) <= 1e-9
+    ]
+
+
+def placed_lengths(span: str, text: str) -> dict[int, WrittenLength]:
+    """Every number inside ``span``, by its position in ``text`` with single spaces."""
     body, needle = " ".join(text.split()), " ".join(span.split())
     default = _global_unit(body)
     found: dict[int, WrittenLength] = {}
@@ -175,8 +184,6 @@ def written_lengths(value: float | None, span: str, text: str) -> list[WrittenLe
             if m.start() >= start + len(needle):
                 break
             number = _value_of(m.group(1))
-            if value is not None and abs(number - value) > 1e-9:
-                continue
             unit, end = m.group(2), m.end()
             for _ in range(_MAX_CHAIN):
                 if unit is not None or not (link := _CHAIN.match(body, end)):
@@ -190,7 +197,7 @@ def written_lengths(value: float | None, span: str, text: str) -> list[WrittenLe
                 number, canonical_unit(unit) or default, _use_after(body, m.end())
             )
         start = body.lower().find(needle.lower(), start + 1)
-    return list(found.values())
+    return found
 
 
 def coordinate_units(span: str, text: str) -> set[str]:

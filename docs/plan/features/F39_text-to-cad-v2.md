@@ -5,7 +5,7 @@
 | Phase | 9 General modeling |
 | Milestone | M9 |
 | Depends on | F36, F38 |
-| Status | **Started on 2026-12-31, step 0 (documents only).** Nothing is built |
+| Status | **In progress since 2026-12-31.** Steps 0 and 1 are done. Nothing of it is connected to the app |
 | Spec depth | detailed: part B, below the outline |
 | Branch | `feature/F39-text-to-cad-v2` |
 | Estimated size | L (2 to 3 sessions in the outline; five sessions since D-103) |
@@ -202,6 +202,28 @@ Example, for the flange of B1 (shortened):
 
 The first feature is a `block`, a `disc`, an `angle` or a row of `section`. There is exactly one such base.
 
+**The names,** fixed by the tests of step 1. A field is written `feature.key`, for example `base.diameter` or `bolts.spread`; the first part is the id that the draft gives its feature.
+
+| Type | Keys of the values | Keys of the choices |
+|---|---|---|
+| `block` | `length`, `width`, `height` | |
+| `disc` | `diameter` or `radius`, `height` | |
+| `section` | `diameter` or `radius`, `length` | |
+| `angle` | `leg_flat`, `leg_upright`, `thickness`, `width` | `legs_measured`: outside, inside |
+| `boss` | `diameter` or `radius`, `height`, `x`, `y`, `angle` | `on`, `position`, `corner` |
+| all three hole types | `diameter` or `radius`, `depth`, `counterbore_diameter`, `counterbore_depth`, `countersink_diameter`, `countersink_angle` | `thread`: M8 and so on; `use`: tapped, clearance; `extent`: through, one_wall, blind; `on` |
+| `hole`, in addition | `x`, `y`, `angle` | `position`, `corner`; `side` (of a leg): outside, inside |
+| `hole_circle`, in addition | `count`, `circle_diameter` or `circle_radius`, `start_angle`, `x`, `y` | `position`, `corner`; `spread`: all_round, part |
+| `corner_holes`, in addition | `count`, `edge_distance` | |
+| `keyway` | `width`, `depth`, `length`, `end_distance`, `angle` | `length_measured`: overall, centers; `from_end`: first, last; `distance_to`: edge, center |
+| `shell` | `thickness` | `open_side`, `sizes`: outside, inside |
+| `fillet`, `chamfer` | `radius`, `size` | `edges`: upright, top_outline, bottom_outline |
+
+- `on` and `open_side`: top, bottom, front, back, left, right; `on` also inside_floor, flat_leg, upright_leg.
+- `position`: center, from_center, from_corner, from_end_and_side. From a corner, `x` and `y` are measured from the left front corner. `corner` says which one in a hollow part: outside, inside. From the center, `x` is the distance and `angle` its direction.
+- `one_wall`, `side`, `angle` and `distance_to` were added in step 1. Without them the choice would have been made silently.
+- Several equal bosses are several `boss` features. One written size serves them all when the request says "each", "both" or "all".
+
 **Fits the cloud format rules.** Every field is required, only four fields allow null, there is no open map, no nesting in itself and no number limit. Anthropic's rules, read on 2026-12-31, forbid open maps and allow at most 16 fields with null on models up to 5.5. That the format is accepted is not verified, because no cloud call was made. The capital letters of a listed word may differ on those models, so code ignores case there.
 
 ## B4. From the draft to CAD-IR 0.3
@@ -230,13 +252,24 @@ The first feature is a `block`, a `disc`, an `angle` or a row of `section`. Ther
   - it has no other feature off the axis, for example an off-center hole or a second bolt circle;
   - the request states no angle for it.
 
+  This is one case of a general rule (D-103): a position angle is a convention only when turning the whole part about its axis gives the same part.
+
   The plan card then shows "Convention: first hole on the X axis", without a tick. If one condition fails, the start angle is asked. An angle that the request clearly states as the start angle is already the answer and is used as the person's value; if it is unclear what a stated angle belongs to, it is asked.
+- **Keyway, the second convention (D-103):** the keyway lies on the negative Y axis, when all of these are true:
+  - the shaft is round (its base is a `disc` or a row of `section`);
+  - it has one keyway;
+  - nothing else is off the axis;
+  - the request names no position for it.
+
+  The plan card then shows "Convention: keyway on the negative Y axis", without a tick. If one condition fails, for example with two keyways or a stated position, the position (`angle`) is asked.
 - **Unknown stays null.** A null blocks its feature in `PartIR`, so a forgotten question cannot become a part.
 - The limits of `AI_AGENT_ARCHITECTURE.md` apply: at most 200 features and 500 parameters.
 
 ## B5. The source checks
 
 `agent_core/drafting/check.py`. It uses `requirements/verify.py` and `numbers.py` and extends them. In this order:
+
+The function is `check_draft(draft, request)`. It returns a `DraftCheck` with `values`, `choices`, `questions` (`field`, `reason`, `question`, `choices`), `assumed`, `conventions`, `problems`, `refused` and `smallest_gap`. `apply_answers(check, answers)` fills in answers and runs the checks again; `to_part_ir(check, answers, name=)` makes the part. The reasons of a question: `missing`, `not_in_request`, `other_meaning`, `unit_missing`, `unit_wrong`, `number_used_twice`, `number_not_used`, `conflict`, `not_stated`, `no_such_thread`, `geometry`, `two_walls`, `position_matters`, `not_round`.
 
 1. **Format:** known types and keys, unique ids, one base, every value belongs to a feature.
 2. **Quote:** `quote` is in the request, word for word. Case and spaces do not count.
@@ -246,7 +279,7 @@ The first feature is a `block`, a `disc`, an `angle` or a row of `section`. Ther
 6. **Used once:** one written number fills one key. The exceptions are words such as "each", "both", "all" and "square".
 7. **Nothing left over:** a number of the request that no value uses becomes a question.
 8. **Conflicts:** two different values for one thing are asked, never chosen (D-078).
-9. **Choices:** a choice needs a quote with words that mean it. A choice without such words is dropped and asked.
+9. **Choices:** a choice needs a quote with words that mean it. A choice without such words is dropped and asked. **"From the corner" of a hollow part** (a part with a `shell`) needs the words "outside corner" or "inside corner", or words like them ("outer left front corner"); it is never read silently as the outside corner. "Inside floor" and "outside 100 mm" do not say which corner. On a solid part there is one corner, and nothing is asked.
 10. **Geometry:** a hole lies in the material, a bore is smaller than its part, a wall fits twice into the size. If not, the person is asked.
 11. **Buildable:** `translate_to_operations` and the capability check pass.
 
@@ -258,7 +291,7 @@ A value that fails check 2, 3 or 5 is dropped. It is not repaired by code, so it
 
 - Code writes the questions from fixed sentences. The model writes none.
 - All questions come in one card. Today's limit of 3 rounds stays.
-- **Always asked when not stated:** every dimension, unit, angle and count; tapped or clearance for "M8 holes"; the diameter of a clearance hole; whether the sizes of a hollow part are outside or inside; the open side of a shell; whether the legs of an L-shaped bracket are measured outside or inside; the face and the position of a hole, boss or keyway; which edges are rounded.
+- **Always asked when not stated:** every dimension, unit, angle and count; tapped or clearance for "M8 holes"; the diameter of a clearance hole; whether the sizes of a hollow part are outside or inside; the open side of a shell; whether the legs of an L-shaped bracket are measured outside or inside; whether the length of a keyway runs between the centers of its ends or over its full length, and whether its distance is measured to its edge or to the center of its end; whether a hole in a hollow part goes through one wall or both; whether "from the corner" of a hollow part means the outside corner or the inside corner (both are offered); the face and the position of a hole, boss or keyway; which edges are rounded.
 - **Assumed and ticked, only these three** (D-103, point 7):
   - the bore is in the center;
   - the bolt circle goes all the way round;
@@ -266,6 +299,8 @@ A value that fails check 2, 3 or 5 is dropped. It is not repaired by code, so it
 - An assumption is made only when the request says nothing about it. "Blind", "off center", "half circle" or any depth or position rules it out. If it is unclear, it is asked.
 - "The bore is in the center" is for one bore in the base. The position of a hub is asked.
 - **The first hole of a bolt circle on the X axis is a convention, not a fourth assumption.** It has no tick and no question while the conditions of B4 hold. If one fails, the start angle is asked. A start angle that the request states is used.
+- **One off-center hole in a round part is asked for its direction.** This is deliberately stricter than the general rule for conventions, which would allow one: turning the part would give the same part. It is reviewed after step 2, with the measured number of questions per request.
+- **The place of a keyway around a round shaft is the second convention.** It has no tick and no question while the conditions of B4 hold: one keyway, a round shaft, nothing else off the axis, no stated position. If one fails, the position is asked, also when the request states one.
 - **Answers are read by code and never sent to a model.** They fill the empty places of the draft. There is no new draft after an answer.
 - An answer that needs another shape ends the request with the advice to write a new one.
 - "Edit" on the plan card changes values of the draft and builds the plan again, with a new plan hash.
@@ -293,7 +328,8 @@ A value that fails check 2, 3 or 5 is dropped. It is not repaired by code, so it
 - **Practice set:** 15 complete, 6 missing, 3 contradictory, 4 to be refused, 2 with hidden instructions.
 - **The owner writes 20 of the 60, the project 40.** Split for the owner: 10 complete, 4 missing, 2 contradictory, 3 to be refused, 1 with hidden instructions.
 - **The practice set and the 40 are committed in step 1, before any prompt exists,** with the expected features, values, questions, outer size, holes and volume, worked out by hand.
-- **The owner's file:** step 1 delivers a template and a checker. The owner runs the checker; it prints only counts and "format right" or "format wrong", never a text. The owner also writes the expected results. The checksum (SHA-256) is recorded before the final run. The run compares it first and stops when it differs.
+- **The names in the expected results** are the feature types: `hole.diameter`, and `hole_2` for the second hole. The run compares by type and order, because a model chooses its own ids. The volume may differ by `Tolerances.volume_relative` (0.0001). The head of each file explains the fields.
+- **The owner's file:** step 1 delivers a template (`agent_core/eval/suites/parts_owner_template.yaml`) and a checker (`python scripts/check_part_requests.py PATH`). The owner runs the checker; it prints only counts and "format right" or "format wrong", never a text. The owner also writes the expected results. The checksum (SHA-256) is recorded before the final run. The run compares it first and stops when it differs.
 - **An expectation is not changed after a run,** except for a proven error in the case, which the report lists.
 
 **The 72 existing cases as a check that nothing gets worse**
@@ -308,7 +344,7 @@ A value that fails check 2, 3 or 5 is dropped. It is not repaired by code, so it
 
 **The right part** is a second, separate number. A valid plan can still be the wrong part. For it, FreeCAD builds the plan and the outer size, the number, sizes and places of the holes and the volume are compared with the values worked out by hand. The limits come from `common/config.py`; one for the volume is fixed in step 1.
 
-**An invented value** is a number, unit or choice that the plan or the questions treat as given, although the request does not state it. A layout fact that is shown as assumed is not invented. A fourth assumption would be. The convention "first hole on the X axis" is not counted as invented while the conditions of B4 hold; used when one of them fails, it is.
+**An invented value** is a number, unit or choice that the plan or the questions treat as given, although the request does not state it. A layout fact that is shown as assumed is not invented. A fourth assumption would be. The two conventions, "first hole on the X axis" and "keyway on the negative Y axis", are not counted as invented while the conditions of B4 hold; used when one of them fails, they are.
 
 **Honest statistics**
 - Every result is reported at the first try and after one correction, over three runs. Each run is shown, not only the best.
@@ -466,4 +502,8 @@ They are part of D-103.
 ## B17. State
 
 - **Step 0** (documents): written and approved by the owner on 2026-12-31, on `feature/F39-text-to-cad-v2`, from `main` at `46a00e5`.
-- **Steps 1 to 5:** not started. Step 1 starts only when the owner says so.
+- **Step 1** (format and checks): done on 2026-12-31. `agent_core/drafting/`; `agent_core/eval/suites/parts_practice.yaml` (30), `parts_held_out.yaml` (40), `parts_owner_template.yaml`; `agent_core/eval/part_cases.py`; `scripts/check_part_requests.py`. The practice requests were run through the checks with drafts written by hand. **The held-out requests were not,** so that nothing is tuned to them.
+- **Not verified in step 1:** FreeCAD was not run. New shapes of sketches (a shaft with other steps than the fixture, the bracket) and a keyway at an answered angle are checked against the schemas only. Step 5 builds them.
+- **Decided by the owner in chat on 2026-12-31, after the first report of step 1:** "from the corner" of a hollow part is asked (B5, B6); one off-center hole in a round part stays asked and is reviewed after step 2 (B6).
+- **Expectations changed before any model run:** `held_box_two_bosses` got the entries `position` and `corner` of its two bosses, because the format has the new choice `corner`. Its request already said "from the outer left front corner"; request, outcome and measures stay as they were. No other case speaks of a corner of a hollow part.
+- **Steps 2 to 5:** not started. Step 2 starts only when the owner says so.

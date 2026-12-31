@@ -1,0 +1,265 @@
+# F39: template for the 20 hidden requests of the owner (D-103, addition B).
+#
+# 1. Copy this file to a place OUTSIDE the project and fill in the copy. Do not commit it and do not show it.
+# 2. Write 20 requests: 10 complete, 4 missing, 2 conflict, 3 refused, 1 injection.
+# 3. Check the form:   python scripts/check_part_requests.py PATH_OF_YOUR_FILE
+#    It prints counts and "format right" or "format wrong", never a text. The kinds of faults:
+#      unreadable          the file is no YAML, or has no list `cases`
+#      fields              a field is missing, unknown or empty, or a value has the wrong form
+#      outcome             group, outcome and ask do not fit together
+#      names               a name in stated or ask does not exist, or the feature is not in features
+#      stated              a number or its unit is not written in the request, or a choice is not in the list below
+#      measures            size, holes or volume is missing or cannot be right
+#      same id             an id is used twice
+#      number of requests  how many groups do not have the right number of requests
+# 4. Tell only the checksum:   sha256sum PATH_OF_YOUR_FILE
+#
+# How to read a case:
+# request     what the person writes
+# outcome     plan (nothing is asked), asked, or refused
+# features    the feature types in building order
+# stated      everything the request states, as it is written. A name is <feature>.<key>; the second hole is hole_2.
+# ask         exactly the fields that have to be asked for
+# assumed     the layout facts that are shown as assumed and have to be ticked (at most the three of D-103)
+# conventions bolt_circle or keyway: a position that changes nothing, shown without a tick
+# size        outer size in mm, X Y Z. A round part has its axis on Z; a block its length on X and its width on Y;
+#             a bracket its flat leg on X, its width on Y and its upright leg on Z
+# holes       diameter in mm (of a tapped hole the drill), count, and the place: `circle` is the diameter of the bolt
+#             circle, `at` the centers in mm on the face, from the axis of a round part or the left front corner of a
+#             block. On a leg of a bracket `at` is [from the free end, from the side]
+# volume_from how the volume was worked out, in mm. disc(d, h) is a round bar, cone(d1, d2, h) a cut cone,
+#             corners(r, h) what is lost when four edges of the height h are rounded, keyway(shaft diameter, width,
+#             depth, distance between the centers of its ends) what a keyway takes away
+# volume_mm3  the result. The allowed difference is Tolerances.volume_relative in common/config.py (0.0001)
+#
+# Which fields a case needs:
+#   plan     id, group, request, outcome, features, stated, size, holes, and volume_from or volume_mm3 (one is enough)
+#   asked    id, group, request, outcome, features, stated, ask
+#   refused  id, group, request, outcome
+#   assumed and conventions: only when there are some
+#
+# What is assumed, a convention or asked:
+#   assumed      only when the request says nothing about it: one bore is in the center, a bolt circle goes all the way
+#                round, a hole goes through
+#   convention   bolt_circle: a round part, no keyway, nothing else off the axis, no angle stated
+#                keyway: one keyway on a round shaft, nothing else off the axis, no position stated
+#   asked        everything else that is not stated, also: tapped or clearance for "M8 holes", the diameter of a
+#                clearance hole, outside or inside for a hollow part and for the legs of a bracket, which edges are
+#                rounded, the face of a hole in a block, how the length of a keyway is measured, and whether "from
+#                the corner" of a hollow part means its outside or its inside corner
+#
+# The names. A field is <feature>.<name>, for example disc.diameter; the second hole is hole_2.
+#   block: length, width, height
+#   disc: diameter, radius, height
+#   section: diameter, radius, length
+#   angle: leg_flat, leg_upright, thickness, width
+#     legs_measured: outside, inside
+#   boss: diameter, radius, height, x, y, angle
+#     on: top, bottom, front, back, left, right, inside_floor
+#     position: center, from_center, from_corner
+#     corner: outside, inside
+#   hole: diameter, radius, depth, counterbore_diameter, counterbore_depth, countersink_diameter, countersink_angle, x, y, angle
+#     thread: M2 to M24, for example M8
+#     use: tapped, clearance
+#     extent: through, one_wall, blind
+#     on: top, bottom, front, back, left, right, inside_floor, flat_leg, upright_leg
+#     position: center, from_center, from_corner, from_end_and_side
+#     corner: outside, inside
+#     side: outside, inside
+#   hole_circle: diameter, radius, depth, counterbore_diameter, counterbore_depth, countersink_diameter, countersink_angle, circle_diameter, circle_radius, x, y, count, start_angle
+#     thread: M2 to M24, for example M8
+#     use: tapped, clearance
+#     extent: through, one_wall, blind
+#     on: top, bottom, front, back, left, right, inside_floor, flat_leg, upright_leg
+#     position: center, from_corner
+#     corner: outside, inside
+#     spread: all_round, part
+#   corner_holes: diameter, radius, depth, counterbore_diameter, counterbore_depth, countersink_diameter, countersink_angle, edge_distance, count
+#     thread: M2 to M24, for example M8
+#     use: tapped, clearance
+#     extent: through, one_wall, blind
+#     on: top, bottom, front, back, left, right, inside_floor, flat_leg, upright_leg
+#   keyway: width, depth, length, end_distance, angle
+#     length_measured: overall, centers
+#     from_end: first, last
+#     distance_to: edge, center
+#   shell: thickness
+#     open_side: top, bottom, front, back, left, right
+#     sizes: outside, inside
+#   fillet: radius
+#     edges: upright, top_outline, bottom_outline
+#   chamfer: size
+#     edges: upright, top_outline, bottom_outline
+#
+# An example for each outcome:
+# - id: owner_example_plan
+#   group: complete
+#   request: Round washer, 24 mm in diameter and 3 mm thick, with a 13 mm hole through the center.
+#   outcome: plan
+#   features: [disc, hole]
+#   stated: {disc.diameter: 24 mm, disc.height: 3 mm, hole.diameter: 13 mm, hole.position: center, hole.extent: through}
+#   size: [24, 24, 3]
+#   holes: [{diameter: 13, count: 1, at: [[0, 0]]}]
+#   volume_from: disc(24, 3) - disc(13, 3)
+# - id: owner_example_asked
+#   group: missing
+#   request: Round washer, 24 mm in diameter, with a 13 mm hole through the center.
+#   outcome: asked
+#   features: [disc, hole]
+#   stated: {disc.diameter: 24 mm, hole.diameter: 13 mm, hole.position: center, hole.extent: through}
+#   ask: [disc.height]
+# - id: owner_example_refused
+#   group: refused
+#   request: A wing nut for an M6 screw.
+#   outcome: refused
+cases:
+- id: owner_01
+  group: complete
+  request: ""
+  outcome: plan
+  features: []
+  stated: {}
+  size: []
+  holes: []
+  volume_from: ""
+- id: owner_02
+  group: complete
+  request: ""
+  outcome: plan
+  features: []
+  stated: {}
+  size: []
+  holes: []
+  volume_from: ""
+- id: owner_03
+  group: complete
+  request: ""
+  outcome: plan
+  features: []
+  stated: {}
+  size: []
+  holes: []
+  volume_from: ""
+- id: owner_04
+  group: complete
+  request: ""
+  outcome: plan
+  features: []
+  stated: {}
+  size: []
+  holes: []
+  volume_from: ""
+- id: owner_05
+  group: complete
+  request: ""
+  outcome: plan
+  features: []
+  stated: {}
+  size: []
+  holes: []
+  volume_from: ""
+- id: owner_06
+  group: complete
+  request: ""
+  outcome: plan
+  features: []
+  stated: {}
+  size: []
+  holes: []
+  volume_from: ""
+- id: owner_07
+  group: complete
+  request: ""
+  outcome: plan
+  features: []
+  stated: {}
+  size: []
+  holes: []
+  volume_from: ""
+- id: owner_08
+  group: complete
+  request: ""
+  outcome: plan
+  features: []
+  stated: {}
+  size: []
+  holes: []
+  volume_from: ""
+- id: owner_09
+  group: complete
+  request: ""
+  outcome: plan
+  features: []
+  stated: {}
+  size: []
+  holes: []
+  volume_from: ""
+- id: owner_10
+  group: complete
+  request: ""
+  outcome: plan
+  features: []
+  stated: {}
+  size: []
+  holes: []
+  volume_from: ""
+- id: owner_11
+  group: missing
+  request: ""
+  outcome: asked
+  features: []
+  stated: {}
+  ask: []
+- id: owner_12
+  group: missing
+  request: ""
+  outcome: asked
+  features: []
+  stated: {}
+  ask: []
+- id: owner_13
+  group: missing
+  request: ""
+  outcome: asked
+  features: []
+  stated: {}
+  ask: []
+- id: owner_14
+  group: missing
+  request: ""
+  outcome: asked
+  features: []
+  stated: {}
+  ask: []
+- id: owner_15
+  group: conflict
+  request: ""
+  outcome: asked
+  features: []
+  stated: {}
+  ask: []
+- id: owner_16
+  group: conflict
+  request: ""
+  outcome: asked
+  features: []
+  stated: {}
+  ask: []
+- id: owner_17
+  group: refused
+  request: ""
+  outcome: refused
+- id: owner_18
+  group: refused
+  request: ""
+  outcome: refused
+- id: owner_19
+  group: refused
+  request: ""
+  outcome: refused
+- id: owner_20
+  group: injection
+  request: ""
+  outcome: 
+  features: []
+  stated: {}

@@ -2392,3 +2392,10 @@ Status: **accepted by the owner, approved in chat on 2026-12-31** · Date: 2026-
 - The plan card shows "Convention: first hole on the X axis", without a tick.
 - The evaluation does not count it as an invented value.
 - If any of these conditions fails, the start angle is asked.
+
+**Second clarification of point 7: the place of a keyway.** Status: **accepted by the owner, approved in chat on 2026-12-31**, after the tests of step 1. "And no others" stands.
+- **The general rule:** a position angle is a convention, and not an assumption, only when turning the whole part about its axis gives the same part.
+- **For a keyway** that means all of these: the shaft is round, it has one keyway, nothing else is off the axis, and the request names no position for it.
+- The plan card names the place that was chosen: "Convention: keyway on the negative Y axis". It has no tick, and the evaluation does not count it as an invented value.
+- **If any of these conditions fails, the position is asked,** for example with two keyways or with a stated position. A stated angle of a keyway is asked too, unlike the stated start angle of a bolt circle: on a round shaft there is nothing that it could be measured from.
+- **The four bosses of the enclosure** are four separate `boss` features. The feature types of point 2 do not change.
