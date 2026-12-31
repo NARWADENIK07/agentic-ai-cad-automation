@@ -44,6 +44,24 @@ export function setTokenSource(source: TokenSource): void {
   tokens = source;
 }
 
+let session = 0;
+/** The person has left: answers to what was asked before are dropped, and nothing of it is sent again with the next sign-in. */
+export const endSession = (): void => void (session += 1);
+/** Tells later whether the person who is signed in now is still the one. */
+export const sameSession = (): (() => boolean) => {
+  const began = session;
+  return () => began === session;
+};
+/** `work`, unless the person leaves before it ends: then it never settles, neither with a value nor with an error. */
+async function own<T>(work: Promise<T>): Promise<T> {
+  const same = sameSession();
+  try {
+    return await work;
+  } finally {
+    if (!same()) await new Promise<never>(() => undefined);
+  }
+}
+
 async function toError(res: Response): Promise<ApiError> {
   try {
     const body = (await res.json()) as { error?: { code?: string; message?: string; retryable?: boolean; correlation_id?: string } };
@@ -55,11 +73,14 @@ async function toError(res: Response): Promise<ApiError> {
   return new ApiError(res.status, res.status >= 500 ? "INTERNAL_ERROR" : "INVALID_PARAMETERS", `The server answered ${res.status}. Retry in a moment.`, res.status >= 500);
 }
 
-export async function request<T>(
-  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
-  path: string,
-  options: { body?: unknown; auth?: boolean; idempotencyKey?: string } = {},
-): Promise<T> {
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+type Options = { body?: unknown; auth?: boolean; idempotencyKey?: string };
+
+/** Signing in and out is not work of a person, so `/auth/` is always answered. */
+export const request = <T>(method: Method, path: string, options: Options = {}): Promise<T> =>
+  path.startsWith("/auth/") ? ask<T>(method, path, options, (work) => work) : own(ask<T>(method, path, options, own));
+
+async function ask<T>(method: Method, path: string, options: Options, own: <V>(work: Promise<V>) => Promise<V>): Promise<T> {
   const { body, auth = true, idempotencyKey } = options;
   const send = (token: string | null) => {
     const headers: Record<string, string> = { Accept: "application/json" };
@@ -70,10 +91,10 @@ export async function request<T>(
   };
   let res: Response;
   try {
-    res = await send(auth ? tokens.access() : null);
+    res = await own(send(auth ? tokens.access() : null));
     if (res.status === 401 && auth) {
-      const fresh = await tokens.refresh();
-      if (fresh) res = await send(fresh);
+      const fresh = await own(tokens.refresh());
+      if (fresh) res = await own(send(fresh));
     }
   } catch {
     throw new ApiError(0, "SESSION_UNAVAILABLE", "The server did not respond. Check that the server is running, then retry.", true);
@@ -100,15 +121,16 @@ export async function requestAll<T>(path: string): Promise<T[]> {
  * An authenticated GET of a binary body (artifact download, preview mesh). `url` is the `/api/v1/...` address
  * the API itself put in an artifact view. Returns the bytes and the response headers.
  */
-export async function requestBytes(url: string): Promise<{ bytes: ArrayBuffer; headers: Headers }> {
+export const requestBytes = (url: string) => own(askBytes(url));
+async function askBytes(url: string): Promise<{ bytes: ArrayBuffer; headers: Headers }> {
   if (!url.startsWith(`${BASE}/`)) throw new ApiError(0, "INVALID_PARAMETERS", "That address is not an API address.");
   const send = (token: string | null) => fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
   let res: Response;
   try {
-    res = await send(tokens.access());
+    res = await own(send(tokens.access()));
     if (res.status === 401) {
-      const fresh = await tokens.refresh();
-      if (fresh) res = await send(fresh);
+      const fresh = await own(tokens.refresh());
+      if (fresh) res = await own(send(fresh));
     }
   } catch {
     throw new ApiError(0, "SESSION_UNAVAILABLE", "The server did not respond. Check that the server is running, then retry.", true);
@@ -118,7 +140,8 @@ export async function requestBytes(url: string): Promise<{ bytes: ArrayBuffer; h
 }
 
 /** An authenticated request whose answer is text (a workflow export or a macro). Returns the text and the response headers. */
-export async function requestText(method: "GET" | "POST", path: string, body?: unknown): Promise<{ text: string; headers: Headers }> {
+export const requestText = (method: "GET" | "POST", path: string, body?: unknown) => own(askText(method, path, body));
+async function askText(method: "GET" | "POST", path: string, body?: unknown): Promise<{ text: string; headers: Headers }> {
   const send = (token: string | null) =>
     fetch(`${BASE}${path}`, {
       method,
@@ -127,10 +150,10 @@ export async function requestText(method: "GET" | "POST", path: string, body?: u
     });
   let res: Response;
   try {
-    res = await send(tokens.access());
+    res = await own(send(tokens.access()));
     if (res.status === 401) {
-      const fresh = await tokens.refresh();
-      if (fresh) res = await send(fresh);
+      const fresh = await own(tokens.refresh());
+      if (fresh) res = await own(send(fresh));
     }
   } catch {
     throw new ApiError(0, "SESSION_UNAVAILABLE", "The server did not respond. Check that the server is running, then retry.", true);
@@ -148,15 +171,16 @@ export const api = {
 };
 
 /** Raw-body POST for a document import (`Content-Type: application/octet-stream`). */
-export async function requestUpload<T>(path: string, file: Blob, idempotencyKey?: string): Promise<T> {
+export const requestUpload = <T>(path: string, file: Blob, idempotencyKey?: string) => own(upload<T>(path, file, idempotencyKey));
+async function upload<T>(path: string, file: Blob, idempotencyKey?: string): Promise<T> {
   const send = (token: string | null) =>
     fetch(`${BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/octet-stream", ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: file });
   let res: Response;
   try {
-    res = await send(tokens.access());
+    res = await own(send(tokens.access()));
     if (res.status === 401) {
-      const fresh = await tokens.refresh();
-      if (fresh) res = await send(fresh);
+      const fresh = await own(tokens.refresh());
+      if (fresh) res = await own(send(fresh));
     }
   } catch {
     throw new ApiError(0, "SESSION_UNAVAILABLE", "The server did not respond. Check that the server is running, then retry.", true);

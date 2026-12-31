@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { api, ApiError, setTokenSource, type Profile, type TokenPair } from "../services/api";
+import { api, ApiError, sameSession, setTokenSource, type Profile, type TokenPair } from "../services/api";
 import { useDraft } from "./draft";
 import { useTheme } from "./theme";
 
@@ -33,22 +33,27 @@ export const useAuth = create<AuthState>((set, get) => {
   const refresh = (): Promise<string | null> => {
     const stored = localStorage.getItem(REFRESH_KEY);
     if (!stored) return Promise.resolve(null);
-    refreshing ??= api
+    const same = sameSession(); // a late answer must not touch the sign-in of the next person
+    if (refreshing) return refreshing;
+    const mine: Promise<string | null> = api
       .refresh(stored)
       .then((pair) => {
+        if (!same()) return null;
         localStorage.setItem(REFRESH_KEY, pair.refresh_token);
         set({ accessToken: pair.access_token });
         return pair.access_token;
       })
       .catch(() => {
+        if (!same()) return null;
         localStorage.removeItem(REFRESH_KEY);
         set({ accessToken: null, profile: null, status: "signed_out" });
         return null;
       })
       .finally(() => {
-        refreshing = null;
+        if (refreshing === mine) refreshing = null;
       });
-    return refreshing;
+    refreshing = mine;
+    return mine;
   };
 
   setTokenSource({ access: () => get().accessToken, refresh });
@@ -82,6 +87,7 @@ export const useAuth = create<AuthState>((set, get) => {
       localStorage.removeItem(REFRESH_KEY);
       useTheme.getState().forUser(null);
       useDraft.getState().clear();
+      refreshing = null;
       set({ accessToken: null, profile: null, status: "signed_out" });
     },
   };

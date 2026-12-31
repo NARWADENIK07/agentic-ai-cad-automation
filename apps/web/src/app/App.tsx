@@ -17,6 +17,7 @@ import { JobPage, JobsPage } from "../features/workspace/Jobs";
 import { ProjectPage, ProjectsPage } from "../features/workspace/Projects";
 import { SettingsPage } from "../features/workspace/Settings";
 import { useAuth } from "../stores/auth";
+import "../stores/next-person";
 
 function RequireAuth() {
   const status = useAuth((s) => s.status);

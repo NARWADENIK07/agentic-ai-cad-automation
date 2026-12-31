@@ -63,6 +63,8 @@ interface ChatState {
   retry: () => Promise<void>;
   open: (conversationId: string) => Promise<void>;
   reset: () => void;
+  /** The person has left: nothing of the chats stays here. */
+  forget: () => void;
   /** What is known about `recents`: nothing is said about chats before the server has answered. */
   recentsState: "loading" | "ready" | "failed";
   refreshRecents: () => Promise<void>;
@@ -530,6 +532,12 @@ const known = get().items.find((i) => i.kind === "user" && i.drawing?.id === v.d
       useArtifacts.getState().clear();
       useAttachment.getState().clear();
       set({ ...initial, projectId: get().projectId });
+    },
+
+    forget: () => {
+      get().reset();
+      projectLookup = projectMaking = null; // their answers are dropped, so the next person must not wait for them
+      set(useChat.getInitialState());
     },
   };
 });
