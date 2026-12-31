@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Phase | 4 Interface |
-| Status | In progress. Session 1 of 5 is in `main` since 2026-12-30 at `4f68399` (pull request 21, tag `F59-session-1-done`). Session 2 is in `main` since 2026-12-30 at `923fbcb` (pull request 23, tag `F59-session-2-done`). Session 3 is built and the owner approved its pictures in chat on 2026-12-30; both browser tests on real FreeCAD passed on `3eb183e`; it is in `main` since 2026-12-30 at `b8c5cf8` (pull request 24, tag `F59-session-3-done`). F13-JOB-500 is fixed and in `main` since 2026-12-31 at `2ba17fd` (pull request 25, tag `F13-JOB-500-done`). Session 4 started on 2026-12-31: the owner approved its plan in chat (D-101); done on 2026-12-31 in `e31af1e`; the owner approved its pictures in chat on 2026-12-31; both browser tests on real FreeCAD passed on `e31af1e`; it is in `main` since 2026-12-31 at `de61e2a` (pull request 26, tag `F59-session-4-done`). Session 5, the last one, started on 2026-12-31: the owner approved its plan in chat (D-102) |
+| Status | **Done on 2026-12-31, all five sessions; session 5 is not in `main` yet.** Closing summary: section 8. Session 1 of 5 is in `main` since 2026-12-30 at `4f68399` (pull request 21, tag `F59-session-1-done`). Session 2 is in `main` since 2026-12-30 at `923fbcb` (pull request 23, tag `F59-session-2-done`). Session 3 is built and the owner approved its pictures in chat on 2026-12-30; both browser tests on real FreeCAD passed on `3eb183e`; it is in `main` since 2026-12-30 at `b8c5cf8` (pull request 24, tag `F59-session-3-done`). F13-JOB-500 is fixed and in `main` since 2026-12-31 at `2ba17fd` (pull request 25, tag `F13-JOB-500-done`). Session 4 started on 2026-12-31: the owner approved its plan in chat (D-101); done on 2026-12-31 in `e31af1e`; the owner approved its pictures in chat on 2026-12-31; both browser tests on real FreeCAD passed on `e31af1e`; it is in `main` since 2026-12-31 at `de61e2a` (pull request 26, tag `F59-session-4-done`). Session 5, the last one, started on 2026-12-31: the owner approved its plan in chat (D-102); done on 2026-12-31 in `c4c0944` and `d611cd7`; the owner approved its pictures in chat on 2026-12-31; all tests on real FreeCAD without a window passed on `d611cd7`; it is not in `main` yet |
 | Depends on | F15, F16, F17, F18, F20, F27, F33, F34, F35, F36, F57, F58 |
 | Spec depth | detailed |
 | Branch | session 1: `feature/F59-session-1`, from `main` at `ad8fdab`; session 2: `feature/F59-session-2`, from `main` at `2ec0b81`; session 3: `feature/F59-session-3`, from `main` at `923fbcb`; session 4: `feature/F59-session-4`, from `main` at `2ba17fd`; session 5: `feature/F59-session-5`, from `main` at `de61e2a`; this plan was written on `docs/F59-USER-INTERFACE-plan` |
@@ -99,6 +99,8 @@ Some pictures change more than once: the project pages in sessions 1 and 3, the 
 - **Screens:** settings (6 tabs), sign-in, create account (`features/auth/`), the status strip and the "Cannot reach the server" page of the desktop window (`apps/desktop/window.py`).
 - **Tests expected to change:** the 3 pictures and the 4 desktop references; `e2e/desktop-parity.spec.ts`, `tests/desktop/`.
 - **Risks:** the main desktop test needs a real FreeCAD, which the owner starts. The installer and the pairing screen belong to F51 and stay out.
+- **Built on 2026-12-31:** five tabs, with the technical parts under Advanced (D-102). Two extra fixes: the new batch page and the sidebar. A new consent text for cloud models, with its evidence in `tests/api/test_cloud_text.py`. F59-NEXT-PERSON is a commit of its own (`d611cd7`) that can be reverted alone.
+- **Checked on real FreeCAD on 2026-12-31,** by the owner on this machine, on commit `d611cd7`: the two browser tests, plate drawing (1 passed, 22 s) and scanned drawing (1 passed, 13 s); the desktop flagship (1 passed, 6 s); the other tests without a window in 17 parts (673 passed, 1 known skip); no changed files, database unchanged. Not verified for F59: PostgreSQL, Windows and the FreeCAD window tests. Details: `PROGRESS.md`, Work in progress.
 
 ## 4. Known facts
 
@@ -109,9 +111,9 @@ Some pictures change more than once: the project pages in sessions 1 and 3, the 
 - **The tolerance stays unchanged.** A green picture test is therefore no proof that a small change is right or that a picture is current.
 - **The owner looks at every new picture personally before any baseline is updated.**
 - **The session asks the owner before updating any baseline,** every time, and names the files.
-- `login-dark-1280.png` does not show the sign-in page. It is the same file, byte for byte, as `shell-dark-1280.png`: the test is still signed in when it opens `/login`. So no compared browser picture shows the sign-in page; only the desktop references do.
+- `login-dark-1280.png` shows the sign-in page since session 5. Before, it was the same file, byte for byte, as `shell-dark-1280.png`, because the test was still signed in when it opened `/login`. Now the test never signs in, and it checks the address, the heading and the password field before it takes the picture.
 - `e2e/desktop-parity.spec.ts` wrote over its 4 tracked pictures at every run of `npm run e2e` (F37-PARITY-BASELINE). Since session 1 a normal run leaves them alone; only `CADSTUDIO_UPDATE_PARITY=1` writes them, and only with the owner's yes.
-- There are 108 compared pictures (73 before session 3, 76 after it, 14 new in session 4, 18 new in session 5) and 4 desktop references. These have none: sign-in and create account in the browser tests, the drawing values card, the answer card, the lists of workflows and batches, the new batch page, the import dialog, wizard steps 1, 2, 3 and 6, the settings tabs except Appearance, and the status strip and error page of the desktop window.
+- There are 108 compared pictures (73 before session 3, 76 after it, 14 new in session 4, 18 new in session 5) and 4 desktop references. These have none: the drawing values card, the answer card, the lists of workflows and batches, the new batch page, the import dialog, wizard steps 1, 2, 3 and 6, and the status strip and error page of the desktop window.
 - The two `jobs` pictures showed how long a waiting job had run until now, so they differed a little at every run. Since session 3 the clock stands still in these tests.
 - The build map copies 8 of the pictures; its test fails when they are stale. `python scripts/gen_build_map.py` renews them.
 
@@ -145,14 +147,34 @@ The first six were seen in the code at `1fa1e15`; the two for session 2 were fou
 
 **Each session**
 
-- [ ] Its scope is built and its faults of section 5 are mended
-- [ ] Rule 3 is checked by a test wherever something was folded
-- [ ] Type check, unit and browser tests pass; the Python tests without FreeCAD pass
-- [ ] The owner has looked at every new picture and has said yes before a baseline was updated
-- [ ] No server file changed; no database changed
-- [ ] `DESIGN_SYSTEM.md`, CODEMAP, PROGRESS and the build map are up to date
+- [x] Its scope is built and its faults of section 5 are mended
+- [x] Rule 3 is checked by a test wherever something was folded
+- [x] Type check, unit and browser tests pass; the Python tests without FreeCAD pass
+- [x] The owner has looked at every new picture and has said yes before a baseline was updated
+- [x] No server file changed; no database changed
+- [x] `DESIGN_SYSTEM.md`, CODEMAP, PROGRESS and the build map are up to date
 
 **The feature**
 
-- [ ] All five sessions are done and the walk of session 5 found no dead end
-- [ ] The full test run has passed, with the parts that need FreeCAD started by the owner
+- [x] All five sessions are done and the walk of session 5 found no dead end
+- [x] The full test run has passed, with the parts that need FreeCAD started by the owner. The FreeCAD window tests, PostgreSQL and Windows are not part of it; they are not verified
+
+## 8. Closing summary (2026-12-31)
+
+All five sessions are done. Every screen, function, color variable and font stayed; the screens have fewer and plainer words, clearer places and no dead end that the final walk could find.
+
+| Session | What people get | In `main` |
+|---|---|---|
+| 1 Frame, navigation, home | Clearer navigation, a real way to the STEP import, no project made silently | `4f68399` |
+| 2 Chat and result panel | Plain cards, "Result" instead of "Artifacts", unsent text is kept, "Not measured" readable on a phone | `923fbcb` |
+| 3 Projects, documents, jobs, activity | Jobs named by their request and linked to the conversation, the current revision first, events in words | `b8c5cf8` |
+| 4 Drawings, knowledge, workflows, batches | Plain names for warnings and checks, limits in sight, every assumed value ticked before a run | `de61e2a` |
+| 5 Settings, sign-in, desktop, final check | Five settings tabs, honest sentences about where request text goes, a new consent text, nothing of the last person after a sign-out in the places that are tested | not yet |
+
+- **Tests, simulated CAD:** web unit tests 269 before F59, 554 now; browser tests 156 before, 276 now. All passed on this machine.
+- **Pictures:** 108 compared pictures (73 before session 3) and 4 desktop references. The owner looked at every new one before it was written. No tolerance changed.
+- **Limits kept:** the five sessions changed no server file, database, contract or dependency.
+- **Real FreeCAD:** both browser tests passed in every session. The desktop flagship and the other tests without a window ran in session 5 only, on `d611cd7`: all passed, 1 known skip.
+- **Not verified:** PostgreSQL, Windows and the FreeCAD window tests.
+- **Still open** (rows in `PROGRESS.md`, Open issues): medium: F59-CONTRAST, F59-CONSENT-TEXT-VERSION (before others use the app with cloud models), F59-SKETCH-VALUES. Small or low: F59-SIGNIN-FLASH, F59-CODES-LEFT, F59-TOAST-LEFT, F59-LAST-PROJECT, F16-RELOAD-SIGNOUT, F16-ANSWERED-CARD, F13-LIST-500. Two technical texts are only listed in Work in progress there: the busy-port notice and the preview mesh sentence.
+- **Later features:** a "Save as workflow" button needs a mapping of parameters. A batch cannot mark default values without a server change.

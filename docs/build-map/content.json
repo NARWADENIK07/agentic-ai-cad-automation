@@ -338,7 +338,7 @@
     },
     "F59": {
       "name": "Simpler screens",
-      "text": "Plain words, clearer navigation and no dead ends, with the look of today. Four of five small sessions are done, and each passed both browser tests on real FreeCAD. The first four are in main; the fifth is in progress. Not tested on PostgreSQL, on Windows or in the FreeCAD window.",
+      "text": "Plain words, clearer navigation and no dead ends, with the look of today. All five small sessions are done, and each passed both browser tests on real FreeCAD; the fifth also passed the other FreeCAD tests without a window. The first four are in main, the fifth is not yet. Not tested on PostgreSQL, on Windows or in the FreeCAD window.",
       "size": "L"
     }
   },
