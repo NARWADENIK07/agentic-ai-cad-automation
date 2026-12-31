@@ -6,6 +6,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from agent_core.drafting import PartDraft
 from agent_core.eval.metrics import Call, Outcome
 from agent_core.eval.suites import Case, Value
 from agent_core.graph import AgentDeps, AgentResult, build_graph, start_request
@@ -25,7 +26,7 @@ from llm_gateway import (
     worst_case_usage,
 )
 
-_SCHEMAS = {s.__name__: s for s in (IntentClassification, ExtractionResult)}
+_SCHEMAS = {s.__name__: s for s in (IntentClassification, ExtractionResult, PartDraft)}
 _IDS = {
     "user_id": "usr_eval",
     "project_id": "proj_eval",

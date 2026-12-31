@@ -13,6 +13,8 @@ from agent_core.drafting.vocabulary import HOLES, ROUND
 from cad_engine.schemas.threads import COARSE_THREADS, nominal_diameter
 
 KEYWAY_ANGLE = 270.0  # degrees: the negative Y axis, where the XZ plane looks
+# On these faces of a hollow part "from the edges" may mean the outside or the inside edges.
+EDGES_UNCLEAR = ("inside_floor", "front", "back", "left", "right")
 _EPS = 1e-6
 Point = tuple[float, float]
 
@@ -132,7 +134,11 @@ class Part:
         (x0, x1), (y0, y1) = area
         if kind == "corner_holes":
             e = self.get(feature, "edge_distance")
-            return None if e is None else [(x, y) for y in (y0 + e, y1 - e) for x in (x0 + e, x1 - e)]  # fmt: skip
+            ends = self._walls(feature, side)
+            if e is None or ends is None:
+                return None
+            (left, right), (low, high) = ends
+            return [(x, y) for y in (y0 + low + e, y1 - high - e) for x in (x0 + left + e, x1 - right - e)]  # fmt: skip
         if self.round and kind == "hole_circle":
             how = "center"
         x, y, angle = (self.get(feature, k) for k in ("x", "y", "angle"))
@@ -140,10 +146,10 @@ class Part:
         if how == "center":
             center = middle
         elif how == "from_corner" and x is not None and y is not None:
-            walls = self._corner_walls(feature, side)
+            walls = self._walls(feature, side)
             if walls is None:
                 return None
-            center = (x0 + walls[0] + x, y0 + walls[1] + y)
+            center = (x0 + walls[0][0] + x, y0 + walls[1][0] + y)
         elif how == "from_center" and x is not None and y is not None:
             center = (middle[0] + x, middle[1] + y)
         elif how == "from_center" and x is not None and angle is not None:
@@ -161,17 +167,25 @@ class Part:
             start = 0.0
         return [_turned(center, d / 2, start + 360 * i / n) for i in range(int(n))]
 
-    def _corner_walls(self, feature: str, side: str | None) -> Point | None:
-        """How far the corner that is meant lies inside the outer one; None while that is not known."""
+    def _walls(self, feature: str, side: str | None) -> tuple[Point, Point] | None:
+        """How far the edges that are meant lie inside the outer ones, at both ends of both directions of the face.
+
+        None while that is not known. An open side has no wall.
+        """
         if self.shell is None:
-            return 0.0, 0.0
-        which, t = self.choice(feature, "corner"), self.get(self.shell, "thickness")
-        open_ = self.choice(self.shell, "open_side")
+            return (0.0, 0.0), (0.0, 0.0)
+        which = self.choice(feature, "corner")
+        if self.types[feature] == "corner_holes" and which is None and side not in EDGES_UNCLEAR:  # fmt: skip
+            which = "outside"
+        t, open_ = self.get(self.shell, "thickness"), self.choice(self.shell, "open_side")  # fmt: skip
         if which is None or t is None or open_ is None or side is None:
             return None
         across = 2 if side == "inside_floor" else _SIDE[side][0]
-        # The low end of an axis has no wall when the part is open there.
-        a, b = [0.0 if which == "outside" or _SIDE[open_] == (i, True) else t for i in range(3) if i != across]  # fmt: skip
+
+        def wall(axis: int, low: bool) -> float:
+            return 0.0 if which == "outside" or _SIDE[open_] == (axis, low) else t
+
+        a, b = [(wall(i, True), wall(i, False)) for i in range(3) if i != across]
         return a, b
 
     def circle(self, feature: str) -> float | None:

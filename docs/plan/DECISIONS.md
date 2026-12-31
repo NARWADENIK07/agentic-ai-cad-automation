@@ -2399,3 +2399,22 @@ Status: **accepted by the owner, approved in chat on 2026-12-31** · Date: 2026-
 - The plan card names the place that was chosen: "Convention: keyway on the negative Y axis". It has no tick, and the evaluation does not count it as an invented value.
 - **If any of these conditions fails, the position is asked,** for example with two keyways or with a stated position. A stated angle of a keyway is asked too, unlike the stated start angle of a bolt circle: on a round shaft there is nothing that it could be measured from.
 - **The four bosses of the enclosure** are four separate `boss` features. The feature types of point 2 do not change.
+
+**Clarification for step 2: how the first measurement is made.** Status: **accepted by the owner, approved in chat on 2026-12-31.** The full plan is part C of the feature file. The six answers of the owner:
+1. **"N mm from the edges"** for corner holes of a hollow part is asked like "from the corner", with the same question (outside or inside), on the inside floor and the four inside walls. It is not asked for holes from the underside or the top.
+2. **The project's 40 held-out requests are run in step 2,** after Stop A, as one sitting of three runs for each model that the owner names.
+3. **The freeze is wider than the prompt:** the prompt file, the finished prompt text, `agent_core/drafting/`, the number reader, the scoring code, both request sets, the model digests and the settings. The builder reads only counts of the 40.
+4. **The right part is found by calculation in step 2.** FreeCAD measures it in step 5 only.
+5. **One prompt for both models, at most six versions.** Both thinking modes of `qwen3:14b` are tried once on the practice set and the better one is frozen. This is a setting, not a version, and it is recorded.
+6. **Limits, for the measurement only:** 180 s per request, context 16,384, 4,096 output tokens, 90 minutes per run of 30 and 120 minutes per run of 40.
+
+**What this changes** (B8, B9 and B11 of the feature file):
+- The held-out requests were planned for step 5 only. Now the 40 are run in step 2, and step 5 still runs all 60.
+- If anything frozen has changed by step 5, its report calls the 40 a second look.
+- The owner's 20 stay the only fully independent requests. They are not run in step 2.
+- The target does not change. It needs the 30 complete requests of all 60, so step 5 decides it.
+
+**If the frozen prompt fails the target,** nothing is released, and the same 40 are not used again as if they were new. The owner chooses:
+- **(a)** a cloud measurement, with its own yes;
+- **(b)** a new prompt, with new held-out requests written first; the old 40 are then reported as already seen;
+- **(c)** new shapes stay refused, as in point 6 of the nine answers.

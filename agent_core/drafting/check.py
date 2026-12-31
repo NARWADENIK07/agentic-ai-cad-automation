@@ -10,8 +10,8 @@ import re
 from dataclasses import dataclass, field, replace
 
 from agent_core.drafting.format import PartDraft
-from agent_core.drafting.geometry import Part
-from agent_core.drafting.source import Request, Written, clean, fits
+from agent_core.drafting.geometry import EDGES_UNCLEAR, Part
+from agent_core.drafting.source import Request, Written, clean, fits, fits_leg
 from agent_core.drafting.vocabulary import (
     BASES,
     CHOICES,
@@ -24,6 +24,7 @@ from agent_core.drafting.vocabulary import (
     name_of,
     options,
     sentence,
+    words_key,
 )
 from agent_core.requirements.numbers import (
     NUMBER_WORDS,
@@ -63,6 +64,7 @@ _THIN = re.compile(r"\b(?:thin|thinner|small|smaller|narrow|narrower)\b")
 _THICK = re.compile(r"\b(?:thick|thicker|large|larger|big|bigger|wide|wider)\b")
 _LOW = re.compile(r"\b(?:first|left|bottom|lower)\b")
 _HIGH = re.compile(r"\b(?:last|right|top|upper)\b")
+_HOLLOW = re.compile(r"\b(?:hollow\w*|walls?|open|shell|wall thickness)\b")
 LEAVE_OUT = "leave it out"
 
 
@@ -246,6 +248,8 @@ def _values(
             drop(name, "not_in_request", v.quote)
             continue
         at = [i for i in at if fits(types[v.feature], v.key, text.numbers[i], text)]
+        if next(iter(types.values())) == "angle":
+            at = [i for i in at if fits_leg(v.key, text.numbers[i], text)]
         if not at:
             drop(name, "other_meaning", v.quote)
             continue
@@ -347,10 +351,18 @@ def _choices(
             result = _end_meant(clean(c.quote or ""), types, values) if spans else None
         else:
             allowed = options(types[c.feature], c.key, types)
-            result = meant(c.key, clean(c.quote or ""), allowed) if spans else None
+            result = (
+                meant(words_key(types[c.feature], c.key), clean(c.quote or ""), allowed)
+                if spans
+                else None
+            )
             before = text.text[max(0, spans[0][0] - 12) : spans[0][0]] if spans else ""
             if re.search(r"(?:\bnot|\bno|n't)(?: \w+)?\s*$", before):
                 result = None
+        if c.key == "sizes" and not _HOLLOW.search(text.text):
+            result = (
+                None  # an "outside diameter" alone says nothing about a hollow part
+            )
         if c.key != "thread" and result != choice:
             result = None
         if result is None or found.get(name, result) != result:
@@ -523,6 +535,8 @@ class _Asking:
             self.spread(f)
         if kind == "corner_holes":
             self.need(f, "edge_distance")
+            if "shell" in self.types.values() and self.choices.get(f"{f}.on") in EDGES_UNCLEAR:  # fmt: skip
+                self.need(f, "corner")
         else:
             self.position(f)
         self.extent(f)
@@ -725,7 +739,7 @@ def _read(type_: str, key: str, types: dict[str, str], raw: str) -> Value | str 
         return words.upper() if words.upper() in COARSE_THREADS else None
     allowed = options(type_, key, types)
     plain = words.replace(" ", "_").replace("-", "_")
-    return plain if plain in allowed else meant(key, words, allowed)
+    return plain if plain in allowed else meant(words_key(type_, key), words, allowed)
 
 
 def apply_answers(check: DraftCheck, answers: dict[str, str]) -> DraftCheck:

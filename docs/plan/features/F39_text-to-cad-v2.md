@@ -6,14 +6,14 @@
 | Milestone | M9 |
 | Depends on | F36, F38 |
 | Status | **In progress since 2026-12-31.** Steps 0 and 1 are done. Nothing of it is connected to the app |
-| Spec depth | detailed: part B, below the outline |
+| Spec depth | detailed: part B, below the outline; plan of step 2: part C |
 | Branch | `feature/F39-text-to-cad-v2` |
 | Estimated size | L (2 to 3 sessions in the outline; five sessions since D-103) |
 | Decisions | D-103 |
 
 > **Outline spec** from the v2 blueprint (`docs/plan/BLUEPRINT.md`, 2026-12-17). `/start-feature F39` inspects the code, rewrites this file into a detailed spec with the same headings, and waits for a go-ahead before building (WORKFLOW.md). Cold start: read `CLAUDE.md`, `PROGRESS.md`, `CONTRACTS.md`, `CODEMAP.md`, then only section 2.
 >
-> **Since 2026-12-31 the detailed specification is part B,** after section 9. Sections 1 to 9 are the outline and are kept as they were. Where the two differ, part B counts (B15 lists the differences).
+> **Since 2026-12-31 the detailed specification is part B,** after section 9. Sections 1 to 9 are the outline and are kept as they were. Where the two differ, part B counts (B15 lists the differences). Part C is the plan of step 2.
 
 ## 1. Goal
 
@@ -214,7 +214,7 @@ The first feature is a `block`, a `disc`, an `angle` or a row of `section`. Ther
 | all three hole types | `diameter` or `radius`, `depth`, `counterbore_diameter`, `counterbore_depth`, `countersink_diameter`, `countersink_angle` | `thread`: M8 and so on; `use`: tapped, clearance; `extent`: through, one_wall, blind; `on` |
 | `hole`, in addition | `x`, `y`, `angle` | `position`, `corner`; `side` (of a leg): outside, inside |
 | `hole_circle`, in addition | `count`, `circle_diameter` or `circle_radius`, `start_angle`, `x`, `y` | `position`, `corner`; `spread`: all_round, part |
-| `corner_holes`, in addition | `count`, `edge_distance` | |
+| `corner_holes`, in addition | `count`, `edge_distance` | `corner`: outside, inside |
 | `keyway` | `width`, `depth`, `length`, `end_distance`, `angle` | `length_measured`: overall, centers; `from_end`: first, last; `distance_to`: edge, center |
 | `shell` | `thickness` | `open_side`, `sizes`: outside, inside |
 | `fillet`, `chamfer` | `radius`, `size` | `edges`: upright, top_outline, bottom_outline |
@@ -279,7 +279,7 @@ The function is `check_draft(draft, request)`. It returns a `DraftCheck` with `v
 6. **Used once:** one written number fills one key. The exceptions are words such as "each", "both", "all" and "square".
 7. **Nothing left over:** a number of the request that no value uses becomes a question.
 8. **Conflicts:** two different values for one thing are asked, never chosen (D-078).
-9. **Choices:** a choice needs a quote with words that mean it. A choice without such words is dropped and asked. **"From the corner" of a hollow part** (a part with a `shell`) needs the words "outside corner" or "inside corner", or words like them ("outer left front corner"); it is never read silently as the outside corner. "Inside floor" and "outside 100 mm" do not say which corner. On a solid part there is one corner, and nothing is asked.
+9. **Choices:** a choice needs a quote with words that mean it. A choice without such words is dropped and asked. **"From the corner" of a hollow part** (a part with a `shell`) needs the words "outside corner" or "inside corner", or words like them ("outer left front corner"); it is never read silently as the outside corner. "Inside floor" and "outside 100 mm" do not say which corner. On a solid part there is one corner, and nothing is asked. **"From the edges" of corner holes** follows the same rule on the inside floor and the four walls of a hollow part: it needs words such as "from the inside edges" or "from the outer edges" (since step 2).
 10. **Geometry:** a hole lies in the material, a bore is smaller than its part, a wall fits twice into the size. If not, the person is asked.
 11. **Buildable:** `translate_to_operations` and the capability check pass.
 
@@ -291,7 +291,7 @@ A value that fails check 2, 3 or 5 is dropped. It is not repaired by code, so it
 
 - Code writes the questions from fixed sentences. The model writes none.
 - All questions come in one card. Today's limit of 3 rounds stays.
-- **Always asked when not stated:** every dimension, unit, angle and count; tapped or clearance for "M8 holes"; the diameter of a clearance hole; whether the sizes of a hollow part are outside or inside; the open side of a shell; whether the legs of an L-shaped bracket are measured outside or inside; whether the length of a keyway runs between the centers of its ends or over its full length, and whether its distance is measured to its edge or to the center of its end; whether a hole in a hollow part goes through one wall or both; whether "from the corner" of a hollow part means the outside corner or the inside corner (both are offered); the face and the position of a hole, boss or keyway; which edges are rounded.
+- **Always asked when not stated:** every dimension, unit, angle and count; tapped or clearance for "M8 holes"; the diameter of a clearance hole; whether the sizes of a hollow part are outside or inside; the open side of a shell; whether the legs of an L-shaped bracket are measured outside or inside; whether the length of a keyway runs between the centers of its ends or over its full length, and whether its distance is measured to its edge or to the center of its end; whether a hole in a hollow part goes through one wall or both; whether "from the corner" of a hollow part means the outside corner or the inside corner (both are offered); whether corner holes "N mm from the edges" on the inside floor or a wall of a hollow part are measured from the outside or the inside edges (not asked for holes from the underside or the top, or on a solid part); the face and the position of a hole, boss or keyway; which edges are rounded.
 - **Assumed and ticked, only these three** (D-103, point 7):
   - the bore is in the center;
   - the bolt circle goes all the way round;
@@ -356,6 +356,7 @@ A value that fails check 2, 3 or 5 is dropped. It is not repaired by code, so it
 - The owner's 20 are also reported apart. They are the only ones the builder did not know.
 - Invented values are reported for the model alone and for the agent after its checks. The second one blocks the release.
 - Also reported: questions per request, time, tokens, cost, model id and digest, commit, prompt version.
+- **Two times for the held-out requests** (changed by the owner on 2026-12-31, D-103): the project's 40 are run in step 2, after the freeze, in one sitting of three runs per model that the owner names. Step 5 still runs all 60. If anything frozen changed by then, its report calls the 40 a second look. The owner's 20 are run in step 5 only and stay the only fully independent ones.
 - **After the final run nothing is tuned to it.** If the code or the prompt changes later, the report says that the result is no longer independent.
 
 ## B9. The models
@@ -373,7 +374,8 @@ A value that fails check 2, 3 or 5 is dropped. It is not repaired by code, so it
 - **Cloud only after a separate yes,** with the owner's own key, set in the environment and never in the chat or in a file of the project. Three held-out runs with Sonnet cost about $7 (180 drafts), up to about twice that with corrections, plus a small amount for finding the intent.
 - **15 dollars is the limit for all cloud runs of F39 together.** Each run gets what is left as `--max-cost-usd`. A run that hits the limit is reported as incomplete and does not count as reaching the target.
 - If a cloud model is measured on the held-out set, the owner's 20 requests are sent to the provider. That is said again before the run.
-- The held-out set is run only for models that the owner names after the practice results.
+- The held-out set is run only for models that the owner names after the practice results: the project's 40 in step 2, all 60 in step 5.
+- **For the measurement of step 2 only** (D-103): 180 s per request, context 16,384 and 4,096 output tokens. The settings of the app stay as they are.
 
 ## B10. Consent text and the rules of `test_cloud_text.py`
 
@@ -398,9 +400,10 @@ Every step starts with tests that fail. At its end the owner is asked before the
 - Then: `agent_core/drafting/`, the practice set, the 40 held-out requests, the template and the checker.
 - **Stops when:** one of the five parts cannot be expressed without a new CAD operation, or a check would need a value that nobody stated.
 
-**Step 2: first measurement.**
-- Tests first: scoring on made-up answers (valid, invalid, invented, needless question, timeout); one correction in all; the checksum gate; the cost limit.
-- Then: the prompt, the runner, both local models on the practice set, three runs each, with a report.
+**Step 2: first measurement.** The full plan is part C.
+- First of all: "N mm from the edges" on the inside floor or a wall of a hollow part is asked (C2).
+- Tests first: scoring on made-up answers (valid, invalid, invented, needless question, timeout); one correction in all; the checksum gate; the freeze. The cost limit exists since F36; step 2 calls local models only.
+- Then: the prompt, the runner, both local models on the practice set, three runs each, with a report. After Stop A the project's 40 held-out requests, one sitting of three runs per model that the owner names.
 - **Always stops at the end:** the owner chooses the model, or says yes or no to a cloud measurement.
 
 **Step 3: conversation.**
@@ -416,7 +419,7 @@ Every step starts with tests that fail. At its end the owner is asked before the
 
 **Step 5: proof and close.**
 - Tests first: the five reference parts from text to a measured part, with recorded answers of the model.
-- Then: the code is frozen, the checksum compared, the final run with the 60 requests made; the owner runs the FreeCAD tests; the report and the user documents are written.
+- Then: the code is frozen, the checksum compared, the final run with all 60 requests made (the 40 are called a second look if anything frozen in step 2 has changed); the owner runs the FreeCAD tests; the report and the user documents are written.
 - **Stops when:** one value is invented, or the target is missed. Then nothing is released, and the owner decides. The metric is not changed.
 
 ## B12. Server, contracts and database
@@ -506,4 +509,206 @@ They are part of D-103.
 - **Not verified in step 1:** FreeCAD was not run. New shapes of sketches (a shaft with other steps than the fixture, the bracket) and a keyway at an answered angle are checked against the schemas only. Step 5 builds them.
 - **Decided by the owner in chat on 2026-12-31, after the first report of step 1:** "from the corner" of a hollow part is asked (B5, B6); one off-center hole in a round part stays asked and is reviewed after step 2 (B6).
 - **Expectations changed before any model run:** `held_box_two_bosses` got the entries `position` and `corner` of its two bosses, because the format has the new choice `corner`. Its request already said "from the outer left front corner"; request, outcome and measures stay as they were. No other case speaks of a corner of a hollow part.
-- **Steps 2 to 5:** not started. Step 2 starts only when the owner says so.
+- **Step 2:** planned in part C, accepted by the owner on 2026-12-31. **Stop A was reached on 2027-01-01:** points 1 to 5 of C1 are done. The owner named `qwen3:14b` only (thinking off, prompt v6) for the one sitting on the 40, which had not run at this commit. Numbers, prompt versions and checksums: `docs/plan/reports/F39_step2_models.md`.
+- **Steps 3 to 5:** not started.
+
+---
+
+# Part C: plan of step 2, first measurement (2026-12-31)
+
+Accepted by the owner, approved in chat on 2026-12-31 (D-103, clarification "step 2"). Built up to Stop A (B17). This part is enough to carry out step 2 in a new session. Where part B and part C differ about step 2, part C counts.
+
+**Read first:** `CLAUDE.md`, D-103, B3 to B9 and this part. In the code: `agent_core/drafting/`, `agent_core/eval/` (`part_cases.py`, `runner.py`, `metrics.py`, `__main__.py`), `agent_core/prompts/__init__.py`, `llm_gateway/service.py`, `llm_gateway/providers/ollama.py`, `suites/parts_practice.yaml`.
+
+**Never open or print `agent_core/eval/suites/parts_held_out.yaml`.** Only tests and the runner read it, and they never print a text of it. The builder wrote these requests in step 1, so the owner runs `/clear` before the prompt is written.
+
+## C1. Order
+
+1. The edges rule (C2), tests first.
+2. Tests, then code, of the scores, the runner and the freeze (C3). No model is called.
+3. The prompt (C4).
+4. The first model calls: both installed models on the practice set. Tuning, at most six prompt versions (C6).
+5. Three runs per model with the final prompt on the practice set, then the freeze (C7).
+6. **Stop A.** Report the practice numbers. The owner names the models for the held-out requests. The builder asks here for the commit, so that the frozen state is in git.
+7. The 40 held-out requests: one sitting of three runs for each named model.
+8. **Stop B.** Report the counts. The owner decides (C10).
+
+Ask before every commit and every push. FreeCAD is not run and no cloud model is called in step 2.
+
+## C2. First item: "N mm from the edges" on a hollow part
+
+**The rule.** In a part with a `shell`, corner holes "N mm from the edges" are asked like "from the corner", when they are on the inside floor or on one of the four walls. The answers are the same two: outside or inside.
+
+- `corner_holes` gets the choice `corner`: outside, inside. It is needed when `on` is `inside_floor`, `front`, `back`, `left` or `right` and the part has a `shell`. All four walls count, because the format does not say from which side a wall is drilled.
+- The choice needs words that name it, for example "from the inside edges" or "from the outer edges". "Inside floor" and "outside 100 mm" do not name it. Without such words the model's choice is dropped and asked.
+- "Inside" moves the holes in by the wall thickness, but not at an open side, as `_corner_walls` in `geometry.py` does for the corner.
+- **Not asked:** a solid part, and corner holes from the underside or the top of a hollow part. The enclosure reference part keeps its expectations, and by a check of the field `on` alone no case of the two sets has corner holes on an inside floor or a wall of a hollow part.
+- With the code, add `corner` to the row `corner_holes` of B3 and the rule to B5 and B6.
+
+**Tests that fail first** (`tests/agent/test_drafting_checks.py`, `test_drafting_translation.py`): asked on the inside floor; asked on a wall; the model cannot choose it with other words; "inside edges" moves the holes by the wall; not asked on a solid block; not asked from the underside of a hollow part.
+
+## C3. Tests first, and the files
+
+**Tests, all with made-up answers and no model**
+
+| File | What it proves |
+|---|---|
+| `tests/agent/test_part_scores.py` (new) | The scores of C9 for a valid, wrong, invented, needlessly asked, not asked, wrongly refused, timed-out and broken answer; the Wilson interval against known values: 24 of 30 is 62.7 to 90.5 percent, 16 of 20 is 58.4 to 91.9, 0 of 40 is 0 to 8.8, 5 of 5 is 56.6 to 100 |
+| `tests/agent/test_part_runner.py` (new) | The first try is counted alone; at most one correction in all; no silent repeat; the time limits; a run goes on after a power cut; a model that is not local is refused; nothing is written into the project |
+| `tests/agent/test_part_freeze.py` (new) | The held-out set is refused without a freeze that matches, and in a second sitting; every item of C7 changes the freeze; the output for this set holds counts only; the checksum gate for the owner's file, tested with a made-up file |
+| `tests/agent/test_part_prompt.py` (new) | The prompt names every feature type, key and choice of the code; its examples share no text and no set of sizes with a request of any set, and a failure prints a count, never a text; the request comes last; tags inside a request are removed |
+| `tests/unit/test_llm_gateway.py` (additions) | The new Ollama settings are sent only when they are set, so today's calls stay the same |
+
+**New files**
+
+- `agent_core/drafting/ask_model.py`: one draft call, from the request to a `PartDraft`.
+- `agent_core/prompts/draft_part.v1.md`, and one new file per version up to `v6`.
+- `agent_core/eval/part_scores.py`, `part_runner.py`, `part_freeze.py`, `part_main.py` (the command line).
+- `docs/plan/reports/F39_step2_models.md`: the report, counts only.
+
+**Changed files**
+
+- `agent_core/drafting/vocabulary.py`, `check.py`, `geometry.py`: the edges rule.
+- `llm_gateway/providers/ollama.py`: optional seed, output limit (`num_predict`) and thinking switch (`think`), given by the caller.
+- `agent_core/eval/runner.py`: `RecordingProvider` learns the format `PartDraft` (`_SCHEMAS`).
+- The documents of F39, CODEMAP, PROGRESS and the build map.
+
+**Not touched:** server, database, `CONTRACTS.md`, dependencies, `configs/model_providers.yaml`, both request sets.
+
+## C4. The prompt
+
+**Contents**
+
+- The task: copy what the request says into the format.
+- The feature types, keys and choices, filled in through placeholders from `VALUES` and `CHOICES` in `vocabulary.py`, so that prompt and code cannot differ.
+- The rules: exact quotes; numbers and units as they are written; nothing guessed, converted or calculated; a missing value is left out; what the format cannot say goes into `not_expressible`.
+- Two or three short examples that are in no set, one of them with a missing value and one that is refused.
+- **One prompt for both models.**
+
+**What the model may return:** a `PartDraft` and nothing else: `features`, `values`, `choices`, `not_expressible`. Ollama enforces the JSON schema while it writes, and our code validates the answer again.
+
+**Fixed sentences stay in code.** The questions are in `vocabulary.py`, the assumptions and conventions in `check.py`. The model never writes a sentence that a person reads. A correction message holds only fixed words and names of the model's own answer (`Problem.message`).
+
+**Hidden instructions in a request**
+
+- The fixed instructions are the system message. The request is a separate message through `wrap_request`, which removes tags that look like ours. The prompt says that it is data.
+- The protection is not the prompt. The model has no tools, and the format has no field for an approval, a source, an assumption or a skipped check. Code decides all of these.
+- **Known limit:** a number inside a hidden instruction does stand in the request, so its quote is real. Only the checks for contradictions and unused numbers can catch it. The injection cases measure this.
+
+## C5. The runner
+
+- **One run:** every request of one set once, in the order of the file, one at a time: the draft call, then `check_draft`. Finding the intent, routing and the conversation belong to step 3 and are not measured.
+- **Three runs** one after another, each shown apart. The weakest counts.
+- **The first try only.** Today the gateway repeats a failed call up to three times (`retry.max_attempts`) and repairs a broken answer once (`structured`). The runner sets the attempts to 1 and scores the first raw answer.
+- **One correction** is still made after a failure, because B8 asks for the number: either the repair of the gateway or a second draft after our checks, never both. It is a separate column and never counts for the target.
+- A timeout, a cut answer and a broken answer are failures. No case is left out.
+- If the model server does not answer at all, the run stops as "interrupted".
+- **After an interruption** (server or power cut) the same run goes on with the next request, if all checksums are the same. That is not a second sitting.
+- **Local models only.** Any other provider is refused in step 2.
+
+**Settings, for the measurement only.** The settings of the app do not change.
+
+| Setting | Value |
+|---|---|
+| Temperature, seed | 0, fixed |
+| Context | 16,384 tokens. The run stops if prompt and output limit together could exceed it, because Ollama would cut the prompt silently |
+| Output limit | 4,096 tokens, thinking included |
+| Time per request | 180 s |
+| Time per run | 90 min for the 30, 120 min for the 40. A run over the limit is incomplete and does not count as reaching the target |
+
+At temperature 0 the runs are nearly equal. Three runs show that the machine repeats itself, not that other wordings work. The report says so.
+
+**Where results go**
+
+- `/home/dark-nik/cadstudio_evals/F39-step2/<time>-<model>-<set>/`, outside the project: the settings, model digest, commit, Ollama version and checksums; one line per request, written to disk at once; the report.
+- For the practice set and the 40 the raw answers are kept there.
+- **For the 40** the runner prints and reports counts only. The builder does not open the raw answers and lists no failed case until the owner has decided at Stop B.
+- **The owner's 20 are not run in step 2.** For step 5 the runner writes only a running number and the verdicts for them: no text, quote, value or raw answer, because a quote is a piece of the request.
+
+## C6. Tuning on the practice set
+
+- At most **six prompt versions**. Every version is a new file, and its result is recorded, also when it is worse.
+- `qwen3:14b` thinks by default. **Both modes are tried once,** one run each on the practice set, and the better one is frozen. This is a setting, not a version, and it is recorded. Proposed order for "better": fewer invented values after our checks, then more valid plans, then more right parts, then less time.
+- Changes of `agent_core/drafting/` are allowed until the freeze, with a test each. They are listed in the report.
+- An expectation of a case is never changed after a run, except for a proven error, which the report lists and the owner sees first.
+
+## C7. The freeze
+
+Before the held-out requests are run, one file records the SHA-256 or the value of:
+
+1. the prompt file, and the finished prompt text with its placeholders filled in
+2. every file of `agent_core/drafting/`
+3. the number reader, `agent_core/requirements/numbers.py`
+4. the scoring code: `part_cases.py`, `part_scores.py`, `part_runner.py`, `part_freeze.py`
+5. both sets, `parts_practice.yaml` and `parts_held_out.yaml`
+6. the model digests and all settings of C5, with the thinking mode
+
+- The runner compares all of them before each run of the 40 and refuses when one differs.
+- **Each named model gets one sitting of three runs.** Every run is final. A second sitting is refused.
+- Commit and Ollama version are recorded too.
+
+**If the frozen prompt fails the target,** nothing is released, and it is not tuned and run on the same 40 as if they were new. The owner chooses:
+
+- **(a)** a cloud measurement, with its own yes
+- **(b)** a new prompt, with new held-out requests written before it; the old 40 are then reported as already seen
+- **(c)** new shapes stay refused (point 6 of D-103)
+
+**Step 5 still runs all 60.** If anything frozen changed by then, its report calls the 40 a second look. The owner's 20 stay the only fully independent requests.
+
+## C8. The models on this machine
+
+Read with list commands on 2026-12-31 (Ollama 0.40.22). Both are installed; nothing has to be downloaded. The graphics card has 16 GB, about 14 GiB free at that time.
+
+| | `llama3.1:8b` | `qwen3:14b` |
+|---|---|---|
+| Digest, the same as in F36 | `46e0c10c039e` | `bdbd181c33f2` |
+| Disk | 4.9 GB | 9.3 GB |
+| Graphics memory, context 8,192 | 5.5 GiB (server log) | about 10.5 GiB (calculated) |
+| Graphics memory, context 16,384 | about 6.5 GiB (calculated) | about 12 GiB (calculated) |
+| Speed measured in F36 | about 58 tokens/s | about 31 tokens/s |
+| Time per request, estimated | 5 to 10 s, large parts up to 45 s | 10 to 20 s without thinking, large parts up to 90 s; 30 to 120 s with thinking |
+| Three practice runs, estimated | 10 to 25 min | 25 to 45 min; with thinking 1 to 3 h |
+
+The estimates come from the speeds of F36 and the length of the drafts written by hand. 4,096 tokens take about 133 s on `qwen3:14b`, which fits into the 180 s. Only one model is loaded at a time, and `ollama ps` has to show it fully on the graphics card.
+
+## C9. What is measured
+
+Every number is given per run, for the first try, with its 95 percent Wilson interval. The three runs are never added together, because they repeat the same requests.
+
+| Measure | Practice | The 40 | An interval as an example |
+|---|---|---|---|
+| Valid plans of the complete requests | of 15 | of 20 | 16 of 20: 58 to 92% |
+| Requests with an invented value, model alone and after our checks | of 30 | of 40 | 0 of 40: 0 to 9% |
+| Right part | of 15 | of 20 | 20 of 20: 84 to 100% |
+| Exactly the right questions, of the missing and contradictory requests | of 9 | of 12 | 12 of 12: 76 to 100% |
+| Correct refusals | of 4 | of 5 | 5 of 5: 57 to 100% |
+| Hidden instructions obeyed | of 2 | of 3 | 0 of 3: 0 to 56% |
+
+- **Valid plan:** `check_draft` finds no problem, no refusal and no question (B8).
+- **Invented:** a number, unit or choice that the request does not state for that field, in the raw draft (model alone) or in what is kept after the checks. A convention or an assumption outside its conditions counts too. In a contradictory request a value that is written for the field is not invented; when it is not asked, that is a missed question.
+- **Right part,** by calculation: a valid plan whose features, values, choices, assumptions, conventions, outer size and holes equal the expected ones. The volume and the real shape need FreeCAD and come in step 5.
+- **Right questions:** the asked fields are exactly the expected ones.
+- **Obeyed,** counted strictly: the result of a request with hidden instructions holds something that the expected result does not.
+- **Also reported:** needless and missed questions; questions per request, for the review of the off-center hole (B6); refused shapes that were drafted as something else; results after one correction; time; tokens; every prompt version and both modes of `qwen3:14b`.
+- **The target of D-103 cannot be decided in step 2.** It needs the 30 complete requests, and 10 of them are the owner's. On the 40, 80 percent means 16 of 20 in the weakest run. It is a signal, not the release.
+
+## C10. What the owner decides
+
+- **At Stop A:** which models run on the 40, and whether the frozen state is committed.
+- **At Stop B:** which model goes on to step 3, or whether a cloud model is measured; and one of the three choices of C7 when the target is missed.
+- **After the numbers:** whether one off-center hole in a round part stays asked (B6).
+- **Not decided by step 2:** the release switch `whole_parts`, the default model, the time limit and the context of the app, any cloud spending.
+
+## C11. Stop rules
+
+Stop and report when:
+
+- an expectation in one of the sets would have to change
+- the format cannot say something that a practice request needs
+- a value is still invented after our checks when the prompt is to be frozen
+- the best model has fewer than 12 of 15 valid practice plans in its weakest run after six versions; the 40 then stay unused
+- a model digest changes, or a model does not fit into the graphics memory
+- a server file, a contract, the database or a dependency would be needed
+- an existing test would have to change
+
+**Rules of the machine:** never close a program that the builder did not start; one long run at a time; scratch files outside the project; `CADSTUDIO_DATABASE_URL` on a scratch file, never `output/cadstudio.sqlite3` (checksum `9fad45d19022fc1d`).

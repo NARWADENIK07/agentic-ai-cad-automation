@@ -198,6 +198,44 @@ def test_ollama_request_and_response_shape():
     assert seen["body"]["messages"] == [{"role": "user", "content": "make a plate"}]
 
 
+def _sent_by_ollama(**settings) -> dict:
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.update(json.loads(request.content))
+        return httpx.Response(200, json={"message": {"content": "hi"}})
+
+    provider = OllamaProvider(
+        model="m",
+        transport=httpx.MockTransport(handler),
+        context_size=4096,
+        **settings,
+    )
+    provider.chat(USER)
+    return seen
+
+
+def test_ollama_sends_what_it_always_sent_when_nothing_is_set():
+    assert _sent_by_ollama() == {
+        "model": "m",
+        "messages": [{"role": "user", "content": "make a plate"}],
+        "stream": False,
+        "options": {"temperature": 0.0, "num_ctx": 4096},
+    }
+
+
+@pytest.mark.parametrize("think", [True, False])
+def test_ollama_sends_seed_output_limit_and_thinking_when_they_are_set(think):
+    sent = _sent_by_ollama(seed=0, max_output_tokens=4096, think=think)
+    assert sent["options"] == {
+        "temperature": 0.0,
+        "num_ctx": 4096,
+        "seed": 0,
+        "num_predict": 4096,
+    }
+    assert sent["think"] is think
+
+
 @pytest.mark.parametrize("status", [429, 500, 503])
 def test_ollama_transient_http_status_is_retryable(status):
     calls = []

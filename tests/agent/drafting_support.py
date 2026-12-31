@@ -253,6 +253,45 @@ PLAIN_FLANGE = Part(
 )
 
 
+# ---- corner holes "N mm from the edges" (step 2) --------------------------------------------
+def from_the_edges(face: str, words: str = "from the edges", *, hollow: bool = True) -> Part:  # fmt: skip
+    """Four holes on ``face`` (the words of the request) of a box. 10 mm from the edges on every face."""
+    on = {
+        "in the inside floor": "inside_floor",
+        "from the underside": "bottom",
+        "from the top": "top",
+    }
+    go = " go" if face.startswith("from") else ""
+    side = on.get(face) or face.removeprefix("through the ").removesuffix(" wall")
+    walls = ", open at the top, walls 2 mm thick" if hollow else ""
+    request = (
+        f"Box, outside 100 mm long, 60 mm wide and 40 mm high{walls}. "
+        f"Four 5 mm holes{go} {face}, 10 mm {words}."
+    )
+    answer = draft(
+        f"base:block{' case:shell' if hollow else ''} h:corner_holes",
+        [
+            v("base.length", 100, "100 mm long"),
+            v("base.width", 60, "60 mm wide"),
+            v("base.height", 40, "40 mm high"),
+            v("h.count", 4, "Four 5 mm holes", None),
+            v("h.diameter", 5, "5 mm holes"),
+            v("h.edge_distance", 10, f"10 mm {words}"),
+        ],
+        [c("h.on", side, face)],
+    )
+    if hollow:
+        answer = plus(
+            answer,
+            v("case.thickness", 2, "walls 2 mm thick"),
+            c("case.open_side", "top", "open at the top"),
+            c("case.sizes", "outside", "outside 100 mm long"),
+        )
+        if "wall" in face:
+            answer = plus(answer, c("h.extent", "one_wall", face))
+    return Part(request, answer)
+
+
 # ---- parts without a fixture: CAD-IR 0.3 written by hand ----------------------------------
 def _mm(value: float) -> dict[str, Any]:
     return {"value": value, "unit": "mm"}

@@ -61,7 +61,7 @@ CHOICES: dict[str, dict[str, tuple[str, ...]]] = {
         "corner": ("outside", "inside"),
         "spread": ("all_round", "part"),
     },
-    "corner_holes": _BORE_CHOICES,
+    "corner_holes": {**_BORE_CHOICES, "corner": ("outside", "inside")},
     "keyway": {
         "length_measured": ("overall", "centers"),
         "from_end": ("first", "last"),
@@ -142,6 +142,11 @@ _WORDS: dict[str, dict[str, str]] = {
         "outside": r"\b(?:outside|outer|external)\b(?: \w+){0,3} corner\b|\bcorner of the (?:outside|outer)\b",
         "inside": r"\b(?:inside|inner|internal)\b(?: \w+){0,3} corner\b|\bcorner of the (?:inside|inner)\b",
     },
+    # For "10 mm from the edges" of a hollow part. "Inside floor" does not name the edges, "10 mm inside the edges" neither.
+    "edge_corner": {
+        "outside": r"\b(?:outside|outer|external)(?: (?!the\b)\w+)? edges?\b|\bedges? of the (?:outside|outer)\b",
+        "inside": r"\b(?:inside|inner|internal)(?: (?!the\b)\w+)? edges?\b|\bedges? of the (?:inside|inner)\b",
+    },
     "edges": {
         "upright": r"\b(?:upright|vertical)\b",
         "top_outline": r"\btop\b",
@@ -162,6 +167,11 @@ _TAKES = {
 }
 _NOT = re.compile(r"\b(?:not|no|never|without|closed|cannot)\b|n't\b")
 _OFF_CENTER = re.compile(rf"\boff[ -]{_CENTER}|\beccentric\b")
+
+
+def words_key(type_: str, key: str) -> str:
+    """Whose words count for a choice: "corner" of corner holes is named by the edges."""
+    return "edge_corner" if (type_, key) == ("corner_holes", "corner") else key
 
 
 def meant(key: str, words: str, allowed: tuple[str, ...]) -> str | None:
@@ -217,6 +227,7 @@ _ASK = {
     "use": "Is {name} tapped (with a thread) or a clearance hole for a screw?",
     "extent": "How deep is {name}: right through, through one wall, or blind?",
     "position": "Where is {name}?",
+    "corner_holes.corner": "Are {name} measured from the outside edges or the inside edges of the hollow part?",
     "corner": "Is {name} measured from the outside corner or the inside corner of the hollow part?",
     "on": "On which face is {name}?",
     "side": "From which side of the leg is {name} made, outside or inside?",

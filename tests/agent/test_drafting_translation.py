@@ -21,6 +21,7 @@ from drafting_support import (
     check,
     draft,
     drafting,
+    from_the_edges,
     holes_of,
     plus,
     spacer_by_hand,
@@ -314,3 +315,27 @@ def test_an_inside_corner_at_an_open_side_has_no_wall():
         c("h.corner", "inside", "from the inside corner"),
     )
     assert built(part_ir(Part(request, answer)))[-1][7] == ((32, 12),)
+
+
+# ---- F39 step 2: "N mm from the edges" of a hollow part ------------------------------------------------------
+@pytest.mark.parametrize(
+    ("face", "outside", "inside"),
+    [
+        ("in the inside floor", ((10, 10), (90, 50)), ((12, 12), (88, 48))),
+        # Open at the top: a wall has a wall beside it at both ends and below it, and none above it.
+        ("through the front wall", ((10, 10), (90, 30)), ((12, 12), (88, 30))),
+        ("through the left wall", ((10, 10), (50, 30)), ((12, 12), (48, 30))),
+    ],
+)  # fmt: skip
+def test_the_inside_edges_move_the_corner_holes_by_the_wall(face, outside, inside):
+    result = check(*from_the_edges(face))
+    for answer, ((x0, y0), (x1, y1)) in {"outside": outside, "inside": inside, "the inside edges": inside}.items():  # fmt: skip
+        ir = drafting().to_part_ir(result, {"h.corner": answer}, name="part")
+        assert set(built(ir)[-1][7]) == {(x0, y0), (x1, y0), (x0, y1), (x1, y1)}
+
+
+def test_the_underside_and_a_solid_block_keep_the_outside_edges():
+    for part in (from_the_edges("from the underside"), from_the_edges("from the top", hollow=False)):  # fmt: skip
+        result = check(*part)
+        ir = drafting().to_part_ir(result, {q.field: "through" for q in result.questions}, name="part")  # fmt: skip
+        assert set(built(ir)[-1][7]) == {(10, 10), (90, 10), (10, 50), (90, 50)}

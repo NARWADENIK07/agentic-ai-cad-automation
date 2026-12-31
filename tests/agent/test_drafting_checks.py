@@ -25,6 +25,7 @@ from drafting_support import (
     check,
     draft,
     drafting,
+    from_the_edges,
     plus,
     reasons,
     swap,
@@ -778,3 +779,71 @@ def test_from_the_corner_of_a_solid_part_is_not_asked():
     )
     result = check(request, answer)
     assert not result.questions and not result.problems
+
+
+# ---- F39 step 2: "N mm from the edges" of a hollow part is asked in the same way ----------------------------
+WALLS = [f"through the {side} wall" for side in ("front", "back", "left", "right")]
+
+
+@pytest.mark.parametrize("face", ["in the inside floor", *WALLS])
+def test_from_the_edges_inside_a_hollow_part_is_asked_with_both_edges(face):
+    result = check(*from_the_edges(face))
+    assert asked(result) == {"h.corner"} and not result.problems
+    (question,) = result.questions
+    assert question.choices == ("outside", "inside")
+    assert "outside edges" in question.question and "inside edges" in question.question
+
+
+@pytest.mark.parametrize(
+    "quote", ["10 mm from the edges", "in the inside floor", "outside 100 mm long", "in the inside floor, 10 mm from the edges", None]
+)  # fmt: skip
+def test_the_model_cannot_choose_the_edges_with_other_words(quote):
+    request, answer = from_the_edges("in the inside floor")
+    for choice in ("outside", "inside"):
+        result = check(request, plus(answer, c("h.corner", choice, quote)))
+        assert "h.corner" in asked(result) and "h.corner" not in result.choices
+
+
+@pytest.mark.parametrize(
+    ("words", "choice"), [("from the inside edges", "inside"), ("from the inner edges", "inside"), ("from the outer edges", "outside"), ("from the outside edges", "outside")]
+)  # fmt: skip
+def test_words_that_name_the_edges_are_used(words, choice):
+    request, answer = from_the_edges("in the inside floor", words)
+    result = check(request, plus(answer, c("h.corner", choice, words)))
+    assert not result.questions and result.choices["h.corner"] == choice
+    other = {"inside": "outside", "outside": "inside"}[choice]
+    wrong = check(request, plus(answer, c("h.corner", other, words)))
+    assert asked(wrong) == {"h.corner"}
+
+
+@pytest.mark.parametrize("face", ["from the underside", "from the top"])
+def test_from_the_edges_of_a_solid_block_is_not_asked(face):
+    result = check(*from_the_edges(face, hollow=False))
+    assert not result.questions and not result.problems
+
+
+def test_from_the_edges_from_the_underside_of_a_hollow_part_is_not_asked():
+    result = check(*from_the_edges("from the underside"))
+    assert "h.corner" not in asked(result) and not result.problems
+
+
+# ---- found with the practice set in step 2 -----------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("name", "number", "quote"), [("h1.x", 15, "15 mm from the side"), ("h1.y", 20, "20 mm from its end")]
+)  # fmt: skip
+def test_the_end_and_the_side_of_a_leg_cannot_change_places(name, number, quote):
+    """A hole in a leg: x is measured from the free end, y from the side."""
+    other = {"h1.x": "h1.y", "h1.y": "h1.x"}[name]
+    answer = without(changed(BRACKET.draft, name, number=number, quote=quote), other)
+    result = check(BRACKET.request, answer)
+    is_unknown(result, name)
+    assert reasons(result, name) == {"other_meaning"} and other in asked(result)
+
+
+def test_an_outside_diameter_does_not_make_a_part_hollow():
+    """A model added a shell to a spacer. "Outside" counts for its sizes only when the request speaks of a hollow part."""
+    request = swap(SPACER.request, "20 mm in diameter", "outside diameter 20 mm")
+    answer = changed(SPACER.draft, "base.diameter", quote="outside diameter 20 mm")
+    answer = plus(answer, c("s.sizes", "outside", "outside diameter 20 mm"), features="s:shell")  # fmt: skip
+    result = check(request, answer)
+    assert "s.sizes" not in result.choices and "s.sizes" in asked(result)

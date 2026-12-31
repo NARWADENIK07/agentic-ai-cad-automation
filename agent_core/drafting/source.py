@@ -238,3 +238,17 @@ def fits(type_: str, key: str, number: Written, request: Request) -> bool:
     if wanted and wanted not in found:
         return False
     return found <= set(allowed.split())
+
+
+_END = re.compile(r"\bfrom\b.*\b(?:end|tip)\b")
+_SIDE = re.compile(r"\bfrom\b.*\bside\b")
+
+
+def fits_leg(key: str, number: Written, request: Request) -> bool:
+    """A hole in a leg of a bracket: ``x`` is measured from the free end, ``y`` from the side."""
+    if key not in ("x", "y") or number.role:
+        return True
+    rest = request.text[number.end : number.sentence[1]]
+    cut = re.search(r"[,;]|\band\b|\d", rest)
+    words = rest[: cut.start()] if cut else rest
+    return not (_SIDE if key == "x" else _END).search(words)

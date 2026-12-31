@@ -47,9 +47,16 @@ class OllamaProvider:
         context_size: int = 8192,
         provider_id: str = "ollama",
         transport: httpx.BaseTransport | None = None,
+        seed: int | None = None,
+        max_output_tokens: int | None = None,
+        think: bool | None = None,
     ) -> None:
+        """``seed``, ``max_output_tokens`` (thinking included) and ``think`` are sent only when they are set (F39)."""
         self._base_url = base_url.rstrip("/")
         self._transport = transport
+        self._think = think
+        extra = {"seed": seed, "num_predict": max_output_tokens}
+        self._options = {k: v for k, v in extra.items() if v is not None}
         self._info = ModelInfo(
             provider_id=provider_id,
             model_id=model,
@@ -73,8 +80,14 @@ class OllamaProvider:
             "model": self._info.model_id,
             "messages": [_wire(m) for m in messages],
             "stream": False,
-            "options": {"temperature": temperature, "num_ctx": self._info.context_size},
+            "options": {
+                "temperature": temperature,
+                "num_ctx": self._info.context_size,
+                **self._options,
+            },
         }
+        if self._think is not None:
+            body["think"] = self._think
         if json_schema is not None:
             body["format"] = json_schema
         try:
