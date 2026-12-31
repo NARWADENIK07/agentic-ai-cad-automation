@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Phase | 4 Interface |
-| Status | In progress. Session 1 of 5 is in `main` since 2026-12-30 at `4f68399` (pull request 21, tag `F59-session-1-done`). Session 2 is in `main` since 2026-12-30 at `923fbcb` (pull request 23, tag `F59-session-2-done`). Session 3 is built and the owner approved its pictures in chat on 2026-12-30; both browser tests on real FreeCAD passed on `3eb183e`; it is in `main` since 2026-12-30 at `b8c5cf8` (pull request 24, tag `F59-session-3-done`). F13-JOB-500 is fixed and in `main` since 2026-12-31 at `2ba17fd` (pull request 25, tag `F13-JOB-500-done`). Session 4 started on 2026-12-31: the owner approved its plan in chat (D-101); built and committed on its branch on 2026-12-31, not pushed; the owner approved its pictures in chat on 2026-12-31 |
+| Status | In progress. Session 1 of 5 is in `main` since 2026-12-30 at `4f68399` (pull request 21, tag `F59-session-1-done`). Session 2 is in `main` since 2026-12-30 at `923fbcb` (pull request 23, tag `F59-session-2-done`). Session 3 is built and the owner approved its pictures in chat on 2026-12-30; both browser tests on real FreeCAD passed on `3eb183e`; it is in `main` since 2026-12-30 at `b8c5cf8` (pull request 24, tag `F59-session-3-done`). F13-JOB-500 is fixed and in `main` since 2026-12-31 at `2ba17fd` (pull request 25, tag `F13-JOB-500-done`). Session 4 started on 2026-12-31: the owner approved its plan in chat (D-101); done on 2026-12-31 in `e31af1e`; the owner approved its pictures in chat on 2026-12-31; both browser tests on real FreeCAD passed on `e31af1e`; it is not in `main` yet. Only session 5 remains; it is not started |
 | Depends on | F15, F16, F17, F18, F20, F27, F33, F34, F35, F36, F57, F58 |
 | Spec depth | detailed |
 | Branch | session 1: `feature/F59-session-1`, from `main` at `ad8fdab`; session 2: `feature/F59-session-2`, from `main` at `2ec0b81`; session 3: `feature/F59-session-3`, from `main` at `923fbcb`; session 4: `feature/F59-session-4`, from `main` at `2ba17fd`; this plan was written on `docs/F59-USER-INTERFACE-plan` |
@@ -91,6 +91,7 @@ Some pictures change more than once: the project pages in sessions 1 and 3, the 
 - **Names:** a check or a dimension with an id that the app does not know keeps its raw id visible.
 - **Exports:** what a format lacks is said only with the texts that the server sends, and nothing stronger is claimed than the tests establish.
 - **Changed behavior (D-101):** a blank workflow field is sent as blank and comes back as "Assumed". An automatic low-risk run with a blank field therefore asks for approval now. The pull request has to say so too.
+- **Checked on real FreeCAD on 2026-12-31,** by the owner on this machine, on commit `e31af1e`: the two browser tests, plate drawing (1 passed, 22 s) and scanned drawing (1 passed, 13 s); no changed files, database unchanged. Not verified for F59: PostgreSQL, Windows and the FreeCAD window tests. Details: `PROGRESS.md`, Work in progress.
 
 ### Session 5: settings, sign-in, desktop and the final check
 
