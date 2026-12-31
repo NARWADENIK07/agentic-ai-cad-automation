@@ -319,6 +319,14 @@ class RevisionLinkRepository(ScopedRepository[RevisionLink]):
 class JobRepository(ScopedRepository[ExecutionJob]):
     model = ExecutionJob
 
+    def for_request(self, request_id: str) -> list[ExecutionJob]:
+        """Every job of this request, however many other jobs the project has (F13-JOB-500)."""
+        return list(
+            self.session.scalars(
+                self._select().where(ExecutionJob.request_id == request_id)
+            )
+        )
+
     def unfinished(self) -> list[ExecutionJob]:
         """Jobs that are queued, running or paused."""
         return list(

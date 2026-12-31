@@ -107,12 +107,9 @@ class JobService:
         return self.store.get(job.id)
 
     def for_request(self, scope: Scope, request_id: str) -> ExecutionJob | None:
+        """The newest job of this request, or ``None``."""
         with self.runtime.session_factory() as session:
-            rows = [
-                r
-                for r in JobRepository(session, scope).list(limit=500)
-                if r.request_id == request_id
-            ]
+            rows = JobRepository(session, scope).for_request(request_id)
             return max(rows, key=lambda r: (r.created_at, r.id)) if rows else None
 
     # ---- reads ------------------------------------------------------------------------
