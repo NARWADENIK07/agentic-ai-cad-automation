@@ -130,7 +130,7 @@
     },
     "F13": {
       "name": "Background jobs",
-      "text": "Long CAD work runs in the background with live progress and cancel."
+      "text": "Long CAD work runs in the background with live progress and cancel. Answers and approvals also work in a project with more than 500 jobs; both browser tests on real FreeCAD passed with this fix."
     },
     "F14": {
       "name": "Logins and roles",
