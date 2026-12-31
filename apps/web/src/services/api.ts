@@ -76,7 +76,7 @@ export async function request<T>(
       if (fresh) res = await send(fresh);
     }
   } catch {
-    throw new ApiError(0, "SESSION_UNAVAILABLE", "The server did not respond. Check that the API is running, then retry.", true);
+    throw new ApiError(0, "SESSION_UNAVAILABLE", "The server did not respond. Check that the server is running, then retry.", true);
   }
   if (!res.ok) throw await toError(res);
   if (res.status === 204) return undefined as T;
@@ -111,7 +111,7 @@ export async function requestBytes(url: string): Promise<{ bytes: ArrayBuffer; h
       if (fresh) res = await send(fresh);
     }
   } catch {
-    throw new ApiError(0, "SESSION_UNAVAILABLE", "The server did not respond. Check that the API is running, then retry.", true);
+    throw new ApiError(0, "SESSION_UNAVAILABLE", "The server did not respond. Check that the server is running, then retry.", true);
   }
   if (!res.ok) throw await toError(res);
   return { bytes: await res.arrayBuffer(), headers: res.headers };
@@ -133,7 +133,7 @@ export async function requestText(method: "GET" | "POST", path: string, body?: u
       if (fresh) res = await send(fresh);
     }
   } catch {
-    throw new ApiError(0, "SESSION_UNAVAILABLE", "The server did not respond. Check that the API is running, then retry.", true);
+    throw new ApiError(0, "SESSION_UNAVAILABLE", "The server did not respond. Check that the server is running, then retry.", true);
   }
   if (!res.ok) throw await toError(res);
   return { text: await res.text(), headers: res.headers };
@@ -159,7 +159,7 @@ export async function requestUpload<T>(path: string, file: Blob, idempotencyKey?
       if (fresh) res = await send(fresh);
     }
   } catch {
-    throw new ApiError(0, "SESSION_UNAVAILABLE", "The server did not respond. Check that the API is running, then retry.", true);
+    throw new ApiError(0, "SESSION_UNAVAILABLE", "The server did not respond. Check that the server is running, then retry.", true);
   }
   if (!res.ok) throw await toError(res);
   return (await res.json()) as T;

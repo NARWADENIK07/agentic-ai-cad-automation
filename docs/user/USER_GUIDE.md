@@ -52,8 +52,10 @@ an engineer or above can delete them. Parts that were made from a deleted drawin
 **Settings → Model** (admin and owner). Without a change, a project uses the server's default model, and only if it is local.
 
 A cloud model needs all of this: you choose it by name; the person who runs the server allows cloud models in `configs/model_providers.yaml` and sets
-the key there; you tick that the request text may be sent to the provider; you set a daily budget. The text of requests and
-attached notes is sent. CAD files, drawings and images are not.
+the key there; you tick that the request text may be sent to the provider; you set a daily budget. The text of every request in
+the project is sent, also from other members and connected assistants, with every name and value in it. The web app and the server do not send
+answers to clarifying questions, earlier messages, CAD files, drawings, images, text read from drawings or passages from reference documents.
+The command-line tool is different: see [known limitations](KNOWN_LIMITATIONS.md#cloud-models-where-the-three-switches-do-not-apply).
 
 When the budget does not cover another call, requests stop with a message until 00:00 UTC. The app does not change to another
 model by itself. Reviewers, admins and owners see calls, tokens and estimated cost under **Usage**. The provider's invoice counts.

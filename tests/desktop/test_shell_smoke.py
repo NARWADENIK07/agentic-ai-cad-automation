@@ -17,7 +17,11 @@ pytest.importorskip(
     "PySide6.QtWebEngineWidgets", reason="PySide6 with QtWebEngine is not installed"
 )
 
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication, QPushButton  # noqa: E402
+from starlette.applications import Starlette  # noqa: E402
+from starlette.requests import Request  # noqa: E402
+from starlette.responses import JSONResponse  # noqa: E402
+from starlette.routing import Route  # noqa: E402
 
 from apps.desktop.gateway import GatewayServer  # noqa: E402
 from apps.desktop.settings import DesktopSettings  # noqa: E402
@@ -92,10 +96,57 @@ def test_window_opens_and_ui_loads(shell) -> None:  # noqa: ANN001
 
 
 def test_bridge_status_strip_is_visible(shell) -> None:  # noqa: ANN001
+    """No bridge is set up here. That says nothing about the CAD system of the server, so the strip must not deny it."""
     app, window, _ = shell
-    assert wait_for(app, lambda: "No CAD connected" in window.strip.text())
+    assert wait_for(app, lambda: window.model_text is None and window.server_ok)
+    assert "No CAD connected" not in window.strip.text()
+    assert "No CAD bridge is set up on this computer" in window.strip.text()
     assert window.strip.isVisibleTo(window)
     assert "Model:" in window.strip.text()
+
+
+def with_model(is_local: bool) -> Starlette:
+    """The stub server with the answer of ``GET /diagnostics`` in local mode, where no sign-in is needed."""
+
+    async def diagnostics(_request: Request) -> JSONResponse:
+        return JSONResponse(
+            {"status": "ok", "model": {"id": "m", "is_local": is_local}}
+        )
+
+    app = upstream_app()
+    app.router.routes.append(Route("/api/v1/diagnostics", diagnostics))
+    return app
+
+
+@pytest.mark.parametrize(
+    ("is_local", "expected"),
+    [
+        (
+            True,
+            "Server default model: request text goes to a model program on the server's computer",
+        ),
+        (False, "Server default model: request text goes to a cloud model provider"),
+    ],
+)
+def test_the_strip_says_where_the_default_model_runs(
+    qapp: QApplication, tmp_path: Path, is_local: bool, expected: str
+) -> None:
+    """Evidence: ``is_local`` is an address on the computer of the server (``is_loopback_url``,
+    llm_gateway/providers/ollama.py). The server may be another computer, and a project may use another model."""
+    with serve(with_model(is_local)) as upstream:
+        gateway = GatewayServer(make_dist(tmp_path / "dist"), upstream, 0)
+        info = gateway.start()
+        window = MainWindow(
+            DesktopSettings(server_url=upstream), info.origin, tmp_path / "home"
+        )
+        window.show()
+        try:
+            assert wait_for(qapp, lambda: window.model_text is not None)
+            assert expected in window.strip.text()
+            assert "this computer)" not in window.strip.text()
+        finally:
+            window.close()
+            gateway.stop()
 
 
 def test_page_can_call_the_channel_and_unlisted_calls_fail(shell) -> None:  # noqa: ANN001
@@ -134,7 +185,17 @@ def test_server_down_shows_the_error_panel(qapp: QApplication, tmp_path: Path) -
     window.show()
     try:
         assert wait_for(qapp, lambda: window.stack.currentWidget() is window.panel)
-        assert "did not answer" in window.error_text.text()
+        text = window.error_text.text()
+        assert "did not answer" in text
+        assert "http://127.0.0.1:9" in text
+        assert window.error_title.text() == "Cannot reach the server"
+        shown = (window.error_title, window.error_text)
+        assert all(label.isVisibleTo(window) for label in shown)
+        buttons = [
+            b for b in window.panel.findChildren(QPushButton) if b.isVisibleTo(window)
+        ]
+        assert [b.text() for b in buttons] == ["Retry", "Change server"]
+        assert "the address is right" in text
     finally:
         window.close()
         gateway.stop()
@@ -160,20 +221,32 @@ def test_port_notice_is_shown(qapp: QApplication, tmp_path: Path) -> None:
         gateway.stop()
 
 
-def test_strip_text_states() -> None:
-    assert "via bridge Office PC" in strip_text(
-        BridgeStatus(
-            state="online",
-            adapter_id="freecad",
-            cad_version="1.1.4",
-            device="Office PC",
-        ),
-        "Model: local",
+def test_strip_text_online() -> None:
+    online = BridgeStatus(
+        state="online", adapter_id="freecad", cad_version="1.1.4", device="Office PC"
     )
-    assert strip_text(BridgeStatus(state="offline"), None).startswith(
-        "No CAD connected (bridge offline)"
+    assert "via bridge Office PC" in strip_text(online, "Model: local")
+    assert "FreeCAD 1.1.4" in strip_text(online, "Model: local")
+
+
+@pytest.mark.parametrize(
+    ("state", "expected"),
+    [
+        ("connecting", "CAD bridge on this computer: connecting"),
+        ("offline", "CAD bridge on this computer: not running"),
+        ("unknown", "CAD bridge on this computer: status not known"),
+    ],
+)
+def test_strip_text_speaks_only_about_the_bridge(state: str, expected: str) -> None:
+    text = strip_text(BridgeStatus(state=state), None)
+    assert text.startswith(expected)
+    assert "No CAD connected" not in text
+
+
+def test_strip_text_keeps_an_unknown_cad_system() -> None:
+    assert "later_cad" in strip_text(
+        BridgeStatus(state="online", adapter_id="later_cad"), None
     )
-    assert "connecting" in strip_text(BridgeStatus(state="connecting"), None)
 
 
 def test_channel_object_declares_only_the_allowlisted_methods(shell) -> None:  # noqa: ANN001

@@ -110,13 +110,13 @@ test("settings tabs: axe in light and dark", async ({ page }) => {
     await page.addInitScript((t) => localStorage.setItem("cadstudio.theme", t), theme);
     await mockScreens(page);
     await page.goto("/settings");
-    for (const tab of ["CAD systems", "Model", "Diagnostics", "Organization"]) {
+    for (const tab of ["Model", "Assistants", "Organization", "Advanced"]) {
       await page.getByRole("tab", { name: tab }).click();
-      if (tab === "CAD systems") {
-        await page.getByRole("button", { name: "Check capabilities of mock" }).click();
+      if (tab === "Advanced") {
+        await page.getByRole("button", { name: "Check capabilities of Simulated CAD" }).click();
         await expect(page.getByTestId("caps-mock")).toBeVisible();
       }
-      if (tab === "Diagnostics") await expect(page.getByRole("table", { name: "Environment checks" })).toBeVisible();
+      if (tab === "Advanced") await expect(page.getByRole("table", { name: "Environment checks" })).toBeVisible();
       if (tab === "Organization") await expect(page.getByRole("table", { name: "Members" })).toBeVisible();
       const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
       expect(result.violations.map((v) => `${theme}/${tab} ${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);

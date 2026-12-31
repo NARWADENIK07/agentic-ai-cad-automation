@@ -22,9 +22,14 @@ export function Sidebar({ rail, onToggle, onNavigate }: { rail: boolean; onToggl
   const signOut = useAuth((s) => s.signOut);
   const { mode, setMode } = useTheme();
   const recents = useChat((c) => c.recents);
+  const recentsState = useChat((c) => c.recentsState);
   const { items: projects, loaded, currentId, load, select } = useProjects();
   const navigate = useNavigate();
   useEffect(() => void load(), [load]);
+  // Asked for here, so it does not matter which page is opened first. The chat page asks again when it opens.
+  useEffect(() => {
+    if (useChat.getState().recents.length === 0) void useChat.getState().refreshRecents();
+  }, []);
   const working = projects.find((p) => p.id === currentId);
 
   return (
@@ -79,7 +84,7 @@ export function Sidebar({ rail, onToggle, onNavigate }: { rail: boolean; onToggl
           <section aria-labelledby="sb-recents" data-recents tabIndex={-1}>
             <h2 id="sb-recents" className="sidebar__heading">{working ? `Recent chats in ${working.name}` : "Recent chats"}</h2>
             {recents.length === 0 ? (
-              <p className="sidebar__empty">No conversations yet.</p>
+              <p className="sidebar__empty">{recentsState === "ready" ? "No conversations yet." : recentsState === "failed" ? "The chats could not be loaded." : "Loading chats"}</p>
             ) : (
               <ul className="sidebar__list">
                 {recents.map((r) => (

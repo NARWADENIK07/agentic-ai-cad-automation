@@ -198,14 +198,14 @@ test("settings: theme, CAD systems, model privacy, diagnostics and members", asy
   await page.getByRole("radio", { name: "Dark" }).check();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
-  await page.getByRole("tab", { name: "CAD systems" }).click();
-  await page.getByRole("button", { name: "Check capabilities of mock" }).click();
+  await page.getByRole("tab", { name: "Advanced" }).click();
+  await page.getByRole("button", { name: "Check capabilities of Simulated CAD" }).click();
   await expect(page.getByTestId("caps-mock")).toContainText("export");
 
   await page.getByRole("tab", { name: "Model" }).click();
   await expect(page.getByTestId("model-info")).toContainText(/Local model|Cloud model/);
 
-  await page.getByRole("tab", { name: "Diagnostics" }).click();
+  await page.getByRole("tab", { name: "Advanced" }).click();
   await expect(page.getByRole("table", { name: "Environment checks" })).toBeVisible({ timeout: 30_000 });
 
   await page.getByRole("tab", { name: "Organization" }).click();

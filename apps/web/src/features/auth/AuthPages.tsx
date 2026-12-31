@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
+import { Details } from "../../components/ui/Details";
 import { Wordmark } from "../../components/shell/Sidebar";
 import { ApiError } from "../../services/api";
 import { useAuth } from "../../stores/auth";
@@ -17,6 +18,13 @@ function Field({ label, hint, ...input }: { label: string; hint?: string } & Rea
   );
 }
 
+/** The next step for the errors that a person can act on. The first sentence is the one of the server. */
+const NEXT: Record<string, string> = {
+  AUTHENTICATION_REQUIRED: "Check both, then try again.",
+  PERMISSION_DENIED: "Ask the person who runs the server.",
+  CONFLICT: "Sign in, or use another email.",
+};
+
 /** What happened and what to do next, from the C11 error (no apology, no vague wording). */
 function ErrorBox({ error }: { error: unknown }) {
   const e = error instanceof ApiError ? error : null;
@@ -27,7 +35,8 @@ function ErrorBox({ error }: { error: unknown }) {
   return (
     <div role="alert" className="auth__error">
       <strong>{message}</strong>
-      {e?.correlationId && <span className="mono">Reference {e.correlationId}</span>}
+      {e && NEXT[e.code] && <span>{NEXT[e.code]}</span>}
+      {e?.correlationId && <Details><span className="mono">Reference {e.correlationId}</span></Details>}
     </div>
   );
 }
@@ -38,6 +47,7 @@ function AuthLayout({ title, children }: { title: string; children: React.ReactN
       <Card className="auth__card">
         <Wordmark />
         <h1 className="auth__title">{title}</h1>
+        <p>Describe a part in plain words and get a CAD file.</p>
         {children}
       </Card>
     </main>
@@ -94,7 +104,7 @@ export function RegisterPage() {
   return (
     <AuthLayout title="Create your account">
       <form className="auth__form" onSubmit={submit}>
-        <Field label="Name" autoComplete="name" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
+        <Field label="Name" hint="The name is optional." autoComplete="name" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
         <Field label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <Field label="Password" type="password" autoComplete="new-password" required minLength={10} maxLength={256} hint="Use 10 to 256 characters." value={password} onChange={(e) => setPassword(e.target.value)} />
         {error != null && <ErrorBox error={error} />}

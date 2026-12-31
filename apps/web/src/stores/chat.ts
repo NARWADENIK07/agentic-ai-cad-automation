@@ -63,6 +63,8 @@ interface ChatState {
   retry: () => Promise<void>;
   open: (conversationId: string) => Promise<void>;
   reset: () => void;
+  /** What is known about `recents`: nothing is said about chats before the server has answered. */
+  recentsState: "loading" | "ready" | "failed";
   refreshRecents: () => Promise<void>;
   refreshLive: () => Promise<void>;
   setDrawLive: (on: boolean) => void;
@@ -344,6 +346,7 @@ const known = get().items.find((i) => i.kind === "user" && i.drawing?.id === v.d
   return {
     ...initial,
     recents: [],
+    recentsState: "loading",
     model: null,
     adapters: [],
     adapter: null,
@@ -379,12 +382,14 @@ const known = get().items.find((i) => i.kind === "user" && i.drawing?.id === v.d
     refreshRecents: async () => {
       try {
         const projectId = await findProject();
-        if (!projectId) return set({ recents: [] }); // no project yet: the first message makes it
+        if (!projectId) return set({ recents: [], recentsState: "ready" }); // no project yet: the first message makes it
         const seen = new Map<string, string>();
-        for (const r of [...(await chatApi.list(projectId))].sort((a, b) => b.created_at.localeCompare(a.created_at))) if (!seen.has(r.conversation_id)) seen.set(r.conversation_id, r.title || r.text);
-        set({ recents: [...seen].map(([conversationId, title]) => ({ conversationId, title })) });
+        const requests = await chatApi.list(projectId);
+        if (get().projectId !== projectId) return; // another project was chosen meanwhile
+        for (const r of [...requests].sort((a, b) => b.created_at.localeCompare(a.created_at))) if (!seen.has(r.conversation_id)) seen.set(r.conversation_id, r.title || r.text);
+        set({ recents: [...seen].map(([conversationId, title]) => ({ conversationId, title })), recentsState: "ready" });
       } catch {
-        /* the sidebar keeps its last list */
+        set({ recentsState: "failed" }); // the sidebar keeps its last list
       }
     },
 

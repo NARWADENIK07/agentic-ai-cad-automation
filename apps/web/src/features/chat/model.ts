@@ -234,7 +234,7 @@ export function dependsOn(step: PlanStep, steps: PlanStep[]): string[] {
 }
 
 /** The CAD system by name; one the app does not know keeps its id. */
-const ADAPTER_LABEL: Record<string, string> = { freecad: "FreeCAD", mock: "Simulated CAD" };
+const ADAPTER_LABEL: Record<string, string> = { freecad: "FreeCAD", freecad_live: "Open FreeCAD window", bridge: "CAD bridge on your computer", onshape: "Onshape", mock: "Simulated CAD" };
 export const adapterLabel = (id: string): string => ADAPTER_LABEL[id] ?? id;
 
 export const humanize = (s: string): string => s.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());

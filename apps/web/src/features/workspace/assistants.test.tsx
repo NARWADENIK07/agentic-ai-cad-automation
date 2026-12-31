@@ -46,6 +46,24 @@ describe("assistant tokens", () => {
     expect(hoisted.calls[0]).toEqual(["create", "x", "org_2"]);
   });
 
+  // Evidence: test_every_action_against_an_assistant_of_an_owner and test_expired_revoked_unknown_and_foreign, tests/security/test_assistant_tokens.py.
+  it("what a token may not do, who can use it and its state are readable without a click", async () => {
+    hoisted.rows = [row, { ...row, id: "ast_2", name: "Old", status: "expired" }];
+    show();
+    expect(await screen.findByText("Expired")).toBeVisible();
+    expect(screen.getByText("Active")).toBeVisible();
+    expect(screen.getByText(/Its token cannot approve/)).toBeVisible();
+    expect(screen.getByText(/Anyone who has a token can use it until it expires or you revoke it\./)).toBeVisible();
+  });
+
+  it("a new token and that it is shown only once are readable without a click", async () => {
+    show();
+    await userEvent.type(await screen.findByLabelText("Name of the assistant"), "Claude");
+    await userEvent.click(screen.getByRole("button", { name: "Create token" }));
+    expect(await screen.findByText("cas_once")).toBeVisible();
+    expect(screen.getByText(/it is shown only once/)).toBeVisible();
+  });
+
   it("offers no token in local mode", () => {
     useAuth.setState({ profile: profile("local") });
     show();

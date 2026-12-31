@@ -77,7 +77,9 @@ def distinct_colors(image: QImage) -> int:
 def test_shell_matches_chromium(path: str, theme: str, tmp_path: Path) -> None:
     reference = QImage(str(REFERENCES / f"{path}-{theme}-1280x800.png"))
     assert not reference.isNull(), (
-        "reference image missing: run `npx playwright test desktop-parity` in apps/web"
+        "reference image missing: with the owner's yes, run "
+        "`CADSTUDIO_UPDATE_PARITY=1 npx playwright test desktop-parity` in apps/web; "
+        "without the variable the test writes no reference"
     )
     app = QApplication.instance() or QApplication(["cadstudio-test"])
     with serve(upstream_app()) as upstream:

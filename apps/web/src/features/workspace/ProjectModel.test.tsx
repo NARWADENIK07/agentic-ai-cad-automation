@@ -69,6 +69,13 @@ describe("ProjectModel", () => {
     expect(screen.getByText(/switched off on this server/)).toBeInTheDocument();
   });
 
+  it("a model that the server no longer offers, and the money used, are readable without a click", async () => {
+    vi.spyOn(adminApi, "modelSettings").mockResolvedValue(settings({ effective: null, policy: { allow_external: true, provider: "gone", max_output_tokens: null, daily_budget_usd: 2 }, spent_today_usd: 0.5 }));
+    show("owner");
+    expect(await screen.findByText(/no longer offered by the server\. Choose another one\./)).toBeVisible();
+    expect(screen.getByText(/Used today: \$0\.5000 of \$2\.00/)).toBeVisible();
+  });
+
   it("gives no consent to a server default that is a cloud model", async () => {
     vi.spyOn(adminApi, "modelSettings").mockResolvedValue(settings({ server_default: { provider: "cloud", model: "cloud-1", is_local: false } }));
     show("owner");

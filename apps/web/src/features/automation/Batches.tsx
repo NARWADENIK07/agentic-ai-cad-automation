@@ -112,18 +112,19 @@ export function NewBatchPage() {
               {wf && checked && (
                 <>
                   <p className="muted">A blank field uses the default that it shows.</p>
-                  <table className="table" aria-label="Items">
+                  <table className={`table batch-items ${wf.parameters.length > 5 ? "batch-items--blocks" : ""}`} aria-label="Items">
                     <thead>
                       <tr><th scope="col">#</th>{wf.parameters.map((p) => <th scope="col" key={p.id}>{p.label}{p.unit ? ` (${p.unit})` : ""}</th>)}<th scope="col"><span className="sr-only">Remove</span></th></tr>
                     </thead>
                     <tbody>
                       {rows.map((row, i) => (
                         <tr key={i}>
-                          <th scope="row">{i + 1}</th>
+                          <th scope="row"><span className="batch-items__label">Item </span>{i + 1}</th>
                           {wf.parameters.map((p) => {
                             const err = asked ? checked.errors[i]?.[p.id] : undefined;
                             return (
                               <td key={p.id}>
+                                <span className="batch-items__label" aria-hidden="true">{p.label}{p.unit ? ` (${p.unit})` : ""}</span>
                                 <input className="input mono" aria-label={`${p.label}, item ${i + 1}`} inputMode="decimal" value={row[p.id] ?? ""} placeholder={p.default === null ? "" : String(p.default)} aria-invalid={err ? true : undefined} title={err} onChange={(e) => set(i, p.id, e.target.value)} />
                                 {err && <span className="muted" role="alert">{err}</span>}
                               </td>

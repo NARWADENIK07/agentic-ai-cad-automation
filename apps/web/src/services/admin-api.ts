@@ -154,6 +154,10 @@ export interface AdapterRow {
   id: string;
   default: boolean;
   known: boolean;
+  /** Only for systems that can be away: the open FreeCAD window, Onshape and the bridge. */
+  enabled?: boolean;
+  available?: boolean;
+  reason?: string;
 }
 
 export interface Health {

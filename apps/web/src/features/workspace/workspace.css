@@ -94,3 +94,28 @@ a.ui-button { display: inline-flex; align-items: center; justify-content: center
 .sidebar__section-link { font-weight: 400; }
 /* Chips on the page background sit on a white pill, so warning text keeps AA contrast (DESIGN_SYSTEM section 10). */
 .page .ui-chip:not(.ui-chip--selected) { background: var(--surface); }
+
+/* The items of a new batch: every value within the page. More than five values, or a narrow page: each item is a block of named fields. */
+.batch-items .input { width: 100%; min-width: 0; }
+.batch-items__label { display: none; }
+.batch-items--blocks thead { display: none; }
+.batch-items--blocks, .batch-items--blocks tbody { display: block; }
+.batch-items--blocks tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--space-3); align-items: end; padding: var(--space-3); border-bottom: 1px solid var(--border); }
+.batch-items--blocks tbody tr:last-child { border-bottom: 0; }
+.batch-items--blocks tbody th, .batch-items--blocks td { padding: 0; border: 0; min-width: 0; }
+.batch-items--blocks tbody th { grid-column: 1 / -1; }
+.batch-items--blocks .batch-items__label { display: inline; }
+.batch-items--blocks td .batch-items__label { display: block; margin-bottom: var(--space-1); }
+@media (max-width: 899px) {
+  .batch-items thead { display: none; }
+  .batch-items, .batch-items tbody { display: block; }
+  .batch-items tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--space-3); align-items: end; padding: var(--space-3); border-bottom: 1px solid var(--border); }
+  .batch-items tbody tr:last-child { border-bottom: 0; }
+  .batch-items tbody th, .batch-items td { padding: 0; border: 0; min-width: 0; }
+  .batch-items tbody th { grid-column: 1 / -1; }
+  .batch-items .batch-items__label { display: inline; }
+  .batch-items td .batch-items__label { display: block; margin-bottom: var(--space-1); }
+}
+/* A tab of the settings: air between its parts, more before a new section. */
+.settings { display: flex; flex-direction: column; gap: var(--space-4); }
+.settings > * + .section, .settings > * + section { margin-top: var(--space-3); }

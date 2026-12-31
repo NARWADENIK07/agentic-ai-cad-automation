@@ -91,15 +91,15 @@ function Tokens() {
           rows.length === 0 ? (
             <p className="muted">No assistant has access.</p>
           ) : (
-            <table className="table" aria-label="Assistant tokens">
+            <table className="table table--stack" aria-label="Assistant tokens">
               <thead><tr><th scope="col">Assistant</th><th scope="col">Status</th><th scope="col">Last used</th><th scope="col">Expires</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {rows.map((t) => (
                   <tr key={t.id}>
                     <th scope="row">{t.name}</th>
-                    <td><Chip tone={TONE[t.status]}>{LABEL[t.status]}</Chip></td>
-                    <td>{t.last_used_at ? formatWhen(t.last_used_at) : "Never"}</td>
-                    <td>{formatWhen(t.expires_at)}</td>
+                    <td data-label="Status"><Chip tone={TONE[t.status]}>{LABEL[t.status]}</Chip></td>
+                    <td data-label="Last used">{t.last_used_at ? formatWhen(t.last_used_at) : "Never"}</td>
+                    <td data-label="Expires">{formatWhen(t.expires_at)}</td>
                     <td>{t.status === "active" && <Button variant="secondary" disabled={busy} onClick={() => revoke(t)} aria-label={`Revoke ${t.name}`}>Revoke</Button>}</td>
                   </tr>
                 ))}
@@ -118,6 +118,7 @@ export function Assistants() {
   return (
     <>
       <p>Let Claude or another assistant propose parts in your projects. It can read, propose and answer questions. Its token cannot approve: you do that here, signed in.</p>
+      {!local && <p>Anyone who has a token can use it until it expires or you revoke it.</p>}
       {local ? <p className="muted">This server runs in local mode, without sign-in. Assistants need a server where you sign in, because in local mode they could approve their own plans.</p> : <Tokens />}
     </>
   );

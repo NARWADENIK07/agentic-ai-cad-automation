@@ -2261,7 +2261,7 @@ The app side (`engineering/drawing_engine`) compares these numbers (`verify.py`)
 
 ## D-099 F59-USER-INTERFACE: keep the look, move technical words behind details, leave four items for later
 Status: **the three decisions below are accepted by the owner in chat, 2026-12-30.** Date: 2026-12-30 · Feature: F59 · Order: D-100
-Status note, 2026-12-31: when this was written, nothing was built. Since 2026-12-30 sessions 1 to 3 are in `main`; session 4 started on 2026-12-31. The decisions are unchanged.
+Status note, 2026-12-31: when this was written, nothing was built. Sessions 1 to 3 are in `main` since 2026-12-30, session 4 since 2026-12-31; session 5 started on 2026-12-31. The decisions are unchanged.
 
 **Context.** A read-only audit of the web app and the desktop window at `1fa1e15` found a recorded design with dark mode that works, and a first-time user who meets technical words, unclear places and a few dead ends. The plan is in `features/F59_user-interface.md`.
 
@@ -2276,7 +2276,7 @@ Status note, 2026-12-31: when this was written, nothing was built. Since 2026-12
 
 ## D-100 F59 comes before F39
 Status: **the order below is accepted by the owner in chat, 2026-12-30** · Date: 2026-12-30 · Features: F59, F39
-Status note, 2026-12-31: when this was written, neither had started. F59 is in progress (sessions 1 to 3 in `main`, session 4 started); F39 is not started. The order is unchanged.
+Status note, 2026-12-31: when this was written, neither had started. F59 is in progress (sessions 1 to 4 in `main`, session 5 started); F39 is not started. The order is unchanged.
 
 **Context.** `PROGRESS.md` named F39 (Text-to-CAD v2) as the next feature. F59 (simpler screens, D-099) was planned without a place in the order. Everything that either of them depends on is done, so both could start.
 
@@ -2302,3 +2302,50 @@ Status: **accepted by the owner, approved in chat on 2026-12-31** · Date: 2026-
 - The ticks of point 2 are a rule of the web app only. The server checks the plan hash and the role, not the ticks, as for a plan in the chat.
 - Batches are not part of point 1: a batch stores the values it is sent, so its defaults still arrive as given values and its page cannot mark them. Changing that needs the server.
 - No server file, contract or database changes.
+
+---
+
+## D-102 F59 session 5: settings, privacy sentences, and what this session leaves alone
+Status: **accepted by the owner, approved in chat on 2026-12-31** · Date: 2026-12-31 · Feature: F59, session 5 · Uses: D-079, D-099
+
+**Context.** The plan of session 5 (settings, sign-in, desktop, final check) had eight questions. It also found that "Your requests stay on this computer." is not proven: "local" means an address on the computer of the server (`is_loopback_url` in `llm_gateway/providers/ollama.py`), and that may be another computer than the one of the person.
+
+**Decided by the owner in chat, 2026-12-31.**
+1. **Files outside `apps/web` and documents:** only `tests/desktop/test_shell_smoke.py`, `tests/desktop/test_parity.py`, `apps/desktop/window.py` and `apps/desktop/README.md` may change.
+2. **Tabs of the settings:** Appearance, Model, Assistants, Organization, Advanced. CAD systems and Server status are under Advanced.
+3. **Privacy sentences may be corrected.** Every changed sentence about where request text goes names the test or code line that is its evidence. The consent text for cloud models changes only after the owner has seen the exact old and new text and has said yes.
+4. **Weak contrast is recorded, not fixed here** (F59-CONTRAST in `PROGRESS.md`, medium), because D-099 keeps the colors. The numbers were calculated from the color values, not measured on a screen.
+5. **The owner starts the tests on real FreeCAD** at the end, one part at a time. The session prepares a script for each and does not run them.
+6. **F16-RELOAD-SIGNOUT is not fixed here.**
+7. **The busy-port notice in `apps/desktop/gateway.py` is not changed,** only listed.
+8. **18 new pictures may be proposed.** None is written before the owner has seen them and has said yes.
+
+**Approved by the owner in chat on 2026-12-31, after the tests had been shown:**
+- "Your request text goes to a model program on the server's computer." Evidence: `is_loopback_url` in `llm_gateway/providers/ollama.py`. It checks only the address of the model, not what that program does with the text.
+- "…so the app sends no request text to a cloud model provider." (cloud models switched off on the server). Evidence: `test_the_server_gate_wins` in `tests/api/test_model_policy.py`.
+- The status strip of the desktop app uses the same wording and the same evidence.
+- Two extra fixes, each with a test that fails first: the new batch page does not scroll sideways at 1280, 1024 and 390 px and every column can be reached; the sidebar does not say "No conversations yet" when a chat exists, on any page. A server change for this would need a new yes.
+- F59-SIGNIN-FLASH and F59-CODES-LEFT are only recorded in `PROGRESS.md`.
+
+**Approved by the owner in chat on 2026-12-31, after the owner had seen the pictures:**
+- 25 pictures (7 changed, 18 new), copied byte for byte. A picture that shows the consent text is not written before that text is settled; that holds back the 3 of the Model tab.
+- The wording for the server default on the settings page, as written.
+- F59-NEXT-PERSON is mended now, client side only, as a change that can be reverted alone.
+
+**Addendum: the consent text for cloud models.** Status: **accepted by the owner, approved in chat on 2026-12-31**.
+- The text is now, word for word: "The text of every request in this project is sent to the model provider and handled under its terms, also requests from other members and connected assistants. Everything written in a request is sent, including names and values. The web app and the server do not send your answers to clarifying questions, earlier messages, CAD files, drawings, images, text read from drawings or passages from your reference documents." The checkbox is unchanged.
+- **Evidence:** `tests/api/test_cloud_text.py`. It compares every message that a cloud model gets: a request with a drawing, a corrected value, answers, the approval and a second message; a change of a CAD file; a request of a connected assistant; a question about reference documents. The search in these documents refuses an address on another computer.
+- Point 1 is widened for this: new test files under `tests/` are allowed. No server file, contract, database or dependency changes.
+- **Not covered by the text, on purpose:** the command-line tool with `--drawing --vision` (F25-CLI-VISION in `PROGRESS.md`). When the answer of the model does not fit, the server sends the request again together with that answer; it was made from the request text.
+- The server does not record which text a consent was given for (F59-CONSENT-TEXT-VERSION in `PROGRESS.md`).
+
+**Addendum: nobody is asked to consent again now.** Status: **accepted by the owner, approved in chat on 2026-12-31**.
+- People are not asked to consent again for the new text, because what is sent has not changed and nobody has consented in the owner's database yet.
+- Consent that knows the version of its text stays recorded as F59-CONSENT-TEXT-VERSION (medium) in `PROGRESS.md`.
+- In the consent text, "your answers to its questions" became "your answers to clarifying questions". Nothing else in it changed.
+
+Also decided: while the role is loading, or when loading it failed, the settings show loading or the error, and nothing that only admins may see. A test proves it.
+
+**Consequences.**
+- What the settings hide for a role is only a matter of display. The server stays the real control (`require_admin` in `backend/app/api/v1/system.py`).
+- No server file, contract, dependency, database, color or picture tolerance changes.

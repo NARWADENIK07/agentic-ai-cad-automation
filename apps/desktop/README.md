@@ -1,7 +1,7 @@
 # CAD Studio desktop shell (F20)
 
 A PySide6 window that hosts the built web app (`apps/web/dist`) in QtWebEngine and adds a tray icon, a status strip
-(CAD bridge and model kind), File > Open CAD file and "Reveal in folder". The interface is the web app; see ADR D-031.
+(CAD bridge of this computer, and where the default model of the server runs), File > Open CAD file and "Reveal in folder". The interface is the web app; see ADR D-031.
 
 ## Run in development
 
@@ -20,5 +20,14 @@ If port 47800 is busy the shell uses another port and says so: a different port 
 
 ## Tests
 
-`python -m pytest tests/desktop` (offscreen; one test needs FreeCAD, marker `freecad`). Parity references:
-`cd apps/web && npx playwright test desktop-parity`.
+`python -m pytest tests/desktop` (offscreen; one test needs FreeCAD, marker `freecad`). `test_parity.py` compares the window with the
+pictures in `apps/web/e2e/__desktop_parity__`. A normal run of `npx playwright test desktop-parity` does not change them. New
+references are made on purpose, after the pictures were approved: `cd apps/web && CADSTUDIO_UPDATE_PARITY=1 npx playwright test desktop-parity`.
+
+## What the status strip says
+
+- **The bridge of this computer:** "CAD: FreeCAD 1.1.4 via bridge Office PC", or that it is connecting, not running, not set up, or not known.
+  It says nothing about the CAD system of the server.
+- **The default model of the server:** "request text goes to a model program on the server's computer" for an address on that computer
+  (`is_loopback_url` in `llm_gateway/providers/ollama.py`), or "request text goes to a cloud model provider". A project can use another
+  model; Settings, Model says which. Without an answer of the server the strip says that the chat shows the model after sign-in.

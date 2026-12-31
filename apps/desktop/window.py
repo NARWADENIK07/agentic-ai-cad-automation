@@ -157,20 +157,37 @@ def _dot(color: str) -> QIcon:
     return QIcon(pixmap)
 
 
-def strip_text(bridge: BridgeStatus, model: str | None) -> str:
+CAD_NAMES = {"freecad": "FreeCAD", "mock": "Simulated CAD"}
+BRIDGE_TEXT = {
+    "connecting": "CAD bridge on this computer: connecting",
+    "offline": "CAD bridge on this computer: not running",
+    "unknown": "CAD bridge on this computer: status not known",
+}
+NO_BRIDGE = "No CAD bridge is set up on this computer"
+# "On the server's computer": ``is_local`` is an address on the computer of the server (``is_loopback_url``,
+# llm_gateway/providers/ollama.py), which can be another computer than this one. A project may use another model.
+LOCAL_MODEL = "Server default model: request text goes to a model program on the server's computer"
+CLOUD_MODEL = "Server default model: request text goes to a cloud model provider"
+
+
+def bridge_text(bridge: BridgeStatus, *, set_up: bool = True) -> str:
+    """The bridge on this computer, in words. It says nothing about the CAD system of the server."""
+    if not set_up:
+        return NO_BRIDGE
+    if bridge.state != "online":
+        return BRIDGE_TEXT[bridge.state]
+    cad = CAD_NAMES.get(bridge.adapter_id or "", bridge.adapter_id or "connected")
+    version = f" {bridge.cad_version}" if bridge.cad_version else ""
+    device = f" {bridge.device}" if bridge.device else ""
+    return f"CAD: {cad}{version} via bridge{device}"
+
+
+def strip_text(
+    bridge: BridgeStatus, model: str | None, *, bridge_set_up: bool = True
+) -> str:
     """The native status line. Pure text; tested without a display."""
-    if bridge.state == "online":
-        cad = f"CAD: {bridge.adapter_id or 'connected'}" + (
-            f" {bridge.cad_version}" if bridge.cad_version else ""
-        )
-        cad += f" via bridge {bridge.device}" if bridge.device else " via bridge"
-    elif bridge.state == "connecting":
-        cad = "CAD: bridge connecting"
-    elif bridge.state == "offline":
-        cad = "No CAD connected (bridge offline)"
-    else:
-        cad = "No CAD connected"
-    return f"{cad}   ·   {model or 'Model: shown in the chat after sign-in'}"
+    first = bridge_text(bridge, set_up=bridge_set_up)
+    return f"{first}   ·   {model or 'Model: shown in the chat after sign-in'}"
 
 
 class Poller(QObject):
@@ -226,9 +243,7 @@ class Poller(QObject):
             if diag.status_code == 200:
                 model = (diag.json() or {}).get("model") or {}
                 if model:
-                    return True, "Model: local (runs on this computer)" if model.get(
-                        "is_local"
-                    ) else "Model: cloud (requests leave this computer)"
+                    return True, LOCAL_MODEL if model.get("is_local") else CLOUD_MODEL
             return True, None
         except (httpx.HTTPError, ValueError):
             return False, None
@@ -417,7 +432,7 @@ class MainWindow(QMainWindow):
             return None
         tray = QSystemTrayIcon(_dot(STATE_COLORS["unknown"]), self)
         menu = QMenu()
-        self.tray_status = QAction("Bridge: unknown", menu)
+        self.tray_status = QAction(BRIDGE_TEXT["unknown"], menu)
         self.tray_status.setEnabled(False)
         show = QAction("Show window", menu)
         show.triggered.connect(self.bring_to_front)
@@ -504,17 +519,23 @@ class MainWindow(QMainWindow):
         self._render_status()
         if not server_ok:
             self.error_text.setText(
-                f"The server at {self.settings.server_url} did not answer. Check that it is running, then retry."
+                f"The server at {self.settings.server_url} did not answer. "
+                "Check that it is running and that the address is right, then retry."
             )
         self.stack.setCurrentWidget(self.view if server_ok else self.panel)
 
     def _render_status(self) -> None:
-        self.strip.setText(strip_text(self.bridge, self.model_text))
+        set_up = self.settings.bridge_status_url is not None
+        self.strip.setText(
+            strip_text(self.bridge, self.model_text, bridge_set_up=set_up)
+        )
         self.strip.setProperty("bridgeState", self.bridge.state)
         if self.tray is not None:
             self.tray.setIcon(_dot(STATE_COLORS[self.bridge.state]))
-            self.tray_status.setText(f"Bridge: {self.bridge.state}")
-            self.tray.setToolTip(f"{APP_NAME} · bridge {self.bridge.state}")
+            self.tray_status.setText(bridge_text(self.bridge, set_up=set_up))
+            self.tray.setToolTip(
+                f"{APP_NAME} · {bridge_text(self.bridge, set_up=set_up)}"
+            )
         self.channel.bridgeStatusChanged.emit(
             json.dumps(self.bridge.model_dump(mode="json"))
         )

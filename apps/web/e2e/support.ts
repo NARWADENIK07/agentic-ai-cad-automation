@@ -1,4 +1,4 @@
-import type { Page, Route } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 
 export const USER = { id: "usr_test", email: "ada@example.com", display_name: "Ada", mode: "required", organizations: [{ id: "org_test", role: "owner" }] };
 const PAIR = { token_type: "bearer", access_token: "access-1", refresh_token: "refresh-2", expires_in: 900, user_id: USER.id };
@@ -75,3 +75,11 @@ export async function mockConversations(page: Page, requests: MockRequest[], onP
 }
 
 export const fontsReady = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => true));
+
+/** The page really is the sign-in page, before a picture of it is taken. A signed-in person sees the form for a moment too, so it waits first. */
+export async function expectSignInPage(page: Page) {
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
+  await expect(page.getByLabel("Password")).toBeVisible();
+  await expect(page).toHaveURL(/\/login$/);
+}

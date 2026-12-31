@@ -8,7 +8,7 @@ python scripts/doctor.py
 ```
 
 Inside the Compose image: `docker compose exec api python scripts/doctor.py` (the `Git` line fails there by design).
-Also available in the app: Settings, environment diagnostics.
+Also available in the app, for admins and owners: Settings → Advanced, Server status.
 
 ## What to send when you ask for help
 

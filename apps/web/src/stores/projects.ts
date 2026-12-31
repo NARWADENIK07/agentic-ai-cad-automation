@@ -35,7 +35,7 @@ export const useProjects = create<ProjectsState>((set, get) => ({
     const chat = useChat.getState();
     if (chat.projectId !== id) {
       chat.reset();
-      useChat.setState({ projectId: id });
+      useChat.setState({ projectId: id, recents: [], recentsState: "loading" }); // the chats of the other project are not of this one
       void chat.refreshRecents();
     }
   },

@@ -3,12 +3,12 @@
 | | |
 |---|---|
 | Phase | 4 Interface |
-| Status | In progress. Session 1 of 5 is in `main` since 2026-12-30 at `4f68399` (pull request 21, tag `F59-session-1-done`). Session 2 is in `main` since 2026-12-30 at `923fbcb` (pull request 23, tag `F59-session-2-done`). Session 3 is built and the owner approved its pictures in chat on 2026-12-30; both browser tests on real FreeCAD passed on `3eb183e`; it is in `main` since 2026-12-30 at `b8c5cf8` (pull request 24, tag `F59-session-3-done`). F13-JOB-500 is fixed and in `main` since 2026-12-31 at `2ba17fd` (pull request 25, tag `F13-JOB-500-done`). Session 4 started on 2026-12-31: the owner approved its plan in chat (D-101); done on 2026-12-31 in `e31af1e`; the owner approved its pictures in chat on 2026-12-31; both browser tests on real FreeCAD passed on `e31af1e`; it is not in `main` yet. Only session 5 remains; it is not started |
+| Status | In progress. Session 1 of 5 is in `main` since 2026-12-30 at `4f68399` (pull request 21, tag `F59-session-1-done`). Session 2 is in `main` since 2026-12-30 at `923fbcb` (pull request 23, tag `F59-session-2-done`). Session 3 is built and the owner approved its pictures in chat on 2026-12-30; both browser tests on real FreeCAD passed on `3eb183e`; it is in `main` since 2026-12-30 at `b8c5cf8` (pull request 24, tag `F59-session-3-done`). F13-JOB-500 is fixed and in `main` since 2026-12-31 at `2ba17fd` (pull request 25, tag `F13-JOB-500-done`). Session 4 started on 2026-12-31: the owner approved its plan in chat (D-101); done on 2026-12-31 in `e31af1e`; the owner approved its pictures in chat on 2026-12-31; both browser tests on real FreeCAD passed on `e31af1e`; it is in `main` since 2026-12-31 at `de61e2a` (pull request 26, tag `F59-session-4-done`). Session 5, the last one, started on 2026-12-31: the owner approved its plan in chat (D-102) |
 | Depends on | F15, F16, F17, F18, F20, F27, F33, F34, F35, F36, F57, F58 |
 | Spec depth | detailed |
-| Branch | session 1: `feature/F59-session-1`, from `main` at `ad8fdab`; session 2: `feature/F59-session-2`, from `main` at `2ec0b81`; session 3: `feature/F59-session-3`, from `main` at `923fbcb`; session 4: `feature/F59-session-4`, from `main` at `2ba17fd`; this plan was written on `docs/F59-USER-INTERFACE-plan` |
+| Branch | session 1: `feature/F59-session-1`, from `main` at `ad8fdab`; session 2: `feature/F59-session-2`, from `main` at `2ec0b81`; session 3: `feature/F59-session-3`, from `main` at `923fbcb`; session 4: `feature/F59-session-4`, from `main` at `2ba17fd`; session 5: `feature/F59-session-5`, from `main` at `de61e2a`; this plan was written on `docs/F59-USER-INTERFACE-plan` |
 | Estimated size | L (5 small sessions) |
-| Decisions | D-099 (look, details, what is left for later), D-100 (order), D-101 (session 4: workflow values, drawing checks, roles) |
+| Decisions | D-099 (look, details, what is left for later), D-100 (order), D-101 (session 4: workflow values, drawing checks, roles), D-102 (session 5: settings, privacy sentences, limits of the session) |
 
 Written on 2026-12-30 after a read-only audit of the code at `1fa1e15`. No program and no test was run for it. **Seen** means read in the files or in a stored picture. **Expected** means a judgement that the session has to check.
 
@@ -90,7 +90,7 @@ Some pictures change more than once: the project pages in sessions 1 and 3, the 
 - **Kept because older tests ask for it:** "Show ids" as a line of its own, the word "Indexing" (now explained), the raw id after "Hole 9", and "Read what it lacks before you download it."
 - **Names:** a check or a dimension with an id that the app does not know keeps its raw id visible.
 - **Exports:** what a format lacks is said only with the texts that the server sends, and nothing stronger is claimed than the tests establish.
-- **Changed behavior (D-101):** a blank workflow field is sent as blank and comes back as "Assumed". An automatic low-risk run with a blank field therefore asks for approval now. The pull request has to say so too.
+- **Changed behavior (D-101):** a blank workflow field is sent as blank and comes back as "Assumed". An automatic low-risk run with a blank field therefore asks for approval now. Pull request 26 says so.
 - **Checked on real FreeCAD on 2026-12-31,** by the owner on this machine, on commit `e31af1e`: the two browser tests, plate drawing (1 passed, 22 s) and scanned drawing (1 passed, 13 s); no changed files, database unchanged. Not verified for F59: PostgreSQL, Windows and the FreeCAD window tests. Details: `PROGRESS.md`, Work in progress.
 
 ### Session 5: settings, sign-in, desktop and the final check
@@ -111,7 +111,7 @@ Some pictures change more than once: the project pages in sessions 1 and 3, the 
 - **The session asks the owner before updating any baseline,** every time, and names the files.
 - `login-dark-1280.png` does not show the sign-in page. It is the same file, byte for byte, as `shell-dark-1280.png`: the test is still signed in when it opens `/login`. So no compared browser picture shows the sign-in page; only the desktop references do.
 - `e2e/desktop-parity.spec.ts` wrote over its 4 tracked pictures at every run of `npm run e2e` (F37-PARITY-BASELINE). Since session 1 a normal run leaves them alone; only `CADSTUDIO_UPDATE_PARITY=1` writes them, and only with the owner's yes.
-- There are 76 compared pictures (73 before session 3) and 4 desktop references. These have none: the drawing values card, the answer card, knowledge, workflows, batches, the import dialog, wizard steps 1, 2, 3 and 6, and the settings tabs except Appearance.
+- There are 108 compared pictures (73 before session 3, 76 after it, 14 new in session 4, 18 new in session 5) and 4 desktop references. These have none: sign-in and create account in the browser tests, the drawing values card, the answer card, the lists of workflows and batches, the new batch page, the import dialog, wizard steps 1, 2, 3 and 6, the settings tabs except Appearance, and the status strip and error page of the desktop window.
 - The two `jobs` pictures showed how long a waiting job had run until now, so they differed a little at every run. Since session 3 the clock stands still in these tests.
 - The build map copies 8 of the pictures; its test fails when they are stale. `python scripts/gen_build_map.py` renews them.
 
@@ -122,7 +122,7 @@ Some pictures change more than once: the project pages in sessions 1 and 3, the 
 
 ## 5. Small faults and dead ends
 
-The first six were seen in the code at `1fa1e15`; the two for session 2 were found in session 1. The three of session 1, the two of session 2 and the one of session 3 are mended (2026-12-30), the others are not.
+The first six were seen in the code at `1fa1e15`; the two for session 2 were found in session 1. All are mended: the three of session 1, the two of session 2 and the one of session 3 on 2026-12-30, the two of session 4 on 2026-12-31.
 
 | Fault | Where | Session | What the session does |
 |---|---|---|---|
@@ -132,8 +132,8 @@ The first six were seen in the code at `1fa1e15`; the two for session 2 were fou
 | **Mended.** At 390 px "Not measured" in the validation table is cut off at the right edge ("Not measure"). It was so before session 1. Rule 3 asks for failed and missing checks to be readable | `features/chat/ValidationCard.tsx`, `features/chat/chat.css` | 2 | The whole word is readable at 390 px, without scrolling sideways; checked by a test |
 | **Mended.** Choosing "STEP file" in the attach menu leaves the chat, and text that was typed but not sent is lost | `features/chat/Composer.tsx` | 2 (suggested; it may be done later) | Keep the text and put it back when the person returns. Session 2 is suggested because it works on the message box anyway |
 | **Mended.** A job has no link to its conversation | `features/workspace/Jobs.tsx` (open issue of F18) | 3 | Link through the request list; an honest fallback for older jobs |
-| The class `.sheet` is defined twice with different spacing (8 and 16 px). In the build the later rule wins everywhere: the drawing page has its 16 px, and the drawing values card has 16 instead of 8 px (read in the build of 2026-12-31) | `features/intake/intake.css`, `features/drawings/drawings.css` | 4 | The outer class of the viewer for uploaded drawings gets a name of its own with 8 px; the drawing page keeps `.sheet`. The inner name `sheet__image` stays, a desktop test uses it. Check the drawing values card and the drawing page |
-| The empty workflow list says "Finish a request in a chat, then save it as a workflow", but no such button exists. The same promise stands in a second place: "New batch" without a workflow says "Save a workflow first" | `features/automation/Workflows.tsx`, `features/automation/Batches.tsx` | 4 | Say only what is possible, such as importing a file. The button itself is a later feature |
+| **Mended.** The class `.sheet` is defined twice with different spacing (8 and 16 px). In the build the later rule wins everywhere: the drawing page has its 16 px, and the drawing values card has 16 instead of 8 px (read in the build of 2026-12-31) | `features/intake/intake.css`, `features/drawings/drawings.css` | 4 | The outer class of the viewer for uploaded drawings gets a name of its own with 8 px; the drawing page keeps `.sheet`. The inner name `sheet__image` stays, a desktop test uses it. Check the drawing values card and the drawing page |
+| **Mended.** The empty workflow list says "Finish a request in a chat, then save it as a workflow", but no such button exists. The same promise stands in a second place: "New batch" without a workflow says "Save a workflow first" | `features/automation/Workflows.tsx`, `features/automation/Batches.tsx` | 4 | Say only what is possible, such as importing a file. The button itself is a later feature |
 
 ## 6. Read first, in every session
 
