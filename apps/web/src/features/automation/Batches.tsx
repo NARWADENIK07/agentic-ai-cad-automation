@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
+import { Details } from "../../components/ui/Details";
 import { Dialog } from "../../components/ui/Dialog";
 import { useToast } from "../../components/ui/Toast";
 import { ApiError } from "../../services/api";
 import { automationApi, type BatchView, type WorkflowRow } from "../../services/automation-api";
 import { ProjectNav, useProject } from "../workspace/Projects";
 import { Async, Empty, ErrorNote, Page, useLoad } from "../workspace/ui";
-import { BATCH_LABEL, BATCH_TONE, ITEM_LABEL, ITEM_TONE, MAX_ITEMS, batchLive, batchOpen, canConfirmBatch, canRunWorkflow, checkItems, countMatches, parseTable, progressLine, runAtIso } from "./model";
+import { BATCH_LABEL, BATCH_TONE, CANNOT_RUN, ITEM_LABEL, ITEM_TONE, MAX_ITEMS, NOT_CERTIFIED, batchLive, batchName, batchOpen, canConfirmBatch, canRunWorkflow, checkItems, countMatches, parseTable, progressLine, resultText, runAtIso, valueLine } from "./model";
 import { formatWhen } from "../workspace/model";
 
 const message = (e: unknown): string => (e instanceof ApiError ? e.message : "Something went wrong. Retry in a moment.");
@@ -18,6 +19,8 @@ export function BatchesPage() {
   const { projectId = "" } = useParams();
   const project = useProject(projectId);
   const list = useLoad(() => automationApi.batches(projectId), `batches:${projectId}`);
+  const workflows = useLoad(() => automationApi.workflows(projectId), `workflows:${projectId}`);
+  const nameOf = (b: BatchView) => batchName(workflows.data?.find((w) => w.id === b.workflow_id)?.name, b.created_at);
   const role = project.data?.role ?? null;
   const live = list.data?.some((b) => batchLive(b.status)) ?? false;
   const reload = list.reload;
@@ -34,14 +37,14 @@ export function BatchesPage() {
           rows.length === 0 ? (
             <Empty>No batches yet. A batch runs one workflow with many sets of values and makes one new document for each.</Empty>
           ) : (
-            <table className="table" aria-label="Batches">
+            <table className="table table--stack" aria-label="Batches">
               <thead><tr><th scope="col">Batch</th><th scope="col">Status</th><th scope="col">Created</th></tr></thead>
               <tbody>
                 {rows.map((b) => (
                   <tr key={b.id}>
-                    <th scope="row"><Link className="mono" to={`/projects/${projectId}/batches/${b.id}`}>{b.id}</Link></th>
-                    <td><Chip tone={BATCH_TONE[b.status]}>{BATCH_LABEL[b.status]}</Chip></td>
-                    <td>{formatWhen(b.created_at)}</td>
+                    <th scope="row"><Link aria-label={`${nameOf(b)}, ${formatWhen(b.created_at)}`} to={`/projects/${projectId}/batches/${b.id}`}>{nameOf(b)}</Link></th>
+                    <td data-label="Status"><Chip tone={BATCH_TONE[b.status]}>{BATCH_LABEL[b.status]}</Chip></td>
+                    <td data-label="Created">{formatWhen(b.created_at)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -97,7 +100,7 @@ export function NewBatchPage() {
     <Page title="New batch" back={{ to: `/projects/${projectId}/batches`, label: "Batches" }} wide>
       <Async state={workflows}>
         {(all) =>
-          all.length === 0 ? <Empty>Save a workflow first. A batch needs one.</Empty> : (
+          role && !canRunWorkflow(role) ? <Empty>{CANNOT_RUN}</Empty> : all.length === 0 ? <Empty>A batch needs a workflow, and this project has none yet. See <Link to={`/projects/${projectId}/workflows`}>Workflows</Link>.</Empty> : (
             <div className="form">
               <label className="field field--inline">
                 <span>Workflow</span>
@@ -108,6 +111,7 @@ export function NewBatchPage() {
               </label>
               {wf && checked && (
                 <>
+                  <p className="muted">A blank field uses the default that it shows.</p>
                   <table className="table" aria-label="Items">
                     <thead>
                       <tr><th scope="col">#</th>{wf.parameters.map((p) => <th scope="col" key={p.id}>{p.label}{p.unit ? ` (${p.unit})` : ""}</th>)}<th scope="col"><span className="sr-only">Remove</span></th></tr>
@@ -136,8 +140,9 @@ export function NewBatchPage() {
                   </div>
                   <label className="field">
                     <span>Or paste a table (first line: parameter ids)</span>
-                    <textarea className="input mono" rows={4} value={paste} onChange={(e) => setPaste(e.target.value)} />
+                    <textarea className="input mono" rows={4} aria-describedby="paste-columns" value={paste} onChange={(e) => setPaste(e.target.value)} />
                   </label>
+                  <p id="paste-columns" className="muted">The first line can name these columns: <span className="mono">{wf.parameters.map((p) => p.id).join(", ")}</span></p>
                   <Button variant="secondary" disabled={!paste.trim()} onClick={applyPaste}>Use pasted table</Button>
                   <label className="field"><span>Document name prefix (optional)</span><input className="input mono" value={prefix} maxLength={70} onChange={(e) => setPrefix(e.target.value)} /></label>
                   <label className="field"><span>Start at (optional, within 30 days)</span><input className="input" type="datetime-local" value={runAt} onChange={(e) => setRunAt(e.target.value)} /></label>
@@ -169,6 +174,9 @@ export function BatchPage() {
   const [problem, setProblem] = useState<string | null>(null);
   const toast = useToast();
   const role = project.data?.role ?? null;
+
+  // The version the batch was made from, so its names and units are the right ones.
+  const wf = useLoad(() => (batch ? automationApi.workflow(projectId, batch.workflow_id, batch.workflow_version) : Promise.resolve(null)), `batch-workflow:${batch?.workflow_id}:${batch?.workflow_version}`);
 
   const load = useMemo(() => async () => {
     try {
@@ -216,31 +224,34 @@ export function BatchPage() {
   };
   const total = batch?.items?.length ?? 0;
   return (
-    <Page title="Batch" back={{ to: `/projects/${projectId}/batches`, label: "Batches" }} wide>
+    <Page title={batch ? batchName(wf.data?.name, batch.created_at) : "Batch"} back={{ to: `/projects/${projectId}/batches`, label: "Batches" }} wide>
       {error && <ErrorNote error={error} />}
       {batch && (
         <>
-          <p><span className="mono">{batch.id}</span> <Chip tone={BATCH_TONE[batch.status]} data-testid="batch-status">{BATCH_LABEL[batch.status]}</Chip></p>
+          <p><Chip tone={BATCH_TONE[batch.status]} data-testid="batch-status">{BATCH_LABEL[batch.status]}</Chip> <span className="muted">Batch from {formatWhen(batch.created_at)}</span></p>
           <p className="muted" role="status" data-testid="batch-progress">{progressLine(batch)}{batch.run_at && batch.status === "queued" ? ` · starts ${formatWhen(batch.run_at)}` : ""}</p>
           <ul className="facts">
-            <li>Risk <Chip tone="warning">high</Chip> A batch needs a confirmation of its item count.</li>
+            <li><Chip tone="warning">High risk</Chip> A batch needs a confirmation of its item count.</li>
             <li>{batch.stop_on_first_failure ? "Stops after the first failed item." : "Continues after a failed item."} Items run one after another.</li>
+            <li>Some values may be defaults of the workflow. This page cannot always tell which values were left blank.</li>
+            <li>{NOT_CERTIFIED}</li>
           </ul>
+          <Details><p className="mono muted">{batch.id}</p></Details>
           <div className="toolbar">
             {batch.status === "awaiting_confirmation" && canConfirmBatch(role) && <Button variant="primary" onClick={() => setConfirming(true)}>Confirm batch</Button>}
             {batch.status === "awaiting_confirmation" && !canConfirmBatch(role) && <span className="muted">A reviewer, admin or owner confirms this batch. Engineers cannot.</span>}
             {batchOpen(batch.status) && canRunWorkflow(role) && <Button variant="secondary" disabled={busy} onClick={() => void cancel()}>Cancel batch</Button>}
           </div>
-          <table className="table" aria-label="Batch items">
+          <table className="table table--stack" aria-label="Batch items">
             <thead><tr><th scope="col">#</th><th scope="col">Document</th><th scope="col">Status</th><th scope="col">Values</th><th scope="col">Result</th></tr></thead>
             <tbody>
               {(batch.items ?? []).map((it) => (
                 <tr key={it.index}>
                   <th scope="row">{it.index + 1}</th>
-                  <td className="mono">{it.status === "completed" ? <Link to={`/projects/${projectId}/documents/${it.document}`}>{it.document}</Link> : it.document}</td>
-                  <td><Chip tone={ITEM_TONE[it.status]}>{ITEM_LABEL[it.status]}</Chip></td>
-                  <td className="mono">{Object.entries(it.values).map(([k, v]) => `${k} ${v}`).join(" · ")}</td>
-                  <td>{it.error ? <span role="note">{it.error.message}</span> : it.validation_status ? `Validation ${it.validation_status}` : ""}</td>
+                  <td data-label="Document">{it.status === "completed" ? <Link className="mono" to={`/projects/${projectId}/documents/${it.document}`}>{it.document}</Link> : <span className="mono">{it.document}</span>}</td>
+                  <td data-label="Status"><Chip tone={ITEM_TONE[it.status]}>{ITEM_LABEL[it.status]}</Chip></td>
+                  <td data-label="Values">{valueLine(it.values, wf.data?.parameters ?? [])}</td>
+                  <td data-label="Result">{it.error ? <span role="note">{it.error.message}</span> : it.validation_status ? resultText(it.validation_status) : ""}</td>
                 </tr>
               ))}
             </tbody>

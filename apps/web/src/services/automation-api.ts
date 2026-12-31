@@ -1,4 +1,5 @@
 /** Calls for workflows, workflow runs and batches (F27). Shapes: docs/openapi.json, CONTRACTS C21. */
+import type { Plan, Policy } from "./chat-api";
 import { request, requestText, requestUpload } from "./api";
 
 export interface WorkflowParam {
@@ -29,9 +30,9 @@ export interface WorkflowRow {
 export interface DryRun {
   workflow_id: string;
   version: number;
-  plan: { document_name: string; steps: { id: string; operation: string }[] };
+  plan: Plan;
   plan_hash: string;
-  policy: { risk: string; approval_required: boolean; reasons: string[] };
+  policy: Policy;
   can_run: boolean;
   problem: { code: string; message: string } | null;
 }
@@ -44,7 +45,7 @@ export interface RunView {
   workflow_version: number | null;
   document: string | null;
   not_before: string | null;
-  approval: { plan: { document_name: string; steps: { id: string; operation: string }[] }; plan_hash: string; policy?: { risk: string; reasons: string[] } } | null;
+  approval: { plan: Plan; plan_hash: string; policy?: Policy | null } | null;
   result: { validation_status?: string; revision_id?: string; document?: string } | null;
   error: { code: string; message: string; retryable: boolean } | null;
 }
@@ -86,7 +87,8 @@ const items = <T,>(p: Promise<{ items: T[] }>) => p.then((r) => r.items);
 
 export const automationApi = {
   workflows: (id: string) => items(request<{ items: WorkflowRow[] }>("GET", `${P(id)}/workflows?limit=200`)),
-  workflow: (id: string, wid: string) => request<WorkflowRow>("GET", W(id, wid)),
+  /** `version`: the one a batch was made from; without it the newest. */
+  workflow: (id: string, wid: string, version?: number) => request<WorkflowRow>("GET", `${W(id, wid)}${version ? `?version=${version}` : ""}`),
   importWorkflow: (id: string, text: string) => requestUpload<WorkflowRow>(`${P(id)}/workflows/import`, new Blob([text], { type: "application/json" })),
   exportWorkflow: (id: string, wid: string) => requestText("POST", `${W(id, wid)}/export`),
   macro: (id: string, wid: string, values: Record<string, number>, documentName?: string) =>

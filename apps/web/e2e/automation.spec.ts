@@ -68,6 +68,7 @@ test("a workflow runs with new values after a check and an approval", async ({ p
   await axe(page, "workflow page");
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByRole("region", { name: "Approval" })).toContainText("plate_copy");
+  for (const name of ["Plate length", "Plate width", "Hole diameter", "Hole edge offset"]) await page.getByRole("checkbox", { name: new RegExp(`^Confirm ${name} `, "i") }).check(); // the blank ones are assumed (D-101)
   await page.getByRole("button", { name: "Approve and run" }).click();
   await expect(page.getByTestId("run-status")).toHaveText("Completed");
 });

@@ -16,6 +16,7 @@ import { RulePacks } from "./RulePacks";
 import "./knowledge.css";
 
 const POLL_MS = 2000;
+const FILE_TYPES = "PDF, Word, Markdown or text files, up to 20 MB each.";
 const message = (e: unknown, otherwise: string) => (e instanceof ApiError ? e.message : otherwise);
 
 /** Reference documents and rule packs of a project (F35). A viewer sees everything and changes nothing. */
@@ -124,28 +125,30 @@ function Documents({ projectId, role }: { projectId: string; role: string | null
         )}
       </div>
       {problems.map((p) => <p key={p.id} role="alert" className="note note--danger">{p.text}</p>)}
+      {waiting && <p className="muted">Indexing: the file is being read. It can be searched when it is ready.</p>}
+      {edit && (data?.items.length ?? 0) + (data?.indexing.length ?? 0) > 0 && <p className="muted">{FILE_TYPES}</p>}
       <Async state={docs}>
         {({ items, indexing }) =>
           items.length + indexing.length === 0 ? (
-            <Empty>No documents yet.{edit ? " Add PDF, Word, Markdown or text files, up to 20 MB each." : ""}</Empty>
+            <Empty>No documents yet.{edit ? ` Add ${FILE_TYPES}` : ""}</Empty>
           ) : (
-            <table className="table" aria-label="Reference documents">
+            <table className="table table--stack" aria-label="Reference documents">
               <thead><tr><th scope="col">Document</th><th scope="col">Status</th><th scope="col">Added</th><th scope="col">Actions</th></tr></thead>
               <tbody>
                 {/* A document is saved just before its job ends: then it is in both lists, and only "Ready" is shown. */}
                 {indexing.filter((i) => !items.some((d) => d.id === i.document_id)).map((i) => (
                   <tr key={i.document_id}>
                     <th scope="row" className="knowledge__name">{i.name}</th>
-                    <td><Chip tone="selected">Indexing</Chip></td>
-                    <td>—</td>
+                    <td data-label="Status"><Chip tone="selected">Indexing</Chip></td>
+                    <td data-label="Added">—</td>
                     <td />
                   </tr>
                 ))}
                 {items.map((d) => (
                   <tr key={d.id}>
                     <th scope="row" className="knowledge__name">{d.name}</th>
-                    <td><Chip>Ready</Chip> <span className="muted">{KIND_NAME[d.kind] ?? d.kind}, {d.chunk_count} {d.chunk_count === 1 ? "passage" : "passages"}</span></td>
-                    <td>{formatWhen(d.created_at)}</td>
+                    <td data-label="Status"><Chip>Ready</Chip> <span className="muted">{KIND_NAME[d.kind] ?? d.kind}, {d.chunk_count} {d.chunk_count === 1 ? "passage" : "passages"}</span></td>
+                    <td data-label="Added">{formatWhen(d.created_at)}</td>
                     <td className="actions">
                       <Button aria-label={`Show passages of ${d.name}`} onClick={() => setShown(d)}>Show passages</Button>{" "}
                       {edit && <Button variant="ghost" aria-label={`Delete ${d.name}`} onClick={() => { setLeaveError(null); setLeaving(d); }}>Delete</Button>}

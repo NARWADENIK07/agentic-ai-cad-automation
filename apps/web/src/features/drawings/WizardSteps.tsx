@@ -24,6 +24,7 @@ export function RevisionStep({ form, set, revisions, head, options }: Pick<StepP
           {revisions.map((r) => <option key={r.id} value={r.id}>{revisionTag(r.number)}{r.id === head ? " (current)" : ""}</option>)}
         </select>
       </label>
+      <p className="muted">The drawing shows this revision. If the part changes later, the drawing says that it is out of date.</p>
       {options && (
         <ul className="facts" aria-label="Measured on the part">
           {size && <li>Size {size}</li>}
@@ -34,6 +35,12 @@ export function RevisionStep({ form, set, revisions, head, options }: Pick<StepP
     </>
   );
 }
+
+/** What the choice does to the sheet, in the arrangement that the server checks (`projection_arrangement`). */
+const PROJECTION_HELP = {
+  first_angle: "The top view is below the front view, and the left view is to the right of it.",
+  third_angle: "The top view is above the front view, and the left view is to the left of it.",
+};
 
 export function StandardStep({ form, set, options }: StepProps) {
   const standard = options.standards.find((s) => s.id === form.standard);
@@ -47,7 +54,10 @@ export function StandardStep({ form, set, options }: StepProps) {
       </fieldset>
       <fieldset className="fieldset"><legend>Projection</legend>
         {standard?.projections.map((p) => (
-          <label key={p} className="radio"><input type="radio" name="projection" checked={projection === p} onChange={() => set({ projection: p })} />{PROJECTION_LABEL[p]}{p === standard.suggested_projection && standard.projections.length > 1 ? " (suggested)" : ""}</label>
+          <div key={p}>
+            <label className="radio"><input type="radio" name="projection" checked={projection === p} aria-describedby={`about-${p}`} onChange={() => set({ projection: p })} />{PROJECTION_LABEL[p]}{p === standard.suggested_projection && standard.projections.length > 1 ? " (suggested)" : ""}</label>
+            <p id={`about-${p}`} className="muted">{PROJECTION_HELP[p]}</p>
+          </div>
         ))}
         {standard?.projections.length === 1 && <p className="muted">{standard.id} drawings are always {PROJECTION_LABEL[standard.projections[0]!]!.toLowerCase()}.</p>}
       </fieldset>
@@ -88,7 +98,7 @@ function ProposalRow({ p, form, set, errors }: { p: Proposal } & Pick<StepProps,
           onChange={(e) => set({ picked: e.target.checked ? [...form.picked, key] : form.picked.filter((k) => k !== key) })} />
         {about}{p.feature ? ` of ${p.feature}` : ""}
       </label>
-      <div id={reason}><p className="muted">{sentence(p.reason)}</p>{blocked && <p className="wizard__blocked">{blocked}.</p>}</div>
+      <div id={reason}><p className="muted">{sentence(p.reason)}</p>{blocked && <p className="wizard__blocked"><span>Cannot be chosen now.</span> <span>{blocked}.</span></p>}</div>
       {checked && p.kind === "detail" && (
         <Field id={`radius:${key}`} label="Radius of the enlarged area, in mm on the part (required)" errors={errors}>
           <input className="input" inputMode="decimal" autoComplete="off" value={form.radius[key] ?? ""} onChange={(e) => set({ radius: { ...form.radius, [key]: e.target.value } })} {...tied(`radius:${key}`, errors)} />
@@ -120,6 +130,7 @@ export function ViewsStep({ form, set, options, errors }: StepProps) {
         <p id="why-hidden" className="muted">{sentence(hiddenProposal(options)?.reason ?? "")}</p>
       </fieldset>
       <fieldset className="fieldset"><legend>Sections and details proposed by the app</legend>
+        {extras.length > 0 && <p className="muted">A section shows the part cut open. A detail shows a small area larger.</p>}
         {extras.length === 0 ? <p className="muted">None for this part.</p> : <ul className="plain-list">{extras.map((p, i) => <ProposalRow key={`${proposalKey(p)}-${i}`} p={p} form={form} set={set} errors={errors} />)}</ul>}
       </fieldset>
     </>

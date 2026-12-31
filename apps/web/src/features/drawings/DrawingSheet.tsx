@@ -7,8 +7,9 @@ import { revisionTag } from "../artifacts/model";
 import { Async, useLoad } from "../workspace/ui";
 import { DrawingExport } from "./DrawingExport";
 import { DrawingPreview } from "./DrawingPreview";
-import { PROJECTION_LABEL, SOURCE_LABEL, checkSummary, fieldLabel, orderChecks, previewAlt, skipReason, staleText } from "./model";
-import { ChecksTable, Table, Warnings } from "./parts";
+import { NOT_CERTIFIED, PROJECTION_LABEL, SOURCE_LABEL, checkSummary, fieldLabel, orderChecks, previewAlt, skipReason, staleText } from "./model";
+import { dimensionName, featureName } from "./names";
+import { ChecksTable, IdList, Named, Table, Warnings } from "./parts";
 import "./drawings.css";
 
 function Checks({ checks }: { checks: SheetCheck[] }) {
@@ -21,7 +22,7 @@ function Checks({ checks }: { checks: SheetCheck[] }) {
       <p data-testid="check-summary">{checkSummary(checks)}</p>
       {open.length > 0 && <ChecksTable label="Checks to look at" checks={open} />}
       {passed.length > 0 && <details><summary>Show passed checks ({passed.length})</summary><ChecksTable label="Passed checks" checks={passed} /></details>}
-      <p className="muted">Geometric checks only. This does not certify the drawing.</p>
+      <p className="muted">{NOT_CERTIFIED}</p>
     </section>
   );
 }
@@ -55,14 +56,15 @@ function SheetBody({ projectId, sheet }: { projectId: string; sheet: Sheet }) {
           <thead><tr><th scope="col">Dimension</th><th scope="col">On the sheet (mm)</th><th scope="col">View</th><th scope="col">Where the value comes from</th></tr></thead>
           <tbody>
             {sheet.dimensions.map((d) => (
-              <tr key={d.id}><th scope="row" className="mono">{d.id}</th><td className="mono">{d.text}</td><td>{viewText.get(d.view) ?? d.view}</td><td>{SOURCE_LABEL[d.source] ?? d.source}</td></tr>
+              <tr key={d.id}><th scope="row"><Named id={d.id} name={dimensionName(d.id)} /></th><td className="mono">{d.text}</td><td>{viewText.get(d.view) ?? d.view}</td><td>{SOURCE_LABEL[d.source] ?? d.source}</td></tr>
             ))}
           </tbody>
         </Table>
+        <IdList ids={sheet.dimensions.map((d) => d.id)} nameOf={dimensionName} />
         {sheet.skipped.length > 0 && (
           <>
             <h4 className="section">Not dimensioned</h4>
-            <ul className="facts" aria-label="Not dimensioned">{sheet.skipped.map((s) => <li key={s.id}><span className="mono">{s.id}</span>: {skipReason(s.reason)}</li>)}</ul>
+            <ul className="facts" aria-label="Not dimensioned">{sheet.skipped.map((s) => <li key={s.id}>{featureName(s.id) && <><span>{featureName(s.id)}</span> · </>}<span className="mono">{s.id}</span>: {skipReason(s.reason)}</li>)}</ul>
           </>
         )}
       </section>

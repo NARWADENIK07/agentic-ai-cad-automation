@@ -5,7 +5,7 @@ import { drawingsApi, type DrawingExportResult, type DrawingFormat, type Sheet }
 import { saveBytes } from "../../services/save-bytes";
 import { formatSize } from "../artifacts/model";
 import { ChecksTable, Warnings } from "./parts";
-import { EXPORT_FORMATS, checkBytes, checkSummary, exportFileName, orderChecks } from "./model";
+import { EXPORT_FORMATS, NOT_CERTIFIED, checkBytes, checkSummary, exportFileName, orderChecks } from "./model";
 
 const message = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 
@@ -63,6 +63,7 @@ export function DrawingExport({ projectId, sheet }: { projectId: string; sheet: 
   return (
     <section aria-labelledby="sheet-export" className="sheet__section" data-testid="drawing-export">
       <h3 id="sheet-export" className="section">Export this drawing</h3>
+      <p className="muted">After an export you see the limits and warnings of the file before you download it.</p>
       <ul className="plain-list sheet-export__formats" aria-label="Export formats">
         {EXPORT_FORMATS.map((f) => (
           <li key={f.format}>
@@ -84,6 +85,7 @@ export function DrawingExport({ projectId, sheet }: { projectId: string; sheet: 
           <Warnings warnings={result.warnings} label={`Warnings for the ${result.format} file`} none="No warnings for this file." />
           <p>{checkSummary(result.validation.checks)}</p>
           {open.length > 0 && <ChecksTable label={`Checks of the ${result.format} file to look at`} checks={open} />}
+          <p className="muted">{NOT_CERTIFIED}</p>
           <div className="sheet-export__download">
             <Button variant="primary" disabled={busy !== null} onClick={() => void download(result)}>Download {result.format}</Button>
             <span className="muted">{exportFileName(sheet, result.format)}, {formatSize(result.size_bytes)}</span>

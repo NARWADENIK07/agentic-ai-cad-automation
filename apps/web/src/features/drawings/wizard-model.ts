@@ -3,6 +3,7 @@ import type { DrawingOptions, DrawingRequest, Projection, Proposal, Standard, Vi
 import type { ApiError } from "../../services/api";
 import type { JobEvent } from "../../services/chat-api";
 import { PROCESS_LEFT_AFTER_TIMEOUT, processLeftText } from "../../services/process-left";
+import { revisionTag } from "../artifacts/model";
 import { PROJECTION_LABEL, fieldLabel } from "./model";
 
 export const STEPS = ["Part revision", "Standard and projection", "Sheet and scale", "Views", "Title block and notes", "Summary"] as const;
@@ -134,7 +135,7 @@ export function summaryRows(form: Form, o: DrawingOptions): [string, string][] {
   const views = buildViews(form, o).map((v) => (v.label ? `${v.kind} ${v.label}` : v.direction!));
   const scale = o.scales.find((s) => typeof s === "object" && s.value === form.scale);
   return [
-    ["Part", `${o.source.document}, revision ${o.source.revision_number}`],
+    ["Part", `${o.source.document}, revision ${revisionTag(o.source.revision_number)}`],
     ["Standard", `${form.standard}, ${PROJECTION_LABEL[projectionOf(form, o)]} projection`],
     ["Sheet", `${form.sheet}, scale ${typeof scale === "object" ? scale.label : "chosen by the app"}`],
     ["Views", views.join(", ")],

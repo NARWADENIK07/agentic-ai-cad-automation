@@ -1,4 +1,6 @@
 /** Pure logic for the automation screens (F27): value checks, the item table, who may confirm, labels. No React, no network. */
+import { formatQuantity } from "../chat/model";
+import { formatWhen } from "../workspace/model";
 import type { BatchState, BatchView, ItemState, WorkflowParam } from "../../services/automation-api";
 
 export const MAX_ITEMS = 200;
@@ -6,6 +8,19 @@ export const MAX_ITEMS = 200;
 /** Engineers run workflows and create batches; only reviewers, admins and owners confirm one (ADR D-038 D-2). The server checks too. */
 export const canRunWorkflow = (role: string | null | undefined): boolean => ["engineer", "admin", "owner"].includes(role ?? "");
 export const canConfirmBatch = (role: string | null | undefined): boolean => ["reviewer", "admin", "owner"].includes(role ?? "");
+
+export const CANNOT_RUN = "Your role can look at workflows but not run them. Ask an engineer or an admin.";
+/** Said on every run and batch. Never folded (F59, rule 3). */
+export const NOT_CERTIFIED = "Geometric checks only. This does not certify the design.";
+const RESULT: Record<string, string> = { pass: "Checks passed", warn: "Checks have a warning", fail: "Checks failed", unmeasured: "Not measured", none: "Not validated" };
+/** The result of the checks in words. One we do not know stays as it is. */
+export const resultText = (status: string | null | undefined): string => (Object.hasOwn(RESULT, status ?? "none") ? RESULT[status ?? "none"]! : status!);
+
+/** Two decimals as in the chat, but never a rounded number: a person approves what will be built. */
+export function exactQuantity(value: number | null, unit: string | null): string {
+  if (value !== null && Number(value.toFixed(2)) !== value) return unit && unit !== "count" ? `${value} ${unit}` : String(value);
+  return formatQuantity(value, unit ?? "");
+}
 
 export interface Checked {
   values: Record<string, number>;
@@ -31,6 +46,10 @@ export function checkValues(params: WorkflowParam[], raw: Record<string, string>
   }
   return { values, errors };
 }
+
+/** Only what a person typed, for a plan or a run: the server fills a blank one with its default and marks it as assumed (D-101). */
+export const typedValues = (checked: Checked, raw: Record<string, string>): Record<string, number> =>
+  Object.fromEntries(Object.entries(checked.values).filter(([id]) => (raw[id] ?? "").trim() !== ""));
 
 export const bounds = (p: WorkflowParam): string => {
   const unit = p.unit ? ` ${p.unit}` : "";
@@ -130,6 +149,19 @@ export function runAtIso(local: string): string | null {
   if (!local) return null;
   const t = new Date(local);
   return Number.isNaN(t.getTime()) ? null : t.toISOString();
+}
+
+/** A batch by the name of its workflow. Without one (deleted, not loaded) by its date. */
+export const batchName = (workflow: string | undefined, createdAt: string): string => workflow ?? `Batch from ${formatWhen(createdAt)}`;
+
+/** `Plate length 120.00 mm · …`. A value whose parameter is not known keeps its id, without a unit. One that is not stored at all gets the default of the workflow when it runs, so it is shown as assumed. */
+export function valueLine(values: Record<string, number>, params: WorkflowParam[]): string {
+  const stored = Object.entries(values).map(([id, v]) => {
+    const p = params.find((x) => x.id === id);
+    return p ? `${p.label} ${exactQuantity(v, p.unit)}` : `${id} ${v}`;
+  });
+  const assumed = params.filter((p) => !Object.hasOwn(values, p.id) && p.default !== null).map((p) => `${p.label} ${exactQuantity(p.default, p.unit)} (assumed default)`);
+  return [...stored, ...assumed].join(" · ");
 }
 
 export function download(name: string, text: string, type: string): void {

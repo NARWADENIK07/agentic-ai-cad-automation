@@ -83,12 +83,12 @@ export function RulePacks({ projectId, role }: { projectId: string; role: string
                     </div>
                     {!p.integrity_ok && <p role="alert" className="note note--danger">The stored file was changed outside the app, so its rules cannot be shown.{p.active && " New parts are refused until it is deactivated."}</p>}
                     {p.rules && (
-                      <details className="fold">
-                        <summary>{p.rule_count} {p.rule_count === 1 ? "rule" : "rules"}</summary>
+                      <>
+                        <p className="muted">{p.rule_count} {p.rule_count === 1 ? "rule" : "rules"}</p>
                         <ul className="facts">
                           {p.rules.map((r) => <li key={r.id}>{r.title}. <span className="muted">{ruleText(r)} · {r.severity === "fail" ? "saves nothing when missed" : "warns when missed"}</span></li>)}
                         </ul>
-                      </details>
+                      </>
                     )}
                   </Card>
                 </li>

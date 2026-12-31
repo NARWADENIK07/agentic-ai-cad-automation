@@ -3,12 +3,12 @@
 | | |
 |---|---|
 | Phase | 4 Interface |
-| Status | In progress. Session 1 of 5 is in `main` since 2026-12-30 at `4f68399` (pull request 21, tag `F59-session-1-done`). Session 2 is in `main` since 2026-12-30 at `923fbcb` (pull request 23, tag `F59-session-2-done`). Session 3 is built and the owner approved its pictures in chat on 2026-12-30; both browser tests on real FreeCAD passed on `3eb183e`; it is in `main` since 2026-12-30 at `b8c5cf8` (pull request 24, tag `F59-session-3-done`). Session 4 starts only when the owner says so, after the fix of F13-JOB-500 (built on 2026-12-31 on `fix/F13-JOB-500`) |
+| Status | In progress. Session 1 of 5 is in `main` since 2026-12-30 at `4f68399` (pull request 21, tag `F59-session-1-done`). Session 2 is in `main` since 2026-12-30 at `923fbcb` (pull request 23, tag `F59-session-2-done`). Session 3 is built and the owner approved its pictures in chat on 2026-12-30; both browser tests on real FreeCAD passed on `3eb183e`; it is in `main` since 2026-12-30 at `b8c5cf8` (pull request 24, tag `F59-session-3-done`). F13-JOB-500 is fixed and in `main` since 2026-12-31 at `2ba17fd` (pull request 25, tag `F13-JOB-500-done`). Session 4 started on 2026-12-31: the owner approved its plan in chat (D-101); built and committed on its branch on 2026-12-31, not pushed; the owner approved its pictures in chat on 2026-12-31 |
 | Depends on | F15, F16, F17, F18, F20, F27, F33, F34, F35, F36, F57, F58 |
 | Spec depth | detailed |
-| Branch | session 1: `feature/F59-session-1`, from `main` at `ad8fdab`; session 2: `feature/F59-session-2`, from `main` at `2ec0b81`; session 3: `feature/F59-session-3`, from `main` at `923fbcb`; this plan was written on `docs/F59-USER-INTERFACE-plan` |
+| Branch | session 1: `feature/F59-session-1`, from `main` at `ad8fdab`; session 2: `feature/F59-session-2`, from `main` at `2ec0b81`; session 3: `feature/F59-session-3`, from `main` at `923fbcb`; session 4: `feature/F59-session-4`, from `main` at `2ba17fd`; this plan was written on `docs/F59-USER-INTERFACE-plan` |
 | Estimated size | L (5 small sessions) |
-| Decisions | D-099 (look, details, what is left for later), D-100 (order) |
+| Decisions | D-099 (look, details, what is left for later), D-100 (order), D-101 (session 4: workflow values, drawing checks, roles) |
 
 Written on 2026-12-30 after a read-only audit of the code at `1fa1e15`. No program and no test was run for it. **Seen** means read in the files or in a stored picture. **Expected** means a judgement that the session has to check.
 
@@ -41,7 +41,7 @@ Paths are under `apps/web/src/`. The picture counts are the most that is expecte
 | 1 | 24 | `screenshots` 6, `screens-visual` 17, `chat-cards` 1 (whole conversation at 390 px) |
 | 2 | 30 | `chat-cards` 15, `changes` 4, `artifacts` 10, `screenshots` 1 (the open panel shows its title; found on 2026-12-30) |
 | 3 | 17, and 3 new ones | `screens-visual` 15: all but the 2 of the settings; `changes` 2 (`impact-dialog` shows who made the change; found on 2026-12-30). New, only after the owner has seen them: `jobs`, `job` and `project` at 390 px in light |
-| 4 | 21 | `drawings` |
+| 4 | 15 | `drawings`: `preview-warnings` 3, `export` 3, `wizard-4-views` 3, `editor` 6. The other 6 stay: `preview` 3 (the picture shows only the sheet) and `wizard-5-texts` 3. Counted from the code on 2026-12-31, before that 21. Renewed on 2026-12-31 after the owner approved them, with 14 new ones in `session4-pictures` |
 | 5 | 3, and the 4 desktop references | `screens-visual` 2 (settings), `screenshots` 1 (`login-dark-1280`), `__desktop_parity__` 4 |
 
 Some pictures change more than once: the project pages in sessions 1 and 3, the settings in 1 and 5, the whole conversation at 390 px in 1 and 2.
@@ -76,15 +76,21 @@ Some pictures change more than once: the project pages in sessions 1 and 3, the 
 - **Order of the document page:** current revision with "Geometric checks only. This does not certify the design.", the "Geometry only" note, Export, all revisions, Compare. A drawing keeps its sheet first.
 - **What may be folded here:** ids, hashes, codes, the raw log and the reference number of an error. An event, a value or a person that the app does not know stays visible.
 - **Fallbacks:** a job without a readable request is called "Request from <date>" and has no link; a person who is not in the member list is "Unknown person (usr_…)"; an activity list that was read only in part says that it is not complete; 500 jobs or more: the page says that the server lists no more.
-- **Added:** `Composer.tsx` shares the name of the CAD system, `services/api.ts` loads further pages. Mended on the way: F18-DASHBOARD-RACE and F18-JOBS-PICTURE. Recorded there, not fixed in this session: F13-JOB-500 (fixed on 2026-12-31 on its own branch) and F13-LIST-500 (`PROGRESS.md`).
+- **Added:** `Composer.tsx` shares the name of the CAD system, `services/api.ts` loads further pages. Mended on the way: F18-DASHBOARD-RACE and F18-JOBS-PICTURE. Recorded there, not fixed in this session: F13-JOB-500 (fixed on its own branch; in `main` since 2026-12-31 at `2ba17fd`, pull request 25, tag `F13-JOB-500-done`) and F13-LIST-500 (`PROGRESS.md`).
 - **Checked on real FreeCAD on 2026-12-30,** by the owner on this machine, on commit `3eb183e`: the two browser tests, plate drawing (1 passed, 22 s) and scanned drawing (1 passed, 13 s); no changed files, database unchanged. Not verified for F59: Windows and the FreeCAD window tests. Details: `PROGRESS.md`, Work in progress.
 
 ### Session 4: drawings, knowledge, workflows and batches
 
 - **Scope:** the same page style as in session 3; plain titles for warnings, with the code in the details; a workflow text that promises only what exists.
 - **Screens:** drawing sheet and export, drawing wizard, drawing editor (`features/drawings/`), knowledge and rule packs (`features/knowledge/`), workflows and batches (`features/automation/`).
-- **Tests expected to change:** the 21 pictures and 2 pictures of the build map; the unit and browser tests of drawings, knowledge and automation. New pictures for screens that have none are proposed to the owner first.
+- **Started on 2026-12-31.** The owner approved the plan in chat; the answers are in D-101.
+- **Tests expected to change:** 15 of the 21 pictures and none of the build map, which copies only `preview`; the unit and browser tests of drawings, knowledge and automation. New pictures for screens that had none: 14, approved by the owner.
 - **Risks:** the drawing editor is sensitive to layout changes, because its frames lie exactly over the picture. Rule 7 must hold.
+- **Built on 2026-12-31:** `features/drawings/names.ts` (plain names) and `features/automation/PlanReview.tsx` (values, ticks, steps, limits) are new. One older test changed: `e2e/automation.spec.ts` ticks the four assumed values. `automation/model.test.ts` did not have to change, because batches still use the defaults.
+- **Kept because older tests ask for it:** "Show ids" as a line of its own, the word "Indexing" (now explained), the raw id after "Hole 9", and "Read what it lacks before you download it."
+- **Names:** a check or a dimension with an id that the app does not know keeps its raw id visible.
+- **Exports:** what a format lacks is said only with the texts that the server sends, and nothing stronger is claimed than the tests establish.
+- **Changed behavior (D-101):** a blank workflow field is sent as blank and comes back as "Assumed". An automatic low-risk run with a blank field therefore asks for approval now. The pull request has to say so too.
 
 ### Session 5: settings, sign-in, desktop and the final check
 
@@ -125,8 +131,8 @@ The first six were seen in the code at `1fa1e15`; the two for session 2 were fou
 | **Mended.** At 390 px "Not measured" in the validation table is cut off at the right edge ("Not measure"). It was so before session 1. Rule 3 asks for failed and missing checks to be readable | `features/chat/ValidationCard.tsx`, `features/chat/chat.css` | 2 | The whole word is readable at 390 px, without scrolling sideways; checked by a test |
 | **Mended.** Choosing "STEP file" in the attach menu leaves the chat, and text that was typed but not sent is lost | `features/chat/Composer.tsx` | 2 (suggested; it may be done later) | Keep the text and put it back when the person returns. Session 2 is suggested because it works on the message box anyway |
 | **Mended.** A job has no link to its conversation | `features/workspace/Jobs.tsx` (open issue of F18) | 3 | Link through the request list; an honest fallback for older jobs |
-| The class `.sheet` is defined twice with different spacing (8 and 16 px), so the two can influence each other | `features/intake/intake.css`, `features/drawings/drawings.css` | 4 | A name of its own for each; check the drawing values card and the drawing page |
-| The empty workflow list says "Finish a request in a chat, then save it as a workflow", but no such button exists | `features/automation/Workflows.tsx` | 4 | Say only what is possible, such as importing a file. The button itself is a later feature |
+| The class `.sheet` is defined twice with different spacing (8 and 16 px). In the build the later rule wins everywhere: the drawing page has its 16 px, and the drawing values card has 16 instead of 8 px (read in the build of 2026-12-31) | `features/intake/intake.css`, `features/drawings/drawings.css` | 4 | The outer class of the viewer for uploaded drawings gets a name of its own with 8 px; the drawing page keeps `.sheet`. The inner name `sheet__image` stays, a desktop test uses it. Check the drawing values card and the drawing page |
+| The empty workflow list says "Finish a request in a chat, then save it as a workflow", but no such button exists. The same promise stands in a second place: "New batch" without a workflow says "Save a workflow first" | `features/automation/Workflows.tsx`, `features/automation/Batches.tsx` | 4 | Say only what is possible, such as importing a file. The button itself is a later feature |
 
 ## 6. Read first, in every session
 

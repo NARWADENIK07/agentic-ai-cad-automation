@@ -3,6 +3,8 @@ import type { DrawingFormat, Sheet, SheetCheck } from "../../services/drawings-a
 import { revisionTag } from "../artifacts/model";
 
 export const PROJECTION_LABEL: Record<string, string> = { first_angle: "First-angle", third_angle: "Third-angle" };
+/** Said wherever checks of a drawing are shown. Never folded (F59, rule 3). */
+export const NOT_CERTIFIED = "Geometric checks only. This does not certify the drawing or the design.";
 export const SOURCE_LABEL: Record<string, string> = { measured: "Measured on the part", feature_parameter: "Feature parameter", derived: "Derived" };
 
 const ORDER: Record<string, number> = { fail: 0, warn: 1, unmeasured: 2, pass: 3 };
@@ -49,10 +51,11 @@ export function valueText(value: unknown, unit: string | null): string {
   return unit ? `${text} ${unit}` : text;
 }
 
+/** What each format is for. What one lacks is said only by the server, after the export (D-101). */
 export const EXPORT_FORMATS: { format: DrawingFormat; summary: string }[] = [
   { format: "PDF", summary: "The whole sheet, to print or send." },
   { format: "SVG", summary: "The whole sheet as a vector image." },
-  { format: "DXF", summary: "For other CAD programs. Parts of the sheet are missing in it." },
+  { format: "DXF", summary: "For other CAD programs." },
   { format: "FCStd", summary: "The FreeCAD document of this drawing." },
 ];
 

@@ -217,6 +217,28 @@ describe("knowledge page", () => {
     choose("rule-pack-file", new File(["x"], "pack.yaml"));
     expect(await screen.findByText("A rule pack with this id needs a higher version number.")).toBeInTheDocument();
   });
+  // F59 session 4: a limit is a value, so it is never folded. `toBeVisible`, because `findByText` also finds folded text.
+  it("shows every limit of a rule pack without a click, also of one that is not active", async () => {
+    h.packs = [PACK, { ...PACK, id: "rp_0", version: 1, active: false }];
+    showPage();
+    const limits = await screen.findAllByText(/at least 1.5 × hole diameter/);
+    expect(limits).toHaveLength(2);
+    for (const limit of limits) expect(limit).toBeVisible();
+    expect(screen.getAllByText(/A pass does not mean that the part is safe or meets a standard/)[0]).toBeVisible();
+  });
+  it("says that the rules cannot be shown when the stored file was changed", async () => {
+    h.packs = [{ ...PACK, integrity_ok: false, rules: null }];
+    showPage();
+    expect(await screen.findByText(/The stored file was changed outside the app/)).toBeVisible();
+  });
+  it("names a running upload in plain words, and the file types also when there are documents", async () => {
+    h.list = { items: [DOC], indexing: [{ document_id: "art_new", job_id: "job_new", name: "scan.pdf" }] };
+    h.jobs = { job_new: { status: "running" } };
+    showPage();
+    const box = within(await docs());
+    expect(await box.findByText(/the file is being read/)).toBeVisible();
+    expect(box.getByText(/PDF, Word, Markdown or text files, up to 20 MB each/)).toBeVisible();
+  });
   it("shows a viewer everything and no way to change it", async () => {
     h.role = "viewer";
     h.packs = [PACK];

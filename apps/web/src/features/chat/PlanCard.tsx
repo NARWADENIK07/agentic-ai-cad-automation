@@ -7,12 +7,11 @@ import { Dialog } from "../../components/ui/Dialog";
 import { WarnIcon } from "../../components/ui/icons";
 import { ImpactReportView } from "../changes/ImpactReport";
 import { changesOf } from "../changes/model";
-import { assumedIds, canApprove, dependsOn, formatQuantity, paramLines, provenance, type ChatItem } from "./model";
+import { RISK_LABEL, assumedIds, canApprove, dependsOn, formatQuantity, paramLines, provenance, type ChatItem } from "./model";
 import { valuesLeftOut } from "./step-values";
 
 type Item = Extract<ChatItem, { kind: "plan" }>;
 const DECISION = { pending: "", approved: "Approved by you", rejected: "Rejected by you", edited: "Replaced by an edited plan" } as const;
-const RISK = { read: "Reads only", low: "Low risk", modify: "Changes an existing document", high: "High risk" } as const;
 
 interface Props {
   item: Item;
@@ -43,7 +42,7 @@ export function PlanCard({ item, onApprove, onReject, onEdit }: Props) {
     <Card className="card card--plan" role="region" aria-label="Plan">
       <header className="card__head">
         <h3 className="card__title">Plan</h3>
-        <Chip tone={plan.risk === "low" || plan.risk === "read" ? "neutral" : "warning"}>{RISK[plan.risk] ?? `Risk: ${String(plan.risk)}`}</Chip>
+        <Chip tone={plan.risk === "low" || plan.risk === "read" ? "neutral" : "warning"}>{RISK_LABEL[plan.risk] ?? `Risk: ${String(plan.risk)}`}</Chip>
       </header>
       {item.proposedBy && <p data-testid="proposed-by"><Chip tone="warning" icon={<WarnIcon />}>Proposed by assistant: {item.proposedBy}</Chip></p>}
       <p className="prose">{plan.summary}</p>

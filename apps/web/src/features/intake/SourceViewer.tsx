@@ -70,7 +70,7 @@ export function SourceViewer({ projectId, drawingId, name, pages = 1, marks = []
   const failed = () => setSource({ state: "failed" });
   const label = `Drawing ${name}, page 1`;
   return (
-    <div className="sheet">
+    <div className="source-sheet">
       <div className="sheet__frame" ref={frame} tabIndex={0} role="group" aria-label="Drawing, scroll to move">
         <div className="sheet__page" style={{ width: `${ZOOMS[zoom]! * 100}%` }}>
           {!drawn && <Skeleton width="100%" height={220} />}

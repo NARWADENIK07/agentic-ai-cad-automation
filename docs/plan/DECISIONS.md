@@ -2260,7 +2260,8 @@ The app side (`engineering/drawing_engine`) compares these numbers (`verify.py`)
 ---
 
 ## D-099 F59-USER-INTERFACE: keep the look, move technical words behind details, leave four items for later
-Status: **the three decisions below are accepted by the owner in chat, 2026-12-30.** Nothing is built · Date: 2026-12-30 · Feature: F59 (planned, not started) · Order: D-100
+Status: **the three decisions below are accepted by the owner in chat, 2026-12-30.** Date: 2026-12-30 · Feature: F59 · Order: D-100
+Status note, 2026-12-31: when this was written, nothing was built. Since 2026-12-30 sessions 1 to 3 are in `main`; session 4 started on 2026-12-31. The decisions are unchanged.
 
 **Context.** A read-only audit of the web app and the desktop window at `1fa1e15` found a recorded design with dark mode that works, and a first-time user who meets technical words, unclear places and a few dead ends. The plan is in `features/F59_user-interface.md`.
 
@@ -2274,10 +2275,30 @@ Status: **the three decisions below are accepted by the owner in chat, 2026-12-3
 ---
 
 ## D-100 F59 comes before F39
-Status: **the order below is accepted by the owner in chat, 2026-12-30** · Date: 2026-12-30 · Features: F59, F39 (both not started)
+Status: **the order below is accepted by the owner in chat, 2026-12-30** · Date: 2026-12-30 · Features: F59, F39
+Status note, 2026-12-31: when this was written, neither had started. F59 is in progress (sessions 1 to 3 in `main`, session 4 started); F39 is not started. The order is unchanged.
 
 **Context.** `PROGRESS.md` named F39 (Text-to-CAD v2) as the next feature. F59 (simpler screens, D-099) was planned without a place in the order. Everything that either of them depends on is done, so both could start.
 
 **Decided by the owner in chat, 2026-12-30.** F59 comes first, F39 after it.
 
 **Consequences.** `/start-feature` and the build map take the first feature in the Ledger of `PROGRESS.md` that is not started and whose needs are met. The F59 row therefore stands before F39 there. F39 does not depend on F59, and its outline does not change. This decision starts nothing: session 1 of F59 begins only when the owner says so.
+
+---
+
+## D-101 F59 session 4: assumed workflow values, passed drawing checks, and roles that cannot run
+Status: **accepted by the owner, approved in chat on 2026-12-31** · Date: 2026-12-31 · Feature: F59, session 4 · Uses: D-038, D-099
+
+**Context.** The plan of session 4 found two gaps. The web app put the default of a workflow into a blank field and sent it as a typed value, so the server recorded it as given by the user. The approval of a workflow run showed operation codes and no values. The server already sends both the values and their source.
+
+**Decided by the owner in chat, 2026-12-31.**
+1. **A blank workflow field is sent as blank** when a plan is checked, a run is started or a macro is made. The server uses its default and marks it as assumed; the web app shows "Assumed".
+2. **Every assumed value of a workflow run is ticked before "Approve and run"**, as in the chat.
+3. **Passed drawing checks stay behind one click.** Their count and all dimensions stay visible. A check that failed, has a warning or was not measured is always visible.
+4. **"Check plan", "Run" and "Run as a batch" are not shown to roles that cannot run**; a sentence says why. The server still refuses such a request.
+
+**Consequences.**
+- **Changed behavior:** where low-risk plans run automatically, a run with a blank field now asks for approval, because the server asks for it whenever a plan has an assumption (`agent_core/policy.py`).
+- The ticks of point 2 are a rule of the web app only. The server checks the plan hash and the role, not the ticks, as for a plan in the chat.
+- Batches are not part of point 1: a batch stores the values it is sent, so its defaults still arrive as given values and its page cannot mark them. Changing that needs the server.
+- No server file, contract or database changes.

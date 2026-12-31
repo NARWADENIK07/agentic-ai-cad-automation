@@ -60,6 +60,8 @@ export const NODE_LABEL: Record<string, string> = {
   report: "Wrote the report",
 };
 
+export const RISK_LABEL = { read: "Reads only", low: "Low risk", modify: "Changes an existing document", high: "High risk" } as const;
+
 const QUESTION_LEAD = "I need one more thing to continue.";
 
 export const COPY = {
