@@ -197,8 +197,8 @@ budget is set. Three things are outside of this rule:
 
 - **The command-line agent** (`python -m agent_core.cli`) checks the server setting only. It knows no project, so it asks for no
   consent and keeps no budget. **With `--drawing FILE --vision` it sends the image of the drawing and the text read from it** to the chosen
-  model, also to a cloud model when the server file allows cloud models and images (`vision: true`). The web app, the server and connected
-  assistants cannot start this tool.
+  model, also to a cloud model when the server file allows cloud models and images (`vision: true`). From the web app, the server
+  and connected assistants no way to reach it was found; this was a one-time check, not a kept test.
 - **The measuring tool** (`python -m agent_core.eval`) has its own switch, `--allow-external`. It sends only its made-up test texts.
 - **A local Ollama that forwards to a cloud model counts as local.** The app sees an address on this computer and cannot see
   where the text goes next. Do not choose Ollama's cloud models if the text must stay here.

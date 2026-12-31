@@ -2262,6 +2262,7 @@ The app side (`engineering/drawing_engine`) compares these numbers (`verify.py`)
 ## D-099 F59-USER-INTERFACE: keep the look, move technical words behind details, leave four items for later
 Status: **the three decisions below are accepted by the owner in chat, 2026-12-30.** Date: 2026-12-30 · Feature: F59 · Order: D-100
 Status note, 2026-12-31: when this was written, nothing was built. Sessions 1 to 3 are in `main` since 2026-12-30, session 4 since 2026-12-31; session 5 started on 2026-12-31. The decisions are unchanged.
+Second status note, 2026-12-31: F59 is done. Session 5 is in `main` since 2026-12-31 at `cb61fc5` (pull request 27, a fast-forward, tag `F59-session-5-done`). The decisions are unchanged.
 
 **Context.** A read-only audit of the web app and the desktop window at `1fa1e15` found a recorded design with dark mode that works, and a first-time user who meets technical words, unclear places and a few dead ends. The plan is in `features/F59_user-interface.md`.
 
@@ -2277,6 +2278,7 @@ Status note, 2026-12-31: when this was written, nothing was built. Sessions 1 to
 ## D-100 F59 comes before F39
 Status: **the order below is accepted by the owner in chat, 2026-12-30** · Date: 2026-12-30 · Features: F59, F39
 Status note, 2026-12-31: when this was written, neither had started. F59 is in progress (sessions 1 to 4 in `main`, session 5 started); F39 is not started. The order is unchanged.
+Second status note, 2026-12-31: F59 is done. Session 5 is in `main` since 2026-12-31 at `cb61fc5` (pull request 27, a fast-forward, tag `F59-session-5-done`). F39 is next and not started. The order is unchanged.
 
 **Context.** `PROGRESS.md` named F39 (Text-to-CAD v2) as the next feature. F59 (simpler screens, D-099) was planned without a place in the order. Everything that either of them depends on is done, so both could start.
 
