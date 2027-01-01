@@ -2455,3 +2455,26 @@ Status: **accepted by the owner, approved in chat on 2026-12-31** · Date: 2026-
 **Known gap after the repair, not fixed (L-28).** One sentence that names two holes on two faces can still give the words of one hole to the other, so a hole can land on the wrong face without a question. Face and place are compared with the whole sentence, not with their own hole. Two tests marked as expected failures show it; they report it when the gap is closed.
 
 **Order of the cloud plan, decided by the owner in chat on 2027-01-01.** The runner is built with a fake provider only: no key, no call, no spending. The first cloud model is `claude-haiku-5-5`: a connection check on the practice set, then one sitting of three runs on the 40. `claude-sonnet-5-6` comes only afterwards, with its own yes. The 15 dollars stay the limit for all cloud runs of F39 together.
+
+**Clarification: the cloud measurement is parked; steps 3 and 4 go on without a model.** Status: **accepted by the owner in chat on 2027-01-01.**
+
+1. **The cloud measurement is parked as "not run: no API access".** No key, no spending, no call to any provider. The cloud runner stays built and off. The order of the cloud plan above holds if it is taken up again.
+2. **`whole_parts` stays off by default.** Point 6 of the nine answers applies: new shapes get a clear refusal unless a project chooses a model that reached the target. No model has reached it.
+3. **Steps 3 and 4 continue as code that does not depend on a model.** They are tested with fake drafts and the recorded practice answers. Passing these tests shows that the code works. It says nothing about how good a model is.
+4. **The feature is switched on only when a model reaches the target on requests it was not tuned on.**
+5. **A later measurement needs one of two things:** a cloud key with its own yes, or a local model plus fresh held-out requests written before it is measured. The 40 count as already seen, so a run on them alone is a second look and does not meet point 4.
+
+**Release gate for `whole_parts`.** Status: **accepted by the owner in chat on 2027-01-01.** The switch may be turned on for a model only when all three are true:
+
+- (a) L-28 is closed;
+- (b) that model reached the target on requests it was not tuned on, with 0 invented values;
+- (c) the five reference parts are proven in FreeCAD in step 5.
+
+**Step 3, six answers of the owner.** Status: **accepted by the owner in chat on 2027-01-01.**
+
+1. A new shape always needs a person's approval, also when low-risk auto-run is on.
+2. The recorded practice answers of `qwen3:14b` (prompt v6) go into the repository as test data. Practice set only, never anything from the 40.
+3. The draft ignores attachments. A value found only in a file is asked.
+4. Today's refusal sentence stays unchanged while no model is released.
+5. Step 3 changes files of the cloud freeze. It is accepted that the freeze no longer matches; a later cloud run needs a new one.
+6. One halfway stop, before the expected sizes and the server connection. One commit at the end of the step, asked before.

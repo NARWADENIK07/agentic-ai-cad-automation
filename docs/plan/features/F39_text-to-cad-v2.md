@@ -5,7 +5,7 @@
 | Phase | 9 General modeling |
 | Milestone | M9 |
 | Depends on | F36, F38 |
-| Status | **In progress since 2026-12-31.** Steps 0 and 1 are done. Nothing of it is connected to the app |
+| Status | **In progress since 2026-12-31.** Steps 0 and 1 are done; step 2 is measured with local models, target missed; the cloud measurement is parked as "not run: no API access" (2027-01-01). Nothing of it is connected to the app |
 | Spec depth | detailed: part B, below the outline; plan of step 2: part C |
 | Branch | `feature/F39-text-to-cad-v2` |
 | Estimated size | L (2 to 3 sessions in the outline; five sessions since D-103) |
@@ -510,7 +510,8 @@ They are part of D-103.
 - **Decided by the owner in chat on 2026-12-31, after the first report of step 1:** "from the corner" of a hollow part is asked (B5, B6); one off-center hole in a round part stays asked and is reviewed after step 2 (B6).
 - **Expectations changed before any model run:** `held_box_two_bosses` got the entries `position` and `corner` of its two bosses, because the format has the new choice `corner`. Its request already said "from the outer left front corner"; request, outcome and measures stay as they were. No other case speaks of a corner of a hollow part.
 - **Step 2:** planned in part C, accepted by the owner on 2026-12-31. **Stop A was reached on 2027-01-01:** points 1 to 5 of C1 are done. **Stop B on 2027-01-01: target missed.** `qwen3:14b` (thinking off, prompt v6) gave 10 of 20 valid plans in each of three runs (16 needed) and 1 of 40 requests with an invented value after the checks. `whole_parts` stays off, and the 40 count as already seen. One case was opened by decision of the owner; check 9 (B5) is repaired for it, so the freeze no longer fits. The cloud runner is built and tested with a fake provider only (`agent_core/eval/part_cloud.py`, `part_spending.py`), with its own freeze in `~/cadstudio_evals/F39-cloud`. No real call was made. Decisions: D-103, clarification after Stop B. Numbers, prompt versions and checksums: `docs/plan/reports/F39_step2_models.md`.
-- **Steps 3 to 5:** not started.
+- **The cloud measurement is parked as "not run: no API access"** (owner, 2027-01-01, D-103). No key, no spending, no call. The cloud runner stays built and off. A later measurement needs either a cloud key with its own yes, or a local model plus fresh held-out requests written before it is measured.
+- **Steps 3 to 5:** not started. Steps 3 and 4 continue as code that does not depend on a model, tested with fake drafts and the recorded practice answers. `whole_parts` stays off by default: new shapes get a clear refusal unless a project chooses a model that reached the target, and none has. It is switched on only when a model reaches the target on requests it was not tuned on. The release gate has three conditions (D-103): L-28 closed, the target reached with 0 invented values, and the five reference parts proven in FreeCAD. The plan of step 3 was accepted by the owner on 2027-01-01, with one halfway stop.
 
 ---
 
