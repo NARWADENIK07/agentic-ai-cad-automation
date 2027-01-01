@@ -35,9 +35,10 @@ _THINGS = (
     r"|heat ?sink|manifold|valve|piston|nozzle|adapter|coupling|yoke|fork|lever|arm|stand|holder|mount|table|chair"
 )
 # Shapes and features that no intent has. "round" and "circular" are fine before "hole".
+# "steps" also when it means something else, as "stepped" (L-29). Not "step": "export a STEP file".
 _CHANGED = (
     r"hollow|tapered|conical|spherical|domed|curved|bent|folded|twisted|triangular|hexagonal|octagonal|pentagonal"
-    r"|trapezoidal|oval|elliptical|rounded|stepped|lofted|swept|sheet metal|semi-?circular"
+    r"|trapezoidal|oval|elliptical|rounded|stepped|steps|lofted|swept|sheet metal|semi-?circular"
     r"|slots?|slotted|pockets?|grooves?|grooved|notch(?:es|ed)?|cut-?outs?|recess(?:es|ed)?|cavity|cavities|keyways?"
     r"|chamfers?|chamfered|bevels?|beveled|bevelled|fillets?|filleted|threads?|threaded|tapped|knurled"
     r"|counter-?s[iu]nks?|counter-?bores?|counter-?bored|blind holes?|ribs?|ribbed|bosses|lips?|engraved|embossed"

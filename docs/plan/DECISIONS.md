@@ -2486,3 +2486,10 @@ Status: **accepted by the owner, approved in chat on 2026-12-31** · Date: 2026-
 - **The volume is measured by the inspection of the saved document only,** not taken from the report of the operation.
 - **The switch counts only for the model that the project chose by name** (answer 6 of the nine). The server's default does not count, because it can change without anyone in the project knowing.
 - **Contracts 1.58** also touch C12, because answer 1 of the six (a new shape always needs a person) is an exception to its table.
+
+**F39-STEPPED-SHAFT: a stricter check now.** Status: **accepted by the owner in chat on 2027-01-01** (option A instead of waiting for the switch).
+
+- While no model is released, the word "steps" is refused like "stepped", with today's refusal sentence. It stands in the same list of words, so it also counts for box and plate, for an order that the model calls something else, and for the text of an uploaded file when the request itself names no shape.
+- A plain cylinder whose text says "steps" for another reason ("describe the next steps later", "in steps of 5 mm") is refused too, as with "stepped"; "no steps", "without steps", "STEP file" and "step by step" are not. Nothing wrong is built then: the sentence names the word, and the person can leave it out.
+- **Not covered:** other wordings of the same part, such as "with a step", "with a shoulder" or two diameters one after the other without the word; they can still become a plain cylinder when the model calls them one.
+- With a released model nothing is refused for this word alone: the request goes to the draft, as with "stepped".
