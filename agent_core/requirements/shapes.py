@@ -72,6 +72,7 @@ class ShapeProblem:
     """Why the request is refused. ``words``: the user's words, empty when no shape that can be built is named."""
 
     words: str
+    can: str = BUILDABLE
 
     @property
     def reason(self) -> str:
@@ -83,10 +84,10 @@ class ShapeProblem:
         if self.words:
             return (
                 f'The studio cannot build this shape yet: the request says "{self.words}". '
-                f"It can build {BUILDABLE}. Nothing was built."
+                f"It can build {self.can}. Nothing was built."
             )
         return (
-            f"The request does not name a shape that the studio can build. It can build {BUILDABLE}. "
+            f"The request does not name a shape that the studio can build. It can build {self.can}. "
             "Name the one you want, with its dimensions. Nothing was built."
         )
 

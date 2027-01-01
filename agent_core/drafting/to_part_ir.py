@@ -11,7 +11,7 @@ from typing import Any
 
 from agent_core.drafting.check import DraftCheck, apply_answers
 from agent_core.drafting.geometry import KEYWAY_ANGLE
-from agent_core.drafting.vocabulary import HOLES, VALUES, name_of
+from agent_core.drafting.vocabulary import HOLES, LABELS, VALUES, name_of
 from cad_ir import PartIR, parse_cad_ir
 from common.errors import CADError, ErrorCode
 
@@ -40,6 +40,21 @@ def to_part_ir(check: DraftCheck, answers: dict[str, str], *, name: str) -> Part
     if check.questions and not any(f.blocked_by for f in ir.features):
         raise _open([q.field for q in check.questions])
     return ir
+
+
+def _label(type_: str, key: str, name: str, total: int) -> str:
+    """The name of a value. The size of the holes and the size of their circle must not look alike."""
+    if type_ in ("hole_circle", "corner_holes") and key in (
+        "diameter",
+        "radius",
+        "depth",
+    ):
+        return f"{key} of each hole of {name}"
+    if key in ("circle_diameter", "circle_radius") and total == 1:
+        return LABELS[key]
+    if key in ("circle_diameter", "circle_radius", "count"):
+        return f"{LABELS[key]} of {name}"
+    return f"{key.replace('_', ' ')} of {name}"
 
 
 def _open(fields: list[str]) -> CADError:
@@ -75,7 +90,9 @@ class _Writer:
     def _put(self, id_: str, f: str, key: str, value: float | None, unit: str, source: str) -> dict[str, str]:  # fmt: skip
         types = self.check.types
         same = [x for x, t in types.items() if t == types[f]]
-        text = f"{key.replace('_', ' ')} of {name_of(types[f], same.index(f) + 1, len(same))}"  # fmt: skip
+        text = _label(
+            types[f], key, name_of(types[f], same.index(f) + 1, len(same)), len(same)
+        )
         self.parameters[id_] = {
             "id": id_, "name": text[0].upper() + text[1:], "value": value, "unit": unit, "source": source,
             "confirmed": value is not None and source != "default", "critical": source == "user",

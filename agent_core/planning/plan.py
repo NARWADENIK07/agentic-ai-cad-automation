@@ -45,6 +45,17 @@ class PlanParameter(BaseModel):
     unit: str
     source: str  # user | extracted | derived | default
     confirmed: bool
+    # F39: what was said in words ("in the center"). Left out when empty, so the hash of an older plan stays the same.
+    text: str | None = Field(default=None, exclude_if=lambda v: v is None)
+
+
+class PlanHole(BaseModel):
+    """One hole as an inspection reports it (F39): the point of its axis at the lower end, and its depth. mm."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    at: tuple[float, float, float]
+    depth: float
 
 
 class PlanExpectation(BaseModel):
@@ -57,6 +68,11 @@ class PlanExpectation(BaseModel):
     tolerance: float | None
     feature_id: str | None = None
     index: int | None = None
+    # F39, type ``hole_group``: the holes of one diameter along one axis. Left out when empty, as ``PlanParameter.text``.
+    axis: Literal["X", "Y", "Z"] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+    holes: list[PlanHole] = Field(default_factory=list, exclude_if=lambda v: not v)
 
 
 class ExecutionPlan(BaseModel):
@@ -73,6 +89,8 @@ class ExecutionPlan(BaseModel):
     expectations: list[PlanExpectation]
     expected_outputs: list[str]
     assumptions: list[str] = Field(default_factory=list)
+    # F39: shown without a tick (D-103). Left out when empty, for the same reason as ``PlanParameter.text``.
+    conventions: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)
     limitations: list[str] = Field(default_factory=list)
 
 

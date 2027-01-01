@@ -6,10 +6,14 @@ no value in the IR, the plan or the operations can come from a model.
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Any
 
 from langgraph.types import interrupt
 
+from agent_core.drafting import PartDraft
+from agent_core.drafting.conversation import replay
+from agent_core.drafting.measures import Measures, measures
 from agent_core.graph.deps import AgentDeps
 from agent_core.graph.nodes._util import (
     dump_items,
@@ -19,6 +23,7 @@ from agent_core.graph.nodes._util import (
     load_items,
     load_requirements,
 )
+from agent_core.graph.nodes.drafting import add_answers, naming_text
 from agent_core.graph.nodes.naming import (
     BASE_NAME,
     NAME_FIELD,
@@ -33,8 +38,10 @@ from agent_core.planning import (
     build_plan,
     plan_hash,
 )
+from agent_core.planning.part_plan import build_part_plan
 from agent_core.policy import PolicyDecision, decide_policy
 from agent_core.requirements import apply_answers
+from agent_core.requirements.part_shapes import CREATE_PART
 from cad_ir import parse_cad_ir
 from cad_ir.translators.to_operations import translate_to_operations
 from common.errors import CADError, ErrorCode
@@ -49,6 +56,13 @@ def cad_error_update(exc: CADError) -> dict[str, Any]:
             "details": dict(exc.details or {}),
         }
     )
+
+
+def _measures(state: AgentState) -> Measures:
+    """What the finished part has to measure, from the draft and the answers that made this plan."""
+    draft = PartDraft.model_validate(state["part_draft"])
+    check, _ = replay(draft, state["user_request"], state.get("part_answers") or [])
+    return measures(check.layout)
 
 
 def make_build_cad_ir(deps: AgentDeps):
@@ -91,7 +105,14 @@ def make_plan(deps: AgentDeps):
         try:
             ir = parse_cad_ir(state["cad_ir"])
             report = translate_to_operations(ir)
-            built = build_plan(
+            whole = state["intent"]["name"] == CREATE_PART
+            request = state["user_request"]
+            make = (
+                partial(build_part_plan, measures=_measures(state))
+                if whole
+                else build_plan
+            )
+            built = make(
                 ir,
                 report,
                 request_id=state["request_id"],
@@ -101,7 +122,7 @@ def make_plan(deps: AgentDeps):
                 notes=name_notes(
                     deps,
                     state["project_id"],
-                    state["user_request"],
+                    naming_text(request) if whole else request,
                     state["document_name"],
                 ),
             )
@@ -281,6 +302,20 @@ def make_approval(deps: AgentDeps):
             answers = (
                 reply.get("answers") if isinstance(reply.get("answers"), dict) else {}
             )
+            again = {
+                "approval_status": "edited",
+                "approved_plan_hash": None,
+                "approval_round": rounds + 1,
+                "status": "classified",
+                "cad_ir": None,
+                "execution_plan": None,
+                "plan_hash": "",
+                "capabilities": None,
+                "operation_results": [],
+                "step_error": None,
+            }
+            if state["intent"]["name"] == CREATE_PART:
+                return {**again, "part_answers": add_answers(state, answers)}
             requirements, issues = apply_answers(
                 state["intent"]["name"],
                 load_requirements(state),
@@ -295,16 +330,7 @@ def make_approval(deps: AgentDeps):
             return {
                 "requirements": dump_requirements(requirements),
                 "extraction_issues": dump_items(list(kept.values())),
-                "approval_status": "edited",
-                "approved_plan_hash": None,
-                "approval_round": rounds + 1,
-                "status": "classified",
-                "cad_ir": None,
-                "execution_plan": None,
-                "plan_hash": "",
-                "capabilities": None,
-                "operation_results": [],
-                "step_error": None,
+                **again,
             }
         audit.record(
             rid,

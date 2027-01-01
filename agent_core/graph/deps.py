@@ -31,3 +31,4 @@ class AgentDeps:
     max_edit_rounds: int = 3
     max_clarification_rounds: int = MAX_CLARIFICATION_ROUNDS
     min_intent_confidence: float = MIN_INTENT_CONFIDENCE
+    whole_parts: bool = False  # F39: the release switch of the model for new shapes (D-103, release gate)

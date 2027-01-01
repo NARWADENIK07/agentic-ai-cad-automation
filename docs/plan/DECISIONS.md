@@ -2478,3 +2478,11 @@ Status: **accepted by the owner, approved in chat on 2026-12-31** · Date: 2026-
 4. Today's refusal sentence stays unchanged while no model is released.
 5. Step 3 changes files of the cloud freeze. It is accepted that the freeze no longer matches; a later cloud run needs a new one.
 6. One halfway stop, before the expected sizes and the server connection. One commit at the end of the step, asked before.
+
+**Step 3, how the second half was built** (2027-01-01). Status: **built on the owner's order; the details below are the builder's and are open to the owner's review.**
+
+- **Expected sizes** are arithmetic on the checked draft: outer size, one solid, groups of holes, number of holes, volume. Where something cannot be worked out with certainty, the plan holds no value and says so before the approval, and the check is "not measured". Nothing is estimated.
+- **Not worked out today:** holes that cross each other, a keyway or a boss; a hole or boss in a rounded or cut edge or on two steps; rounded upright edges of a hollow block that is open at a side; the outline of a face that carries a boss; edges of a bracket.
+- **The volume is measured by the inspection of the saved document only,** not taken from the report of the operation.
+- **The switch counts only for the model that the project chose by name** (answer 6 of the nine). The server's default does not count, because it can change without anyone in the project knowing.
+- **Contracts 1.58** also touch C12, because answer 1 of the six (a new shape always needs a person) is an exception to its table.

@@ -59,6 +59,10 @@ class ProviderEntry(BaseModel):
     output_limit_field: Literal["max_tokens", "max_completion_tokens"] | None = None
     structured_output: Literal["json_schema", "json_object"] | None = None
     price: Price | None = None
+    whole_parts: bool = Field(
+        default=False,
+        description="Release of this model for new shapes (F39). Only after all conditions of D-103 are met.",
+    )
 
     @model_validator(mode="after")
     def _settings_fit_the_kind(self) -> ProviderEntry:

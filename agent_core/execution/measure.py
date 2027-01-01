@@ -5,20 +5,29 @@ here reads the plan's own numbers back as "measured": a value that could not be
 measured is ``unmeasured``, which is never reported as a pass. Units: mm, counts.
 Output follows the C14 shape (``status`` and ``checks``) with one extra status,
 ``unmeasured``, that lowers the overall status to ``warn``.
+
+F39 adds what a whole part needs: groups of holes (one diameter along one axis, each with its place and depth), the
+number of all holes, and the volume. What the plan could not work out has no expected value and is ``unmeasured`` too.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from agent_core.planning.plan import PlanExpectation
+import math
+
+from agent_core.planning.plan import PlanExpectation, PlanHole
+
+_AXES = {"X": (1.0, 0.0, 0.0), "Y": (0.0, 1.0, 0.0), "Z": (0.0, 0.0, 1.0)}
+NOT_WORKED_OUT = "This could not be worked out from the request, so it is not checked."
 
 
 def measurements_from(data: dict[str, Any] | None) -> dict[str, Any]:
     """Normalise an ``inspect_document`` result, or a primitive operation result, to measurements.
 
     Keys present only when measured: ``bbox_x/y/z``, ``solid_count``, ``hole_count``,
-    ``hole_diameters`` (list), ``hole_centers`` (list of ``(x, y)``).
+    ``hole_diameters`` (list), ``hole_centers`` (list of ``(x, y)``). F39, from an inspection only: ``volume_mm3`` and
+    ``bores`` (list of diameter, axis, lower end and depth), the latter only when every hole has all four.
     """
     out: dict[str, Any] = {}
     if not data:
@@ -41,6 +50,8 @@ def measurements_from(data: dict[str, Any] | None) -> dict[str, Any]:
                 out["bbox_max_mm"] = tuple(float(v) for v in box["max"])
         if "solid_count" in body:
             out["solid_count"] = int(body["solid_count"])
+        if isinstance(body.get("volume_mm3"), int | float):
+            out["volume_mm3"] = float(body["volume_mm3"])
         holes = body.get("holes")
         if isinstance(holes, list):
             out["hole_count"] = len(holes)
@@ -53,6 +64,20 @@ def measurements_from(data: dict[str, Any] | None) -> dict[str, Any]:
                 for h in holes
             ):
                 out["hole_axes"] = [tuple(float(v) for v in h["axis"]) for h in holes]
+                if all(
+                    isinstance(h.get("depth_mm"), int | float)
+                    and len(h["center_mm"]) == 3
+                    for h in holes
+                ):
+                    out["bores"] = [
+                        {
+                            "diameter": float(h["diameter_mm"]),
+                            "axis": tuple(float(v) for v in h["axis"]),
+                            "at": tuple(float(v) for v in h["center_mm"]),
+                            "depth": float(h["depth_mm"]),
+                        }
+                        for h in holes
+                    ]
     geometry = data.get("geometry")
     if isinstance(geometry, dict):  # primitive result (box, cylinder)
         box = geometry.get("bounding_box_mm")
@@ -91,6 +116,52 @@ def _check(
     }
 
 
+def _one_hole(cid: str, hole: PlanHole, free: list[dict[str, Any]], tol: float) -> list[dict[str, Any]]:  # fmt: skip
+    """Place and depth of the nearest hole of this size and direction that no other expected hole has taken."""
+    at, depth = list(hole.at), f"{cid}_depth"
+    place = {"id": f"{cid}_place", "type": "hole_place", "expected": at, "tolerance": tol, "unit": "mm"}  # fmt: skip
+    if not free:
+        missing = "No hole of this size and direction was found here."
+        return [{**place, "measured": None, "status": "fail", "message": missing}]
+    best = min(free, key=lambda b: math.dist(b["at"], hole.at))
+    free.remove(best)
+    ok = all(abs(p - q) <= tol for p, q in zip(best["at"], hole.at, strict=True))
+    return [
+        {**place, "measured": list(best["at"]), "status": "pass" if ok else "fail", "message": ""},
+        _check(depth, "hole_depth", hole.depth, best["depth"], tol, "mm"),
+    ]  # fmt: skip
+
+
+def _hole_group(e: PlanExpectation, measured: dict[str, Any]) -> list[dict[str, Any]]:
+    """The holes of one diameter along one axis: how many, where, how deep."""
+    tol = e.tolerance or 0.0
+    if e.expected is None or e.axis is None or not e.holes:
+        return [_check(e.id, e.type, e.expected, None, tol, e.unit, NOT_WORKED_OUT)]
+    want, bores = _AXES[e.axis], measured.get("bores")
+    count = f"{e.id}_count"
+    if bores is None:
+        ids = [f"{e.id}_{i}_{end}" for i in range(1, len(e.holes) + 1) for end in ("place", "depth")]  # fmt: skip
+        return [
+            _check(count, "hole_count", float(len(e.holes)), None, 0.0, None),
+            *[_check(i, f"hole_{i.rsplit('_', 1)[1]}", None, None, tol, "mm") for i in ids],
+        ]  # fmt: skip
+    free = [
+        b for b in bores if abs(b["diameter"] - e.expected) <= tol and math.dist(b["axis"], want) <= 1e-6
+    ]  # fmt: skip
+    size = f"Holes of diameter {e.expected:g} mm along {e.axis}."
+    out = [_check(count, "hole_count", float(len(e.holes)), float(len(free)), 0.0, None, size)]  # fmt: skip
+    for i, hole in enumerate(e.holes, 1):
+        out += _one_hole(f"{e.id}_{i}", hole, free, tol)
+    return out
+
+
+_PART_TYPES = {
+    "volume": "volume_mm3",
+    "hole_total": "hole_count",
+    "outer_size": "",
+}  # F39
+
+
 def check_expectations(
     expectations: list[PlanExpectation], measured: dict[str, Any]
 ) -> dict[str, Any]:
@@ -126,6 +197,13 @@ def check_expectations(
             wanted.setdefault(e.index, {})["x" if e.type.endswith("x") else "y"] = (
                 float(e.expected or 0.0)
             )
+        elif e.type == "hole_group":
+            checks += _hole_group(e, measured)
+        elif e.type in _PART_TYPES:
+            known = e.expected is not None
+            value = measured.get(_PART_TYPES[e.type]) if known else None
+            why = "" if known else NOT_WORKED_OUT
+            checks.append(_check(e.id, e.type, e.expected, value, tol, e.unit, why))
         else:
             checks.append(
                 _check(

@@ -8,6 +8,11 @@ from agent_core.graph.nodes.changes import (
 )
 from agent_core.graph.nodes.clarify import make_clarify
 from agent_core.graph.nodes.classify import make_classify_intent
+from agent_core.graph.nodes.drafting import (
+    make_check_ir,
+    make_clarify_ir,
+    make_draft_ir,
+)
 from agent_core.graph.nodes.drawing import (
     make_confirm_drawing,
     merge_drawing_requirements,
@@ -39,8 +44,11 @@ __all__ = [
     "make_artifacts",
     "make_build_cad_ir",
     "make_capability_check",
+    "make_check_ir",
     "make_clarify",
+    "make_clarify_ir",
     "make_confirm_drawing",
+    "make_draft_ir",
     "merge_drawing_requirements",
     "make_classify_intent",
     "make_execute",

@@ -106,7 +106,7 @@ Any assumed or unconfirmed critical value forces approval and is shown. A person
 | CAD call timeout | per operation (30 s for change dry runs) | executor |
 | Model repair | 1 attempt | D-019 |
 | Tokens per request and per project per day | set per project (F36) | gateway |
-| Clarification rounds | 5 per request, then stop with a summary of what is missing | F39 |
+| Clarification rounds | 3 per request, then stop with a summary of what is missing | F39 |
 | IR size | features ≤ 200, parameters ≤ 500 | F39 schema |
 
 ## 12. Audit logging

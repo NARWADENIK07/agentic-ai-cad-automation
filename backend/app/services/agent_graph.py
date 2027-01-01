@@ -21,7 +21,7 @@ from backend.app.repositories.runs import AgentRequestRepository
 from backend.app.services.change_gateway import ServiceChangeGateway
 from backend.app.services.knowledge import load_active_packs
 from backend.app.services.knowledge_source import ServiceKnowledgeSource
-from backend.app.services.model_access import gateway_for
+from backend.app.services.model_access import gateway_for, whole_parts_released
 
 PRIVATE_KEYS = {"path", "file", "storage_key", "directory", "working_path"}
 # The only reasons that leave the server in the error of a failed request (C11, D-082). Fixed words, never user text.
@@ -136,5 +136,6 @@ def build_request_graph(
             runtime, scope.actor, scope.project_id, execution.adapter
         ),
         knowledge=ServiceKnowledgeSource(runtime, scope.actor, scope.project_id),
+        whole_parts=connect and whole_parts_released(runtime, scope),
     )
     return build_graph(deps, runtime.checkpointer())

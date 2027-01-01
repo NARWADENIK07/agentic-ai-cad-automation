@@ -6,11 +6,13 @@ becomes ``unsupported``, never an executable category. A shape the intent cannot
 is refused by code from the user's words (CH-7), whatever the model answered. A request that opens with a shape and
 all its dimensions is a new part, also when the model calls it a change (F36). An order to build
 something is refused, also when the model calls it a question; a plain question that the model refuses is looked up in
-the project's documents, if it has any (F35, D-085).
+the project's documents, if it has any (F35, D-085). With a released model (``whole_parts``, F39) a new part that would be
+refused becomes a draft; the model is not told of that intent and cannot choose it.
 """
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -27,6 +29,12 @@ from agent_core.graph.state import AgentState
 from agent_core.knowledge_answers import is_plain_question, is_question_not_change
 from agent_core.prompts import load_prompt, wrap_request
 from agent_core.requirements import INTENTS
+from agent_core.requirements.part_shapes import (
+    CREATE_PART,
+    RELEASED,
+    has_steps,
+    read_new_part,
+)
 from agent_core.requirements.shapes import (
     ShapeProblem,
     new_part_intent,
@@ -90,7 +98,26 @@ def make_classify_intent(deps: AgentDeps):
             name = "knowledge_question"  # D-086, 1A
         intent = {"confidence": got.confidence, "reason": got.reason}
 
+        # F39: only with a released model, and never for a part that comes from a drawing
+        whole = deps.whole_parts and not state.get("drawing_interpretation")
+
+        def drafted() -> dict[str, Any]:
+            return {
+                "status": "classified",
+                "intent": {"name": CREATE_PART, **intent},
+                "audit_context": audit,
+                "error": None,
+            }
+
         def refused(problem: ShapeProblem) -> dict[str, Any]:
+            if whole:
+                new_part = read_new_part(
+                    state["user_request"], existing=bool(problem.words)
+                )
+                if new_part is not None and not new_part.cannot:
+                    return drafted()
+                words = new_part.cannot if new_part else problem.words
+                problem = replace(problem, words=words, can=RELEASED)
             _log.info(
                 "request asks for a shape that cannot be built",
                 extra={"fields": {"request_id": state.get("request_id")}},
@@ -128,6 +155,8 @@ def make_classify_intent(deps: AgentDeps):
                 "request classified as unsupported",
                 extra={"fields": {"request_id": state.get("request_id")}},
             )
+            if whole and read_new_part(state["user_request"]) is not None:
+                return refused(ShapeProblem(""))
             if _look_up(state, deps, name):
                 return {
                     "status": "classified",
@@ -148,6 +177,13 @@ def make_classify_intent(deps: AgentDeps):
         )
         if problem is not None:
             return refused(problem)
+        if (
+            whole
+            and name == "create_cylinder"
+            and has_steps(state["user_request"])
+            and read_new_part(state["user_request"]) is not None
+        ):
+            return refused(ShapeProblem(""))
         return {
             "status": "classified",
             "intent": {"name": name, **intent},

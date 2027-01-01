@@ -262,6 +262,19 @@ def gateway_for(
     )
 
 
+def whole_parts_released(runtime: ApiRuntime, scope: Scope) -> bool:
+    """May the chat of this project build new shapes? Only with a released model that the project chose by name (F39, D-103).
+
+    The server's default does not count: it can change later without anyone here knowing.
+    """
+    with runtime.session_factory() as session:
+        name = load_policy(session, scope.project_id).provider
+    if name is None:
+        return False
+    entry = runtime.providers_config().providers.get(name)
+    return entry is not None and entry.whole_parts
+
+
 def request_model(session: Session, scope: Scope, request_id: str) -> dict[str, Any] | None:  # fmt: skip
     """The model that answered for a request, with calls and cost; ``None`` when none was called."""
     rows = session.scalars(

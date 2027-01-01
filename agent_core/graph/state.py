@@ -34,6 +34,9 @@ class AgentState(TypedDict, total=False):
     extraction_issues: list[dict[str, Any]]  # MissingItem dumps from verification
     missing_information: list[dict[str, Any]]  # MissingItem dumps
     clarification_round: int
+    # F39 a whole part: the draft of the model, and every round of answers as the person wrote them
+    part_draft: dict[str, Any] | None
+    part_answers: list[dict[str, str]]
     # declared in F09, used from F10
     cad_ir: dict[str, Any] | None
     execution_plan: dict[str, Any] | None

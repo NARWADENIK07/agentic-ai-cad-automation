@@ -17,6 +17,7 @@ BASE_NAME = {
     "create_mounting_plate": "mounting_plate",
     "create_box": "box",
     "create_cylinder": "cylinder",
+    "create_part": "part",
 }
 _ASK = "What should the new part be called?"
 

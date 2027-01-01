@@ -19,6 +19,13 @@ execute --step failed--> recover --retry--> execute        recover --stop--> rep
 execute --ok--> inspect -> validate_model --fail--> report ; --pass/warn--> artifacts -> report -> END
 ```
 
+With a released model (F39, D-103) a new shape takes another way to ``plan``:
+
+```
+classify_intent -> draft_ir -> check_ir --missing--> clarify_ir (interrupt) -> check_ir
+                                  |  complete --> plan ... approval --edit--> check_ir
+```
+
 Run one request with ``start_request``; when it pauses (status
 ``needs_clarification``) answer it with ``resume_request``, even from a new
 process, as long as it opens the same checkpoint database and ``thread_id``.
@@ -46,9 +53,12 @@ from agent_core.graph.nodes import (
     make_build_cad_ir,
     make_capability_check,
     make_change_approval,
+    make_check_ir,
     make_clarify,
+    make_clarify_ir,
     make_classify_intent,
     make_confirm_drawing,
+    make_draft_ir,
     make_execute,
     make_extract_requirements,
     make_inspect,
@@ -62,14 +72,19 @@ from agent_core.graph.nodes import (
 )
 from agent_core.graph.state import AgentState
 from agent_core.requirements import INTENTS
+from agent_core.requirements.part_shapes import CREATE_PART
 from common.ids import IdPrefix, new_id
 
 
 def _after_classify(
     state: AgentState,
-) -> Literal["extract_requirements", "confirm_drawing", "answer_question", "__end__"]:
+) -> Literal[
+    "extract_requirements", "confirm_drawing", "answer_question", "draft_ir", "__end__"
+]:
     if state.get("status") != "classified" or state.get("error"):
         return END
+    if state["intent"]["name"] == CREATE_PART:
+        return "draft_ir"
     # F35: never planned or run. ``look_up``: refused, but a plain question (D-085).
     if INTENTS[state["intent"]["name"]].question or state["intent"].get("look_up"):
         return "answer_question"
@@ -88,6 +103,31 @@ def _after_confirm_drawing(
         return END
     return (
         "extract_requirements" if "drawing_requirements" in state else "confirm_drawing"
+    )
+
+
+def _is_part(state: AgentState) -> bool:
+    return (state.get("intent") or {}).get("name") == CREATE_PART
+
+
+def _after_draft(state: AgentState) -> Literal["check_ir", "__end__"]:
+    return END if state.get("error") else "check_ir"
+
+
+def _after_check_plain(state: AgentState) -> Literal["clarify_ir", "__end__"]:
+    missing = state.get("missing_information") and not state.get("error")
+    return "clarify_ir" if missing else END
+
+
+def _after_check_exec(state: AgentState) -> Literal["clarify_ir", "plan", "report"]:
+    if state.get("error"):
+        return "report"
+    return "clarify_ir" if state.get("missing_information") else "plan"
+
+
+def _after_clarify_ir(state: AgentState) -> Literal["check_ir", "__end__"]:
+    return (
+        END if state.get("error") or state.get("status") == "cancelled" else "check_ir"
     )
 
 
@@ -155,14 +195,12 @@ def _after_policy(state: AgentState) -> Literal["execute", "approval"]:
 
 def _after_approval(
     state: AgentState,
-) -> Literal["execute", "validate_requirements", "report"]:
+) -> Literal["execute", "validate_requirements", "check_ir", "report"]:
     if state.get("error") or state.get("approval_status") == "rejected":
         return "report"
-    return (
-        "validate_requirements"
-        if state.get("approval_status") == "edited"
-        else "execute"
-    )
+    if state.get("approval_status") == "edited":
+        return "check_ir" if _is_part(state) else "validate_requirements"
+    return "execute"
 
 
 def _after_execute(state: AgentState) -> Literal["recover", "inspect", "report"]:
@@ -198,6 +236,15 @@ def build_graph(deps: AgentDeps, checkpointer: Any = None):
     g.add_conditional_edges("confirm_drawing", _after_confirm_drawing)
     g.add_node("answer_question", make_answer_question(deps))
     g.add_edge("answer_question", END)
+    g.add_node("draft_ir", make_draft_ir(deps))
+    g.add_node("check_ir", make_check_ir(deps))
+    g.add_node("clarify_ir", make_clarify_ir(deps))
+    g.add_conditional_edges("draft_ir", _after_draft)
+    g.add_conditional_edges(
+        "check_ir",
+        _after_check_plain if deps.execution is None else _after_check_exec,
+    )
+    g.add_conditional_edges("clarify_ir", _after_clarify_ir)
     g.add_edge(START, "classify_intent")
     g.add_conditional_edges("classify_intent", _after_classify)
     g.add_conditional_edges("extract_requirements", _after_extract)
