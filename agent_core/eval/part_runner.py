@@ -126,12 +126,12 @@ class TwoCalls:
 
 
 # ---- one request --------------------------------------------------------------------------------------------
-_GONE = {"ConnectError", "ConnectTimeout", "ReadError", "RemoteProtocolError", "CloseError", "WriteError"}  # fmt: skip
-_LATE = {"ReadTimeout", "WriteTimeout", "PoolTimeout"}
+GONE = {"ConnectError", "ConnectTimeout", "ReadError", "RemoteProtocolError", "CloseError", "WriteError"}  # fmt: skip
+LATE = {"ReadTimeout", "WriteTimeout", "PoolTimeout"}
 
 
 def _state(call: Call, limit: int) -> State:
-    if call.error in _LATE:
+    if call.error in LATE:
         return "timeout"
     if call.error is not None:
         return "error"
@@ -157,7 +157,7 @@ def ask_one(
     if not calls:
         raise Refused("The model was not called.")
     first = calls[0]
-    if first.error in _GONE:
+    if first.error in GONE:
         raise Interrupted
     state = _state(first, settings.output_tokens)
     if state != "ok":
@@ -181,8 +181,11 @@ def ask_one(
     return begun, "checks", after, calls
 
 
+Ask = Callable[[PartCase, RecordingProvider, Settings], tuple[Score, str | None, Score | None, list[Call]]]  # fmt: skip
+
+
 # ---- the folder of a sitting -------------------------------------------------------------------------------------
-def _outside(folder: Path) -> Path:
+def outside(folder: Path) -> Path:
     where = folder.resolve()
     if where.is_relative_to(PROJECT_ROOT.resolve()):
         raise Refused("Results are written outside the project.")
@@ -223,7 +226,7 @@ def _append(folder: Path, line: Line) -> None:
 
 def begin(folder: Path, record: dict[str, object]) -> None:
     """Start a sitting, or go on with one: then everything recorded has to be the same."""
-    where = _outside(folder)
+    where = outside(folder)
     path = where / RECORD
     if path.exists():
         old = json.loads(path.read_text(encoding="utf-8"))
@@ -254,11 +257,16 @@ def run_set(
     show: Callable[[str], None] = print,
     before_run: Callable[[int], None] = lambda run: None,
     clock: Callable[[], float] = time.monotonic,
+    ask: Ask = ask_one,
+    external: bool = False,
 ) -> list[Line]:
-    """Make ``runs`` runs, or finish them. Raises ``Interrupted`` when the server is gone, ``Refused`` for a cloud model."""
-    if not provider.info.is_local:
+    """Make ``runs`` runs, or finish them. Raises ``Interrupted`` when the server is gone.
+
+    ``Refused`` for a cloud model, unless ``external``: then ``ask`` has to hold the permission (``part_cloud.py``).
+    """
+    if not provider.info.is_local and not external:
         raise Refused("Only a local model is measured in this step.")
-    where = _outside(folder)
+    where = outside(folder)
     lines = read_lines(where)
     for run in range(1, runs + 1):
         done = [x for x in lines if x.run == run]
@@ -267,7 +275,7 @@ def run_set(
         before_run(run)
         for number, case in enumerate(cases[len(done) :], len(done) + 1):
             recorder = RecordingProvider(provider, clock=clock)
-            first, kind, after, calls = ask_one(case, recorder, settings)
+            first, kind, after, calls = ask(case, recorder, settings)
             line = Line(
                 run=run, number=number, case_id=case.id, first=first, correction=kind, corrected=after,  # type: ignore[arg-type]
                 seconds=calls[0].latency_ms / 1000, all_seconds=sum(c.latency_ms for c in calls) / 1000,

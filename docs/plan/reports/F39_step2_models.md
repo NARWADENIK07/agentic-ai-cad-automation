@@ -49,6 +49,66 @@ In the new script 20 borrowed choices were still accepted (921 before); each of 
 
 **Still open:** the face and the place of a feature ("on top", "in the center") are compared by the sentence only. When one sentence names two holes with two faces, a wrong face can still pass. This is not fixed (L-28); two tests marked as expected failures show it.
 
+### The cloud runner and its new freeze
+
+Built with a fake provider only. **No real call was made, no key was read and nothing was spent.** `agent_core/eval/part_cloud.py` sends our prompt v6, the answer format and the text of one request, once: no second try and no retry. `part_spending.py` writes the highest possible cost of each call to disk before it is sent, replaces it with the real cost after the answer, and keeps the full amount when no answer comes. It stops before 15 dollars for all cloud runs of F39 together. Each command needs `--allow-external`. The order is fixed: `claude-haiku-5-5` first, the practice set before the 40, one sitting per model, `claude-sonnet-5-6` only after the sitting of Haiku.
+
+The checks have changed, so there is a new freeze for the cloud runs, written on 2027-01-01 08:21 to `~/cadstudio_evals/F39-cloud/freeze.json`. The held-out file was not opened; git gave its checksum. The freeze of 2027-01-01 for `qwen3:14b` stays as the record of its sitting.
+
+| Item | Value |
+|---|---|
+| prompt file draft_part.v6 | `d69e28e35ae412101712cc7a318874d747d7ac99222d1a379dfe7d4b2420b499` |
+| finished prompt text | `c40decb55dab0dd47b5b65e1d8af034281bef49143f0d35d1a34a5e8844844ba` |
+| agent_core/drafting/__init__.py | `3a148c269539f9e91741b258fb5958d65f7d479640d8fc82af952019d0776707` |
+| agent_core/drafting/ask_model.py | `5a05b3d67b76306daa315341656fb7c9545728005a99cc7a25861b3978c51eb4` |
+| agent_core/drafting/check.py | `914360bce37eb6bce14a6cb738c312537b620f7ec9f80901395520456ada99f2` |
+| agent_core/drafting/format.py | `2291edc594394e41315af9fc9a25ea030583227670a1bc5a76f2d092237886a9` |
+| agent_core/drafting/geometry.py | `397f7ec6d8a211d53c67e301f94e4fe83fc90705b6df9136cb42120aaa555b80` |
+| agent_core/drafting/owner.py | `5259626ce92234e91890f8faddfc4ccbaea5f189518af0f47660222e765ea437` |
+| agent_core/drafting/source.py | `40e84ab1d646707124503a644ebfa4a5553ecbae7a03f8d187796a88cbb57cd5` |
+| agent_core/drafting/to_part_ir.py | `975bbad55e9a6ed4d52e8c8d85da070deb5c8c381389ef5abd5c4644ea69244a` |
+| agent_core/drafting/vocabulary.py | `0d8db5369960e3f14fcc517b9260c4b089694b6039c6e0ecefbd840af45e5725` |
+| agent_core/requirements/numbers.py | `d96338fc3f704cdb3feebe73fab6f1ae8b543bba5fef54e2458165f39e646391` |
+| agent_core/eval/part_cases.py | `0d383a228e896eb71a4473ee2ab2481f527103f17530287820207c5398a1c0a5` |
+| agent_core/eval/part_scores.py | `73b45062d349c4ff3fd8c97ad6c56b71305972273949676b31593c0294be5da6` |
+| agent_core/eval/part_runner.py | `24a4f9a2e0242d6a6702bc8cda770f02785a9e00cc85da386afb179c9d2f7f57` |
+| agent_core/eval/part_freeze.py | `5322e2f8f6119faaa477f7916c1589b7426701e7299925c50af59923f0c5fa3f` |
+| agent_core/eval/suites/parts_practice.yaml | `1b9a577d699ef7d6a58fdc9f193260ce3a4eb6b14acc7bd5bef88816a21d77f6` |
+| digest of claude-haiku-5-5 | `claude-haiku-5-5 (a pinned name; the provider gives no checksum)` |
+| temperature of claude-haiku-5-5 | `not sent` |
+| seed of claude-haiku-5-5 | `not sent` |
+| context_tokens of claude-haiku-5-5 | `100000` |
+| output_tokens of claude-haiku-5-5 | `8000` |
+| request_seconds of claude-haiku-5-5 | `180.0` |
+| run_minutes of claude-haiku-5-5 | `120.0` |
+| think of claude-haiku-5-5 | `not sent` |
+| prompt_version of claude-haiku-5-5 | `6` |
+| digest of claude-sonnet-5-6 | `claude-sonnet-5-6 (a pinned name; the provider gives no checksum)` |
+| temperature of claude-sonnet-5-6 | `not sent` |
+| seed of claude-sonnet-5-6 | `not sent` |
+| context_tokens of claude-sonnet-5-6 | `100000` |
+| output_tokens of claude-sonnet-5-6 | `8000` |
+| request_seconds of claude-sonnet-5-6 | `180.0` |
+| run_minutes of claude-sonnet-5-6 | `120.0` |
+| think of claude-sonnet-5-6 | `not sent` |
+| prompt_version of claude-sonnet-5-6 | `6` |
+| provider entry of claude-haiku-5-5 | effort medium, kind anthropic, max_output_tokens 8000, model claude-haiku-5-5, price {'as_of': '2026-12-26', 'input_usd_per_mtok': 0.1, 'output_usd_per_mtok': 0.5} |
+| provider entry of claude-sonnet-5-6 | effort medium, kind anthropic, max_output_tokens 8000, model claude-sonnet-5-6, price {'as_of': '2026-12-26', 'input_usd_per_mtok': 2.0, 'output_usd_per_mtok': 10.0} |
+| agent_core/eval/part_cloud.py | `f517261997c98aaae9e49c00e0fcd1ab313b921f8fa0e8e5e227f39472c13ee6` |
+| agent_core/eval/part_spending.py | `0f498497807de75f474c5f2379a214c4bea891903068571adee45b102a42b1c5` |
+| agent_core/eval/part_main.py | `c09dbdc41440329567342d7c81b200e43f91b1164659571831a732be69997223` |
+| agent_core/eval/runner.py | `54b5a435bf234c8699a30840e69fda25aad36205b83fad0f959520d6fe0a0022` |
+| agent_core/prompts/__init__.py | `23af632ee22de195488cc57f1b862f70aa30fc90b99742443995e621485b8f82` |
+| llm_gateway/models.py | `30a5a8b1fa742b0d4bc30652e4a2561b6ed3f14dda52e2734d578fd3ab3e9bf5` |
+| llm_gateway/schema.py | `be42af85ef22177f3b11cd367f6a52252dbaaac11eb64df0e5faa8a848fd4f2f` |
+| llm_gateway/service.py | `c5947b5669ec609687884fe853a58f084de027345819554ec2157187407e8f0a` |
+| llm_gateway/config.py | `77f229564f10b96a9e7336a97755c25d2779e40f08f2d81aae9a3abcfb226850` |
+| llm_gateway/providers/_http.py | `694b3c2891a8085cb59ff088686de86bac036356c9c1dcfc318071d0832421f9` |
+| llm_gateway/providers/anthropic.py | `6eb27d17b3f7d1e407dc757100515ddac7d68d4023bbb3b50d61ac61fbb4d4cf` |
+| answer format | `20e5b283bcd1e8abd9333b0e538d88af87aca468d280abe946ba2b8e5cab5d82` |
+| limit of all cloud runs, millionths of a dollar | `15000000` |
+| git blob: agent_core/eval/suites/parts_held_out.yaml | `d4e7dde79df050ebe4dcf4c08be9a71e96b0d858` |
+
 ---
 
 # Stop A: the practice set
