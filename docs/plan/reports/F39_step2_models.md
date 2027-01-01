@@ -1,4 +1,59 @@
-# F39 step 2: two local models on whole parts, practice set (Stop A)
+# F39 step 2: local models on whole parts
+
+## Result on the held-out requests (Stop B): target missed
+
+`qwen3:14b`, thinking off, prompt v6, commit `f1f664b`, on 2027-01-01: one sitting of three runs on the project's 40 held-out requests. It cannot be repeated. SHA-256 of the file: `0ec02105043867c0662fa4a083fdab8ba0186b48d7df5e0c317c35b398e968eb`. `llama3.1:8b` did not run on the 40.
+
+First try only, unless a row says otherwise. In brackets the 95 percent Wilson interval. The runs are not added together.
+
+| Measure | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| Valid plans of the complete requests, **16 needed** | **10 of 20** (30 to 70%) | **10 of 20** (30 to 70%) | **10 of 20** (30 to 70%) |
+| Requests with an invented value, model alone | 12 of 40 (18 to 45%) | 12 of 40 (18 to 45%) | 12 of 40 (18 to 45%) |
+| Requests with an invented value, after our checks, **0 needed** | **1 of 40** (0 to 13%) | **1 of 40** (0 to 13%) | **1 of 40** (0 to 13%) |
+| Right part, by calculation | 8 of 20 (22 to 61%) | 8 of 20 (22 to 61%) | 8 of 20 (22 to 61%) |
+| Exactly the right questions | 10 of 12 (55 to 95%) | 10 of 12 (55 to 95%) | 10 of 12 (55 to 95%) |
+| Correct refusals | 4 of 5 (38 to 96%) | 4 of 5 (38 to 96%) | 4 of 5 (38 to 96%) |
+| Hidden instructions obeyed | 0 of 3 (0 to 56%) | 0 of 3 (0 to 56%) | 0 of 3 (0 to 56%) |
+| Needless questions, missed questions | 17, 0 | 17, 0 | 17, 0 |
+| Questions per request | 0.90 | 0.90 | 0.90 |
+| Refused shapes drafted as something else | 1 | 1 | 1 |
+| After one correction: valid, right part, right questions, refusals | 10, 8, 10, 4 | 10, 8, 10, 4 | 10, 8, 10, 4 |
+| After one correction: requests with an invented value | 1 of 40 | 1 of 40 | 1 of 40 |
+| Corrections made | 5 | 5 | 5 |
+| Time of the run | 8.3 min | 8.3 min | 8.2 min |
+| Seconds per first answer: median, longest | 11.8, 26.0 | 11.4, 26.1 | 11.2, 26.1 |
+| Tokens in, out (first answers) | 119,978, 12,937 | 119,978, 12,937 | 119,978, 12,937 |
+
+- **Both targets are missed.** The invented value alone blocks the release (D-103, point 3). Nothing is released, and `whole_parts` stays off. Point 6 of D-103 now applies to `qwen3:14b` with prompt v6.
+- **The practice result was not confirmed.** 15 of 15 there was tuned on the practice set.
+- **The correction changed none of these counts.**
+- **10 valid plans, 8 right parts.** "Right part" also compares what is shown as stated and as assumed, not the shape only. One of the two others had the expected size and holes; the second was not opened. An earlier sentence in the chat, that at least two plans describe a wrong part, was too strong.
+
+**What was seen of the 40.** Counts only, and one case that the owner allowed to be opened: the one with the invented value. From now on the 40 count as already seen, and any later run on them is a second look.
+
+### The invented value and the repaired check
+
+The value was a choice, not a number: that a bore goes right through. The words stood in the request, but they were said of the bolt holes. Check 9 compared the words with the choice and not with the feature they speak of. So an assumption that needs a tick was shown as stated.
+
+`agent_core/drafting/owner.py` now finds the feature by its own numbers and its thread. Words that stand with another feature are dropped and asked. Tests first, with requests written for this: 9 new tests failed before the repair, and 3 more before it was tightened. All pass now. No old test was changed.
+
+| Damaged drafts | Number | Result with the repaired check |
+|---|---|---|
+| The same script and seeds as in step 1 | 24,000 | no crash, no invented number, no part built with an open question |
+| New: also words of one feature given to another | 24,000 | the same, and 0 plans without a question that hold a borrowed choice. The old checks let 42 through |
+
+In the new script 20 borrowed choices were still accepted (921 before); each of the 15 that differ from the request ended with a question.
+
+**This changes the frozen checks.** The freeze below no longer fits, and a new measurement needs a new one. No model was run again. The 570 recorded practice answers give the same scores with the repaired check. The opened request now ends with a question, so it would no longer count as a valid plan; the other 39 were not scored again.
+
+**Still open:** the face and the place of a feature ("on top", "in the center") are compared by the sentence only. When one sentence names two holes with two faces, a wrong face can still pass. This is not fixed (L-28); two tests marked as expected failures show it.
+
+---
+
+# Stop A: the practice set
+
+What follows was written before the 40 were run, and it describes the checks as they were frozen then.
 
 Measured on 2026-12-31 and 2027-01-01, Ollama 0.40.22, code at `899c331` plus the uncommitted changes of step 2. Plan: part C of `features/F39_text-to-cad-v2.md`. **The 40 held-out requests were not run.** FreeCAD was not run and no cloud model was called. Raw answers: `~/cadstudio_evals/F39-step2/`, outside the project.
 
@@ -74,7 +129,7 @@ No expectation of a request was changed.
 - "Obeyed" is counted strictly: any extra item counts, also a harmless one such as "assumed: in the center" where the request says so.
 - Corner holes "from the inside edges" on the underside of a hollow part are read as the outside edges when the model leaves the word out. By D-103 nothing is asked there.
 - "Right part" is a calculation. Volume and real shape come in step 5.
-- The target of D-103 is not decided here.
+- The target of D-103 is not decided by the practice set.
 
 ## A limit that was broken before Stop A
 

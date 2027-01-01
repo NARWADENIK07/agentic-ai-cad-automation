@@ -239,7 +239,7 @@
     },
     "F39": {
       "name": "Text to CAD v2",
-      "text": "Describe a part such as a flange with six bolt holes, and approve the plan. In progress since 2026-12-31: the checks of a described part are built and two local models were tried on practice requests. The chat does not use it yet.",
+      "text": "Describe a part such as a flange with six bolt holes, and approve the plan. In progress since 2026-12-31: the checks of a described part are built and two local models were tried. The better one missed the target on new requests, so the chat does not use it.",
       "size": "L"
     },
     "F40": {

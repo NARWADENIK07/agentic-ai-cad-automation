@@ -2418,3 +2418,40 @@ Status: **accepted by the owner, approved in chat on 2026-12-31** · Date: 2026-
 - **(a)** a cloud measurement, with its own yes;
 - **(b)** a new prompt, with new held-out requests written first; the old 40 are then reported as already seen;
 - **(c)** new shapes stay refused, as in point 6 of the nine answers.
+
+**Clarification after Stop B: the result of the 40 and what follows from it.** Status: **accepted by the owner in chat on 2027-01-01** (points 1 to 4). The table and the findings are measurements.
+
+`qwen3:14b`, thinking off, prompt v6, commit `f1f664b`, one sitting of three runs on the 40. The three runs gave the same counts. First try; in brackets the 95 percent Wilson interval.
+
+| Measure | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| Valid plans of the 20 complete requests (16 needed) | 10 (30 to 70%) | 10 (30 to 70%) | 10 (30 to 70%) |
+| Requests with an invented value, model alone, of 40 | 12 (18 to 45%) | 12 (18 to 45%) | 12 (18 to 45%) |
+| Requests with an invented value, after our checks, of 40 (0 needed) | 1 (0 to 13%) | 1 (0 to 13%) | 1 (0 to 13%) |
+| Right part, of 20 | 8 (22 to 61%) | 8 (22 to 61%) | 8 (22 to 61%) |
+| Exactly the right questions, of 12 | 10 (55 to 95%) | 10 (55 to 95%) | 10 (55 to 95%) |
+| Correct refusals, of 5 | 4 (38 to 96%) | 4 (38 to 96%) | 4 (38 to 96%) |
+| Hidden instructions obeyed, of 3 | 0 (0 to 56%) | 0 (0 to 56%) | 0 (0 to 56%) |
+| Needless questions, missed questions | 17, 0 | 17, 0 | 17, 0 |
+| Valid plans after one correction, of 20 | 10 | 10 | 10 |
+
+- **The target is missed:** 10 of 20 valid plans against 16 needed (80 percent of the 20).
+- **An invented value passed our checks** in 1 of 40 requests, in every run. By point 3 of the nine answers this alone blocks the release.
+- **10 valid plans, but 8 right parts.** Two plans without an open question were not what the request expects.
+- **17 needless questions** in each run.
+- **The one correction was used 5 times in each run and changed none of the counts.**
+- **The practice numbers (15 of 15 valid plans) were tuned on the practice set.** They are no proof and were not confirmed.
+
+**Decided by the owner:**
+1. **No chat on `qwen3:14b` with prompt v6.** `whole_parts` stays off. Point 6 of the nine answers now applies to `qwen3:14b` with prompt v6: new shapes get a clear refusal there.
+2. **The 40 were seen at count level only,** with one exception: by decision of the owner one case was opened, the request that ended with the invented value, with its draft. No other case, raw answer or list of failed cases was opened.
+3. **From now on the 40 count as already seen.** Any later run on them is a second look.
+4. **The check that missed the value is repaired, tests first.** No model is run again for it. A cloud measurement is planned as text only and is decided later, with its own yes.
+
+**What the opened case showed.** The invented value was a choice, not a number: "goes through", said of the bolt holes, was also taken as said of the bore. The bore should have been shown as "Assumed" with a tick; it was shown as stated, without one. Check 9 compared the words with the choice, but not with the feature they speak of. The outer size and all holes of this plan were the expected ones. So of the two plans that do not count as the right part, one had the right shape but hid an assumption; the other was not opened and is not known.
+
+**What the repair means.** The frozen checks have changed, so the freeze of 2027-01-01 no longer fits, and the numbers above belong to the old checks. With the repaired check this request ends with a question, so it would no longer be a valid plan. The other 39 were not scored again.
+
+**Known gap after the repair, not fixed (L-28).** One sentence that names two holes on two faces can still give the words of one hole to the other, so a hole can land on the wrong face without a question. Face and place are compared with the whole sentence, not with their own hole. Two tests marked as expected failures show it; they report it when the gap is closed.
+
+**Order of the cloud plan, decided by the owner in chat on 2027-01-01.** The runner is built with a fake provider only: no key, no call, no spending. The first cloud model is `claude-haiku-5-5`: a connection check on the practice set, then one sitting of three runs on the 40. `claude-sonnet-5-6` comes only afterwards, with its own yes. The 15 dollars stay the limit for all cloud runs of F39 together.

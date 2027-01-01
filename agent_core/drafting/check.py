@@ -11,6 +11,7 @@ from dataclasses import dataclass, field, replace
 
 from agent_core.drafting.format import PartDraft
 from agent_core.drafting.geometry import EDGES_UNCLEAR, Part
+from agent_core.drafting.owner import places, speaks_of
 from agent_core.drafting.source import Request, Written, clean, fits, fits_leg
 from agent_core.drafting.vocabulary import (
     BASES,
@@ -23,6 +24,7 @@ from agent_core.drafting.vocabulary import (
     meant,
     name_of,
     options,
+    said_at,
     sentence,
     words_key,
 )
@@ -338,8 +340,9 @@ def _conflicts(text: Request, values: dict[str, Value], why: dict[str, str], use
 def _choices(
     draft: PartDraft, text: Request, types: dict[str, str], values: dict[str, Value], why: dict[str, str]
 ) -> dict[str, str]:  # fmt: skip
-    """Check 9: a choice needs words that mean it, and only it."""
+    """Check 9: a choice needs words that mean it, and only it, and that speak of its own feature."""
     found: dict[str, str] = {}
+    where = places(draft, text, set(values))
     for c in draft.choices:
         name, choice = f"{c.feature}.{c.key}", c.choice.strip().lower()
         spans = text.spans(c.quote)
@@ -364,6 +367,10 @@ def _choices(
                 None  # an "outside diameter" alone says nothing about a hollow part
             )
         if c.key != "thread" and result != choice:
+            result = None
+        words = clean(c.quote or "")
+        said = words.find(choice) if c.key == "thread" else said_at(words_key(types[c.feature], c.key), words, choice)  # fmt: skip
+        if result and not any(speaks_of(c.feature, c.key, a + said, text, types, where) for a, _ in spans):  # fmt: skip
             result = None
         if result is None or found.get(name, result) != result:
             why[name] = "not_stated" if result is None else "conflict"

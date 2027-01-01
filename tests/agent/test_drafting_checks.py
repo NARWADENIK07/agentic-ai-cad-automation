@@ -847,3 +847,151 @@ def test_an_outside_diameter_does_not_make_a_part_hollow():
     answer = plus(answer, c("s.sizes", "outside", "outside diameter 20 mm"), features="s:shell")  # fmt: skip
     result = check(request, answer)
     assert "s.sizes" not in result.choices and "s.sizes" in asked(result)
+
+
+# ---- a choice needs words about its own feature (after Stop B of step 2) -----------------------
+_COVER = (
+    "Round cover, 95 mm in diameter and 8 mm thick, with a 31 mm bore in the middle"
+)
+_COVER_DRAFT = draft(
+    "base:disc bore:hole bolts:hole_circle",
+    [
+        v("base.diameter", 95, "95 mm in diameter"),
+        v("base.height", 8, "8 mm thick"),
+        v("bore.diameter", 31, "31 mm bore"),
+        v("bolts.count", 5, "Five 6.5 mm", None),
+        v("bolts.diameter", 6.5, "6.5 mm"),
+        v("bolts.circle_diameter", 72, "72 mm bolt circle"),
+    ],
+    [
+        c("bore.position", "center", "in the middle"),
+        c("bolts.spread", "all_round", "all the way round"),
+    ],
+)
+
+
+@pytest.mark.parametrize(
+    ("request_", "quote"),
+    [
+        (f"{_COVER}. Five 6.5 mm holes on a 72 mm bolt circle, all the way round, pass through the cover.", "pass through the cover"),
+        (f"{_COVER}, and five 6.5 mm holes pass through the cover on a 72 mm bolt circle, all the way round.", "pass through"),
+        (f"{_COVER}. Five 6.5 mm through holes sit on a 72 mm bolt circle, all the way round.", "through holes"),
+        (f"{_COVER}. Five 6.5 mm holes sit on a 72 mm bolt circle, all the way round. The holes pass through.", "pass through"),
+    ],
+)  # fmt: skip
+def test_words_about_the_bolt_holes_say_nothing_about_the_bore(request_, quote):
+    borrowed = check(request_, plus(_COVER_DRAFT, c("bore.extent", "through", quote)))
+    assert reasons(borrowed, "bore.extent") == {"not_stated"}
+    own = check(request_, plus(_COVER_DRAFT, c("bolts.extent", "through", quote)))
+    assert own.choices["bolts.extent"] == "through" and not own.questions
+    assert [(a.id, a.feature) for a in own.assumed] == [("hole_goes_through", "bore")]
+
+
+def test_words_about_the_bore_say_nothing_about_the_bolt_holes():
+    request = "Round cover, 95 mm in diameter and 8 mm thick. A 31 mm bore passes through the middle. Five 6.5 mm holes sit on a 72 mm bolt circle, all the way round."  # fmt: skip
+    answer = changed(_COVER_DRAFT, "bore.position", quote="through the middle")
+    borrowed = check(request, plus(answer, c("bolts.extent", "through", "passes through")))  # fmt: skip
+    assert reasons(borrowed, "bolts.extent") == {"not_stated"}
+    own = check(request, plus(answer, c("bore.extent", "through", "passes through")))
+    assert own.choices["bore.extent"] == "through" and not own.questions
+
+
+@pytest.mark.parametrize(
+    "end",
+    [
+        "with a 31 mm bore and five 6.5 mm holes on a 72 mm bolt circle, all the way round, and both go through the cover.",
+        "with a 31 mm bore and five 6.5 mm holes on a 72 mm bolt circle, all the way round. The bore and the holes go through the cover.",
+    ],
+)  # fmt: skip
+def test_words_about_both_count_for_both(end):
+    answer = plus(
+        without(_COVER_DRAFT, "bore.position"),
+        c("bore.extent", "through", "go through the cover"),
+        c("bolts.extent", "through", "go through the cover"),
+    )
+    result = check(f"Round cover, 95 mm in diameter and 8 mm thick, {end}", answer)
+    assert not result.questions
+    assert result.choices["bore.extent"] == result.choices["bolts.extent"] == "through"
+
+
+_TWO_HOLES = "Plate 80 mm long, 50 mm wide and 14 mm high. In the top is a tapped M5 hole, 9 mm deep, 12 mm from the left and 15 mm from the front edge. In the bottom is a 7 mm hole."  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("name", "choice", "quote"),
+    [
+        ("plain.thread", "M5", "M5"),
+        ("plain.use", "tapped", "tapped M5 hole"),
+        ("plain.on", "top", "In the top"),
+        ("plain.extent", "blind", "9 mm deep"),
+    ],
+)
+def test_no_choice_is_taken_from_the_sentence_of_another_hole(name, choice, quote):
+    answer = draft(
+        "base:block screw:hole plain:hole",
+        [
+            v("base.length", 80, "80 mm long"),
+            v("base.width", 50, "50 mm wide"),
+            v("base.height", 14, "14 mm high"),
+            v("screw.depth", 9, "9 mm deep"),
+            v("plain.diameter", 7, "7 mm hole"),
+        ],
+        [c("screw.thread", "M5", "M5"), c("screw.use", "tapped", "tapped M5 hole"), c("screw.on", "top", "In the top")],
+    )  # fmt: skip
+    result = check(_TWO_HOLES, plus(answer, c(name, choice, quote)))
+    assert name not in result.choices
+    assert {"screw.thread", "screw.use", "screw.on"} <= result.choices.keys()
+    assert result.questions
+
+
+@pytest.mark.parametrize(
+    ("name", "choice", "quote"),
+    [("posts.edges", "top_outline", "outline of the top"), ("rim.edges", "upright", "upright edges")],
+)  # fmt: skip
+def test_two_roundings_in_one_sentence_do_not_change_their_edges(name, choice, quote):
+    request = "Block 90 mm long, 55 mm wide and 25 mm high. The upright edges are rounded with a radius of 7 mm, the outline of the top with a radius of 2 mm."  # fmt: skip
+    answer = draft(
+        "base:block posts:fillet rim:fillet",
+        [
+            v("base.length", 90, "90 mm long"),
+            v("base.width", 55, "55 mm wide"),
+            v("base.height", 25, "25 mm high"),
+            v("posts.radius", 7, "radius of 7 mm"),
+            v("rim.radius", 2, "radius of 2 mm"),
+        ],
+        [c("posts.edges", "upright", "upright edges"), c("rim.edges", "top_outline", "outline of the top")],
+    )  # fmt: skip
+    assert not check(request, answer).questions
+    result = check(request, changed(answer, name, choice=choice, quote=quote))
+    assert reasons(result, name) == {"not_stated"}
+
+
+def test_a_bore_with_its_own_diameter_does_not_take_the_thread_of_other_holes():
+    request = f"{_COVER}. Five tapped M5 holes on a 72 mm bolt circle, all the way round, go through the cover."  # fmt: skip
+    answer = without(_COVER_DRAFT, "bolts.diameter")
+    answer = changed(answer, "bolts.count", quote="Five tapped M5 holes")
+    result = check(request, plus(answer, c("bore.thread", "M5", "M5")))
+    assert "bore.thread" not in result.choices
+    assert result.questions
+
+
+@pytest.mark.xfail(strict=True, reason="Known gap L-28, not fixed: a face is compared with the whole sentence, not with its hole")  # fmt: skip
+@pytest.mark.parametrize(("name", "choice", "quote"), [("low.on", "top", "in the top"), ("high.on", "bottom", "in the bottom")])  # fmt: skip
+def test_two_holes_on_two_faces_in_one_sentence_do_not_change_their_faces(name, choice, quote):  # fmt: skip
+    request = "Block 70 mm long, 45 mm wide and 30 mm high. A 6 mm hole sits in the top, 9 mm deep, and a 4 mm hole sits in the bottom, 5 mm deep."  # fmt: skip
+    answer = draft(
+        "base:block high:hole low:hole",
+        [
+            v("base.length", 70, "70 mm long"),
+            v("base.width", 45, "45 mm wide"),
+            v("base.height", 30, "30 mm high"),
+            v("high.diameter", 6, "6 mm hole"),
+            v("high.depth", 9, "9 mm deep"),
+            v("low.diameter", 4, "4 mm hole"),
+            v("low.depth", 5, "5 mm deep"),
+        ],
+        [c("high.on", "top", "in the top"), c("low.on", "bottom", "in the bottom")],
+    )
+    assert check(request, answer).choices == {"high.on": "top", "low.on": "bottom"}
+    result = check(request, changed(answer, name, choice=choice, quote=quote))
+    assert name not in result.choices

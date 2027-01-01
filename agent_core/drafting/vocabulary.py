@@ -188,6 +188,12 @@ def meant(key: str, words: str, allowed: tuple[str, ...]) -> str | None:
     return found.pop() if len(found) == 1 else None
 
 
+def said_at(key: str, words: str, choice: str) -> int:
+    """Where in ``words`` the choice is said; 0 when no fixed word says it."""
+    found = re.search(_WORDS.get(_WORDS_OF.get(key, key), {}).get(choice, ""), words)
+    return found.start() if found else 0
+
+
 # ---- what a question says --------------------------------------------------------------------
 _NAMES = {
     "block": "block", "disc": "round part", "section": "step", "angle": "bracket", "boss": "boss", "hole": "hole",

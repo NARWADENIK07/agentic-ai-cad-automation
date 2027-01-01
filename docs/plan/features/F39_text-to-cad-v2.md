@@ -279,7 +279,7 @@ The function is `check_draft(draft, request)`. It returns a `DraftCheck` with `v
 6. **Used once:** one written number fills one key. The exceptions are words such as "each", "both", "all" and "square".
 7. **Nothing left over:** a number of the request that no value uses becomes a question.
 8. **Conflicts:** two different values for one thing are asked, never chosen (D-078).
-9. **Choices:** a choice needs a quote with words that mean it. A choice without such words is dropped and asked. **"From the corner" of a hollow part** (a part with a `shell`) needs the words "outside corner" or "inside corner", or words like them ("outer left front corner"); it is never read silently as the outside corner. "Inside floor" and "outside 100 mm" do not say which corner. On a solid part there is one corner, and nothing is asked. **"From the edges" of corner holes** follows the same rule on the inside floor and the four walls of a hollow part: it needs words such as "from the inside edges" or "from the outer edges" (since step 2).
+9. **Choices:** a choice needs a quote with words that mean it. A choice without such words is dropped and asked. **"From the corner" of a hollow part** (a part with a `shell`) needs the words "outside corner" or "inside corner", or words like them ("outer left front corner"); it is never read silently as the outside corner. "Inside floor" and "outside 100 mm" do not say which corner. On a solid part there is one corner, and nothing is asked. **"From the edges" of corner holes** follows the same rule on the inside floor and the four walls of a hollow part: it needs words such as "from the inside edges" or "from the outer edges" (since step 2). **The words have to speak of the feature itself** (since Stop B, `owner.py`): "eight holes go through" says nothing about the bore. A feature is known by its own numbers and its thread. Words that stand with another feature are dropped and asked.
 10. **Geometry:** a hole lies in the material, a bore is smaller than its part, a wall fits twice into the size. If not, the person is asked.
 11. **Buildable:** `translate_to_operations` and the capability check pass.
 
@@ -509,14 +509,14 @@ They are part of D-103.
 - **Not verified in step 1:** FreeCAD was not run. New shapes of sketches (a shaft with other steps than the fixture, the bracket) and a keyway at an answered angle are checked against the schemas only. Step 5 builds them.
 - **Decided by the owner in chat on 2026-12-31, after the first report of step 1:** "from the corner" of a hollow part is asked (B5, B6); one off-center hole in a round part stays asked and is reviewed after step 2 (B6).
 - **Expectations changed before any model run:** `held_box_two_bosses` got the entries `position` and `corner` of its two bosses, because the format has the new choice `corner`. Its request already said "from the outer left front corner"; request, outcome and measures stay as they were. No other case speaks of a corner of a hollow part.
-- **Step 2:** planned in part C, accepted by the owner on 2026-12-31. **Stop A was reached on 2027-01-01:** points 1 to 5 of C1 are done. The owner named `qwen3:14b` only (thinking off, prompt v6) for the one sitting on the 40, which had not run at this commit. Numbers, prompt versions and checksums: `docs/plan/reports/F39_step2_models.md`.
+- **Step 2:** planned in part C, accepted by the owner on 2026-12-31. **Stop A was reached on 2027-01-01:** points 1 to 5 of C1 are done. **Stop B on 2027-01-01: target missed.** `qwen3:14b` (thinking off, prompt v6) gave 10 of 20 valid plans in each of three runs (16 needed) and 1 of 40 requests with an invented value after the checks. `whole_parts` stays off, and the 40 count as already seen. One case was opened by decision of the owner; check 9 (B5) is repaired for it, so the freeze no longer fits. Decisions: D-103, clarification after Stop B. Numbers, prompt versions and checksums: `docs/plan/reports/F39_step2_models.md`.
 - **Steps 3 to 5:** not started.
 
 ---
 
 # Part C: plan of step 2, first measurement (2026-12-31)
 
-Accepted by the owner, approved in chat on 2026-12-31 (D-103, clarification "step 2"). Built up to Stop A (B17). This part is enough to carry out step 2 in a new session. Where part B and part C differ about step 2, part C counts.
+Accepted by the owner, approved in chat on 2026-12-31 (D-103, clarification "step 2"). Carried out up to Stop B (B17). This part is enough to carry out step 2 in a new session. Where part B and part C differ about step 2, part C counts.
 
 **Read first:** `CLAUDE.md`, D-103, B3 to B9 and this part. In the code: `agent_core/drafting/`, `agent_core/eval/` (`part_cases.py`, `runner.py`, `metrics.py`, `__main__.py`), `agent_core/prompts/__init__.py`, `llm_gateway/service.py`, `llm_gateway/providers/ollama.py`, `suites/parts_practice.yaml`.
 
