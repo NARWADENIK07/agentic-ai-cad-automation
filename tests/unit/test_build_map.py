@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import sys
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -186,6 +187,63 @@ def test_text_from_the_plan_cannot_end_the_script_element():
     assert "</script>" not in gen.render(data)
 
 
+def latest_today() -> date:
+    """The day in the earliest time zone (UTC+14): a row closed in the morning in India must not fail in CI (UTC)."""
+    return datetime.now(timezone(timedelta(hours=14))).date()
+
+
+def date_faults(progress: str) -> list[str]:
+    """Closing dates of the plan that cannot be right: future, malformed, out of order, or against the status."""
+    today = latest_today()
+    faults: list[str] = []
+
+    def read(row: str, text: str) -> date | None:
+        try:
+            if not re.fullmatch(r"\d{4}-\d\d-\d\d", text):
+                raise ValueError
+            day = date.fromisoformat(text)
+        except ValueError:
+            faults.append(f"{row}: malformed date '{text}'")
+            return None
+        if day > today:
+            faults.append(f"{row}: {day} is in the future")
+        return day
+
+    closed: dict[str, date] = {}
+    needs = {f["id"]: f["needs"] for f in gen.read_ledger(progress)}
+    for line in gen._section(progress, "Ledger").splitlines():
+        cells = gen._cells(line)
+        if cells[0] not in needs:
+            continue
+        name, status, done_on = cells[0], cells[5], cells[6]
+        if (status in ("DONE", "SKIPPED")) != bool(done_on):
+            faults.append(f"{name}: {status} does not agree with the date '{done_on}'")
+        if done_on and (day := read(name, done_on)):
+            closed[name] = day
+    for name, day in closed.items():
+        for need in needs[name]:
+            if need in closed and closed[need] > day:
+                faults.append(f"{name}: out of order, closed before {need}")
+
+    for line in gen._section(progress, "Open issues and tech debt").splitlines():
+        cells = gen._cells(line)
+        if len(cells) != 4:
+            continue
+        text = cells[1].replace("**", "").strip()
+        word = gen.FINISHED.match(text)
+        if word and word[0].isupper():  # a closed row: the date follows the word
+            found = re.match(r"(?: on)? (\d[\w/-]*)", text[word.end() :])
+            if found is None:
+                faults.append(f"{cells[0]}: {word[0]} without a date")
+            else:
+                read(cells[0], found[1])
+        elif word and (
+            found := gen.DATE.search(text)
+        ):  # "Fixed in ...": what the map reads
+            read(cells[0], found[0])
+    return faults
+
+
 @pytest.mark.skipif(shutil.which("python3") is None, reason="the hook calls python3")
 def test_the_commit_hook_puts_the_new_map_into_the_same_commit(tmp_path):
     def git(*args: str) -> str:
@@ -215,6 +273,12 @@ def test_the_commit_hook_puts_the_new_map_into_the_same_commit(tmp_path):
 
     progress = tmp_path / gen.PROGRESS
     text = progress.read_text(encoding="utf-8")
+    assert date_faults(text) == []
+    newest = re.search(r'"updated": "(.+?)"', git("show", f"HEAD:{gen.TARGET}"))
+    assert newest is not None
+    newest_day = date.fromisoformat(newest[1])
+    assert newest_day <= latest_today()  # content.json has dates too
+    closed_on = (newest_day + timedelta(days=1)).isoformat()
     open_feature = next(
         f for f in gen.read_ledger(text) if f["status"] == "NOT_STARTED"
     )
@@ -225,10 +289,10 @@ def test_the_commit_hook_puts_the_new_map_into_the_same_commit(tmp_path):
         if line.startswith(f"| {open_feature['id']} | [")
     )
     lines[row] = re.sub(
-        r"\| NOT_STARTED \|[^|]*\|", "| DONE | 2027-01-01 |", lines[row]
+        r"\| NOT_STARTED \|[^|]*\|", f"| DONE | {closed_on} |", lines[row]
     )
     progress.write_text("\n".join(lines), encoding="utf-8")
     git("add", gen.PROGRESS)
     git("commit", "-qm", "feature done")
     assert gen.TARGET in git("show", "--name-only", "--format=", "HEAD")
-    assert '"updated": "2027-01-01"' in git("show", f"HEAD:{gen.TARGET}")
+    assert f'"updated": "{closed_on}"' in git("show", f"HEAD:{gen.TARGET}")

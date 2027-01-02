@@ -3,7 +3,7 @@ window.BUILD_MAP = {
 "product": "Agentic CAD Studio",
 "repository": "https://github.com/NARWADENIK07/agentic-ai-cad-automation",
 "intro": "Agentic CAD Studio turns plain words into a FreeCAD part that you approve first. Every block on the plate is one feature. Raised means built, a flat outline means planned.",
-"updated": "2027-01-01",
+"updated": "2027-01-02",
 "counts": {"built": 41, "total": 60, "skipped": 1},
 "next": "Text to CAD v2",
 "phases": [

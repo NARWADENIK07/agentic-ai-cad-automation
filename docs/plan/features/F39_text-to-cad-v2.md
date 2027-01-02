@@ -5,7 +5,7 @@
 | Phase | 9 General modeling |
 | Milestone | M9 |
 | Depends on | F36, F38 |
-| Status | **In progress since 2026-12-31. Steps 1 to 3 are done and experimental, off by default** (`whole_parts` is off for every model), in `main` since 2027-01-02 at `ff82983` (pull request 29, a fast-forward of 10 separate commits, tag `F39-steps-1-3-done`); step 5a is done on Linux with hand-written drafts, not made by a model (2027-01-02), in `main` at `adea1ac`; step 4a is built, its new pictures approved by the owner (2027-01-02); 4b is not started. Step 2 was measured with local models, target missed; the cloud measurement is parked as "not run: no API access" (2027-01-01) |
+| Status | **In progress since 2026-12-31. Steps 1 to 3 are done and experimental, off by default** (`whole_parts` is off for every model), in `main` since 2027-01-02 at `ff82983` (pull request 29, a fast-forward of 10 separate commits, tag `F39-steps-1-3-done`); step 5a is done on Linux with hand-written drafts, not made by a model (2027-01-02), in `main` at `adea1ac`; step 4a (the plan card) is done, in `main` since 2027-01-02 at `526a8fd` (pull request 32, a fast-forward, tag `F39-step-4a-done`); steps 4b and 5b are not started. Release conditions: (c) met with limits, on Linux; (d) met for the web app only; the server does not check ticks; (a) L-28 and (b) a model that reaches the target are open. Step 2 was measured with local models, target missed; the cloud measurement is parked as "not run: no API access" (2027-01-01) |
 | Spec depth | detailed: part B, below the outline; plan of step 2: part C |
 | Branch | `feature/F39-text-to-cad-v2` for steps 1 to 3; step 5a on `feature/F39-step-5a`; step 4a on `feature/F39-step-4a`, from `main` at `adea1ac` |
 | Estimated size | L (2 to 3 sessions in the outline; five sessions since D-103) |
@@ -532,7 +532,7 @@ They are part of D-103.
   - The tap drill of 6.8 mm for M8 and the first bolt hole on the X axis are conventions of the product, not values from the request. The tap drill comes from `cad_engine/schemas/threads.py`.
   - The chat code runs in the test without the server and without the web app.
 - **F39-CARD (L-31): closed on 2027-01-02 by step 4a, with a limit: met for the web app only; the server does not check ticks.**
-- **Step 4a** (the plan card): built on 2027-01-02. Plans from hand-written drafts through the real plan code, no model, no FreeCAD.
+- **Step 4a** (the plan card): done, in `main` since 2027-01-02 at `526a8fd` (pull request 32, a fast-forward, tag `F39-step-4a-done`). Plans from hand-written drafts through the real plan code, no model, no FreeCAD.
   - The card of a whole part (`plan.intent` is `create_part`): one tick for each sentence of an assumption, and "Approve and run" waits for all of them; values in words; "Conventions" without a tick; "Expected after the build", never folded, with what could not be worked out. Ticks belong to one plan: a new plan starts without any.
   - Edit window: no calculated lines and no full circle, because the agent passes over them without a word; the words that count now are filled in. A wrong assumption: reject the plan and state it in a new request.
   - The five reference parts assume nothing. The four ticks are shown with the flange of `test_part_plan.py`, "could not be worked out" with a block with two crossing holes.
