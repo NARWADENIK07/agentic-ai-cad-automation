@@ -2500,3 +2500,5 @@ Status: **accepted by the owner, approved in chat on 2026-12-31** · Date: 2026-
 - Steps 4 and 5 continue later on a new branch from `main`. Step 4 starts only when the owner says so.
 - The release gate stays as it is, with its three conditions. The merge releases nothing.
 - The merge itself is a separate yes of the owner, on a pull request.
+
+Status note, 2027-01-02: done. The owner said yes to the merge in chat. Steps 1 to 3 are in `main` since 2027-01-02 at `ff82983` (pull request 29, a fast-forward of 10 separate commits, tag `F39-steps-1-3-done`). `whole_parts` is off for every model, the release gate is unchanged, and the cloud measurement stays parked. Steps 4 and 5 are not started.
