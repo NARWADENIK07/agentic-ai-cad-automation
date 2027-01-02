@@ -2520,3 +2520,22 @@ Status note, 2027-01-02: done. The owner said yes to the merge in chat. Steps 1 
 - (d) the plan card is fixed (step 4a): one tick per assumption, values in words, conventions shown without a tick, and the expected sizes and "could not be worked out" shown before the approval.
 
 Reason: the card finding of 2027-01-02, F39-CARD (L-31). The mention of three conditions above is of 2027-01-01 and is replaced by this.
+
+**Status note, 2027-01-02: step 5a is done, on Linux.** The owner ran the five reference parts on real FreeCAD on commit `ceea0be3a0f0bfadcb544dfa5a11b4e6e15fc26a`, one run per part, and all five passed. **The drafts were hand-written, not made by a model.** Report: `reports/F39_step5a_five_parts.md`.
+
+| Part | Size, mm | Holes | Volume by hand, mm^3 | Measured minus by hand | Limit |
+|---|---|---|---|---|---|
+| Spacer | 20 x 20 x 15 | 1 | 3534.291735 | 0.000000 | 0.01 |
+| Bracket | 60 x 30 x 40 | 2 | 13739.491194 | 0.000000 | 0.01 |
+| Shaft | 30 x 30 x 70 | 0 | 37120.218867 | -0.016080 | 0.03712 |
+| Flange | 120 x 120 x 36 | 8 | 189737.242296 | 0.000000 | 0.01 |
+| Enclosure | 100 x 70 x 40 | 4 | 51465.380160 | 0.000000 | 0.01 |
+
+Sizes, holes and the number of solids (1 each) agreed within their limits. What this does not show:
+
+- Linux only, not verified on Windows.
+- The comparison checks outer size, holes, volume and number of solids. It cannot see a keyway in the wrong place or a hub off center.
+- The chat code ran directly, without the server or the web app.
+- The first bolt hole on the X axis and the tap drill of 6.8 mm are conventions of the product, not values from the request.
+
+**Release gate of `whole_parts`:** condition (c) is **met with these limits by step 5a, on Linux.** Conditions (a), (b) and (d) are still open, so the switch stays off for every model. Step 5b (the final run with a model on all 60) is blocked as before. Step 4 has not started.
