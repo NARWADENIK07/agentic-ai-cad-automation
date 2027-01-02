@@ -2539,3 +2539,14 @@ Sizes, holes and the number of solids (1 each) agreed within their limits. What 
 - The first bolt hole on the X axis and the tap drill of 6.8 mm are conventions of the product, not values from the request.
 
 **Release gate of `whole_parts`:** condition (c) is **met with these limits by step 5a, on Linux.** Conditions (a), (b) and (d) are still open, so the switch stays off for every model. Step 5b (the final run with a model on all 60) is blocked as before. Step 4 has not started.
+
+**Clarification: step 4a, the plan card of a whole part.** Status: **accepted by the owner in chat on 2027-01-02.**
+
+1. **Release condition (d) is recorded as "met for the web app only; the server does not check ticks".** A signed-in person who calls the API directly can approve without a tick, and a tick does not show that the sentence was read. Enforcing it needs a change of the server and is not part of 4a.
+2. **The Edit window of a whole part offers only lines that have an effect.** A calculated line and the turn of a full circle are left out: the agent passed over a new value for "Center x" or "Full circle" without a word. The words that count now are filled in.
+3. **A wrong assumption:** the card says "reject the plan and state it in a new request". It has no field for it for now.
+4. **The long card of the enclosure (59 value lines) is accepted.** Grouping by feature comes later.
+5. Test files in Python may be added beside the web files: the plans of the web tests come from the real plan code.
+6. **Contracts 1.59:** wording only (the four release conditions, the ticks as a rule of the web app). No interface changes.
+
+**Status note, 2027-01-02: step 4a is built** on `feature/F39-step-4a`, from `main` at `adea1ac`; web files and tests only. A whole part is recognized by the intent `create_part`. Plate, box and cylinder: the HTML of the card, of its Edit window and of the decided card is the same, byte for byte, as with the code of `adea1ac`. F39-CARD (L-31) is closed with the limit of point 1. Release conditions: (c) met with the limits of step 5a, on Linux; (d) met for the web app only; the server does not check ticks; (a) and (b) are open, so `whole_parts` stays off for every model. Step 5a is in `main` since 2027-01-02 at `adea1ac`.

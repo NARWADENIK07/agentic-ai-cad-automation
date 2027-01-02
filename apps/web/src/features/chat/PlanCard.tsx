@@ -7,7 +7,7 @@ import { Dialog } from "../../components/ui/Dialog";
 import { WarnIcon } from "../../components/ui/icons";
 import { ImpactReportView } from "../changes/ImpactReport";
 import { changesOf } from "../changes/model";
-import { RISK_LABEL, assumedIds, canApprove, dependsOn, formatQuantity, paramLines, provenance, type ChatItem } from "./model";
+import { RISK_LABEL, dependsOn, editable, formatQuantity, isWholePart, paramLines, provenance, requiredTicks, shownValue, type ChatItem } from "./model";
 import { valuesLeftOut } from "./step-values";
 
 type Item = Extract<ChatItem, { kind: "plan" }>;
@@ -20,15 +20,17 @@ interface Props {
   onEdit: (answers: Record<string, string>) => void;
 }
 
-/** Values with their source, the steps in words, risk, and the three decisions. Approve waits for every assumed value to be confirmed. Only names, ids and repeated values are behind "Show details" (F59, rule 3). */
+/** Values with their source, the steps in words, risk, and the three decisions. Approve waits for every assumed value to be confirmed; in a whole part (F39) for a tick at each sentence of an assumption. Only names, ids and repeated values are behind "Show details" (F59, rule 3). */
 export function PlanCard({ item, onApprove, onReject, onEdit }: Props) {
   const { plan, policy } = item.approval;
   const [confirmed, setConfirmed] = useState<ReadonlySet<string>>(new Set());
   const [typing, setTyping] = useState(false);
   const [editing, setEditing] = useState(false);
   const pending = item.decision === "pending";
-  const assumed = assumedIds(plan);
-  const ok = canApprove(plan, confirmed);
+  const whole = isWholePart(plan);
+  const ticks = requiredTicks(plan);
+  const ok = ticks.every((id) => confirmed.has(id));
+  const bySentence = whole && plan.assumptions.length > 0;
   const highRisk = Boolean(policy?.explicit_confirmation) || plan.risk === "high";
   const toggle = (id: string) =>
     setConfirmed((s) => {
@@ -56,9 +58,9 @@ export function PlanCard({ item, onApprove, onReject, onEdit }: Props) {
           return (
             <li key={p.id} className={prov.assumed ? "param param--assumed" : "param"}>
               <span className="param__name">{p.name}</span>
-              <span className="mono param__value">{formatQuantity(p.value, p.unit)}</span>
+              <span className="mono param__value">{shownValue(p)}</span>
               <Chip tone={prov.tone} icon={prov.assumed ? <WarnIcon /> : undefined}>{prov.label}</Chip>
-              {prov.assumed && pending && (
+              {prov.assumed && pending && !bySentence && (
                 <label className="param__confirm">
                   <input type="checkbox" checked={confirmed.has(p.id)} onChange={() => toggle(p.id)} />
                   Confirm {p.name.toLowerCase()} {formatQuantity(p.value, p.unit)}
@@ -104,16 +106,34 @@ export function PlanCard({ item, onApprove, onReject, onEdit }: Props) {
         </>
       )}
 
-      {plan.assumptions.length > 0 && (<><h4 className="card__sub">Assumptions</h4><ul className="limits">{plan.assumptions.map((a) => <li key={a}>{a}</li>)}</ul></>)}
+      {whole && plan.conventions && plan.conventions.length > 0 && (<><h4 className="card__sub">Conventions</h4><ul className="limits">{plan.conventions.map((c) => <li key={c}>{c}</li>)}</ul></>)}
+      {whole && plan.expected_outputs.length > 0 && (<><h4 className="card__sub">Expected after the build</h4><ul className="limits">{plan.expected_outputs.map((e) => <li key={e}>{e}</li>)}</ul></>)}
+      {bySentence && pending && (
+        <>
+          <h4 className="card__sub">Assumptions</h4>
+          <ul className="params-list">
+            {plan.assumptions.map((a, i) => (
+              <li key={ticks[i]} className="param param--assumed">
+                <label className="param__confirm">
+                  <input type="checkbox" checked={confirmed.has(ticks[i]!)} onChange={() => toggle(ticks[i]!)} />
+                  {a}
+                </label>
+              </li>
+            ))}
+          </ul>
+          <p className="muted">If an assumption is wrong, reject the plan and state it in a new request.</p>
+        </>
+      )}
+      {plan.assumptions.length > 0 && !(bySentence && pending) && (<><h4 className="card__sub">Assumptions</h4><ul className="limits">{plan.assumptions.map((a) => <li key={a}>{a}</li>)}</ul></>)}
       {plan.limitations.length > 0 && (<><h4 className="card__sub">Limits</h4><ul className="limits">{plan.limitations.map((a) => <li key={a}>{a}</li>)}</ul></>)}
-      {plan.risk !== "low" && plan.risk !== "read" && plan.expected_outputs.length > 0 && (
+      {!whole && plan.risk !== "low" && plan.risk !== "read" && plan.expected_outputs.length > 0 && (
         <><h4 className="card__sub">What will change</h4><ul className="limits">{plan.expected_outputs.map((a) => <li key={a}>{a}</li>)}</ul></>
       )}
       {policy && policy.reasons.length > 0 && <p className="muted">Approval needed: {policy.reasons.join(" ")}</p>}
 
       {pending ? (
         <>
-          {!ok && <p className="muted" id={`${item.id}-hint`}>Confirm the assumed {assumed.length === 1 ? "value" : "values"} to approve.</p>}
+          {!ok && <p className="muted" id={`${item.id}-hint`}>{bySentence ? "Tick every assumption to approve." : `Confirm the assumed ${ticks.length === 1 ? "value" : "values"} to approve.`}</p>}
           <div className="card__actions">
             <Button variant="primary" disabled={!ok} aria-describedby={ok ? undefined : `${item.id}-hint`} onClick={() => (highRisk ? setTyping(true) : onApprove())}>Approve and run</Button>
             <Button onClick={() => setEditing(true)}>Edit</Button>
@@ -156,9 +176,9 @@ export function ConfirmByName({ open, name, onClose, onConfirm }: { open: boolea
 
 /** Edit sends only the values that changed, keyed by parameter id; the agent re-checks them and plans again. */
 function EditPlan({ open, item, onClose, onSubmit }: { open: boolean; item: Item; onClose: () => void; onSubmit: (a: Record<string, string>) => void }) {
-  const params = item.approval.plan.parameters;
+  const params = editable(item.approval.plan);
   if (item.approval.plan.change) return <EditChange open={open} item={item} onClose={onClose} onSubmit={onSubmit} />;
-  const original = (p: (typeof params)[number]) => (p.value === null ? "" : `${p.value} ${p.unit}`.trim());
+  const original = (p: (typeof params)[number]) => (p.value === null ? (p.text ?? "") : `${p.value} ${p.unit}`.trim());
   const [values, setValues] = useState<Record<string, string>>({});
   const typed = (id: string) => (values[id] ?? "").trim();
   const changed = Object.fromEntries(params.filter((p) => typed(p.id) !== "" && typed(p.id) !== original(p)).map((p) => [p.id, typed(p.id)]));

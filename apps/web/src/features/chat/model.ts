@@ -122,6 +122,22 @@ export function canApprove(plan: Plan, confirmed: ReadonlySet<string>): boolean 
   return assumedIds(plan).every((id) => confirmed.has(id));
 }
 
+/** A new shape that came from a draft (F39). Plates, boxes and cylinders have intents of their own. */
+export const isWholePart = (plan: Plan): boolean => plan.intent === "create_part";
+
+/** What the card asks a person to tick: the ids of assumed values, or for a whole part each sentence of an assumption by its place. */
+export function requiredTicks(plan: Plan): string[] {
+  return isWholePart(plan) && plan.assumptions.length > 0 ? plan.assumptions.map((_, i) => `assumption-${i}`) : assumedIds(plan);
+}
+
+/** What a line of the plan says: a number with its unit, or the person's words. */
+export const shownValue = (p: PlanParameter): string => (p.value === null && p.text ? p.text : formatQuantity(p.value, p.unit));
+
+/** Lines that the Edit window offers. In a whole part a calculated line, and the turn of a full circle, would be passed over by the agent without a word. */
+export function editable(plan: Plan): PlanParameter[] {
+  return isWholePart(plan) ? plan.parameters.filter((p) => p.source !== "derived" && !p.id.endsWith("_full_circle")) : plan.parameters;
+}
+
 /** Operations of a finished run, joined with the plan steps for the timeline. */
 export function buildOperations(report: Report | null, plan: Plan | null): Operation[] {
   const steps: PlanStep[] = plan?.steps ?? [];

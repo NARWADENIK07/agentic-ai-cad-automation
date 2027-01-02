@@ -65,7 +65,7 @@
 .param__value { min-width: 96px; text-align: right; }
 .param--assumed { border: 1px solid var(--warning); padding-inline: var(--space-2); border-radius: var(--radius-control); }
 .param__confirm { flex-basis: 100%; display: flex; gap: var(--space-2); align-items: center; min-height: var(--touch); font-size: 14px; color: var(--warning); }
-.param__confirm input { width: 20px; height: 20px; accent-color: var(--accent-strong); }
+.param__confirm input { flex: none; width: 20px; height: 20px; accent-color: var(--accent-strong); }
 .ops { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); font-size: 14px; }
 .limits { margin: 0; padding-left: var(--space-5); font-size: 14px; color: var(--text-muted); }
 

@@ -110,7 +110,8 @@ Self-host fonts with `@fontsource` packages so the desktop app works offline. Pr
 
 ## 6. CAD-specific patterns
 
-- **Provenance chips** on every parameter: `You specified` (neutral), `Extracted from your message` (neutral, with source text on hover), `Confirmed by you from the drawing` (neutral, F34, only for a request with a drawing), `Derived` (neutral), `Assumed` (warning color, requires confirmation). Never show an assumed value in the same style as a user-given value.
+- **Provenance chips** on every parameter: `You specified` (neutral), `Extracted from your message` (neutral, with source text on hover), `Confirmed by you from the drawing` (neutral, F34, only for a request with a drawing), `Derived` (neutral), `Assumed` (warning color, requires confirmation). Never show an assumed value in the same style as a user-given value. What a person said in words ("in the center") stands in the place of the number, with its chip, never as "not set" (F39).
+- **Whole parts (F39):** after "Steps" come "Conventions" (no tick), "Expected after the build" (sizes, holes, volume, and what could not be worked out; never folded) and "Assumptions" with one tick for each sentence. "Approve and run" waits for every tick. The Edit window offers only lines that have an effect. The ticks are a rule of the web app; the server does not check them.
 - **Dimension text** is always `value unit` in mono (`120.00 mm`), with tolerance when relevant (`±0.01 mm`).
 - **Revision chips**: `r0003` in mono; the active revision is marked, old ones are read-only.
 - **Approval gate**: a plan that modifies an existing document shows a before/after summary (changed features and expected geometry delta) above the buttons.

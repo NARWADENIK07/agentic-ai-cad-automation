@@ -78,7 +78,7 @@ export function ChatPage() {
                 case "assistant": return <AssistantMessage key={item.id} text={item.text} animate={item.animate} />;
                 case "steps": return <ToolSteps key={item.id} item={item} />;
                 case "clarification": return <ClarificationCard key={item.id} item={item} onAnswer={(a) => void chat.answer(a)} />;
-                case "plan": return <PlanCard key={item.id} item={item} onApprove={() => void chat.approve()} onReject={() => void chat.reject()} onEdit={(a) => void chat.edit(a)} />;
+                case "plan": return <PlanCard key={`${item.id} ${item.approval.plan_hash}`} item={item} onApprove={() => void chat.approve()} onReject={() => void chat.reject()} onEdit={(a) => void chat.edit(a)} />;
                 case "validation": return <ValidationCard key={item.id} item={item} />;
                 case "answer": return <AnswerCard key={item.id} answer={item.answer} projectId={chat.projectId ?? ""} />;
                 case "error": return <ErrorCard key={item.id} item={item} onRetry={() => void chat.retry()} />;

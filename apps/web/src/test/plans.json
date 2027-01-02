@@ -1,0 +1,789 @@
+{
+ "flange": {
+  "plan": {
+   "plan_id": "plan_test",
+   "request_id": "req_test",
+   "intent": "create_part",
+   "document_name": "part",
+   "risk": "low",
+   "summary": "Create new part 'part' in 6 steps.",
+   "parameters": [
+    {"id": "disc_1_diameter", "name": "Diameter of the round part", "value": 120.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "disc_1_radius", "name": "Radius of the round part", "value": 60.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "disc_1_height", "name": "Height of the round part", "value": 16.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "boss_2_diameter", "name": "Diameter of the boss", "value": 50.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "boss_2_height", "name": "Height of the boss", "value": 20.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_3_diameter", "name": "Diameter of the hole", "value": 30.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_3_counterbore_diameter", "name": "Counterbore diameter of the hole", "value": 36.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_3_counterbore_depth", "name": "Counterbore depth of the hole", "value": 5.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_circle_4_center_x", "name": "Center x of the hole circle", "value": 45.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "hole_circle_4_count", "name": "Number of holes of the hole circle", "value": 6.0, "unit": "count", "source": "user", "confirmed": true},
+    {"id": "hole_circle_4_circle_diameter", "name": "Diameter of the bolt circle", "value": 90.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_circle_4_circle_radius", "name": "Radius of the bolt circle", "value": 45.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "hole_circle_4_full_circle", "name": "Full circle of the hole circle", "value": 360.0, "unit": "deg", "source": "user", "confirmed": true},
+    {"id": "boss_2_on", "name": "Face of the boss", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "top"},
+    {"id": "boss_2_position", "name": "Place of the boss", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "in the center"},
+    {"id": "hole_3_position", "name": "Place of the hole", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "in the center"},
+    {"id": "hole_3_extent", "name": "Depth of the hole", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "right through"},
+    {"id": "hole_3_on", "name": "Face of the hole", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "top"},
+    {"id": "hole_circle_4_thread", "name": "Thread of the hole circle", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "M8"},
+    {"id": "hole_circle_4_use", "name": "Kind of the hole circle", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "tapped hole"},
+    {"id": "hole_circle_4_spread", "name": "Holes of the hole circle", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "all the way round"},
+    {"id": "hole_circle_4_extent", "name": "Depth of the hole circle", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "right through"}
+   ],
+   "steps": [
+    {"step": 0, "feature_id": "disc_1_sketch", "operation": "create_sketch", "operation_id": "op_0", "description": "Sketch a circle of radius 60 mm.", "translation": "translated", "params": {"sketch_id": "disc_1_sketch", "plane": "XY", "plane_offset": {"value": 0.0, "unit": "mm"}, "geometry": [{"type": "circle", "center": {"x": {"value": 0, "unit": "mm"}, "y": {"value": 0, "unit": "mm"}}, "radius": {"value": 60.0, "unit": "mm"}}], "constraints": [{"type": "fix", "a": {"geometry": 0, "part": "center"}}, {"type": "radius", "name": "disc_1_radius", "value": {"value": 60.0, "unit": "mm"}, "a": {"geometry": 0, "part": "edge"}}]}},
+    {"step": 1, "feature_id": "disc_1", "operation": "add_pad", "operation_id": "op_1", "description": "Pad sketch 'disc_1_sketch' by 16 mm.", "translation": "translated", "params": {"feature_id": "disc_1", "sketch_id": "disc_1_sketch", "length": {"value": 16.0, "unit": "mm"}}},
+    {"step": 2, "feature_id": "boss_2", "operation": "add_boss", "operation_id": "op_2", "description": "Add 1 round boss of diameter 50 mm and height 20 mm on the outermost +Z face, at (0, 0) mm.", "translation": "translated", "params": {"feature_id": "boss_2", "on": {"normal": "+Z", "at": "max"}, "diameter": {"value": 50.0, "unit": "mm"}, "height": {"value": 20.0, "unit": "mm"}, "positions": [{"x": {"value": 0, "unit": "mm"}, "y": {"value": 0, "unit": "mm"}}]}},
+    {"step": 3, "feature_id": "hole_3", "operation": "add_hole", "operation_id": "op_3", "description": "Drill 1 hole of diameter 30 mm, through all, with a counterbore of diameter 36 mm, 5 mm deep, at (0, 0) mm from the center of the first end face.", "translation": "translated", "params": {"feature_id": "hole_3", "placement": {"on": {"normal": "+Z", "at": "max"}}, "diameter": {"value": 30.0, "unit": "mm"}, "counterbore": {"diameter": {"value": 36.0, "unit": "mm"}, "depth": {"value": 5.0, "unit": "mm"}}, "positions": [{"x": {"value": 0, "unit": "mm"}, "y": {"value": 0, "unit": "mm"}}], "through_all": true}},
+    {"step": 4, "feature_id": "hole_circle_4", "operation": "add_hole", "operation_id": "op_4", "description": "Drill 1 tapping-drill hole for M8, bore 6.8 mm, through all, at (45, 0) mm from the center of the first end face. The thread is a note, not modeled. The drill values agree with FreeCAD's table, a Hartner drill poster naming DIN 336 and AMESweb, and have not been checked against the ISO or DIN text.", "translation": "translated", "params": {"feature_id": "hole_circle_4", "placement": {"on": {"normal": "+Z", "at": "min"}}, "thread": {"size": "M8"}, "positions": [{"x": {"value": 45.0, "unit": "mm"}, "y": {"value": 0, "unit": "mm"}}], "through_all": true}},
+    {"step": 5, "feature_id": "hole_circle_4_pattern", "operation": "add_polar_pattern", "operation_id": "op_5", "description": "Repeat 'hole_circle_4' 6 times over 360° about the Z axis (the count includes the original).", "translation": "translated", "params": {"feature_id": "hole_circle_4_pattern", "features": ["hole_circle_4"], "axis": "Z", "angle": {"value": 360.0, "unit": "deg"}, "count": 6.0}}
+   ],
+   "expectations": [
+    {"id": "exp_bbox_x", "type": "bbox_x", "expected": 120.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_y", "type": "bbox_y", "expected": 120.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_z", "type": "bbox_z", "expected": 36.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_solid_count", "type": "solid_count", "expected": 1.0, "unit": null, "tolerance": 0.0, "feature_id": null, "index": null},
+    {"id": "exp_volume", "type": "volume", "expected": 189737.242296, "unit": "mm^3", "tolerance": 18.973724229579243, "feature_id": null, "index": null},
+    {"id": "exp_holes_1", "type": "hole_group", "expected": 30.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null, "axis": "Z", "holes": [{"at": [0.0, 0.0, 0.0], "depth": 31.0}]},
+    {"id": "exp_holes_2", "type": "hole_group", "expected": 36.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null, "axis": "Z", "holes": [{"at": [0.0, 0.0, 31.0], "depth": 5.0}]},
+    {"id": "exp_holes_3", "type": "hole_group", "expected": 6.8, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null, "axis": "Z", "holes": [{"at": [45.0, 0.0, 0.0], "depth": 16.0}, {"at": [22.5, 38.971143, 0.0], "depth": 16.0}, {"at": [-22.5, 38.971143, 0.0], "depth": 16.0}, {"at": [-45.0, 0.0, 0.0], "depth": 16.0}, {"at": [-22.5, -38.971143, 0.0], "depth": 16.0}, {"at": [22.5, -38.971143, 0.0], "depth": 16.0}]},
+    {"id": "exp_hole_total", "type": "hole_total", "expected": 8.0, "unit": null, "tolerance": 0.0, "feature_id": null, "index": null}
+   ],
+   "expected_outputs": [
+    "A native CAD document with 6 modeling steps, saved as a new revision after validation.",
+    "Outer size 120 × 120 × 36 mm.",
+    "1 hole of diameter 30 mm.",
+    "1 hole of diameter 36 mm.",
+    "6 holes of diameter 6.8 mm.",
+    "A counterbore counts as a hole of its own, and so does each wall that a hole goes through.",
+    "Volume 189737.2 mm^3.",
+    "A single valid solid, measured by an independent inspection of the saved document."
+   ],
+   "assumptions": [],
+   "conventions": [
+    "Convention: first hole on the X axis"
+   ],
+   "limitations": [
+    "Derived by arithmetic from your values: Radius of the round part, Center x of the hole circle, Radius of the bolt circle."
+   ]
+  },
+  "plan_hash": "5bdd61cb6e254abd3653f84899d0f3cb893fc1acb7dd2c73c667a9553210cb1a",
+  "policy": {
+   "risk": "low",
+   "approval_required": true,
+   "explicit_confirmation": false,
+   "reasons": [
+    "Low-risk auto-run is off; approval is required.",
+    "This is a new shape; a person must always approve it."
+   ]
+  }
+ },
+ "enclosure": {
+  "plan": {
+   "plan_id": "plan_test",
+   "request_id": "req_test",
+   "intent": "create_part",
+   "document_name": "part",
+   "risk": "low",
+   "summary": "Create new part 'part' in 10 steps.",
+   "parameters": [
+    {"id": "block_1_length", "name": "Length of the block", "value": 100.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "block_1_width", "name": "Width of the block", "value": 70.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "block_1_height", "name": "Height of the block", "value": 40.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "fillet_2_radius", "name": "Radius of the first rounding", "value": 6.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "shell_3_thickness", "name": "Thickness of the hollow part", "value": 2.5, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "fillet_4_radius", "name": "Radius of the second rounding", "value": 1.5, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "boss_5_x", "name": "X of the first boss", "value": 12.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "boss_5_y", "name": "Y of the first boss", "value": 12.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "boss_5_diameter", "name": "Diameter of the first boss", "value": 8.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "boss_5_height", "name": "Height of the first boss", "value": 25.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "boss_5_center_x", "name": "Center x of the first boss", "value": 12.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "boss_5_center_y", "name": "Center y of the first boss", "value": 12.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "boss_6_x", "name": "X of the second boss", "value": 88.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "boss_6_y", "name": "Y of the second boss", "value": 12.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "boss_6_diameter", "name": "Diameter of the second boss", "value": 8.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "boss_6_height", "name": "Height of the second boss", "value": 25.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "boss_6_center_x", "name": "Center x of the second boss", "value": 88.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "boss_6_center_y", "name": "Center y of the second boss", "value": 12.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "boss_7_x", "name": "X of the third boss", "value": 12.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "boss_7_y", "name": "Y of the third boss", "value": 58.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "boss_7_diameter", "name": "Diameter of the third boss", "value": 8.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "boss_7_height", "name": "Height of the third boss", "value": 25.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "boss_7_center_x", "name": "Center x of the third boss", "value": 12.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "boss_7_center_y", "name": "Center y of the third boss", "value": 58.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "boss_8_x", "name": "X of the fourth boss", "value": 88.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "boss_8_y", "name": "Y of the fourth boss", "value": 58.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "boss_8_diameter", "name": "Diameter of the fourth boss", "value": 8.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "boss_8_height", "name": "Height of the fourth boss", "value": 25.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "boss_8_center_x", "name": "Center x of the fourth boss", "value": 88.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "boss_8_center_y", "name": "Center y of the fourth boss", "value": 58.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "corner_holes_9_edge_distance", "name": "Edge distance of the corner holes", "value": 12.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "corner_holes_9_center_1_x", "name": "Center 1 x of the corner holes", "value": 12.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "corner_holes_9_center_1_y", "name": "Center 1 y of the corner holes", "value": 12.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "corner_holes_9_center_2_x", "name": "Center 2 x of the corner holes", "value": 88.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "corner_holes_9_center_2_y", "name": "Center 2 y of the corner holes", "value": 12.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "corner_holes_9_center_3_x", "name": "Center 3 x of the corner holes", "value": 12.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "corner_holes_9_center_3_y", "name": "Center 3 y of the corner holes", "value": 58.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "corner_holes_9_center_4_x", "name": "Center 4 x of the corner holes", "value": 88.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "corner_holes_9_center_4_y", "name": "Center 4 y of the corner holes", "value": 58.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "corner_holes_9_diameter", "name": "Diameter of each hole of the corner holes", "value": 3.4, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "corner_holes_9_count", "name": "Number of holes of the corner holes", "value": 4.0, "unit": "count", "source": "user", "confirmed": true},
+    {"id": "fillet_2_edges", "name": "Edges of the first rounding", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "upright edges"},
+    {"id": "shell_3_open_side", "name": "Open side of the hollow part", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "top"},
+    {"id": "shell_3_sizes", "name": "Sizes of the hollow part", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "outside"},
+    {"id": "fillet_4_edges", "name": "Edges of the second rounding", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "bottom outline"},
+    {"id": "boss_5_on", "name": "Face of the first boss", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "inside floor"},
+    {"id": "boss_5_position", "name": "Place of the first boss", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "from the left front corner"},
+    {"id": "boss_5_corner", "name": "Corner from which the first boss is measured", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "outside"},
+    {"id": "boss_6_on", "name": "Face of the second boss", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "inside floor"},
+    {"id": "boss_6_position", "name": "Place of the second boss", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "from the left front corner"},
+    {"id": "boss_6_corner", "name": "Corner from which the second boss is measured", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "outside"},
+    {"id": "boss_7_on", "name": "Face of the third boss", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "inside floor"},
+    {"id": "boss_7_position", "name": "Place of the third boss", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "from the left front corner"},
+    {"id": "boss_7_corner", "name": "Corner from which the third boss is measured", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "outside"},
+    {"id": "boss_8_on", "name": "Face of the fourth boss", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "inside floor"},
+    {"id": "boss_8_position", "name": "Place of the fourth boss", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "from the left front corner"},
+    {"id": "boss_8_corner", "name": "Corner from which the fourth boss is measured", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "outside"},
+    {"id": "corner_holes_9_on", "name": "Face of the corner holes", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "bottom"},
+    {"id": "corner_holes_9_extent", "name": "Depth of the corner holes", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "right through"}
+   ],
+   "steps": [
+    {"step": 0, "feature_id": "block_1_sketch", "operation": "create_sketch", "operation_id": "op_0", "description": "Sketch a 100 × 70 mm rectangle on the XY plane, lower-left corner at (0, 0) mm, fixed and fully dimensioned.", "translation": "translated", "params": {"sketch_id": "block_1_sketch", "plane": "XY", "plane_offset": {"value": 0.0, "unit": "mm"}, "geometry": [{"type": "rectangle", "origin": {"x": {"value": 0, "unit": "mm"}, "y": {"value": 0, "unit": "mm"}}, "width": {"value": 100.0, "unit": "mm"}, "height": {"value": 70.0, "unit": "mm"}}], "constraints": [{"type": "fix", "a": {"geometry": 0, "part": "sw"}}, {"type": "distance", "name": "block_1_length", "value": {"value": 100.0, "unit": "mm"}, "a": {"geometry": 0, "part": "bottom"}}, {"type": "distance", "name": "block_1_width", "value": {"value": 70.0, "unit": "mm"}, "a": {"geometry": 0, "part": "left"}}]}},
+    {"step": 1, "feature_id": "block_1", "operation": "add_pad", "operation_id": "op_1", "description": "Pad sketch 'block_1_sketch' by 40 mm.", "translation": "translated", "params": {"feature_id": "block_1", "sketch_id": "block_1_sketch", "length": {"value": 40.0, "unit": "mm"}}},
+    {"step": 2, "feature_id": "fillet_2", "operation": "create_fillet", "operation_id": "op_2", "description": "Apply a fillet to the selected edges.", "translation": "native", "params": {"feature_id": "fillet_2", "selector": {"kind": "parallel_to_axis", "axis": "Z", "expected_count": 4}, "radius": {"value": 6.0, "unit": "mm"}}},
+    {"step": 3, "feature_id": "shell_3", "operation": "add_shell", "operation_id": "op_3", "description": "Hollow the part out to a wall of 2.5 mm, open at the outermost +Z face; the wall goes inward, so the outer size stays.", "translation": "translated", "params": {"feature_id": "shell_3", "open_faces": [{"normal": "+Z", "at": "max"}], "thickness": {"value": 2.5, "unit": "mm"}, "direction": "inward"}},
+    {"step": 4, "feature_id": "fillet_4", "operation": "create_fillet", "operation_id": "op_4", "description": "Apply a fillet to the outline of the outermost -Z face.", "translation": "native", "params": {"feature_id": "fillet_4", "selector": {"kind": "loop", "on": {"normal": "-Z", "at": "max"}, "loop": "outer"}, "radius": {"value": 1.5, "unit": "mm"}}},
+    {"step": 5, "feature_id": "boss_5", "operation": "add_boss", "operation_id": "op_5", "description": "Add 1 round boss of diameter 8 mm and height 25 mm on the innermost +Z face, at (12, 12) mm.", "translation": "translated", "params": {"feature_id": "boss_5", "on": {"normal": "+Z", "at": "min"}, "diameter": {"value": 8.0, "unit": "mm"}, "height": {"value": 25.0, "unit": "mm"}, "positions": [{"x": {"value": 12.0, "unit": "mm"}, "y": {"value": 12.0, "unit": "mm"}}]}},
+    {"step": 6, "feature_id": "boss_6", "operation": "add_boss", "operation_id": "op_6", "description": "Add 1 round boss of diameter 8 mm and height 25 mm on the innermost +Z face, at (88, 12) mm.", "translation": "translated", "params": {"feature_id": "boss_6", "on": {"normal": "+Z", "at": "min"}, "diameter": {"value": 8.0, "unit": "mm"}, "height": {"value": 25.0, "unit": "mm"}, "positions": [{"x": {"value": 88.0, "unit": "mm"}, "y": {"value": 12.0, "unit": "mm"}}]}},
+    {"step": 7, "feature_id": "boss_7", "operation": "add_boss", "operation_id": "op_7", "description": "Add 1 round boss of diameter 8 mm and height 25 mm on the innermost +Z face, at (12, 58) mm.", "translation": "translated", "params": {"feature_id": "boss_7", "on": {"normal": "+Z", "at": "min"}, "diameter": {"value": 8.0, "unit": "mm"}, "height": {"value": 25.0, "unit": "mm"}, "positions": [{"x": {"value": 12.0, "unit": "mm"}, "y": {"value": 58.0, "unit": "mm"}}]}},
+    {"step": 8, "feature_id": "boss_8", "operation": "add_boss", "operation_id": "op_8", "description": "Add 1 round boss of diameter 8 mm and height 25 mm on the innermost +Z face, at (88, 58) mm.", "translation": "translated", "params": {"feature_id": "boss_8", "on": {"normal": "+Z", "at": "min"}, "diameter": {"value": 8.0, "unit": "mm"}, "height": {"value": 25.0, "unit": "mm"}, "positions": [{"x": {"value": 88.0, "unit": "mm"}, "y": {"value": 58.0, "unit": "mm"}}]}},
+    {"step": 9, "feature_id": "corner_holes_9", "operation": "add_hole", "operation_id": "op_9", "description": "Drill 4 holes of diameter 3.4 mm, through all, at (12, 12), (88, 12), (12, 58), (88, 58) mm from the left front bottom corner.", "translation": "translated", "params": {"feature_id": "corner_holes_9", "placement": {"on": {"normal": "-Z", "at": "max"}}, "diameter": {"value": 3.4, "unit": "mm"}, "positions": [{"x": {"value": 12.0, "unit": "mm"}, "y": {"value": 12.0, "unit": "mm"}}, {"x": {"value": 88.0, "unit": "mm"}, "y": {"value": 12.0, "unit": "mm"}}, {"x": {"value": 12.0, "unit": "mm"}, "y": {"value": 58.0, "unit": "mm"}}, {"x": {"value": 88.0, "unit": "mm"}, "y": {"value": 58.0, "unit": "mm"}}], "through_all": true}}
+   ],
+   "expectations": [
+    {"id": "exp_bbox_x", "type": "bbox_x", "expected": 100.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_y", "type": "bbox_y", "expected": 70.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_z", "type": "bbox_z", "expected": 40.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_solid_count", "type": "solid_count", "expected": 1.0, "unit": null, "tolerance": 0.0, "feature_id": null, "index": null},
+    {"id": "exp_volume", "type": "volume", "expected": 51465.380141, "unit": "mm^3", "tolerance": 5.146538014096226, "feature_id": null, "index": null},
+    {"id": "exp_holes_1", "type": "hole_group", "expected": 3.4, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null, "axis": "Z", "holes": [{"at": [12.0, 12.0, 0.0], "depth": 27.5}, {"at": [88.0, 12.0, 0.0], "depth": 27.5}, {"at": [12.0, 58.0, 0.0], "depth": 27.5}, {"at": [88.0, 58.0, 0.0], "depth": 27.5}]},
+    {"id": "exp_hole_total", "type": "hole_total", "expected": 4.0, "unit": null, "tolerance": 0.0, "feature_id": null, "index": null}
+   ],
+   "expected_outputs": [
+    "A native CAD document with 10 modeling steps, saved as a new revision after validation.",
+    "Outer size 100 × 70 × 40 mm.",
+    "4 holes of diameter 3.4 mm.",
+    "Volume 51465.4 mm^3.",
+    "A single valid solid, measured by an independent inspection of the saved document."
+   ],
+   "assumptions": [],
+   "limitations": [
+    "Derived by arithmetic from your values: Center x of the first boss, Center y of the first boss, Center x of the second boss, Center y of the second boss, Center x of the third boss, Center y of the third boss, Center x of the fourth boss, Center y of the fourth boss, Center 1 x of the corner holes, Center 1 y of the corner holes, Center 2 x of the corner holes, Center 2 y of the corner holes, Center 3 x of the corner holes, Center 3 y of the corner holes, Center 4 x of the corner holes, Center 4 y of the corner holes."
+   ]
+  },
+  "plan_hash": "096a34d40b75598ae38938375225fe77590944294c89cab6518ffd93af175bb1",
+  "policy": {
+   "risk": "low",
+   "approval_required": true,
+   "explicit_confirmation": false,
+   "reasons": [
+    "Low-risk auto-run is off; approval is required.",
+    "This is a new shape; a person must always approve it."
+   ]
+  }
+ },
+ "shaft": {
+  "plan": {
+   "plan_id": "plan_test",
+   "request_id": "req_test",
+   "intent": "create_part",
+   "document_name": "part",
+   "risk": "low",
+   "summary": "Create new part 'part' in 5 steps.",
+   "parameters": [
+    {"id": "section_1_diameter", "name": "Diameter of the first step", "value": 20.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "section_1_radius", "name": "Radius of the first step", "value": 10.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "section_2_diameter", "name": "Diameter of the second step", "value": 30.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "section_2_radius", "name": "Radius of the second step", "value": 15.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "section_1_length", "name": "Length of the first step", "value": 30.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "section_2_length", "name": "Length of the second step", "value": 40.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "section_1_full_turn", "name": "Full turn of the first step", "value": 360.0, "unit": "deg", "source": "derived", "confirmed": true},
+    {"id": "keyway_3_width", "name": "Width of the keyway", "value": 6.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "keyway_3_depth", "name": "Depth of the keyway", "value": 4.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "keyway_3_length", "name": "Length of the keyway", "value": 20.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "keyway_3_end_distance", "name": "End distance of the keyway", "value": 40.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "keyway_3_shaft_radius", "name": "Shaft radius of the keyway", "value": 15.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "keyway_3_second_center", "name": "Second center of the keyway", "value": 60.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "keyway_3_length_measured", "name": "Length of the keyway, measured", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "from center to center"},
+    {"id": "keyway_3_from_end", "name": "End from which the keyway is measured", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "the first step"},
+    {"id": "keyway_3_distance_to", "name": "Distance of the keyway, measured to", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "the center of its end"}
+   ],
+   "steps": [
+    {"step": 0, "feature_id": "section_1_sketch", "operation": "create_sketch", "operation_id": "op_0", "description": "Sketch on the XZ plane: polyline, with 11 constraints.", "translation": "translated", "params": {"sketch_id": "section_1_sketch", "plane": "XZ", "plane_offset": {"value": 0.0, "unit": "mm"}, "geometry": [{"type": "polyline", "start": {"x": {"value": 0.0, "unit": "mm"}, "y": {"value": 0.0, "unit": "mm"}}, "segments": [{"type": "line", "end": {"x": {"value": 10.0, "unit": "mm"}, "y": {"value": 0.0, "unit": "mm"}}}, {"type": "line", "end": {"x": {"value": 10.0, "unit": "mm"}, "y": {"value": 30.0, "unit": "mm"}}}, {"type": "line", "end": {"x": {"value": 15.0, "unit": "mm"}, "y": {"value": 30.0, "unit": "mm"}}}, {"type": "line", "end": {"x": {"value": 15.0, "unit": "mm"}, "y": {"value": 70.0, "unit": "mm"}}}, {"type": "line", "end": {"x": {"value": 0.0, "unit": "mm"}, "y": {"value": 70.0, "unit": "mm"}}}, {"type": "line", "end": {"x": {"value": 0.0, "unit": "mm"}, "y": {"value": 0.0, "unit": "mm"}}}]}], "constraints": [{"type": "horizontal", "a": {"geometry": 0, "segment": 0, "part": "edge"}}, {"type": "vertical", "a": {"geometry": 0, "segment": 1, "part": "edge"}}, {"type": "horizontal", "a": {"geometry": 0, "segment": 2, "part": "edge"}}, {"type": "vertical", "a": {"geometry": 0, "segment": 3, "part": "edge"}}, {"type": "horizontal", "a": {"geometry": 0, "segment": 4, "part": "edge"}}, {"type": "vertical", "a": {"geometry": 0, "segment": 5, "part": "edge"}}, {"type": "fix", "a": {"geometry": 0, "segment": 0, "part": "start"}}, {"type": "distance", "value": {"value": 10.0, "unit": "mm"}, "a": {"geometry": 0, "segment": 0, "part": "edge"}, "name": "section_1_radius"}, {"type": "distance", "value": {"value": 30.0, "unit": "mm"}, "a": {"geometry": 0, "segment": 1, "part": "edge"}, "name": "section_1_length"}, {"type": "distance", "value": {"value": 15.0, "unit": "mm"}, "a": {"geometry": 0, "segment": 0, "part": "start"}, "b": {"geometry": 0, "segment": 2, "part": "end"}, "axis": "x", "name": "section_2_radius"}, {"type": "distance", "value": {"value": 40.0, "unit": "mm"}, "a": {"geometry": 0, "segment": 3, "part": "edge"}, "name": "section_2_length"}]}},
+    {"step": 1, "feature_id": "section_1", "operation": "add_revolve", "operation_id": "op_1", "description": "Revolve sketch 'section_1_sketch' by 360° about the sketch's y axis.", "translation": "translated", "params": {"feature_id": "section_1", "axis": "sketch_y", "angle": {"value": 360.0, "unit": "deg"}, "sketch_id": "section_1_sketch"}},
+    {"step": 2, "feature_id": "keyway_3_plane", "operation": "create_datum_plane", "operation_id": "op_2", "description": "Place a datum plane 15 mm from the XZ plane.", "translation": "translated", "params": {"feature_id": "keyway_3_plane", "plane": "XZ", "offset": {"value": 15.0, "unit": "mm"}}},
+    {"step": 3, "feature_id": "keyway_3_sketch", "operation": "create_sketch", "operation_id": "op_3", "description": "Sketch on the keyway_3_plane plane: slot, construction line, with 7 constraints.", "translation": "translated", "params": {"sketch_id": "keyway_3_sketch", "plane": "keyway_3_plane", "plane_offset": {"value": 0.0, "unit": "mm"}, "geometry": [{"type": "slot", "start": {"x": {"value": 0, "unit": "mm"}, "y": {"value": 40.0, "unit": "mm"}}, "end": {"x": {"value": 0, "unit": "mm"}, "y": {"value": 60.0, "unit": "mm"}}, "width": {"value": 6.0, "unit": "mm"}}, {"type": "line", "start": {"x": {"value": 0, "unit": "mm"}, "y": {"value": 0, "unit": "mm"}}, "end": {"x": {"value": 0, "unit": "mm"}, "y": {"value": 10, "unit": "mm"}}, "construction": true}], "constraints": [{"type": "vertical", "a": {"geometry": 0, "part": "start"}, "b": {"geometry": 1, "part": "start"}}, {"type": "vertical", "a": {"geometry": 0, "part": "start"}, "b": {"geometry": 0, "part": "end"}}, {"type": "distance", "value": {"value": 40.0, "unit": "mm"}, "a": {"geometry": 0, "part": "start"}, "axis": "y", "name": "keyway_3_end_distance"}, {"type": "distance", "value": {"value": 20.0, "unit": "mm"}, "a": {"geometry": 0, "part": "start"}, "b": {"geometry": 0, "part": "end"}, "name": "keyway_3_length"}, {"type": "diameter", "value": {"value": 6.0, "unit": "mm"}, "a": {"geometry": 0, "part": "arc"}, "name": "keyway_3_width"}, {"type": "fix", "a": {"geometry": 1, "part": "start"}}, {"type": "fix", "a": {"geometry": 1, "part": "end"}}]}},
+    {"step": 4, "feature_id": "keyway_3", "operation": "add_pocket", "operation_id": "op_4", "description": "Cut a pocket from sketch 'keyway_3_sketch'.", "translation": "translated", "params": {"feature_id": "keyway_3", "sketch_id": "keyway_3_sketch", "length": {"value": 4.0, "unit": "mm"}}}
+   ],
+   "expectations": [
+    {"id": "exp_bbox_x", "type": "bbox_x", "expected": 30.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_y", "type": "bbox_y", "expected": 30.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_z", "type": "bbox_z", "expected": 70.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_solid_count", "type": "solid_count", "expected": 1.0, "unit": null, "tolerance": 0.0, "feature_id": null, "index": null},
+    {"id": "exp_volume", "type": "volume", "expected": 37120.218824, "unit": "mm^3", "tolerance": 3.712021882380228, "feature_id": null, "index": null},
+    {"id": "exp_hole_total", "type": "hole_total", "expected": 0.0, "unit": null, "tolerance": 0.0, "feature_id": null, "index": null}
+   ],
+   "expected_outputs": [
+    "A native CAD document with 5 modeling steps, saved as a new revision after validation.",
+    "Outer size 30 × 30 × 70 mm.",
+    "Volume 37120.2 mm^3.",
+    "A single valid solid, measured by an independent inspection of the saved document."
+   ],
+   "assumptions": [],
+   "conventions": [
+    "Convention: keyway on the negative Y axis"
+   ],
+   "limitations": [
+    "Derived by arithmetic from your values: Radius of the first step, Radius of the second step, Full turn of the first step, Shaft radius of the keyway, Second center of the keyway."
+   ]
+  },
+  "plan_hash": "9f2949757ba7a33068448c5c964738623cbe8320f045c780a08c608b9c7e4e7f",
+  "policy": {
+   "risk": "low",
+   "approval_required": true,
+   "explicit_confirmation": false,
+   "reasons": [
+    "Low-risk auto-run is off; approval is required.",
+    "This is a new shape; a person must always approve it."
+   ]
+  }
+ },
+ "bracket": {
+  "plan": {
+   "plan_id": "plan_test",
+   "request_id": "req_test",
+   "intent": "create_part",
+   "document_name": "part",
+   "risk": "low",
+   "summary": "Create new part 'part' in 4 steps.",
+   "parameters": [
+    {"id": "angle_1_leg_flat", "name": "Leg flat of the bracket", "value": 60.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "angle_1_leg_upright", "name": "Leg upright of the bracket", "value": 40.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "angle_1_thickness", "name": "Thickness of the bracket", "value": 5.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "angle_1_width", "name": "Width of the bracket", "value": 30.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_2_x", "name": "X of the first hole", "value": 20.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_2_y", "name": "Y of the first hole", "value": 15.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_2_center_x", "name": "Center x of the first hole", "value": 40.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "hole_2_center_y", "name": "Center y of the first hole", "value": 15.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "hole_2_diameter", "name": "Diameter of the first hole", "value": 9.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_3_x", "name": "X of the second hole", "value": 12.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_3_y", "name": "Y of the second hole", "value": 14.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_3_center_x", "name": "Center x of the second hole", "value": 14.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "hole_3_center_y", "name": "Center y of the second hole", "value": 28.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "hole_3_diameter", "name": "Diameter of the second hole", "value": 7.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "angle_1_legs_measured", "name": "Legs of the bracket, measured", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "outside"},
+    {"id": "hole_2_on", "name": "Face of the first hole", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "flat leg"},
+    {"id": "hole_2_extent", "name": "Depth of the first hole", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "right through"},
+    {"id": "hole_2_position", "name": "Place of the first hole", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "from the free end and the side"},
+    {"id": "hole_3_on", "name": "Face of the second hole", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "upright leg"},
+    {"id": "hole_3_extent", "name": "Depth of the second hole", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "right through"},
+    {"id": "hole_3_position", "name": "Place of the second hole", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "from the free end and the side"}
+   ],
+   "steps": [
+    {"step": 0, "feature_id": "angle_1_sketch", "operation": "create_sketch", "operation_id": "op_0", "description": "Sketch on the XZ plane: polyline, with 11 constraints.", "translation": "translated", "params": {"sketch_id": "angle_1_sketch", "plane": "XZ", "plane_offset": {"value": 0.0, "unit": "mm"}, "geometry": [{"type": "polyline", "start": {"x": {"value": 0.0, "unit": "mm"}, "y": {"value": 0.0, "unit": "mm"}}, "segments": [{"type": "line", "end": {"x": {"value": 60.0, "unit": "mm"}, "y": {"value": 0.0, "unit": "mm"}}}, {"type": "line", "end": {"x": {"value": 60.0, "unit": "mm"}, "y": {"value": 5.0, "unit": "mm"}}}, {"type": "line", "end": {"x": {"value": 5.0, "unit": "mm"}, "y": {"value": 5.0, "unit": "mm"}}}, {"type": "line", "end": {"x": {"value": 5.0, "unit": "mm"}, "y": {"value": 40.0, "unit": "mm"}}}, {"type": "line", "end": {"x": {"value": 0.0, "unit": "mm"}, "y": {"value": 40.0, "unit": "mm"}}}, {"type": "line", "end": {"x": {"value": 0.0, "unit": "mm"}, "y": {"value": 0.0, "unit": "mm"}}}]}], "constraints": [{"type": "fix", "a": {"geometry": 0, "segment": 0, "part": "start"}}, {"type": "horizontal", "a": {"geometry": 0, "segment": 0, "part": "edge"}}, {"type": "vertical", "a": {"geometry": 0, "segment": 1, "part": "edge"}}, {"type": "horizontal", "a": {"geometry": 0, "segment": 2, "part": "edge"}}, {"type": "vertical", "a": {"geometry": 0, "segment": 3, "part": "edge"}}, {"type": "horizontal", "a": {"geometry": 0, "segment": 4, "part": "edge"}}, {"type": "vertical", "a": {"geometry": 0, "segment": 5, "part": "edge"}}, {"type": "distance", "value": {"value": 60.0, "unit": "mm"}, "a": {"geometry": 0, "segment": 0, "part": "edge"}, "name": "angle_1_leg_flat"}, {"type": "distance", "value": {"value": 5.0, "unit": "mm"}, "a": {"geometry": 0, "segment": 1, "part": "edge"}, "name": "angle_1_thickness"}, {"type": "distance", "value": {"value": 40.0, "unit": "mm"}, "a": {"geometry": 0, "segment": 5, "part": "edge"}, "name": "angle_1_leg_upright"}, {"type": "equal", "a": {"geometry": 0, "segment": 1, "part": "edge"}, "b": {"geometry": 0, "segment": 4, "part": "edge"}}]}},
+    {"step": 1, "feature_id": "angle_1", "operation": "add_pad", "operation_id": "op_1", "description": "Pad sketch 'angle_1_sketch' by 30 mm.", "translation": "translated", "params": {"feature_id": "angle_1", "sketch_id": "angle_1_sketch", "length": {"value": 30.0, "unit": "mm"}, "reversed": true}},
+    {"step": 2, "feature_id": "hole_2", "operation": "add_hole", "operation_id": "op_2", "description": "Drill 1 hole of diameter 9 mm, through all, at (40, 15) mm from the left front bottom corner.", "translation": "translated", "params": {"feature_id": "hole_2", "placement": {"on": {"normal": "-Z", "at": "max"}}, "diameter": {"value": 9.0, "unit": "mm"}, "positions": [{"x": {"value": 40.0, "unit": "mm"}, "y": {"value": 15.0, "unit": "mm"}}], "through_all": true}},
+    {"step": 3, "feature_id": "hole_3", "operation": "add_hole", "operation_id": "op_3", "description": "Drill 1 hole of diameter 7 mm, through all, at (14, 28) mm from the left front bottom corner.", "translation": "translated", "params": {"feature_id": "hole_3", "placement": {"on": {"normal": "-X", "at": "max"}}, "diameter": {"value": 7.0, "unit": "mm"}, "positions": [{"x": {"value": 14.0, "unit": "mm"}, "y": {"value": 28.0, "unit": "mm"}}], "through_all": true}}
+   ],
+   "expectations": [
+    {"id": "exp_bbox_x", "type": "bbox_x", "expected": 60.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_y", "type": "bbox_y", "expected": 30.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_z", "type": "bbox_z", "expected": 40.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_solid_count", "type": "solid_count", "expected": 1.0, "unit": null, "tolerance": 0.0, "feature_id": null, "index": null},
+    {"id": "exp_volume", "type": "volume", "expected": 13739.491194, "unit": "mm^3", "tolerance": 1.373949119379166, "feature_id": null, "index": null},
+    {"id": "exp_holes_1", "type": "hole_group", "expected": 9.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null, "axis": "Z", "holes": [{"at": [40.0, 15.0, 0.0], "depth": 5.0}]},
+    {"id": "exp_holes_2", "type": "hole_group", "expected": 7.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null, "axis": "X", "holes": [{"at": [0.0, 14.0, 28.0], "depth": 5.0}]},
+    {"id": "exp_hole_total", "type": "hole_total", "expected": 2.0, "unit": null, "tolerance": 0.0, "feature_id": null, "index": null}
+   ],
+   "expected_outputs": [
+    "A native CAD document with 4 modeling steps, saved as a new revision after validation.",
+    "Outer size 60 × 30 × 40 mm.",
+    "1 hole of diameter 9 mm.",
+    "1 hole of diameter 7 mm.",
+    "Volume 13739.5 mm^3.",
+    "A single valid solid, measured by an independent inspection of the saved document."
+   ],
+   "assumptions": [],
+   "limitations": [
+    "Derived by arithmetic from your values: Center x of the first hole, Center y of the first hole, Center x of the second hole, Center y of the second hole."
+   ]
+  },
+  "plan_hash": "abba47d3187e6bbaad7f209943fd5574c5f3900faa9c4bc0e5587b2a32eefc3d",
+  "policy": {
+   "risk": "low",
+   "approval_required": true,
+   "explicit_confirmation": false,
+   "reasons": [
+    "Low-risk auto-run is off; approval is required.",
+    "This is a new shape; a person must always approve it."
+   ]
+  }
+ },
+ "spacer": {
+  "plan": {
+   "plan_id": "plan_test",
+   "request_id": "req_test",
+   "intent": "create_part",
+   "document_name": "part",
+   "risk": "low",
+   "summary": "Create new part 'part' in 3 steps.",
+   "parameters": [
+    {"id": "disc_1_diameter", "name": "Diameter of the round part", "value": 20.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "disc_1_radius", "name": "Radius of the round part", "value": 10.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "disc_1_height", "name": "Height of the round part", "value": 15.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_2_diameter", "name": "Diameter of the hole", "value": 10.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_2_position", "name": "Place of the hole", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "in the center"},
+    {"id": "hole_2_extent", "name": "Depth of the hole", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "right through"}
+   ],
+   "steps": [
+    {"step": 0, "feature_id": "disc_1_sketch", "operation": "create_sketch", "operation_id": "op_0", "description": "Sketch a circle of radius 10 mm.", "translation": "translated", "params": {"sketch_id": "disc_1_sketch", "plane": "XY", "plane_offset": {"value": 0.0, "unit": "mm"}, "geometry": [{"type": "circle", "center": {"x": {"value": 0, "unit": "mm"}, "y": {"value": 0, "unit": "mm"}}, "radius": {"value": 10.0, "unit": "mm"}}], "constraints": [{"type": "fix", "a": {"geometry": 0, "part": "center"}}, {"type": "radius", "name": "disc_1_radius", "value": {"value": 10.0, "unit": "mm"}, "a": {"geometry": 0, "part": "edge"}}]}},
+    {"step": 1, "feature_id": "disc_1", "operation": "add_pad", "operation_id": "op_1", "description": "Pad sketch 'disc_1_sketch' by 15 mm.", "translation": "translated", "params": {"feature_id": "disc_1", "sketch_id": "disc_1_sketch", "length": {"value": 15.0, "unit": "mm"}}},
+    {"step": 2, "feature_id": "hole_2", "operation": "add_hole", "operation_id": "op_2", "description": "Drill 1 hole of diameter 10 mm, through all, at (0, 0) mm from the center of the first end face.", "translation": "translated", "params": {"feature_id": "hole_2", "placement": {"on": {"normal": "+Z", "at": "max"}}, "diameter": {"value": 10.0, "unit": "mm"}, "positions": [{"x": {"value": 0, "unit": "mm"}, "y": {"value": 0, "unit": "mm"}}], "through_all": true}}
+   ],
+   "expectations": [
+    {"id": "exp_bbox_x", "type": "bbox_x", "expected": 20.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_y", "type": "bbox_y", "expected": 20.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_z", "type": "bbox_z", "expected": 15.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_solid_count", "type": "solid_count", "expected": 1.0, "unit": null, "tolerance": 0.0, "feature_id": null, "index": null},
+    {"id": "exp_volume", "type": "volume", "expected": 3534.291735, "unit": "mm^3", "tolerance": 0.3534291735288517, "feature_id": null, "index": null},
+    {"id": "exp_holes_1", "type": "hole_group", "expected": 10.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null, "axis": "Z", "holes": [{"at": [0.0, 0.0, 0.0], "depth": 15.0}]},
+    {"id": "exp_hole_total", "type": "hole_total", "expected": 1.0, "unit": null, "tolerance": 0.0, "feature_id": null, "index": null}
+   ],
+   "expected_outputs": [
+    "A native CAD document with 3 modeling steps, saved as a new revision after validation.",
+    "Outer size 20 × 20 × 15 mm.",
+    "1 hole of diameter 10 mm.",
+    "Volume 3534.3 mm^3.",
+    "A single valid solid, measured by an independent inspection of the saved document."
+   ],
+   "assumptions": [],
+   "limitations": [
+    "Derived by arithmetic from your values: Radius of the round part."
+   ]
+  },
+  "plan_hash": "828aab9e92d2be70b268c9bc6be74bfb78016bfde2c9f573f5f67714bc2c5286",
+  "policy": {
+   "risk": "low",
+   "approval_required": true,
+   "explicit_confirmation": false,
+   "reasons": [
+    "Low-risk auto-run is off; approval is required.",
+    "This is a new shape; a person must always approve it."
+   ]
+  }
+ },
+ "assumed_flange": {
+  "plan": {
+   "plan_id": "plan_test",
+   "request_id": "req_test",
+   "intent": "create_part",
+   "document_name": "part",
+   "risk": "low",
+   "summary": "Create new part 'part' in 5 steps.",
+   "parameters": [
+    {"id": "disc_1_diameter", "name": "Diameter of the round part", "value": 120.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "disc_1_radius", "name": "Radius of the round part", "value": 60.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "disc_1_height", "name": "Height of the round part", "value": 15.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_2_diameter", "name": "Diameter of the hole", "value": 50.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_circle_3_center_x", "name": "Center x of the hole circle", "value": 45.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "hole_circle_3_diameter", "name": "Diameter of each hole of the hole circle", "value": 9.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_circle_3_count", "name": "Number of holes of the hole circle", "value": 6.0, "unit": "count", "source": "user", "confirmed": true},
+    {"id": "hole_circle_3_circle_diameter", "name": "Diameter of the bolt circle", "value": 90.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_circle_3_circle_radius", "name": "Radius of the bolt circle", "value": 45.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "hole_circle_3_full_circle", "name": "Full circle of the hole circle", "value": 360.0, "unit": "deg", "source": "default", "confirmed": false}
+   ],
+   "steps": [
+    {"step": 0, "feature_id": "disc_1_sketch", "operation": "create_sketch", "operation_id": "op_0", "description": "Sketch a circle of radius 60 mm.", "translation": "translated", "params": {"sketch_id": "disc_1_sketch", "plane": "XY", "plane_offset": {"value": 0.0, "unit": "mm"}, "geometry": [{"type": "circle", "center": {"x": {"value": 0, "unit": "mm"}, "y": {"value": 0, "unit": "mm"}}, "radius": {"value": 60.0, "unit": "mm"}}], "constraints": [{"type": "fix", "a": {"geometry": 0, "part": "center"}}, {"type": "radius", "name": "disc_1_radius", "value": {"value": 60.0, "unit": "mm"}, "a": {"geometry": 0, "part": "edge"}}]}},
+    {"step": 1, "feature_id": "disc_1", "operation": "add_pad", "operation_id": "op_1", "description": "Pad sketch 'disc_1_sketch' by 15 mm.", "translation": "translated", "params": {"feature_id": "disc_1", "sketch_id": "disc_1_sketch", "length": {"value": 15.0, "unit": "mm"}}},
+    {"step": 2, "feature_id": "hole_2", "operation": "add_hole", "operation_id": "op_2", "description": "Drill 1 hole of diameter 50 mm, through all, at (0, 0) mm from the center of the first end face.", "translation": "translated", "params": {"feature_id": "hole_2", "placement": {"on": {"normal": "+Z", "at": "max"}}, "diameter": {"value": 50.0, "unit": "mm"}, "positions": [{"x": {"value": 0, "unit": "mm"}, "y": {"value": 0, "unit": "mm"}}], "through_all": true}},
+    {"step": 3, "feature_id": "hole_circle_3", "operation": "add_hole", "operation_id": "op_3", "description": "Drill 1 hole of diameter 9 mm, through all, at (45, 0) mm from the center of the first end face.", "translation": "translated", "params": {"feature_id": "hole_circle_3", "placement": {"on": {"normal": "+Z", "at": "max"}}, "diameter": {"value": 9.0, "unit": "mm"}, "positions": [{"x": {"value": 45.0, "unit": "mm"}, "y": {"value": 0, "unit": "mm"}}], "through_all": true}},
+    {"step": 4, "feature_id": "hole_circle_3_pattern", "operation": "add_polar_pattern", "operation_id": "op_4", "description": "Repeat 'hole_circle_3' 6 times over 360° about the Z axis (the count includes the original).", "translation": "translated", "params": {"feature_id": "hole_circle_3_pattern", "features": ["hole_circle_3"], "axis": "Z", "angle": {"value": 360.0, "unit": "deg"}, "count": 6.0}}
+   ],
+   "expectations": [
+    {"id": "exp_bbox_x", "type": "bbox_x", "expected": 120.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_y", "type": "bbox_y", "expected": 120.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_z", "type": "bbox_z", "expected": 15.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_solid_count", "type": "solid_count", "expected": 1.0, "unit": null, "tolerance": 0.0, "feature_id": null, "index": null},
+    {"id": "exp_volume", "type": "volume", "expected": 134468.019555, "unit": "mm^3", "tolerance": 13.446801955527706, "feature_id": null, "index": null},
+    {"id": "exp_holes_1", "type": "hole_group", "expected": 50.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null, "axis": "Z", "holes": [{"at": [0.0, 0.0, 0.0], "depth": 15.0}]},
+    {"id": "exp_holes_2", "type": "hole_group", "expected": 9.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null, "axis": "Z", "holes": [{"at": [45.0, 0.0, 0.0], "depth": 15.0}, {"at": [22.5, 38.971143, 0.0], "depth": 15.0}, {"at": [-22.5, 38.971143, 0.0], "depth": 15.0}, {"at": [-45.0, 0.0, 0.0], "depth": 15.0}, {"at": [-22.5, -38.971143, 0.0], "depth": 15.0}, {"at": [22.5, -38.971143, 0.0], "depth": 15.0}]},
+    {"id": "exp_hole_total", "type": "hole_total", "expected": 7.0, "unit": null, "tolerance": 0.0, "feature_id": null, "index": null}
+   ],
+   "expected_outputs": [
+    "A native CAD document with 5 modeling steps, saved as a new revision after validation.",
+    "Outer size 120 × 120 × 15 mm.",
+    "1 hole of diameter 50 mm.",
+    "6 holes of diameter 9 mm.",
+    "Volume 134468.0 mm^3.",
+    "A single valid solid, measured by an independent inspection of the saved document."
+   ],
+   "assumptions": [
+    "Assumed: the hole is in the center",
+    "Assumed: the hole goes right through",
+    "Assumed: the holes of the hole circle go all the way round",
+    "Assumed: the hole circle goes right through"
+   ],
+   "conventions": [
+    "Convention: first hole on the X axis"
+   ],
+   "limitations": [
+    "Derived by arithmetic from your values: Radius of the round part, Center x of the hole circle, Radius of the bolt circle."
+   ]
+  },
+  "plan_hash": "cfc80e8ab339b47a035b6a6b88bd5cc8d1fa744db9cce71f21a282065ed9f9ca",
+  "policy": {
+   "risk": "low",
+   "approval_required": true,
+   "explicit_confirmation": false,
+   "reasons": [
+    "Low-risk auto-run is off; approval is required.",
+    "This is a new shape; a person must always approve it.",
+    "Assumption: the hole is in the center",
+    "Assumption: the hole goes right through",
+    "Assumption: the holes of the hole circle go all the way round",
+    "Assumption: the hole circle goes right through"
+   ]
+  }
+ },
+ "assumed_flange_edited": {
+  "plan": {
+   "plan_id": "plan_test",
+   "request_id": "req_test",
+   "intent": "create_part",
+   "document_name": "part",
+   "risk": "low",
+   "summary": "Create new part 'part' in 5 steps.",
+   "parameters": [
+    {"id": "disc_1_diameter", "name": "Diameter of the round part", "value": 120.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "disc_1_radius", "name": "Radius of the round part", "value": 60.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "disc_1_height", "name": "Height of the round part", "value": 15.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_2_diameter", "name": "Diameter of the hole", "value": 52.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_circle_3_center_x", "name": "Center x of the hole circle", "value": 45.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "hole_circle_3_diameter", "name": "Diameter of each hole of the hole circle", "value": 9.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_circle_3_count", "name": "Number of holes of the hole circle", "value": 6.0, "unit": "count", "source": "user", "confirmed": true},
+    {"id": "hole_circle_3_circle_diameter", "name": "Diameter of the bolt circle", "value": 90.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_circle_3_circle_radius", "name": "Radius of the bolt circle", "value": 45.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "hole_circle_3_full_circle", "name": "Full circle of the hole circle", "value": 360.0, "unit": "deg", "source": "default", "confirmed": false}
+   ],
+   "steps": [
+    {"step": 0, "feature_id": "disc_1_sketch", "operation": "create_sketch", "operation_id": "op_0", "description": "Sketch a circle of radius 60 mm.", "translation": "translated", "params": {"sketch_id": "disc_1_sketch", "plane": "XY", "plane_offset": {"value": 0.0, "unit": "mm"}, "geometry": [{"type": "circle", "center": {"x": {"value": 0, "unit": "mm"}, "y": {"value": 0, "unit": "mm"}}, "radius": {"value": 60.0, "unit": "mm"}}], "constraints": [{"type": "fix", "a": {"geometry": 0, "part": "center"}}, {"type": "radius", "name": "disc_1_radius", "value": {"value": 60.0, "unit": "mm"}, "a": {"geometry": 0, "part": "edge"}}]}},
+    {"step": 1, "feature_id": "disc_1", "operation": "add_pad", "operation_id": "op_1", "description": "Pad sketch 'disc_1_sketch' by 15 mm.", "translation": "translated", "params": {"feature_id": "disc_1", "sketch_id": "disc_1_sketch", "length": {"value": 15.0, "unit": "mm"}}},
+    {"step": 2, "feature_id": "hole_2", "operation": "add_hole", "operation_id": "op_2", "description": "Drill 1 hole of diameter 52 mm, through all, at (0, 0) mm from the center of the first end face.", "translation": "translated", "params": {"feature_id": "hole_2", "placement": {"on": {"normal": "+Z", "at": "max"}}, "diameter": {"value": 52.0, "unit": "mm"}, "positions": [{"x": {"value": 0, "unit": "mm"}, "y": {"value": 0, "unit": "mm"}}], "through_all": true}},
+    {"step": 3, "feature_id": "hole_circle_3", "operation": "add_hole", "operation_id": "op_3", "description": "Drill 1 hole of diameter 9 mm, through all, at (45, 0) mm from the center of the first end face.", "translation": "translated", "params": {"feature_id": "hole_circle_3", "placement": {"on": {"normal": "+Z", "at": "max"}}, "diameter": {"value": 9.0, "unit": "mm"}, "positions": [{"x": {"value": 45.0, "unit": "mm"}, "y": {"value": 0, "unit": "mm"}}], "through_all": true}},
+    {"step": 4, "feature_id": "hole_circle_3_pattern", "operation": "add_polar_pattern", "operation_id": "op_4", "description": "Repeat 'hole_circle_3' 6 times over 360° about the Z axis (the count includes the original).", "translation": "translated", "params": {"feature_id": "hole_circle_3_pattern", "features": ["hole_circle_3"], "axis": "Z", "angle": {"value": 360.0, "unit": "deg"}, "count": 6.0}}
+   ],
+   "expectations": [
+    {"id": "exp_bbox_x", "type": "bbox_x", "expected": 120.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_y", "type": "bbox_y", "expected": 120.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_z", "type": "bbox_z", "expected": 15.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_solid_count", "type": "solid_count", "expected": 1.0, "unit": null, "tolerance": 0.0, "feature_id": null, "index": null},
+    {"id": "exp_volume", "type": "volume", "expected": 132064.701175, "unit": "mm^3", "tolerance": 13.206470117528085, "feature_id": null, "index": null},
+    {"id": "exp_holes_1", "type": "hole_group", "expected": 52.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null, "axis": "Z", "holes": [{"at": [0.0, 0.0, 0.0], "depth": 15.0}]},
+    {"id": "exp_holes_2", "type": "hole_group", "expected": 9.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null, "axis": "Z", "holes": [{"at": [45.0, 0.0, 0.0], "depth": 15.0}, {"at": [22.5, 38.971143, 0.0], "depth": 15.0}, {"at": [-22.5, 38.971143, 0.0], "depth": 15.0}, {"at": [-45.0, 0.0, 0.0], "depth": 15.0}, {"at": [-22.5, -38.971143, 0.0], "depth": 15.0}, {"at": [22.5, -38.971143, 0.0], "depth": 15.0}]},
+    {"id": "exp_hole_total", "type": "hole_total", "expected": 7.0, "unit": null, "tolerance": 0.0, "feature_id": null, "index": null}
+   ],
+   "expected_outputs": [
+    "A native CAD document with 5 modeling steps, saved as a new revision after validation.",
+    "Outer size 120 × 120 × 15 mm.",
+    "1 hole of diameter 52 mm.",
+    "6 holes of diameter 9 mm.",
+    "Volume 132064.7 mm^3.",
+    "A single valid solid, measured by an independent inspection of the saved document."
+   ],
+   "assumptions": [
+    "Assumed: the hole is in the center",
+    "Assumed: the hole goes right through",
+    "Assumed: the holes of the hole circle go all the way round",
+    "Assumed: the hole circle goes right through"
+   ],
+   "conventions": [
+    "Convention: first hole on the X axis"
+   ],
+   "limitations": [
+    "Derived by arithmetic from your values: Radius of the round part, Center x of the hole circle, Radius of the bolt circle."
+   ]
+  },
+  "plan_hash": "d4ce33793ae51a7f48825add1f2c3df41c9aa92e2295123ee3cc6ea1b7d1ebca",
+  "policy": {
+   "risk": "low",
+   "approval_required": true,
+   "explicit_confirmation": false,
+   "reasons": [
+    "Low-risk auto-run is off; approval is required.",
+    "This is a new shape; a person must always approve it.",
+    "Assumption: the hole is in the center",
+    "Assumption: the hole goes right through",
+    "Assumption: the holes of the hole circle go all the way round",
+    "Assumption: the hole circle goes right through"
+   ]
+  }
+ },
+ "crossing_holes": {
+  "plan": {
+   "plan_id": "plan_test",
+   "request_id": "req_test",
+   "intent": "create_part",
+   "document_name": "part",
+   "risk": "low",
+   "summary": "Create new part 'part' in 4 steps.",
+   "parameters": [
+    {"id": "block_1_length", "name": "Length of the block", "value": 80.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "block_1_width", "name": "Width of the block", "value": 50.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "block_1_height", "name": "Height of the block", "value": 20.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_2_center_x", "name": "Center x of the first hole", "value": 40.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "hole_2_center_y", "name": "Center y of the first hole", "value": 10.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "hole_2_diameter", "name": "Diameter of the first hole", "value": 6.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_3_center_x", "name": "Center x of the second hole", "value": 40.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "hole_3_center_y", "name": "Center y of the second hole", "value": 25.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "hole_3_diameter", "name": "Diameter of the second hole", "value": 8.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_2_on", "name": "Face of the first hole", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "front"},
+    {"id": "hole_2_position", "name": "Place of the first hole", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "in the center"},
+    {"id": "hole_2_extent", "name": "Depth of the first hole", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "right through"},
+    {"id": "hole_3_on", "name": "Face of the second hole", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "top"},
+    {"id": "hole_3_position", "name": "Place of the second hole", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "in the center"},
+    {"id": "hole_3_extent", "name": "Depth of the second hole", "value": null, "unit": "", "source": "user", "confirmed": true, "text": "right through"}
+   ],
+   "steps": [
+    {"step": 0, "feature_id": "block_1_sketch", "operation": "create_sketch", "operation_id": "op_0", "description": "Sketch a 80 × 50 mm rectangle on the XY plane, lower-left corner at (0, 0) mm, fixed and fully dimensioned.", "translation": "translated", "params": {"sketch_id": "block_1_sketch", "plane": "XY", "plane_offset": {"value": 0.0, "unit": "mm"}, "geometry": [{"type": "rectangle", "origin": {"x": {"value": 0, "unit": "mm"}, "y": {"value": 0, "unit": "mm"}}, "width": {"value": 80.0, "unit": "mm"}, "height": {"value": 50.0, "unit": "mm"}}], "constraints": [{"type": "fix", "a": {"geometry": 0, "part": "sw"}}, {"type": "distance", "name": "block_1_length", "value": {"value": 80.0, "unit": "mm"}, "a": {"geometry": 0, "part": "bottom"}}, {"type": "distance", "name": "block_1_width", "value": {"value": 50.0, "unit": "mm"}, "a": {"geometry": 0, "part": "left"}}]}},
+    {"step": 1, "feature_id": "block_1", "operation": "add_pad", "operation_id": "op_1", "description": "Pad sketch 'block_1_sketch' by 20 mm.", "translation": "translated", "params": {"feature_id": "block_1", "sketch_id": "block_1_sketch", "length": {"value": 20.0, "unit": "mm"}}},
+    {"step": 2, "feature_id": "hole_2", "operation": "add_hole", "operation_id": "op_2", "description": "Drill 1 hole of diameter 6 mm, through all, at (40, 10) mm from the left front bottom corner.", "translation": "translated", "params": {"feature_id": "hole_2", "placement": {"on": {"normal": "-Y", "at": "max"}}, "diameter": {"value": 6.0, "unit": "mm"}, "positions": [{"x": {"value": 40.0, "unit": "mm"}, "y": {"value": 10.0, "unit": "mm"}}], "through_all": true}},
+    {"step": 3, "feature_id": "hole_3", "operation": "add_hole", "operation_id": "op_3", "description": "Drill 1 hole of diameter 8 mm, through all, at (40, 25) mm from the left front bottom corner.", "translation": "translated", "params": {"feature_id": "hole_3", "placement": {"on": {"normal": "+Z", "at": "max"}}, "diameter": {"value": 8.0, "unit": "mm"}, "positions": [{"x": {"value": 40.0, "unit": "mm"}, "y": {"value": 25.0, "unit": "mm"}}], "through_all": true}}
+   ],
+   "expectations": [
+    {"id": "exp_bbox_x", "type": "bbox_x", "expected": 80.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_y", "type": "bbox_y", "expected": 50.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_z", "type": "bbox_z", "expected": 20.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_solid_count", "type": "solid_count", "expected": 1.0, "unit": null, "tolerance": 0.0, "feature_id": null, "index": null},
+    {"id": "exp_volume", "type": "volume", "expected": null, "unit": "mm^3", "tolerance": 0.0, "feature_id": null, "index": null},
+    {"id": "exp_holes", "type": "hole_group", "expected": null, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null}
+   ],
+   "expected_outputs": [
+    "A native CAD document with 4 modeling steps, saved as a new revision after validation.",
+    "Outer size 80 × 50 × 20 mm.",
+    "The holes touch something else. Their exact walls could not be worked out, so after the build it is shown as not measured.",
+    "The volume could not be worked out, so after the build it is shown as not measured.",
+    "A single valid solid, measured by an independent inspection of the saved document."
+   ],
+   "assumptions": [],
+   "limitations": [
+    "Derived by arithmetic from your values: Center x of the first hole, Center y of the first hole, Center x of the second hole, Center y of the second hole."
+   ]
+  },
+  "plan_hash": "ec0bcb182bae478492bd32bdeb5d04fd7cc5baa3b9a95a6b661fe889f84bbebf",
+  "policy": {
+   "risk": "low",
+   "approval_required": true,
+   "explicit_confirmation": false,
+   "reasons": [
+    "Low-risk auto-run is off; approval is required.",
+    "This is a new shape; a person must always approve it."
+   ]
+  }
+ },
+ "plate": {
+  "plan": {
+   "plan_id": "plan_test",
+   "request_id": "req_test",
+   "intent": "create_mounting_plate",
+   "document_name": "mounting_plate",
+   "risk": "low",
+   "summary": "Create new part 'mounting_plate' in 3 steps.",
+   "parameters": [
+    {"id": "plate_length", "name": "Plate length", "value": 120.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "plate_width", "name": "Plate width", "value": 80.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "plate_thickness", "name": "Plate thickness", "value": 10.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_diameter", "name": "Hole diameter", "value": 8.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_edge_offset", "name": "Hole offset from the edges", "value": 10.0, "unit": "mm", "source": "user", "confirmed": true}
+   ],
+   "steps": [
+    {"step": 0, "feature_id": "base_sketch", "operation": "create_sketch", "operation_id": "op_0", "description": "Sketch a 120 × 80 mm rectangle on the XY plane, lower-left corner at (0, 0) mm, fixed and fully dimensioned.", "translation": "translated", "params": {"sketch_id": "base_sketch", "plane": "XY", "plane_offset": {"value": 0.0, "unit": "mm"}, "geometry": [{"type": "rectangle", "origin": {"x": {"value": 0.0, "unit": "mm"}, "y": {"value": 0.0, "unit": "mm"}}, "width": {"value": 120.0, "unit": "mm"}, "height": {"value": 80.0, "unit": "mm"}}], "constraints": [{"type": "fix", "a": {"geometry": 0, "part": "sw"}}, {"type": "distance", "name": "plate_length", "value": {"value": 120.0, "unit": "mm"}, "a": {"geometry": 0, "part": "bottom"}}, {"type": "distance", "name": "plate_width", "value": {"value": 80.0, "unit": "mm"}, "a": {"geometry": 0, "part": "left"}}]}},
+    {"step": 1, "feature_id": "base_pad", "operation": "add_pad", "operation_id": "op_1", "description": "Pad sketch 'base_sketch' by 10 mm.", "translation": "translated", "params": {"feature_id": "base_pad", "sketch_id": "base_sketch", "length": {"value": 10.0, "unit": "mm"}}},
+    {"step": 2, "feature_id": "mount_holes", "operation": "add_hole", "operation_id": "op_2", "description": "Drill 4 holes of diameter 8 mm, through all, at (10, 10), (110, 10), (10, 70), (110, 70) mm from the plate's lower-left corner.", "translation": "translated", "params": {"feature_id": "mount_holes", "placement": {"face": "top"}, "diameter": {"value": 8.0, "unit": "mm"}, "positions": [{"x": {"value": 10.0, "unit": "mm"}, "y": {"value": 10.0, "unit": "mm"}}, {"x": {"value": 110.0, "unit": "mm"}, "y": {"value": 10.0, "unit": "mm"}}, {"x": {"value": 10.0, "unit": "mm"}, "y": {"value": 70.0, "unit": "mm"}}, {"x": {"value": 110.0, "unit": "mm"}, "y": {"value": 70.0, "unit": "mm"}}], "through_all": true}}
+   ],
+   "expectations": [
+    {"id": "exp_bbox_x", "type": "bbox_x", "expected": 120.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_y", "type": "bbox_y", "expected": 80.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_z", "type": "bbox_z", "expected": 10.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_solid_count", "type": "solid_count", "expected": 1.0, "unit": "count", "tolerance": 0.0, "feature_id": null, "index": null},
+    {"id": "exp_hole_count", "type": "hole_count", "expected": 4.0, "unit": "count", "tolerance": 0.0, "feature_id": "mount_holes", "index": null},
+    {"id": "exp_hole_diameter", "type": "hole_diameter", "expected": 8.0, "unit": "mm", "tolerance": 0.01, "feature_id": "mount_holes", "index": null},
+    {"id": "exp_hole_1_x", "type": "hole_center_x", "expected": 10.0, "unit": "mm", "tolerance": 0.01, "feature_id": "mount_holes", "index": 1},
+    {"id": "exp_hole_1_y", "type": "hole_center_y", "expected": 10.0, "unit": "mm", "tolerance": 0.01, "feature_id": "mount_holes", "index": 1},
+    {"id": "exp_hole_2_x", "type": "hole_center_x", "expected": 110.0, "unit": "mm", "tolerance": 0.01, "feature_id": "mount_holes", "index": 2},
+    {"id": "exp_hole_2_y", "type": "hole_center_y", "expected": 10.0, "unit": "mm", "tolerance": 0.01, "feature_id": "mount_holes", "index": 2},
+    {"id": "exp_hole_3_x", "type": "hole_center_x", "expected": 10.0, "unit": "mm", "tolerance": 0.01, "feature_id": "mount_holes", "index": 3},
+    {"id": "exp_hole_3_y", "type": "hole_center_y", "expected": 70.0, "unit": "mm", "tolerance": 0.01, "feature_id": "mount_holes", "index": 3},
+    {"id": "exp_hole_4_x", "type": "hole_center_x", "expected": 110.0, "unit": "mm", "tolerance": 0.01, "feature_id": "mount_holes", "index": 4},
+    {"id": "exp_hole_4_y", "type": "hole_center_y", "expected": 70.0, "unit": "mm", "tolerance": 0.01, "feature_id": "mount_holes", "index": 4}
+   ],
+   "expected_outputs": [
+    "A native CAD document with 3 modeling steps, saved as a new revision after validation.",
+    "Bounding box 120 × 80 × 10 mm.",
+    "4 holes of diameter 8 mm at the listed centers.",
+    "A single valid solid, measured by an independent inspection of the saved document."
+   ],
+   "assumptions": [],
+   "limitations": []
+  },
+  "plan_hash": "bc5eb37817a99fe1a2fa5b9de7f9102707100a2419812d8791e17851e2ea5128",
+  "policy": {
+   "risk": "low",
+   "approval_required": true,
+   "explicit_confirmation": false,
+   "reasons": [
+    "Low-risk auto-run is off; approval is required."
+   ]
+  }
+ },
+ "plate_assumed": {
+  "plan": {
+   "plan_id": "plan_test",
+   "request_id": "req_test",
+   "intent": "create_mounting_plate",
+   "document_name": "plate",
+   "risk": "low",
+   "summary": "Create new part 'plate' in 3 steps.",
+   "parameters": [
+    {"id": "plate_length", "name": "Plate length", "value": 120.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "plate_width", "name": "Plate width", "value": 80.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "plate_thickness", "name": "Plate thickness", "value": 10.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_diameter", "name": "Hole diameter", "value": 8.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "hole_edge_offset", "name": "Hole offset from the edges", "value": 10.0, "unit": "mm", "source": "default", "confirmed": false}
+   ],
+   "steps": [
+    {"step": 0, "feature_id": "base_sketch", "operation": "create_sketch", "operation_id": "op_0", "description": "Sketch a 120 × 80 mm rectangle on the XY plane, lower-left corner at (0, 0) mm, fixed and fully dimensioned.", "translation": "translated", "params": {"sketch_id": "base_sketch", "plane": "XY", "plane_offset": {"value": 0.0, "unit": "mm"}, "geometry": [{"type": "rectangle", "origin": {"x": {"value": 0.0, "unit": "mm"}, "y": {"value": 0.0, "unit": "mm"}}, "width": {"value": 120.0, "unit": "mm"}, "height": {"value": 80.0, "unit": "mm"}}], "constraints": [{"type": "fix", "a": {"geometry": 0, "part": "sw"}}, {"type": "distance", "name": "plate_length", "value": {"value": 120.0, "unit": "mm"}, "a": {"geometry": 0, "part": "bottom"}}, {"type": "distance", "name": "plate_width", "value": {"value": 80.0, "unit": "mm"}, "a": {"geometry": 0, "part": "left"}}]}},
+    {"step": 1, "feature_id": "base_pad", "operation": "add_pad", "operation_id": "op_1", "description": "Pad sketch 'base_sketch' by 10 mm.", "translation": "translated", "params": {"feature_id": "base_pad", "sketch_id": "base_sketch", "length": {"value": 10.0, "unit": "mm"}}},
+    {"step": 2, "feature_id": "mount_holes", "operation": "add_hole", "operation_id": "op_2", "description": "Drill 4 holes of diameter 8 mm, through all, at (10, 10), (110, 10), (10, 70), (110, 70) mm from the plate's lower-left corner.", "translation": "translated", "params": {"feature_id": "mount_holes", "placement": {"face": "top"}, "diameter": {"value": 8.0, "unit": "mm"}, "positions": [{"x": {"value": 10.0, "unit": "mm"}, "y": {"value": 10.0, "unit": "mm"}}, {"x": {"value": 110.0, "unit": "mm"}, "y": {"value": 10.0, "unit": "mm"}}, {"x": {"value": 10.0, "unit": "mm"}, "y": {"value": 70.0, "unit": "mm"}}, {"x": {"value": 110.0, "unit": "mm"}, "y": {"value": 70.0, "unit": "mm"}}], "through_all": true}}
+   ],
+   "expectations": [
+    {"id": "exp_bbox_x", "type": "bbox_x", "expected": 120.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_y", "type": "bbox_y", "expected": 80.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_z", "type": "bbox_z", "expected": 10.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_solid_count", "type": "solid_count", "expected": 1.0, "unit": "count", "tolerance": 0.0, "feature_id": null, "index": null},
+    {"id": "exp_hole_count", "type": "hole_count", "expected": 4.0, "unit": "count", "tolerance": 0.0, "feature_id": "mount_holes", "index": null},
+    {"id": "exp_hole_diameter", "type": "hole_diameter", "expected": 8.0, "unit": "mm", "tolerance": 0.01, "feature_id": "mount_holes", "index": null},
+    {"id": "exp_hole_1_x", "type": "hole_center_x", "expected": 10.0, "unit": "mm", "tolerance": 0.01, "feature_id": "mount_holes", "index": 1},
+    {"id": "exp_hole_1_y", "type": "hole_center_y", "expected": 10.0, "unit": "mm", "tolerance": 0.01, "feature_id": "mount_holes", "index": 1},
+    {"id": "exp_hole_2_x", "type": "hole_center_x", "expected": 110.0, "unit": "mm", "tolerance": 0.01, "feature_id": "mount_holes", "index": 2},
+    {"id": "exp_hole_2_y", "type": "hole_center_y", "expected": 10.0, "unit": "mm", "tolerance": 0.01, "feature_id": "mount_holes", "index": 2},
+    {"id": "exp_hole_3_x", "type": "hole_center_x", "expected": 10.0, "unit": "mm", "tolerance": 0.01, "feature_id": "mount_holes", "index": 3},
+    {"id": "exp_hole_3_y", "type": "hole_center_y", "expected": 70.0, "unit": "mm", "tolerance": 0.01, "feature_id": "mount_holes", "index": 3},
+    {"id": "exp_hole_4_x", "type": "hole_center_x", "expected": 110.0, "unit": "mm", "tolerance": 0.01, "feature_id": "mount_holes", "index": 4},
+    {"id": "exp_hole_4_y", "type": "hole_center_y", "expected": 70.0, "unit": "mm", "tolerance": 0.01, "feature_id": "mount_holes", "index": 4}
+   ],
+   "expected_outputs": [
+    "A native CAD document with 3 modeling steps, saved as a new revision after validation.",
+    "Bounding box 120 × 80 × 10 mm.",
+    "4 holes of diameter 8 mm at the listed centers.",
+    "A single valid solid, measured by an independent inspection of the saved document."
+   ],
+   "assumptions": [
+    "Hole offset from the edges (hole_edge_offset) is an assumed default."
+   ],
+   "limitations": []
+  },
+  "plan_hash": "5d47d0b7fbcfd9793c07d738a4b4053995fec5af2b709c7ab6dc99c36a500765",
+  "policy": {
+   "risk": "low",
+   "approval_required": true,
+   "explicit_confirmation": false,
+   "reasons": [
+    "Low-risk auto-run is off; approval is required.",
+    "Assumption: Hole offset from the edges (hole_edge_offset) is an assumed default."
+   ]
+  }
+ },
+ "box": {
+  "plan": {
+   "plan_id": "plan_test",
+   "request_id": "req_test",
+   "intent": "create_box",
+   "document_name": "box",
+   "risk": "low",
+   "summary": "Create new part 'box' in 2 steps.",
+   "parameters": [
+    {"id": "box_length", "name": "Length", "value": 80.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "box_width", "name": "Width", "value": 50.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "box_height", "name": "Height", "value": 20.0, "unit": "mm", "source": "user", "confirmed": true}
+   ],
+   "steps": [
+    {"step": 0, "feature_id": "base_sketch", "operation": "create_sketch", "operation_id": "op_0", "description": "Sketch a 80 × 50 mm rectangle on the XY plane, lower-left corner at (0, 0) mm, fixed and fully dimensioned.", "translation": "translated", "params": {"sketch_id": "base_sketch", "plane": "XY", "plane_offset": {"value": 0.0, "unit": "mm"}, "geometry": [{"type": "rectangle", "origin": {"x": {"value": 0.0, "unit": "mm"}, "y": {"value": 0.0, "unit": "mm"}}, "width": {"value": 80.0, "unit": "mm"}, "height": {"value": 50.0, "unit": "mm"}}], "constraints": [{"type": "fix", "a": {"geometry": 0, "part": "sw"}}, {"type": "distance", "name": "box_length", "value": {"value": 80.0, "unit": "mm"}, "a": {"geometry": 0, "part": "bottom"}}, {"type": "distance", "name": "box_width", "value": {"value": 50.0, "unit": "mm"}, "a": {"geometry": 0, "part": "left"}}]}},
+    {"step": 1, "feature_id": "base_pad", "operation": "add_pad", "operation_id": "op_1", "description": "Pad sketch 'base_sketch' by 20 mm.", "translation": "translated", "params": {"feature_id": "base_pad", "sketch_id": "base_sketch", "length": {"value": 20.0, "unit": "mm"}}}
+   ],
+   "expectations": [
+    {"id": "exp_bbox_x", "type": "bbox_x", "expected": 80.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_y", "type": "bbox_y", "expected": 50.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_z", "type": "bbox_z", "expected": 20.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_solid_count", "type": "solid_count", "expected": 1.0, "unit": "count", "tolerance": 0.0, "feature_id": null, "index": null}
+   ],
+   "expected_outputs": [
+    "A native CAD document with 2 modeling steps, saved as a new revision after validation.",
+    "Bounding box 80 × 50 × 20 mm.",
+    "A single valid solid, measured by an independent inspection of the saved document."
+   ],
+   "assumptions": [],
+   "limitations": []
+  },
+  "plan_hash": "525f6123d637637fce1b882c36858cf157a5ad7d4e63585ecd8d3312192458ae",
+  "policy": {
+   "risk": "low",
+   "approval_required": true,
+   "explicit_confirmation": false,
+   "reasons": [
+    "Low-risk auto-run is off; approval is required."
+   ]
+  }
+ },
+ "cylinder": {
+  "plan": {
+   "plan_id": "plan_test",
+   "request_id": "req_test",
+   "intent": "create_cylinder",
+   "document_name": "cylinder",
+   "risk": "low",
+   "summary": "Create new part 'cylinder' in 1 steps.",
+   "parameters": [
+    {"id": "cyl_diameter", "name": "Diameter", "value": 30.0, "unit": "mm", "source": "user", "confirmed": true},
+    {"id": "cyl_radius", "name": "Radius (diameter / 2)", "value": 15.0, "unit": "mm", "source": "derived", "confirmed": true},
+    {"id": "cyl_height", "name": "Height", "value": 60.0, "unit": "mm", "source": "user", "confirmed": true}
+   ],
+   "steps": [
+    {"step": 0, "feature_id": "base_cylinder", "operation": "create_cylinder", "operation_id": "op_0", "description": "Create a cylinder of diameter 30 mm and height 60 mm.", "translation": "native", "params": {"radius": {"value": 15.0, "unit": "mm"}, "height": {"value": 60.0, "unit": "mm"}}}
+   ],
+   "expectations": [
+    {"id": "exp_bbox_x", "type": "bbox_x", "expected": 30.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_y", "type": "bbox_y", "expected": 30.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_bbox_z", "type": "bbox_z", "expected": 60.0, "unit": "mm", "tolerance": 0.01, "feature_id": null, "index": null},
+    {"id": "exp_solid_count", "type": "solid_count", "expected": 1.0, "unit": "count", "tolerance": 0.0, "feature_id": null, "index": null}
+   ],
+   "expected_outputs": [
+    "A native CAD document with 1 modeling steps, saved as a new revision after validation.",
+    "Bounding box 30 × 30 × 60 mm.",
+    "A single valid solid, measured by an independent inspection of the saved document."
+   ],
+   "assumptions": [],
+   "limitations": [
+    "Derived by arithmetic from your values: Radius (diameter / 2)."
+   ]
+  },
+  "plan_hash": "aa7d3d3590abfba566363f98b76d024ce97324b9fda2cd1a0edeaeac25dffbf9",
+  "policy": {
+   "risk": "low",
+   "approval_required": true,
+   "explicit_confirmation": false,
+   "reasons": [
+    "Low-risk auto-run is off; approval is required."
+   ]
+  }
+ }
+}

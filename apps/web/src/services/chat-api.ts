@@ -18,6 +18,8 @@ export interface PlanParameter {
   unit: string;
   source: Source;
   confirmed: boolean;
+  /** Said in words ("in the center"); then `value` is null (F39). */
+  text?: string;
 }
 
 export interface PlanStep {
@@ -69,6 +71,8 @@ export interface Plan {
   /** Present when the plan modifies an existing document (F21): the reviewed impact report. */
   change?: PlanChange;
   plan_id: string;
+  /** `create_part` is a whole part (F39). */
+  intent?: string;
   document_name: string;
   risk: "read" | "low" | "modify" | "high";
   summary: string;
@@ -77,6 +81,8 @@ export interface Plan {
   expectations: Expectation[];
   expected_outputs: string[];
   assumptions: string[];
+  /** Rules of the product, such as where the first hole of a circle lies: shown, never ticked (F39). */
+  conventions?: string[];
   limitations: string[];
 }
 

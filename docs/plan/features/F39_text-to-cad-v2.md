@@ -5,9 +5,9 @@
 | Phase | 9 General modeling |
 | Milestone | M9 |
 | Depends on | F36, F38 |
-| Status | **In progress since 2026-12-31. Steps 1 to 3 are done and experimental, off by default** (`whole_parts` is off for every model), in `main` since 2027-01-02 at `ff82983` (pull request 29, a fast-forward of 10 separate commits, tag `F39-steps-1-3-done`); step 5a is done on Linux with hand-written drafts, not made by a model (2027-01-02); step 4 is not started. Step 2 was measured with local models, target missed; the cloud measurement is parked as "not run: no API access" (2027-01-01) |
+| Status | **In progress since 2026-12-31. Steps 1 to 3 are done and experimental, off by default** (`whole_parts` is off for every model), in `main` since 2027-01-02 at `ff82983` (pull request 29, a fast-forward of 10 separate commits, tag `F39-steps-1-3-done`); step 5a is done on Linux with hand-written drafts, not made by a model (2027-01-02), in `main` at `adea1ac`; step 4a is built, its new pictures approved by the owner (2027-01-02); 4b is not started. Step 2 was measured with local models, target missed; the cloud measurement is parked as "not run: no API access" (2027-01-01) |
 | Spec depth | detailed: part B, below the outline; plan of step 2: part C |
-| Branch | `feature/F39-text-to-cad-v2` for steps 1 to 3; step 5a on `feature/F39-step-5a`; step 4a later on a new branch from `main` (owner, 2027-01-02) |
+| Branch | `feature/F39-text-to-cad-v2` for steps 1 to 3; step 5a on `feature/F39-step-5a`; step 4a on `feature/F39-step-4a`, from `main` at `adea1ac` |
 | Estimated size | L (2 to 3 sessions in the outline; five sessions since D-103) |
 | Decisions | D-103 |
 
@@ -523,7 +523,7 @@ They are part of D-103.
 - **Order of steps 4 and 5** (owner, 2027-01-02, D-103): 5a, pause, 4a, and 4b only when F40 or a model needs it. 5a: the five reference parts on real FreeCAD. 4a: the plan card. 4b: migration 0013 and the API fields. 5b: the final run with a model, blocked until a model reached the target. Where B11 says "step 4, then step 5", this counts.
 - **Step 5a:** done on 2027-01-02, on Linux. The owner ran the five parts on real FreeCAD on commit `ceea0be3a0f0bfadcb544dfa5a11b4e6e15fc26a`, one run per part, and **all five passed. The drafts were hand-written, not made by a model.** Report: `reports/F39_step5a_five_parts.md`.
   - Results: sizes and holes agreed within 0.01 mm, one solid each. Volume, measured minus by hand, in mm^3: spacer, bracket, flange and enclosure 0.000000 (limit 0.01), shaft -0.016080 (limit 0.03712).
-  - Release condition (c) of `whole_parts` is met with these limits by step 5a, on Linux; (a), (b) and (d) are still open. Step 5b is blocked as before.
+  - Release condition (c) of `whole_parts` is met with these limits by step 5a, on Linux; (d) is met for the web app only; the server does not check ticks (step 4a); (a) and (b) are still open. Step 5b is blocked as before.
   - Not shown: Windows; and the comparison checks outer size, holes, volume and number of solids, so it cannot see a keyway in the wrong place or a hub off center.
   - `tests/fixtures/reference_parts/parts.json`: request, draft and the sizes worked out by hand for flange, enclosure, shaft, bracket and spacer, with the arithmetic; `checksums.json` beside it.
   - `tests/agent/step5a_support.py`: request, checks, plan, approval, CAD, validation, saved file, a measurement in a process of its own, comparison with the sizes by hand. The plan is compared before the approval. Deliberately wrong sizes have to be found.
@@ -531,8 +531,15 @@ They are part of D-103.
   - Limits: 0.01 mm; 0.01 mm^3 as for the reference parts of F38, and one millionth for the shaft (D-096).
   - The tap drill of 6.8 mm for M8 and the first bolt hole on the X axis are conventions of the product, not values from the request. The tap drill comes from `cad_engine/schemas/threads.py`.
   - The chat code runs in the test without the server and without the web app.
-- **Open issue F39-CARD (medium, recorded on 2027-01-02, L-31):** the plan card is not ready for a whole part: one tick for four assumptions, "not set" for values in words, no conventions, no expected sizes. Step 4a repairs it.
-- **Steps 4a and 4b:** not started. Step 4 is code that does not depend on a model, tested with fake drafts and the recorded practice answers. `whole_parts` stays off by default: new shapes get a clear refusal unless a project chooses a model that reached the target, and none has. It is switched on only when a model reaches the target on requests it was not tuned on. The release gate has four conditions (D-103): L-28 closed, the target reached with 0 invented values, the five reference parts proven in FreeCAD (met with the limits of step 5a, on Linux), and, since 2027-01-02, the plan card fixed (step 4a). The other three are open. The plan of step 3 was accepted by the owner on 2027-01-01, with one halfway stop.
+- **F39-CARD (L-31): closed on 2027-01-02 by step 4a, with a limit: met for the web app only; the server does not check ticks.**
+- **Step 4a** (the plan card): built on 2027-01-02. Plans from hand-written drafts through the real plan code, no model, no FreeCAD.
+  - The card of a whole part (`plan.intent` is `create_part`): one tick for each sentence of an assumption, and "Approve and run" waits for all of them; values in words; "Conventions" without a tick; "Expected after the build", never folded, with what could not be worked out. Ticks belong to one plan: a new plan starts without any.
+  - Edit window: no calculated lines and no full circle, because the agent passes over them without a word; the words that count now are filled in. A wrong assumption: reject the plan and state it in a new request.
+  - The five reference parts assume nothing. The four ticks are shown with the flange of `test_part_plan.py`, "could not be worked out" with a block with two crossing holes.
+  - Plate, box and cylinder: the HTML of the card, of its Edit window and of the decided card is byte for byte the same as with the code of `adea1ac`.
+  - Tests on 2027-01-02, Linux, without FreeCAD: Python 5,601 passed (5,599 before), web unit 592 passed (554 before), browser 286 passed: the 276 of before, unedited, and 10 new ones. The five new pictures were approved by the owner on 2027-01-02 before they became baselines; no older picture changed. 12 deliberate breaks of the card, each caught.
+  - **Later:** values grouped by feature (the enclosure has 59 lines); an assumption that can be edited on the card; "not set" for words in the activity list of a project and in the plan of a workflow.
+- **Step 4b:** not started. Step 4 is code that does not depend on a model, tested with fake drafts and the recorded practice answers. `whole_parts` stays off by default: new shapes get a clear refusal unless a project chooses a model that reached the target, and none has. It is switched on only when a model reaches the target on requests it was not tuned on. The release gate has four conditions (D-103): L-28 closed, the target reached with 0 invented values, the five reference parts proven in FreeCAD (met with the limits of step 5a, on Linux), and, since 2027-01-02, the plan card fixed (step 4a; met for the web app only; the server does not check ticks). The first two are open. The plan of step 3 was accepted by the owner on 2027-01-01, with one halfway stop.
 
 ---
 
