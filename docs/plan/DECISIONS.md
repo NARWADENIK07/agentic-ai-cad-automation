@@ -2502,3 +2502,21 @@ Status: **accepted by the owner, approved in chat on 2026-12-31** · Date: 2026-
 - The merge itself is a separate yes of the owner, on a pull request.
 
 Status note, 2027-01-02: done. The owner said yes to the merge in chat. Steps 1 to 3 are in `main` since 2027-01-02 at `ff82983` (pull request 29, a fast-forward of 10 separate commits, tag `F39-steps-1-3-done`). `whole_parts` is off for every model, the release gate is unchanged, and the cloud measurement stays parked. Steps 4 and 5 are not started.
+
+**Clarification: the order of steps 4 and 5, and a fourth release condition.** Status: **accepted by the owner in chat on 2027-01-02.**
+
+1. **The order changes.** Step 5a comes first, then a pause, then step 4a. Step 4b comes only when F40 or a model needs it.
+   - **5a:** the five reference parts from their request to a measured file on real FreeCAD. No model.
+   - **4a:** the plan card in the web app. Web files only.
+   - **4b:** migration 0013 and the design in the request and revision views.
+   - **5b:** the final run with a model on all 60 requests. Blocked: no model has reached the target.
+2. **The drafts of 5a are hand-written.** Every statement about the result says that the drafts were hand-written, not made by a model.
+3. **The owner starts the FreeCAD runs,** from a normal terminal, not from VS Code, with a prepared command.
+4. **Step 4a gives one tick per sentence of an assumption.**
+5. After 5a there is a draft pull request, merged only with the owner's yes.
+
+**The release gate for `whole_parts` gets a fourth condition.** The three conditions (a), (b) and (c) stay as they are. The switch may be turned on for a model only when this is true too:
+
+- (d) the plan card is fixed (step 4a): one tick per assumption, values in words, conventions shown without a tick, and the expected sizes and "could not be worked out" shown before the approval.
+
+Reason: the card finding of 2027-01-02, F39-CARD (L-31). The mention of three conditions above is of 2027-01-01 and is replaced by this.

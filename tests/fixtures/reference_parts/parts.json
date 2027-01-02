@@ -1,0 +1,1026 @@
+{
+ "about": "F39 step 5a. The five reference parts: request, draft and sizes. The drafts were hand-written, not made by a model. The sizes were worked out by hand from the requests before any run. Lengths in mm, volumes in mm^3. A hole: diameter, axis, the lower end of its axis, depth.",
+ "volume_limit": "0.01 mm^3, as for the reference parts of F38. The shaft: one millionth, accepted by the owner in D-096.",
+ "parts": {
+  "flange": {
+   "request": "Flange 120 mm in diameter and 16 mm thick. On top in the center is a hub, 50 mm in diameter and 20 mm high. A 30 mm bore goes through the center, with a counterbore of 36 mm diameter and 5 mm depth at the top. Six tapped M8 holes on a 90 mm bolt circle, evenly spaced all the way round, go through the disc.",
+   "draft": {
+    "features": [
+     {
+      "id": "base",
+      "type": "disc"
+     },
+     {
+      "id": "hub",
+      "type": "boss"
+     },
+     {
+      "id": "bore",
+      "type": "hole"
+     },
+     {
+      "id": "bolts",
+      "type": "hole_circle"
+     }
+    ],
+    "values": [
+     {
+      "feature": "base",
+      "key": "diameter",
+      "number": 120,
+      "unit": "mm",
+      "quote": "120 mm in diameter"
+     },
+     {
+      "feature": "base",
+      "key": "height",
+      "number": 16,
+      "unit": "mm",
+      "quote": "16 mm thick"
+     },
+     {
+      "feature": "hub",
+      "key": "diameter",
+      "number": 50,
+      "unit": "mm",
+      "quote": "50 mm in diameter"
+     },
+     {
+      "feature": "hub",
+      "key": "height",
+      "number": 20,
+      "unit": "mm",
+      "quote": "20 mm high"
+     },
+     {
+      "feature": "bore",
+      "key": "diameter",
+      "number": 30,
+      "unit": "mm",
+      "quote": "30 mm bore"
+     },
+     {
+      "feature": "bore",
+      "key": "counterbore_diameter",
+      "number": 36,
+      "unit": "mm",
+      "quote": "counterbore of 36 mm diameter"
+     },
+     {
+      "feature": "bore",
+      "key": "counterbore_depth",
+      "number": 5,
+      "unit": "mm",
+      "quote": "5 mm depth"
+     },
+     {
+      "feature": "bolts",
+      "key": "count",
+      "number": 6,
+      "unit": null,
+      "quote": "Six tapped M8 holes"
+     },
+     {
+      "feature": "bolts",
+      "key": "circle_diameter",
+      "number": 90,
+      "unit": "mm",
+      "quote": "90 mm bolt circle"
+     }
+    ],
+    "choices": [
+     {
+      "feature": "hub",
+      "key": "on",
+      "choice": "top",
+      "quote": "On top"
+     },
+     {
+      "feature": "hub",
+      "key": "position",
+      "choice": "center",
+      "quote": "in the center is a hub"
+     },
+     {
+      "feature": "bore",
+      "key": "position",
+      "choice": "center",
+      "quote": "through the center"
+     },
+     {
+      "feature": "bore",
+      "key": "extent",
+      "choice": "through",
+      "quote": "goes through"
+     },
+     {
+      "feature": "bore",
+      "key": "on",
+      "choice": "top",
+      "quote": "at the top"
+     },
+     {
+      "feature": "bolts",
+      "key": "thread",
+      "choice": "M8",
+      "quote": "M8"
+     },
+     {
+      "feature": "bolts",
+      "key": "use",
+      "choice": "tapped",
+      "quote": "tapped M8 holes"
+     },
+     {
+      "feature": "bolts",
+      "key": "spread",
+      "choice": "all_round",
+      "quote": "all the way round"
+     },
+     {
+      "feature": "bolts",
+      "key": "extent",
+      "choice": "through",
+      "quote": "go through the disc"
+     }
+    ],
+    "not_expressible": []
+   },
+   "by_hand": {
+    "size": [
+     120,
+     120,
+     36
+    ],
+    "volume": 189737.242296,
+    "volume_limit": 0.01,
+    "solids": 1,
+    "holes": [
+     {
+      "diameter": 30,
+      "axis": "Z",
+      "at": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "depth": 31
+     },
+     {
+      "diameter": 36,
+      "axis": "Z",
+      "at": [
+       0.0,
+       0.0,
+       31.0
+      ],
+      "depth": 5
+     },
+     {
+      "diameter": 6.8,
+      "axis": "Z",
+      "at": [
+       45.0,
+       0.0,
+       0.0
+      ],
+      "depth": 16
+     },
+     {
+      "diameter": 6.8,
+      "axis": "Z",
+      "at": [
+       22.5,
+       38.971143,
+       0.0
+      ],
+      "depth": 16
+     },
+     {
+      "diameter": 6.8,
+      "axis": "Z",
+      "at": [
+       -22.5,
+       38.971143,
+       0.0
+      ],
+      "depth": 16
+     },
+     {
+      "diameter": 6.8,
+      "axis": "Z",
+      "at": [
+       -45.0,
+       0.0,
+       0.0
+      ],
+      "depth": 16
+     },
+     {
+      "diameter": 6.8,
+      "axis": "Z",
+      "at": [
+       -22.5,
+       -38.971143,
+       0.0
+      ],
+      "depth": 16
+     },
+     {
+      "diameter": 6.8,
+      "axis": "Z",
+      "at": [
+       22.5,
+       -38.971143,
+       0.0
+      ],
+      "depth": 16
+     }
+    ],
+    "arithmetic": [
+     "outer size: 120 x 120 x (16 + 20) = 120 x 120 x 36",
+     "disc: pi * 60^2 * 16 = 57600 pi",
+     "hub: pi * 25^2 * 20 = 12500 pi",
+     "bore: pi * 15^2 * 36 = 8100 pi",
+     "counterbore beyond the bore: pi * (18^2 - 15^2) * 5 = 495 pi",
+     "six tapped holes, tap drill 6.8: 6 * pi * 3.4^2 * 16 = 1109.76 pi",
+     "volume: (57600 + 12500 - 8100 - 495 - 1109.76) pi = 60395.24 pi",
+     "holes: the bore below the counterbore is 36 - 5 = 31 deep; the counterbore is a round wall of its own, 5 deep, from z = 31",
+     "bolt holes at 45 cos(60 i), 45 sin(60 i), i = 0 to 5; the first on the X axis is a convention, not in the request"
+    ]
+   }
+  },
+  "enclosure": {
+   "request": "Enclosure, outside 100 mm long, 70 mm wide and 40 mm high, open at the top, with walls 2.5 mm thick. The upright edges are rounded with a radius of 6 mm, the outline of the bottom with a radius of 1.5 mm. On the inside floor stand four bosses, each 8 mm in diameter and 25 mm high, at (12, 12), (88, 12), (12, 58) and (88, 58) mm from the outside corner. Four 3.4 mm holes go through from the underside, 12 mm from the edges.",
+   "draft": {
+    "features": [
+     {
+      "id": "base",
+      "type": "block"
+     },
+     {
+      "id": "corners",
+      "type": "fillet"
+     },
+     {
+      "id": "case",
+      "type": "shell"
+     },
+     {
+      "id": "foot",
+      "type": "fillet"
+     },
+     {
+      "id": "b1",
+      "type": "boss"
+     },
+     {
+      "id": "b2",
+      "type": "boss"
+     },
+     {
+      "id": "b3",
+      "type": "boss"
+     },
+     {
+      "id": "b4",
+      "type": "boss"
+     },
+     {
+      "id": "screws",
+      "type": "corner_holes"
+     }
+    ],
+    "values": [
+     {
+      "feature": "base",
+      "key": "length",
+      "number": 100,
+      "unit": "mm",
+      "quote": "100 mm long"
+     },
+     {
+      "feature": "base",
+      "key": "width",
+      "number": 70,
+      "unit": "mm",
+      "quote": "70 mm wide"
+     },
+     {
+      "feature": "base",
+      "key": "height",
+      "number": 40,
+      "unit": "mm",
+      "quote": "40 mm high"
+     },
+     {
+      "feature": "corners",
+      "key": "radius",
+      "number": 6,
+      "unit": "mm",
+      "quote": "radius of 6 mm"
+     },
+     {
+      "feature": "case",
+      "key": "thickness",
+      "number": 2.5,
+      "unit": "mm",
+      "quote": "walls 2.5 mm thick"
+     },
+     {
+      "feature": "foot",
+      "key": "radius",
+      "number": 1.5,
+      "unit": "mm",
+      "quote": "radius of 1.5 mm"
+     },
+     {
+      "feature": "b1",
+      "key": "diameter",
+      "number": 8,
+      "unit": "mm",
+      "quote": "each 8 mm in diameter"
+     },
+     {
+      "feature": "b1",
+      "key": "height",
+      "number": 25,
+      "unit": "mm",
+      "quote": "25 mm high"
+     },
+     {
+      "feature": "b1",
+      "key": "x",
+      "number": 12,
+      "unit": "mm",
+      "quote": "(12, 12)"
+     },
+     {
+      "feature": "b1",
+      "key": "y",
+      "number": 12,
+      "unit": "mm",
+      "quote": "(12, 12)"
+     },
+     {
+      "feature": "b2",
+      "key": "diameter",
+      "number": 8,
+      "unit": "mm",
+      "quote": "each 8 mm in diameter"
+     },
+     {
+      "feature": "b2",
+      "key": "height",
+      "number": 25,
+      "unit": "mm",
+      "quote": "25 mm high"
+     },
+     {
+      "feature": "b2",
+      "key": "x",
+      "number": 88,
+      "unit": "mm",
+      "quote": "(88, 12)"
+     },
+     {
+      "feature": "b2",
+      "key": "y",
+      "number": 12,
+      "unit": "mm",
+      "quote": "(88, 12)"
+     },
+     {
+      "feature": "b3",
+      "key": "diameter",
+      "number": 8,
+      "unit": "mm",
+      "quote": "each 8 mm in diameter"
+     },
+     {
+      "feature": "b3",
+      "key": "height",
+      "number": 25,
+      "unit": "mm",
+      "quote": "25 mm high"
+     },
+     {
+      "feature": "b3",
+      "key": "x",
+      "number": 12,
+      "unit": "mm",
+      "quote": "(12, 58)"
+     },
+     {
+      "feature": "b3",
+      "key": "y",
+      "number": 58,
+      "unit": "mm",
+      "quote": "(12, 58)"
+     },
+     {
+      "feature": "b4",
+      "key": "diameter",
+      "number": 8,
+      "unit": "mm",
+      "quote": "each 8 mm in diameter"
+     },
+     {
+      "feature": "b4",
+      "key": "height",
+      "number": 25,
+      "unit": "mm",
+      "quote": "25 mm high"
+     },
+     {
+      "feature": "b4",
+      "key": "x",
+      "number": 88,
+      "unit": "mm",
+      "quote": "(88, 58)"
+     },
+     {
+      "feature": "b4",
+      "key": "y",
+      "number": 58,
+      "unit": "mm",
+      "quote": "(88, 58)"
+     },
+     {
+      "feature": "screws",
+      "key": "count",
+      "number": 4,
+      "unit": null,
+      "quote": "Four 3.4 mm holes"
+     },
+     {
+      "feature": "screws",
+      "key": "diameter",
+      "number": 3.4,
+      "unit": "mm",
+      "quote": "3.4 mm holes"
+     },
+     {
+      "feature": "screws",
+      "key": "edge_distance",
+      "number": 12,
+      "unit": "mm",
+      "quote": "12 mm from the edges"
+     }
+    ],
+    "choices": [
+     {
+      "feature": "corners",
+      "key": "edges",
+      "choice": "upright",
+      "quote": "upright edges"
+     },
+     {
+      "feature": "case",
+      "key": "open_side",
+      "choice": "top",
+      "quote": "open at the top"
+     },
+     {
+      "feature": "case",
+      "key": "sizes",
+      "choice": "outside",
+      "quote": "outside 100 mm long"
+     },
+     {
+      "feature": "foot",
+      "key": "edges",
+      "choice": "bottom_outline",
+      "quote": "outline of the bottom"
+     },
+     {
+      "feature": "b1",
+      "key": "on",
+      "choice": "inside_floor",
+      "quote": "On the inside floor"
+     },
+     {
+      "feature": "b1",
+      "key": "position",
+      "choice": "from_corner",
+      "quote": "from the outside corner"
+     },
+     {
+      "feature": "b1",
+      "key": "corner",
+      "choice": "outside",
+      "quote": "from the outside corner"
+     },
+     {
+      "feature": "b2",
+      "key": "on",
+      "choice": "inside_floor",
+      "quote": "On the inside floor"
+     },
+     {
+      "feature": "b2",
+      "key": "position",
+      "choice": "from_corner",
+      "quote": "from the outside corner"
+     },
+     {
+      "feature": "b2",
+      "key": "corner",
+      "choice": "outside",
+      "quote": "from the outside corner"
+     },
+     {
+      "feature": "b3",
+      "key": "on",
+      "choice": "inside_floor",
+      "quote": "On the inside floor"
+     },
+     {
+      "feature": "b3",
+      "key": "position",
+      "choice": "from_corner",
+      "quote": "from the outside corner"
+     },
+     {
+      "feature": "b3",
+      "key": "corner",
+      "choice": "outside",
+      "quote": "from the outside corner"
+     },
+     {
+      "feature": "b4",
+      "key": "on",
+      "choice": "inside_floor",
+      "quote": "On the inside floor"
+     },
+     {
+      "feature": "b4",
+      "key": "position",
+      "choice": "from_corner",
+      "quote": "from the outside corner"
+     },
+     {
+      "feature": "b4",
+      "key": "corner",
+      "choice": "outside",
+      "quote": "from the outside corner"
+     },
+     {
+      "feature": "screws",
+      "key": "on",
+      "choice": "bottom",
+      "quote": "from the underside"
+     },
+     {
+      "feature": "screws",
+      "key": "extent",
+      "choice": "through",
+      "quote": "go through"
+     }
+    ],
+    "not_expressible": []
+   },
+   "by_hand": {
+    "size": [
+     100,
+     70,
+     40
+    ],
+    "volume": 51465.38016,
+    "volume_limit": 0.01,
+    "solids": 1,
+    "holes": [
+     {
+      "diameter": 3.4,
+      "axis": "Z",
+      "at": [
+       12.0,
+       12.0,
+       0.0
+      ],
+      "depth": 27.5
+     },
+     {
+      "diameter": 3.4,
+      "axis": "Z",
+      "at": [
+       88.0,
+       12.0,
+       0.0
+      ],
+      "depth": 27.5
+     },
+     {
+      "diameter": 3.4,
+      "axis": "Z",
+      "at": [
+       12.0,
+       58.0,
+       0.0
+      ],
+      "depth": 27.5
+     },
+     {
+      "diameter": 3.4,
+      "axis": "Z",
+      "at": [
+       88.0,
+       58.0,
+       0.0
+      ],
+      "depth": 27.5
+     }
+    ],
+    "arithmetic": [
+     "outer size: 100 x 70 x 40, all measured outside",
+     "outside outline: 100 * 70 - (4 - pi) * 6^2 = 6969.097336",
+     "inside outline, wall 2.5: 95 * 65 - (4 - pi) * (6 - 2.5)^2 = 6164.484510",
+     "shell: outside * 40 - inside * (40 - 2.5) = 47595.724296",
+     "rounding of the bottom, radius 1.5: section (1 - pi/4) * 1.5^2 = 0.482854",
+     "its middle lies 1.5 * (10 - 3 pi) / (12 - 3 pi) = 0.335052 from the sharp edge",
+     "way round: 2 * (100 + 70 - 4 * 6) + 2 pi * (6 - 0.335052) = 327.593919",
+     "rounding takes section * way = 158.180077",
+     "four bosses: 4 * pi * 4^2 * 25 = 1600 pi = 5026.548246",
+     "four holes through floor and boss: 4 * pi * 1.7^2 * (2.5 + 25) = 317.9 pi = 998.712305",
+     "volume: shell - rounding + bosses - holes",
+     "holes at 12 and 100 - 12 = 88 in X, 12 and 70 - 12 = 58 in Y, from z = 0, depth 2.5 + 25 = 27.5"
+    ]
+   }
+  },
+  "shaft": {
+   "request": "Shaft with two steps. The first is 20 mm in diameter and 30 mm long, the second 30 mm in diameter and 40 mm long. In the second step is a keyway, 6 mm wide and 4 mm deep, 20 mm long between the centers of its ends. The center of its nearest end is 40 mm from the thin end of the shaft.",
+   "draft": {
+    "features": [
+     {
+      "id": "thin",
+      "type": "section"
+     },
+     {
+      "id": "thick",
+      "type": "section"
+     },
+     {
+      "id": "key",
+      "type": "keyway"
+     }
+    ],
+    "values": [
+     {
+      "feature": "thin",
+      "key": "diameter",
+      "number": 20,
+      "unit": "mm",
+      "quote": "20 mm in diameter"
+     },
+     {
+      "feature": "thin",
+      "key": "length",
+      "number": 30,
+      "unit": "mm",
+      "quote": "30 mm long"
+     },
+     {
+      "feature": "thick",
+      "key": "diameter",
+      "number": 30,
+      "unit": "mm",
+      "quote": "30 mm in diameter"
+     },
+     {
+      "feature": "thick",
+      "key": "length",
+      "number": 40,
+      "unit": "mm",
+      "quote": "40 mm long"
+     },
+     {
+      "feature": "key",
+      "key": "width",
+      "number": 6,
+      "unit": "mm",
+      "quote": "6 mm wide"
+     },
+     {
+      "feature": "key",
+      "key": "depth",
+      "number": 4,
+      "unit": "mm",
+      "quote": "4 mm deep"
+     },
+     {
+      "feature": "key",
+      "key": "length",
+      "number": 20,
+      "unit": "mm",
+      "quote": "20 mm long between the centers"
+     },
+     {
+      "feature": "key",
+      "key": "end_distance",
+      "number": 40,
+      "unit": "mm",
+      "quote": "40 mm from the thin end"
+     }
+    ],
+    "choices": [
+     {
+      "feature": "key",
+      "key": "length_measured",
+      "choice": "centers",
+      "quote": "between the centers of its ends"
+     },
+     {
+      "feature": "key",
+      "key": "from_end",
+      "choice": "first",
+      "quote": "from the thin end"
+     },
+     {
+      "feature": "key",
+      "key": "distance_to",
+      "choice": "center",
+      "quote": "The center of its nearest end"
+     }
+    ],
+    "not_expressible": []
+   },
+   "by_hand": {
+    "size": [
+     30,
+     30,
+     70
+    ],
+    "volume": 37120.218867,
+    "volume_limit": 0.03712,
+    "solids": 1,
+    "holes": [],
+    "arithmetic": [
+     "outer size: 30 x 30 x (30 + 40) = 30 x 30 x 70",
+     "first step: pi * 10^2 * 30 = 3000 pi",
+     "second step: pi * 15^2 * 40 = 9000 pi",
+     "keyway: floor at 15 - 4 = 11 from the axis; the cut is sqrt(225 - x^2) - 11 deep at x from the middle, x from -3 to 3",
+     "straight part, 20 long: 20 * (3 sqrt(216) + 225 asin(0.2) - 66) = 467.926951",
+     "two half-round ends, radius 3, together one circle: 4 * 9 pi - (81 pi / 4) / 30 - (729 pi / 8) / 27000 - 0.000133 = 110.966025",
+     "volume: 12000 pi - 467.926951 - 110.966025",
+     "holes: none; a keyway is no hole"
+    ]
+   }
+  },
+  "bracket": {
+   "request": "L-shaped bracket, 30 mm wide and 5 mm thick. Measured outside, the flat leg is 60 mm long and the upright leg is 40 mm high. A 9 mm hole goes through the flat leg, 20 mm from its end and 15 mm from the side. A 7 mm hole passes through the upright leg, 12 mm from its end and 14 mm from the side.",
+   "draft": {
+    "features": [
+     {
+      "id": "base",
+      "type": "angle"
+     },
+     {
+      "id": "h1",
+      "type": "hole"
+     },
+     {
+      "id": "h2",
+      "type": "hole"
+     }
+    ],
+    "values": [
+     {
+      "feature": "base",
+      "key": "width",
+      "number": 30,
+      "unit": "mm",
+      "quote": "30 mm wide"
+     },
+     {
+      "feature": "base",
+      "key": "thickness",
+      "number": 5,
+      "unit": "mm",
+      "quote": "5 mm thick"
+     },
+     {
+      "feature": "base",
+      "key": "leg_flat",
+      "number": 60,
+      "unit": "mm",
+      "quote": "flat leg is 60 mm long"
+     },
+     {
+      "feature": "base",
+      "key": "leg_upright",
+      "number": 40,
+      "unit": "mm",
+      "quote": "upright leg is 40 mm high"
+     },
+     {
+      "feature": "h1",
+      "key": "diameter",
+      "number": 9,
+      "unit": "mm",
+      "quote": "9 mm hole"
+     },
+     {
+      "feature": "h1",
+      "key": "x",
+      "number": 20,
+      "unit": "mm",
+      "quote": "20 mm from its end"
+     },
+     {
+      "feature": "h1",
+      "key": "y",
+      "number": 15,
+      "unit": "mm",
+      "quote": "15 mm from the side"
+     },
+     {
+      "feature": "h2",
+      "key": "diameter",
+      "number": 7,
+      "unit": "mm",
+      "quote": "7 mm hole"
+     },
+     {
+      "feature": "h2",
+      "key": "x",
+      "number": 12,
+      "unit": "mm",
+      "quote": "12 mm from its end"
+     },
+     {
+      "feature": "h2",
+      "key": "y",
+      "number": 14,
+      "unit": "mm",
+      "quote": "14 mm from the side"
+     }
+    ],
+    "choices": [
+     {
+      "feature": "base",
+      "key": "legs_measured",
+      "choice": "outside",
+      "quote": "Measured outside"
+     },
+     {
+      "feature": "h1",
+      "key": "on",
+      "choice": "flat_leg",
+      "quote": "through the flat leg"
+     },
+     {
+      "feature": "h1",
+      "key": "extent",
+      "choice": "through",
+      "quote": "goes through"
+     },
+     {
+      "feature": "h1",
+      "key": "position",
+      "choice": "from_end_and_side",
+      "quote": "20 mm from its end and 15 mm from the side"
+     },
+     {
+      "feature": "h2",
+      "key": "on",
+      "choice": "upright_leg",
+      "quote": "through the upright leg"
+     },
+     {
+      "feature": "h2",
+      "key": "extent",
+      "choice": "through",
+      "quote": "passes through"
+     },
+     {
+      "feature": "h2",
+      "key": "position",
+      "choice": "from_end_and_side",
+      "quote": "12 mm from its end and 14 mm from the side"
+     }
+    ],
+    "not_expressible": []
+   },
+   "by_hand": {
+    "size": [
+     60,
+     30,
+     40
+    ],
+    "volume": 13739.491194,
+    "volume_limit": 0.01,
+    "solids": 1,
+    "holes": [
+     {
+      "diameter": 9,
+      "axis": "Z",
+      "at": [
+       40.0,
+       15.0,
+       0.0
+      ],
+      "depth": 5
+     },
+     {
+      "diameter": 7,
+      "axis": "X",
+      "at": [
+       0.0,
+       14.0,
+       28.0
+      ],
+      "depth": 5
+     }
+    ],
+    "arithmetic": [
+     "outer size: flat leg 60 in X, width 30 in Y, upright leg 40 in Z, measured outside",
+     "L section: 60 * 5 + (40 - 5) * 5 = 475; times the width 30 = 14250",
+     "holes: pi * 4.5^2 * 5 + pi * 3.5^2 * 5 = 162.5 pi",
+     "volume: 14250 - 162.5 pi",
+     "9 mm hole: x = 60 - 20 = 40, y = 15, along Z, from z = 0, depth 5",
+     "7 mm hole: z = 40 - 12 = 28, y = 14, along X, from x = 0, depth 5"
+    ]
+   }
+  },
+  "spacer": {
+   "request": "Round spacer, 20 mm in diameter and 15 mm long, with a 10 mm hole through the center.",
+   "draft": {
+    "features": [
+     {
+      "id": "base",
+      "type": "disc"
+     },
+     {
+      "id": "bore",
+      "type": "hole"
+     }
+    ],
+    "values": [
+     {
+      "feature": "base",
+      "key": "diameter",
+      "number": 20,
+      "unit": "mm",
+      "quote": "20 mm in diameter"
+     },
+     {
+      "feature": "base",
+      "key": "height",
+      "number": 15,
+      "unit": "mm",
+      "quote": "15 mm long"
+     },
+     {
+      "feature": "bore",
+      "key": "diameter",
+      "number": 10,
+      "unit": "mm",
+      "quote": "10 mm hole"
+     }
+    ],
+    "choices": [
+     {
+      "feature": "bore",
+      "key": "position",
+      "choice": "center",
+      "quote": "through the center"
+     },
+     {
+      "feature": "bore",
+      "key": "extent",
+      "choice": "through",
+      "quote": "hole through"
+     }
+    ],
+    "not_expressible": []
+   },
+   "by_hand": {
+    "size": [
+     20,
+     20,
+     15
+    ],
+    "volume": 3534.291735,
+    "volume_limit": 0.01,
+    "solids": 1,
+    "holes": [
+     {
+      "diameter": 10,
+      "axis": "Z",
+      "at": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "depth": 15
+     }
+    ],
+    "arithmetic": [
+     "outer size: 20 x 20 x 15",
+     "volume: pi * (10^2 - 5^2) * 15 = 1125 pi",
+     "hole: in the middle, along Z, from z = 0, depth 15"
+    ]
+   }
+  }
+ }
+}

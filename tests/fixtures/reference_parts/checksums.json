@@ -1,0 +1,10 @@
+{
+ "parts.json": "da1b9abbbbcb6981b90fdacaba11cf5c8c74ddf3f69bb741bc2f34cd4a6908af",
+ "parts": {
+  "flange": "d7b9c2f91419f297817f3ad2437a9b7a5c3b8f031291b8ed00bfb708ad549e20",
+  "enclosure": "08dfa423431af197f4087d555206c76cc5f6151d13c619da37f1a012ab400fa0",
+  "shaft": "ed5abcbfa5837ec2e4c266357a289a2906b606ae1728cc8b837004132d7b2b36",
+  "bracket": "a43c2701396a279d4856d9eff6b0c40fa1835eaad0878d3c0747ea15fc4a299b",
+  "spacer": "abe762510aa632dda888d5ee8936ea184c99a2c093c1465d87f3a3f763c52d56"
+ }
+}

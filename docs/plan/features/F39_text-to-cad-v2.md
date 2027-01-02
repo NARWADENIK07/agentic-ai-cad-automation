@@ -5,9 +5,9 @@
 | Phase | 9 General modeling |
 | Milestone | M9 |
 | Depends on | F36, F38 |
-| Status | **In progress since 2026-12-31. Steps 1 to 3 are done and experimental, off by default** (`whole_parts` is off for every model), in `main` since 2027-01-02 at `ff82983` (pull request 29, a fast-forward of 10 separate commits, tag `F39-steps-1-3-done`); steps 4 and 5 are not started. Step 2 was measured with local models, target missed; the cloud measurement is parked as "not run: no API access" (2027-01-01) |
+| Status | **In progress since 2026-12-31. Steps 1 to 3 are done and experimental, off by default** (`whole_parts` is off for every model), in `main` since 2027-01-02 at `ff82983` (pull request 29, a fast-forward of 10 separate commits, tag `F39-steps-1-3-done`); step 5a is prepared and not run, step 4 is not started. Step 2 was measured with local models, target missed; the cloud measurement is parked as "not run: no API access" (2027-01-01) |
 | Spec depth | detailed: part B, below the outline; plan of step 2: part C |
-| Branch | `feature/F39-text-to-cad-v2` for steps 1 to 3; steps 4 and 5 on a new branch from `main` (owner, 2027-01-02) |
+| Branch | `feature/F39-text-to-cad-v2` for steps 1 to 3; step 5a on `feature/F39-step-5a`; step 4a later on a new branch from `main` (owner, 2027-01-02) |
 | Estimated size | L (2 to 3 sessions in the outline; five sessions since D-103) |
 | Decisions | D-103 |
 
@@ -520,7 +520,16 @@ They are part of D-103.
 - **F39-STEPPED-SHAFT: fixed on 2027-01-01 for the word "steps"** (option A of the owner, a commit of its own, L-29). While `whole_parts` is off, such a request is refused like "stepped", with today's sentence. A plain cylinder whose text says "steps" for another reason ("describe the next steps later", "in steps of 5 mm") is refused too, as with "stepped"; "no steps", "without steps", "STEP file" and "step by step" are not. **Not covered:** other wordings of the same part, such as "with a step", "with a shoulder" or two diameters one after the other without the word; they can still become a plain cylinder when the model calls them one.
 - **Merge of steps 1 to 3** (owner, 2027-01-02, D-103): done. They are in `main` since 2027-01-02 at `ff82983` (pull request 29, a fast-forward of 10 separate commits, tag `F39-steps-1-3-done`), experimental and with `whole_parts` off for every model. This changed point 1 of the nine answers ("merged once, at the end"). The release gate is unchanged, and the cloud measurement stays parked.
 - **Open issue F39-STANDS-WORD (low, recorded on 2027-01-02, L-30), not fixed:** with the switch off, a plain cylinder, box or plate whose text says "It stands on ..." is refused, because "stands" is read as a thing. It is older than F39 and builds nothing wrong. Step 3 repaired the verb only for the path behind the switch.
-- **Steps 4 and 5:** not started. They continue later on a new branch from `main`; step 4 waits until the owner says so. Step 4 is code that does not depend on a model, tested with fake drafts and the recorded practice answers. `whole_parts` stays off by default: new shapes get a clear refusal unless a project chooses a model that reached the target, and none has. It is switched on only when a model reaches the target on requests it was not tuned on. The release gate has three conditions (D-103): L-28 closed, the target reached with 0 invented values, and the five reference parts proven in FreeCAD. The plan of step 3 was accepted by the owner on 2027-01-01, with one halfway stop.
+- **Order of steps 4 and 5** (owner, 2027-01-02, D-103): 5a, pause, 4a, and 4b only when F40 or a model needs it. 5a: the five reference parts on real FreeCAD. 4a: the plan card. 4b: migration 0013 and the API fields. 5b: the final run with a model, blocked until a model reached the target. Where B11 says "step 4, then step 5", this counts.
+- **Step 5a:** prepared on 2027-01-02, **FreeCAD not run yet.** The drafts are hand-written, not made by a model.
+  - `tests/fixtures/reference_parts/parts.json`: request, draft and the sizes worked out by hand for flange, enclosure, shaft, bracket and spacer, with the arithmetic; `checksums.json` beside it.
+  - `tests/agent/step5a_support.py`: request, checks, plan, approval, CAD, validation, saved file, a measurement in a process of its own, comparison with the sizes by hand. The plan is compared before the approval. Deliberately wrong sizes have to be found.
+  - `scripts/f39_step5a.py`: records the commit and the checksums, then runs one part at a time for the owner; results in `~/cadstudio_evals/F39-step5a`.
+  - Limits: 0.01 mm; 0.01 mm^3 as for the reference parts of F38, and one millionth for the shaft (D-096).
+  - The tap drill of 6.8 mm for M8 is not in the request of the flange. It comes from the table of the product (`cad_engine/schemas/threads.py`).
+  - The chat code runs in the test without the server and without the web app.
+- **Open issue F39-CARD (medium, recorded on 2027-01-02, L-31):** the plan card is not ready for a whole part: one tick for four assumptions, "not set" for values in words, no conventions, no expected sizes. Step 4a repairs it.
+- **Steps 4a and 4b:** not started. Step 4 is code that does not depend on a model, tested with fake drafts and the recorded practice answers. `whole_parts` stays off by default: new shapes get a clear refusal unless a project chooses a model that reached the target, and none has. It is switched on only when a model reaches the target on requests it was not tuned on. The release gate has four conditions (D-103): L-28 closed, the target reached with 0 invented values, the five reference parts proven in FreeCAD, and, since 2027-01-02, the plan card fixed (step 4a). The plan of step 3 was accepted by the owner on 2027-01-01, with one halfway stop.
 
 ---
 
