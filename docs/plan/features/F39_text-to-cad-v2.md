@@ -5,9 +5,9 @@
 | Phase | 9 General modeling |
 | Milestone | M9 |
 | Depends on | F36, F38 |
-| Status | **In progress since 2026-12-31.** Steps 0 and 1 are done; step 2 is measured with local models, target missed; the cloud measurement is parked as "not run: no API access" (2027-01-01). Nothing of it is connected to the app |
+| Status | **In progress since 2026-12-31. Steps 1 to 3 are done and experimental, off by default** (`whole_parts` is off for every model); steps 4 and 5 are not started. Step 2 was measured with local models, target missed; the cloud measurement is parked as "not run: no API access" (2027-01-01) |
 | Spec depth | detailed: part B, below the outline; plan of step 2: part C |
-| Branch | `feature/F39-text-to-cad-v2` |
+| Branch | `feature/F39-text-to-cad-v2` for steps 1 to 3; steps 4 and 5 on a new branch from `main` (owner, 2027-01-02) |
 | Estimated size | L (2 to 3 sessions in the outline; five sessions since D-103) |
 | Decisions | D-103 |
 
@@ -467,7 +467,7 @@ Every step starts with tests that fail. At its end the owner is asked before the
 | A person ticks without reading | Known limit: the server checks the plan hash and the role, not the ticks (D-101) |
 | A local model is replaced under the same name | The digest is in the report; a changed one means measuring again |
 | A power cut during a long run | Results are written after each case, and a run can be continued |
-| One long branch | Pushed after every step as a backup; `main` is compared before the merge |
+| One long branch | Pushed after every step as a backup; `main` is compared before the merge. Since 2027-01-02: steps 1 to 3 are merged first (D-103) |
 
 ## B15. Left for later, and what differs from the outline
 
@@ -518,7 +518,9 @@ They are part of D-103.
   - Found and repaired on the way: the verb "stand" ("on the floor stand four bosses") was read as a thing, so the enclosure of the reference parts was refused.
 - **Open issue F39-PART-WORKFLOW (low, recorded on 2027-01-01):** a workflow saved from a whole part keeps the diameter of a hole group but not its places, so its holes are "not measured"; and its volume stays the number of the original run, so a run with other dimensions fails the check and saves nothing. Nothing wrong is passed. It can only happen once `whole_parts` is on.
 - **F39-STEPPED-SHAFT: fixed on 2027-01-01 for the word "steps"** (option A of the owner, a commit of its own, L-29). While `whole_parts` is off, such a request is refused like "stepped", with today's sentence. A plain cylinder whose text says "steps" for another reason ("describe the next steps later", "in steps of 5 mm") is refused too, as with "stepped"; "no steps", "without steps", "STEP file" and "step by step" are not. **Not covered:** other wordings of the same part, such as "with a step", "with a shoulder" or two diameters one after the other without the word; they can still become a plain cylinder when the model calls them one.
-- **Steps 4 and 5:** not started. Steps 3 and 4 continue as code that does not depend on a model, tested with fake drafts and the recorded practice answers. `whole_parts` stays off by default: new shapes get a clear refusal unless a project chooses a model that reached the target, and none has. It is switched on only when a model reaches the target on requests it was not tuned on. The release gate has three conditions (D-103): L-28 closed, the target reached with 0 invented values, and the five reference parts proven in FreeCAD. The plan of step 3 was accepted by the owner on 2027-01-01, with one halfway stop.
+- **Merge of steps 1 to 3** (owner, 2027-01-02, D-103): they go into `main` now, experimental and with `whole_parts` off. This changes point 1 of the nine answers ("merged once, at the end"). The merge itself needs the owner's yes on the pull request.
+- **Open issue F39-STANDS-WORD (low, recorded on 2027-01-02, L-30), not fixed:** with the switch off, a plain cylinder, box or plate whose text says "It stands on ..." is refused, because "stands" is read as a thing. It is older than F39 and builds nothing wrong. Step 3 repaired the verb only for the path behind the switch.
+- **Steps 4 and 5:** not started. They continue later on a new branch from `main`; step 4 waits until the owner says so. Step 4 is code that does not depend on a model, tested with fake drafts and the recorded practice answers. `whole_parts` stays off by default: new shapes get a clear refusal unless a project chooses a model that reached the target, and none has. It is switched on only when a model reaches the target on requests it was not tuned on. The release gate has three conditions (D-103): L-28 closed, the target reached with 0 invented values, and the five reference parts proven in FreeCAD. The plan of step 3 was accepted by the owner on 2027-01-01, with one halfway stop.
 
 ---
 

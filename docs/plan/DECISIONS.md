@@ -2360,7 +2360,7 @@ Status: **accepted by the owner, approved in chat on 2026-12-31** · Date: 2026-
 **Context.** The plan of F39 had nine questions. The owner said yes to all nine recommended answers and added two points. The details are in `features/F39_text-to-cad-v2.md`, part B.
 
 **Decided by the owner in chat, 2026-12-31. The nine answers:**
-1. **Five sessions on one branch,** `feature/F39-text-to-cad-v2`, merged once, at the end.
+1. **Five sessions on one branch,** `feature/F39-text-to-cad-v2`, merged once, at the end. **Changed on 2027-01-02:** steps 1 to 3 are merged first, see the last clarification of this decision.
 2. **"Make a drawing" and "inspect this part" from the chat are left for later.**
 3. **Target:** at least 80 percent valid plans on the 30 complete held-out requests, and 0 invented values. An invented value blocks the release. The 80 percent may be raised, and is never lowered without a decision of the owner.
 4. **The owner writes 20 of the 60 held-out requests.**
@@ -2371,7 +2371,7 @@ Status: **accepted by the owner, approved in chat on 2026-12-31** · Date: 2026-
 9. **The five reference parts are proven on Linux only** and recorded as not verified on Windows.
 
 **The two additions of the owner:**
-- **A. Backup after every step:** the branch is pushed after every step, each push only with the owner's yes and with CI checked on all three jobs (`python`, `dependency-audit`, `clean-install`). It is not merged until the end.
+- **A. Backup after every step:** the branch is pushed after every step, each push only with the owner's yes and with CI checked on all three jobs (`python`, `dependency-audit`, `clean-install`). It is not merged until the end (changed on 2027-01-02 with point 1).
 - **B. Hidden requests:** the owner writes the 20 requests into a file outside the project. Only its checksum is recorded. The file is not opened until the final run.
 
 **Consequences.**
@@ -2493,3 +2493,10 @@ Status: **accepted by the owner, approved in chat on 2026-12-31** · Date: 2026-
 - A plain cylinder whose text says "steps" for another reason ("describe the next steps later", "in steps of 5 mm") is refused too, as with "stepped"; "no steps", "without steps", "STEP file" and "step by step" are not. Nothing wrong is built then: the sentence names the word, and the person can leave it out.
 - **Not covered:** other wordings of the same part, such as "with a step", "with a shoulder" or two diameters one after the other without the word; they can still become a plain cylinder when the model calls them one.
 - With a released model nothing is refused for this word alone: the request goes to the draft, as with "stepped".
+
+**Clarification of point 1 of the nine answers: steps 1 to 3 are merged now.** Status: **accepted by the owner in chat on 2027-01-02.**
+
+- Steps 1 to 3 of F39 go into `main` now, with `whole_parts` off. They are experimental: no model is released, and the chat builds the same shapes as before.
+- Steps 4 and 5 continue later on a new branch from `main`. Step 4 starts only when the owner says so.
+- The release gate stays as it is, with its three conditions. The merge releases nothing.
+- The merge itself is a separate yes of the owner, on a pull request.
